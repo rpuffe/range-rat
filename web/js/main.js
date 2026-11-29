@@ -49,6 +49,7 @@ import { createTerrain } from './terrain.js';
 import { wadeFactor, stepDrift, cartSpeedAt, MAP } from './map.js';
 import { applyCurrent } from './creekdive.js';   // council round 10 #5: builder 3's creek rules (the server ducks you under)
 import { createViews } from './views/index.js';
+import { joinLine } from './joinline.js';   // loop 11 (C #5)
 import { createPerf } from './perf.js';
 import { createPace } from './pace.js'; const pace = createPace({ search: location.search, storage: (() => { try { return sessionStorage; } catch { return null; } })(), clipboard: navigator.clipboard }); pace.bind(document.getElementById('pace-copy'));   // ?pace: the pace log
 import { setHeavyRate } from './venues.js';
@@ -1440,7 +1441,7 @@ function showPhase() {
   if (crew.phase === 'shift' && link && joinToastFor !== link) {
     joinToastFor = link;
     const left = Math.max(0, crew.shiftSecs - crew.shiftT);
-    if (crew.shiftT > 3 && left > 5) toast(`Joined day ${crew.day}, ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} left. Pick up balls.`, 4);
+    if (crew.shiftT > 3 && left > 5) toast(joinLine(crew, left), 4);   // loop 11 (C #5): names a live event
   }
   if (crew.phase === 'report' && !$('report').classList.contains('hidden')) sayer.report();   // the card is open: feedback may show again
   if (crew.phase === 'report' && report) {

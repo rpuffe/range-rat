@@ -3,6 +3,7 @@
 // tickets are views/deck.js's (the queue fills at once, server side). The rules are ../happyhour.js; the server is
 // server/venues/happyhour.mjs. Xbox budget: the beams are one InstancedMesh, built once; no per-frame allocations.
 import * as THREE from 'three';
+import { beamFade } from '../beamfade.js';   // loop 11 (A M4): no beam fills the view
 import { HAPPY, HAPPY_ALERT, HAPPY_BONUS_ALERT, HAPPY_LAPSE_LINE, happyCarryLine } from '../happyhour.js';
 
 const MAXB = 6, BEAM_H = 14;
@@ -57,7 +58,7 @@ export default {
             if (n >= MAXB) break;
             const b = balls?.get?.(e.id);
             const k = Math.max(0.25, Math.min(1, e.t / HAPPY.BALL_SECS_1P)) * (1 + 0.07 * Math.sin(t * 7 + n));
-            p3.set(b ? b.x : e.x, 0, b ? b.z : e.z); s3.set(k, 0.4 + 0.6 * k, k); q.identity();
+            p3.set(b ? b.x : e.x, 0, b ? b.z : e.z); s3.set(k, 0.4 + 0.6 * k, k); q.identity(); s3.multiplyScalar(Math.max(1e-4, beamFade(ctx.camera?.position, p3.x, p3.z)));
             beams.setMatrixAt(n++, m4.compose(p3, q, s3));
           }
         }

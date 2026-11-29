@@ -19,8 +19,10 @@ export const LANDMARK_ROW = {
     // Council round 14 #3a (builder 3): $15k -> $10k base ($22k at 4P), so it fits Club day 4's last-bell surplus more often.
     { name: "The Members' Bell", cost: 10_000, minVenue: 1, club: 'tourney', desc: 'A brass bell by the return. Ring it for a bonus round, once a shift. Later it rings for the big moments.' },
     { name: 'The dimpl Tap Wall', cost: 200_000, minVenue: 2, desc: 'A neon tap wall on the deck. Every third deck order pours itself, so the cook can step away.' },
-    { name: 'Stretch fireworks', cost: 5_000_000, minVenue: 3, desc: 'Launch racks on the stand roof. The Stretch lights one more section, and every answer fires a rocket. All of them: GRAND SLAM.' },
-    { name: "Site 13's inspector", cost: 20_000_000, minVenue: 4, desc: 'On retainer, still in their jacket. A second Inspection Hour at T-5:30: 45 s, ×4 in his patch.' },
+    { name: 'Stretch fireworks', cost: 1_800_000,   // loop 11 (C #7): was 5M; a 2P Stadium's surplus (~$2.6M) buys it there
+      minVenue: 3, desc: 'Launch racks on the stand roof. The Stretch lights one more section, and every answer fires a rocket. All of them: GRAND SLAM.' },
+    { name: "Site 13's inspector", cost: 8_000_000,   // loop 11 (C #7): was 20M; inside a 2P County's surplus (~$15M)
+      minVenue: 4, desc: 'On retainer, still in their jacket. A second Inspection Hour at T-5:30: 45 s, ×4 in his patch.' },
     { name: 'A star named Gary', cost: 60_000_000, minVenue: 5, desc: 'Five stars spelling GARY over the Lift. It does nothing. It is for Gary.' },
   ],
 };

@@ -14,6 +14,7 @@ import { hash32 } from './today.js';
 import { clearSpot } from './tourney.js';
 
 export const RUSH = {
+  MINI: { VENUE: 0, DAY: 2, AT: 270, N: [1, 1, 2, 2, 2, 2] },   // loop 11 (C #5 / A #5): Muni day 2's back half gets one small call, T-2:30
   MUNI: { VENUE: 0, DAY: 3, AT: 255 },   // Muni day 3, T-2:45 (after the DAY3 mats nudge at 210 s)
   CLUB: { VENUE: 1, VDAY: 2, AT: 240 },  // Club day 2 (CLUB_DAY.gold, the pond's first day), T-3:00
   FULL: 420,                    // the shift the AT times are written for (a short shift keeps the seconds-left)
@@ -31,7 +32,7 @@ export const RUSH = {
   VAN: { x: -66, z: -28 },      // where Site 13's van backs up: outside the left net, by the gate end of the field
   BANK_R: 3.5,                  // SIM.STAND_REACH, as the Tournament's
   DROPPED_SECS: 12,             // a knocked-down carrier's rush ball goes back on the clock for at least this
-  GARY_PAD: 5,                  // on a Club Gary day the wave's clocks run out this long before his warn
+  GARY_PAD: 60,                 // on a Club Gary day the wave's clocks run out this long before his warn (loop 11, A M2: was 5; the crew needs a minute to walk back and tidy)
   CART_SECS: 6,                 // the view: Site 13's cart hums out for the last 6 s of a clock
 };
 
@@ -46,6 +47,7 @@ export const rushPond = (n, venue) => venue === 1 && (n | 0) >= RUSH.POND_FROM;
 export function rushDay({ venue, day, venueDay, endless = false, promo = false, boss = false, gary = false, reveal = false } = {}) {
   if (endless || promo || boss || reveal) return null;
   if (venue === RUSH.MUNI.VENUE && (day | 0) === RUSH.MUNI.DAY) return gary ? null : 'muni';
+  if (venue === RUSH.MINI.VENUE && (day | 0) === RUSH.MINI.DAY) return gary ? null : 'mini';
   if (venue === RUSH.CLUB.VENUE && (venueDay | 0) === RUSH.CLUB.VDAY) return 'club';
   return null;
 }
@@ -54,7 +56,7 @@ export function rushDay({ venue, day, venueDay, endless = false, promo = false, 
 // first, as the Tournament's flights. null when it would land in the first MIN_AT s (a short test shift).
 // garyAt (shiftT of Gary's warn, on a Club Gary day): the whole wave, clock included, is done GARY_PAD s before it.
 export function rushTime(which, secs = RUSH.FULL, deals = [], garyAt = null, clock = RUSH.SECS) {
-  const at0 = which === 'club' ? RUSH.CLUB.AT : which === 'muni' ? RUSH.MUNI.AT : null;
+  const at0 = which === 'club' ? RUSH.CLUB.AT : which === 'muni' ? RUSH.MUNI.AT : which === 'mini' ? RUSH.MINI.AT : null;
   if (at0 == null) return null;
   let at = secs - (RUSH.FULL - at0);
   const near = t => deals.some(d => Math.abs(t - d) < RUSH.DODGE - 1e-9);
@@ -120,7 +122,9 @@ export function rushLine(snap) {
   if (!snap?.pips) return null;
   return `GOLD RUSH · ${[...snap.pips].map(c => (c === '1' ? '●' : '○')).join('')} · ${clockOf(snap.t)}`;
 }
-export const RUSH_ALERT = "Gold Rush! Beat Site 13's cart!";          // the one centre ALERT (5 words)
+export const RUSH_ALERT = "Gold Rush! Beat Site 13's cart!";
+export const RUSH_MINI_ALERT = "A gold ball! Beat Site 13's cart!";   // loop 11: Muni day 2's one-ball taste (7 words)
+export const miniN = n => RUSH.MINI.N[Math.max(1, Math.min(RUSH.MINI.N.length, n | 0 || 1)) - 1];          // the one centre ALERT (5 words)
 const RUSH_CLAIM_LINE = 'Site 13 took one. For research.';     // the feed, merged per wave
 export const rushClaimLine = k => ((k | 0) <= 1 ? RUSH_CLAIM_LINE : `Site 13 took ${k | 0}. For research.`);
 export const RUSH_SWEEP_LINE = 'Clean sweep. Site 13 is furious.';    // the feed: every ball banked

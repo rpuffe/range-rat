@@ -1,7 +1,7 @@
 {
  "id": "club2",
  "label": "Range Club · day 2 (Gold Rush)",
- "made": "2026-11-27",
+ "made": "2026-11-29",
  "bot": "4P seed 7, morning snap",
  "players": 4,
  "save": {
@@ -25,9 +25,9 @@
    "reviews": 3,
    "launched": 3695,
    "filled": 163,
+   "rushOut": 6,
+   "rushClaimed": 6,
    "spotless": 65.4,
-   "rushOut": 4,
-   "rushClaimed": 4,
    "sealCash": 669.44,
    "served": 24,
    "fries": 88,
@@ -53,6 +53,32 @@
    "Rat 2": 2,
    "Rat 3": 2,
    "Rat 4": 2
+  },
+  "careerByName": {
+   "Rat0": {
+    "banked": 402,
+    "cash": 852.04,
+    "knockdowns": 5,
+    "days": 5
+   },
+   "Rat1": {
+    "banked": 145,
+    "cash": 4179.46,
+    "knockdowns": 7,
+    "days": 5
+   },
+   "Rat2": {
+    "banked": 214,
+    "cash": 393.41,
+    "knockdowns": 12,
+    "days": 5
+   },
+   "Rat3": {
+    "banked": 930,
+    "cash": 2662.39,
+    "knockdowns": 11,
+    "days": 5
+   }
   },
   "lostFound": [],
   "commendations": 3,

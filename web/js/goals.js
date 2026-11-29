@@ -66,7 +66,7 @@ export const GOALS = G;
 export const CARDS = [
   [{ id: 'bank' }, { id: 'washer' }, { id: 'huddle' }, { id: 'reviews', n: 2 }, { id: 'fee' }],        // the Muni
   [{ id: 'fed' }, { id: 'treasures' }, { id: 'seal' }, { id: 'reviews', n: 3 }, { id: 'fee' }],    // the Club
-  [{ id: 'targets' }, { id: 'orders' }, { id: 'gutters' }, { id: 'reviews', n: 3 }, { id: 'fee' }],    // Tiered
+  [{ id: 'targets' }, { id: 'orders' }, { id: 'gutters' }, { id: 'reviews', n: 3, n1: 2 }, { id: 'fee' }],    // Tiered (loop 11, B #2: 2× solo)
   [{ id: 'requests' }, { id: 'pings' }, { id: 'cart2' }, { id: 'reviews', n: 2 }, { id: 'fee' }],      // the Stadium (council round 12 #2b: requests, not laps)
   [{ id: 'strays' }, { id: 'drones' }, { id: 'pass' }, { id: 'reviews', n: 2 }, { id: 'fee' }],        // the County
   [{ id: 'lift' }, { id: 'debris' }, { id: 'tether' }, { id: 'sky' }],                                 // the Orbital: the Last Bucket
@@ -85,7 +85,7 @@ export function needOf(g, scale, crew, opts = {}) {
     case 'count': return scaled(d.n, scale);
     case 'fixed': return Math.min(d.n, opts.treasuresLeft ?? d.n);
     case 'secs': return d.n;
-    case 'reviews': return g.n;
+    case 'reviews': return (crew | 0) === 1 && g.n1 ? g.n1 : g.n;   // loop 11: a solo card's own count (Tiered)
     case 'riders': return Math.max(1, Math.min(6, crew | 0));
     default: return 1;
   }

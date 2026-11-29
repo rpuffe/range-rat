@@ -46,6 +46,11 @@ export const garyWindow = (secs, at) => [secs * at, secs * at + TOURNEY.GARY_WIN
 // Is today a Tournament day? venue 1, venueDay >= DAY, not endless, not Promotion Day, no boss today.
 export const tourneyDay = ({ venue, venueDay, endless = false, promo = false, boss = false } = {}) =>
   venue === 1 && !endless && !promo && !boss && (venueDay | 0) >= TOURNEY.DAY;
+// Loop 11 (A M1): a boss (rematch) day that would otherwise be a Tournament day. Its one flight waits for the fight and
+// lands no later than REMATCH_LATEST s before the bell (or not at all).
+export const rematchFlight = ({ venue, venueDay, endless = false, promo = false, boss = false } = {}) =>
+  boss && tourneyDay({ venue, venueDay, endless, promo });
+export const REMATCH_LATEST = 75;
 
 // The flights' shiftT for a shift of `secs`, each moved clear of `deals` (shiftT of the deals: Last Call, the cleanup).
 // Written as seconds-left so a short shift keeps "T-5:00" (a shift shorter than that starts the flight at 0).

@@ -92,12 +92,26 @@ test('the drop comes to rest on its spot (a crew run, no customers)', () => {
 });
 
 test('no flight before Club day 4, on a boss day, or on Promotion Day; the Club days 1-3 stream is untouched', () => {
-  for (const [label, o] of [['day 3', { venueDay: 2 }], ['boss', { venueDay: 4, extra: { mowe: { tame: false } } }], ['promo', { venueDay: 4, extra: { promoDay: 12 } }]]) {
+  for (const [label, o] of [['day 3', { venueDay: 2 }], ['promo', { venueDay: 4, extra: { promoDay: 12 } }]]) {   // loop 11: a boss day has the rematch flight (below)
     const { crew, run, ev } = clubCrew(o);
     run(300);
     assert.equal(T(ev, 'flight').length, 0, label);
     assert.equal(crew.mods.state('tourney').on, false, label);
   }
+});
+
+test('loop 11 (A M1): a rematch day that would be a Tournament day gets one flight, only after the fight', () => {
+  const { crew, run, ev, st } = clubCrew({ venueDay: 4, extra: { mowe: { tame: false } } });
+  assert.ok(crew.bossToday(), 'a boss day');
+  assert.equal(st().rematch, true); assert.equal(st().at.length, 1);
+  let during = 0;
+  run(420, () => { if (crew.mower?.kind === 'boss' && ['warn', 'harvest', 'hunt', 'plug'].includes(crew.mower.phase) && T(ev, 'flight').length) during++; });
+  assert.equal(during, 0, 'no flight while MOW-E is live');
+  const f = T(ev, 'flight');
+  assert.ok(f.length <= 1, 'one flight at most');
+  assert.equal(f.length, 1, 'the flight lands once the fight is over'); assert.equal(f[0].main, 0, 'its ALERT is the first-flight line');
+  const seen = clubCrew({ venueDay: 4, extra: { mowe: { tame: false }, mods: { tourney: { seen: true } } } });
+  assert.equal(seen.st().on, false, 'a crew that has had its Tournament: no rematch flight');
 });
 
 test('two flights at 120 / 250 s; each ball claimed by the caddie cart at 30 s', () => {

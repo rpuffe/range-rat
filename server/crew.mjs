@@ -138,6 +138,15 @@ function migrateShop(up, save) {
 }
 
 // Dive gear by name (Scuba v2): same idea as cleanGear, levels 1..MAX_DIVE_LEVEL.
+// Loop 11 (A M5): each Rat's whole game by name, for the end card (players aren't saved; names are, like diveByName).
+function cleanCareer(g) {
+  const out = {};
+  for (const [name, c] of Object.entries(g && typeof g === 'object' ? g : {})) {
+    if (typeof name !== 'string' || name.length > 16 || !c || typeof c !== 'object') continue;
+    out[name] = { banked: Math.max(0, Math.floor(Number(c.banked) || 0)), cash: Math.max(0, Number(c.cash) || 0), knockdowns: Math.max(0, Math.floor(Number(c.knockdowns) || 0)), days: Math.max(0, Math.floor(Number(c.days) || 0)) };
+  }
+  return out;
+}
 function cleanDive(g) {
   const out = {};
   for (const [name, lvl] of Object.entries(g && typeof g === 'object' ? g : {})) {
@@ -164,6 +173,7 @@ export class Crew {
     this.up = cleanUpgrades(save?.up);
     migrateShop(this.up, save);      // owner playtest 3 §5.1–5.2: old saves' personal gear and the Club's turbo
     this.diveByName = cleanDive(save?.diveByName);         // save v3
+    this.careerByName = cleanCareer(save?.careerByName);   // loop 11 (A M5): the end card's per-Rat rows
     this.lostFound = cleanLostFound(save?.lostFound);      // save v3: the treasure ids in the glass case
     this.treasure = null;            // the one lying in the Deep End now: { id, x, z }
     this.treasureSeed = (seed ?? 1) | 0;
@@ -2540,6 +2550,11 @@ export class Crew {
       if (rivalRes) rivalRes.week = { wins: rb.rival.wins, days: rb.rival.days, acquired: rb.acquired };
     }
     for (const k of Object.keys(this.stats)) this.totals[k] = (this.totals[k] ?? 0) + this.stats[k];
+    for (const p of this.players.values()) {   // loop 11 (A M5): each Rat's game so far (a Rat who worked the shift)
+      if (!p.online && !(p.shift.banked || p.shift.cash)) continue;
+      const c = this.careerByName[p.name] ??= { banked: 0, cash: 0, knockdowns: 0, days: 0 };
+      c.banked += p.shift.banked; c.cash = cents(c.cash + p.shift.cash); c.knockdowns += p.shift.knockdowns; c.days++;
+    }
     const modRows = this.mods.reportRows(ending);   // council round 14 #0b (builder 4): the modules' report rows (index.mjs, ≤ 2)
     this.report = { day: this.day, ...this.stats, left: this.ballsLeft(), bank: this.cash, quota, record, ...(spotless ? { spotless } : {}), ...(race ? { race: race.result } : {}),
       ...(rivalRes ? { rival: rivalRes } : {}),   // council round 12 #8: Site 13's bell
@@ -2553,7 +2568,8 @@ export class Crew {
           this.endless ? null : moweEve(bossDay({ venue: this.venue, venueDay: this.venueDay + 1, st: this.moweSt }), this.moweSt),   // round 13 #3b (builder 1)
           this.endless ? null : tourneyEve(this)) };   // round 14 #3b: after MOW-E's eve, before Gary's
     this.endingHold = ending ? endingReadyFrom(this.now()) : 0;   // round 14 6.7: the ending report's Ready waits for the end card
-    if (ending) this.report.ending = { days: this.day, banked: this.totals.deposited, commendations: this.commendations, quotas: (this.totals.reviews ?? 0) + this.reviews };
+    if (ending) this.report.ending = { days: this.day, banked: this.totals.deposited, commendations: this.commendations, quotas: (this.totals.reviews ?? 0) + this.reviews,
+      careers: Object.fromEntries(this.report.ledger.map(l => [l.id, this.careerByName[l.name] ?? null])) };   // loop 11 (A M5)
     this.settleToday(ending);   // round 11 (builder "today"): Today's line, the endless contract, the night card
     this.dirty = true;
     this.events.push({ t: 'shift', phase: 'report', day: this.day, report: this.report });
@@ -2726,7 +2742,7 @@ export class Crew {
     const day = this.phase === 'report' ? this.day + 1 : this.day;
     const mods = this.mods.toSave();
     return { v: 5, code: this.code, day, cash: this.cash, totals: this.totals, up: this.up,
-      diveByName: this.diveByName, lostFound: this.lostFound,
+      diveByName: this.diveByName, careerByName: this.careerByName, lostFound: this.lostFound,
       commendations: this.commendations, reviews: this.reviews, pondSunk: this.sunkCount(), fries: this.fries,
       ...(this.goals ? { goals: this.goals } : {}),   // council round 10 #1 (save v5)
       venue: this.venue, venueDay: this.venueDay, outstanding: this.outstanding, pendingReveal: this.pendingReveal,

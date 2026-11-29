@@ -1,40 +1,40 @@
 {
  "id": "club4-1p",
  "label": "Range Club · day 4 · solo crew",
- "made": "2026-11-27",
+ "made": "2026-11-29",
  "bot": "1P seed 7, morning snap",
  "players": 1,
  "save": {
   "v": 5,
   "day": 8,
-  "cash": 27365.26,
+  "cash": 25394.68,
   "totals": {
-   "picked": 4056,
-   "deposited": 3181,
-   "cash": 83661.96,
-   "knockdowns": 92,
-   "helped": 1168,
-   "carted": 307,
+   "picked": 4068,
+   "deposited": 3224,
+   "cash": 81969.08,
+   "knockdowns": 107,
+   "helped": 1143,
+   "carted": 324,
    "swings": 0,
    "pings": 0,
-   "runOver": 8,
-   "washed": 61.199999999999996,
-   "scrubbed": 2524,
-   "unwashed": 234,
-   "lostPremium": 3122.4,
+   "runOver": 20,
+   "washed": 36.199999999999996,
+   "scrubbed": 2546,
+   "unwashed": 230,
+   "lostPremium": 3106.0800000000004,
    "reviews": 3,
-   "launched": 5141,
-   "filled": 223,
+   "launched": 5151,
+   "filled": 224,
+   "rushOut": 9,
+   "rushClaimed": 9,
    "spotless": 65.4,
-   "rushOut": 7,
-   "rushClaimed": 7,
    "sealCash": 669.44,
    "fries": 428,
    "served": 16,
    "dogs": 15,
    "fedCash": 1421.31,
-   "dived": 119,
-   "snags": 39
+   "dived": 135,
+   "snags": 35
   },
   "up": {
    "gear": 3,
@@ -55,13 +55,39 @@
   "diveByName": {
    "Rat 1": 2
   },
+  "careerByName": {
+   "Rat0": {
+    "banked": 518,
+    "cash": 21635.83,
+    "knockdowns": 11,
+    "days": 7
+   },
+   "Rat1": {
+    "banked": 85,
+    "cash": 3035.94,
+    "knockdowns": 6,
+    "days": 4
+   },
+   "Rat2": {
+    "banked": 214,
+    "cash": 393.41,
+    "knockdowns": 9,
+    "days": 4
+   },
+   "Rat3": {
+    "banked": 870,
+    "cash": 1810.91,
+    "knockdowns": 11,
+    "days": 4
+   }
+  },
   "lostFound": [
    "keys",
    "trophy"
   ],
   "commendations": 4,
   "reviews": 3,
-  "pondSunk": 16,
+  "pondSunk": 24,
   "fries": 20,
   "goals": {
    "venue": 1,
@@ -86,45 +112,45 @@
   },
   "venue": 1,
   "venueDay": 3,
-  "outstanding": 3013373758,
+  "outstanding": 3013373715,
   "pendingReveal": 0,
   "endless": false,
   "garyDay": 8,
   "fixtures": {
-   "sign": 0.316,
-   "stand": 0.235,
-   "mat0": 0.186,
-   "mat1": 0.183,
-   "mat2": 0.174,
-   "mat3": 0.189,
-   "mat4": 0.171,
-   "mat5": 0.18,
-   "mat6": 0.159,
-   "mat7": 0.171,
-   "mat8": 0.171,
-   "mat9": 0.168,
-   "mat10": 0.138,
-   "mat11": 0.126
+   "sign": 1,
+   "stand": 0.752,
+   "mat0": 0.615,
+   "mat1": 0.618,
+   "mat2": 0.609,
+   "mat3": 0.582,
+   "mat4": 0.573,
+   "mat5": 0.591,
+   "mat6": 0.561,
+   "mat7": 0.579,
+   "mat8": 0.582,
+   "mat9": 0.543,
+   "mat10": 0.483,
+   "mat11": 0.471
   },
   "records": {
-   "cash": 33297.3,
-   "banked": 353,
-   "day": 7,
+   "cash": 30273.56,
+   "banked": 360,
+   "day": 6,
    "curve": [
     0,
-    1296.12,
-    2207.72,
-    13246.47,
-    14575.77,
-    16153.38,
-    18322.53,
-    23669.47,
-    24980.89,
-    26673.25,
-    27927.04,
-    30192.14,
-    31231.18,
-    33297.3
+    834.36,
+    11167,
+    12218.03,
+    16758.2,
+    18104.36,
+    19983.18,
+    22158.99,
+    24327.43,
+    25387.77,
+    26922.44,
+    27657.03,
+    28838.12,
+    30273.56
    ]
   },
   "voiced": [
@@ -169,9 +195,9 @@
    "shifts": 3,
    "venue": 1,
    "title": "Club Retrieval Associate",
-   "balls": 910,
-   "cash": 71914.26,
-   "knockdowns": 29,
+   "balls": 953,
+   "cash": 70221.38,
+   "knockdowns": 44,
    "falls": 0,
    "treasures": 2,
    "rats": [
@@ -179,7 +205,7 @@
      "name": "Rat0",
      "color": "#e8604c",
      "award": "Deepest Diver",
-     "line": "119 balls off the bottom"
+     "line": "135 balls off the bottom"
     }
    ]
   },

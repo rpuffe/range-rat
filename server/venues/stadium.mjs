@@ -132,7 +132,8 @@ function stretch(crew, st, dt) {
     st.stretch = null; crew.dirty = true;
     return;
   }
-  const busy = !!st.req || bossLive(crew.mower?.kind === 'boss' ? crew.mower : null);
+  // loop 11 (A M3): Gary's visit (his warn and his drive) holds it too: one ask at a time on the crash day
+  const busy = !!st.req || bossLive(crew.mower?.kind === 'boss' ? crew.mower : null) || crew.gary?.phase === 'warn' || crew.gary?.phase === 'drive';
   if (!stretchDue({ left: crew.shiftSecs - crew.shiftT, done: st.stretchDone, busy })) return;
   st.stretchDone = true;
   const fw = hasLandmark(crew.up, LANDMARK.FIREWORKS);                // council round 13 #4: one more section

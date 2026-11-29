@@ -1,7 +1,7 @@
 {
  "id": "muni3",
  "label": "Muni · day 3 (Gold Rush)",
- "made": "2026-11-27",
+ "made": "2026-11-29",
  "bot": "4P seed 7, morning snap",
  "players": 4,
  "save": {
@@ -25,6 +25,8 @@
    "reviews": 0,
    "launched": 837,
    "filled": 40,
+   "rushOut": 2,
+   "rushClaimed": 2,
    "spotless": 65.4
   },
   "up": {
@@ -39,6 +41,32 @@
    "hardhat": 1
   },
   "diveByName": {},
+  "careerByName": {
+   "Rat0": {
+    "banked": 124,
+    "cash": 232.29,
+    "knockdowns": 2,
+    "days": 2
+   },
+   "Rat1": {
+    "banked": 85,
+    "cash": 759.16,
+    "knockdowns": 0,
+    "days": 2
+   },
+   "Rat2": {
+    "banked": 154,
+    "cash": 282.39,
+    "knockdowns": 8,
+    "days": 2
+   },
+   "Rat3": {
+    "banked": 148,
+    "cash": 268,
+    "knockdowns": 5,
+    "days": 2
+   }
+  },
   "lostFound": [],
   "commendations": 0,
   "reviews": 1,

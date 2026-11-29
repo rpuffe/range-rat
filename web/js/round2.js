@@ -410,7 +410,8 @@ export function setupRound2(ctx) {
 
   function showEndCard(report) {
     const c = crew();
-    const players = (report.ledger ?? []).map(l => ({ name: l.name, color: l.color, banked: l.banked, cash: l.cash, knockdowns: l.knockdowns }));
+    // loop 11 (A M5): each Rat's whole game (report.ending.careers), not the last shift's ledger
+    const players = (report.ledger ?? []).map(l => { const g = report.ending?.careers?.[l.id] ?? l; return { name: l.name, color: l.color, banked: g.banked, cash: g.cash, knockdowns: g.knockdowns }; });
     ctx.centre?.request({ id: 'end', pri: PRI.END, kind: 'END', hold: true });   // round 13 #2a: the end card holds the centre (priority 0)
     endingCard = ending.endCard({ players, ...(report.ending ?? {}) }, () => { ctx.centre?.release('end'); endingCard?.remove?.(); endingCard = null; link()?.act({ t: 'start' }); });
   }

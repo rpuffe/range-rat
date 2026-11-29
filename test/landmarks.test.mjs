@@ -9,11 +9,11 @@ import { BONUS_ALERT } from '../web/js/tourney.js';
 import { wordCount } from '../web/js/say.js';
 import { Crew } from '../server/crew.mjs';
 
-test('the row: five tiers, one per venue, in order; prices ×2.2 at 4P ($22k / $440k / $11M / $44M / $132M)', () => {
+test('the row: five tiers, one per venue, in order; prices ×2.2 at 4P ($22k / $440k / $3.96M / $17.6M / $132M)', () => {
   const t = LANDMARK_ROW.tiers;
   assert.equal(t.length, 6);
   assert.deepEqual(t.slice(1).map(x => x.minVenue), [1, 2, 3, 4, 5], 'one a venue, sequential');
-  assert.deepEqual(t.slice(1).map(x => Math.round(x.cost * priceScale(4))), [22_000, 440_000, 11_000_000, 44_000_000, 132_000_000]);
+  assert.deepEqual(t.slice(1).map(x => Math.round(x.cost * priceScale(4))), [22_000, 440_000, 3_960_000, 17_600_000, 132_000_000]);   // loop 11 (C #7): fireworks and the inspector cut
   assert.equal(landmarkTier({ landmark: 9 }), 5); assert.equal(landmarkTier({}), 0);
   assert.ok(hasLandmark({ landmark: 3 }, LANDMARK.TAP) && !hasLandmark({ landmark: 1 }, LANDMARK.TAP));
 });

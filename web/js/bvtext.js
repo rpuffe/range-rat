@@ -165,7 +165,9 @@ export function pipsOf(fixtures, nMats = 10) {
 // B7: a day's take with its sign in front ("+$1,200", "−$3,800"; it read "+$-3,800"). The minus is U+2212.
 export const signedMoney = v => ((v ?? 0) < 0 ? '−' : '+') + money(Math.abs(v ?? 0));
 // A4: the report's stamp says "daily target", the card's word for it (it said QUOTA).
-export const targetStamp = q => (q?.hit ? 'DAILY TARGET HIT' : q?.idle ? 'DAILY TARGET MISSED: nothing was banked' : 'DAILY TARGET MISSED');
+// Loop 11 (A M6): clean enough but the gauge failed: the stamp leads with the real miss, not a passing number.
+export const targetStamp = q => (q?.hit ? 'DAILY TARGET HIT' : q?.idle ? 'DAILY TARGET MISSED: nothing was banked'
+  : q?.gauge != null && !q.gaugeOk && q.need != null && q.clean >= q.need ? 'DAILY TARGET MISSED: the gauge fell' : 'DAILY TARGET MISSED');
 
 // Council round 11 8.8 (builder 4): a landed piece of debris (the EVA's bag, the winch) floats what it brings home.
 export const debrisHomeText = (n, perPiece = 10) => `+${commas0(Math.max(0, n | 0) * perPiece)} balls home`;

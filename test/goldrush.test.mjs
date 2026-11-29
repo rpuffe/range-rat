@@ -14,7 +14,7 @@ import { MODULES, checkModule } from '../server/venues/index.mjs';
 test('rushDay: Muni day 3 and Club day 2 only; never endless, boss, Gary, Promotion Day or a reveal morning', () => {
   assert.equal(rushDay({ venue: 0, day: 3, venueDay: 3 }), 'muni');
   assert.equal(rushDay({ venue: 1, day: 7, venueDay: 2 }), 'club');
-  for (const d of [1, 2, 4, 5]) assert.equal(rushDay({ venue: 0, day: d, venueDay: d }), null, 'Muni day ' + d);
+  for (const d of [1, 4, 5]) assert.equal(rushDay({ venue: 0, day: d, venueDay: d }), null, 'Muni day ' + d);   // loop 11: day 2 is the mini
   for (const vd of [1, 3, 4]) assert.equal(rushDay({ venue: 1, day: 6 + vd, venueDay: vd }), null, 'Club day ' + vd);
   for (const v of [2, 3, 4, 5]) assert.equal(rushDay({ venue: v, day: 3, venueDay: 2 }), null);
   for (const k of ['endless', 'promo', 'boss', 'gary', 'reveal']) assert.equal(rushDay({ venue: 0, day: 3, venueDay: 3, [k]: true }), null, k);
@@ -117,10 +117,10 @@ test('Club day 2 at 4P: four balls, one in the pond, at T-3:00; Muni days 1-2 an
   assert.equal(crew.garyToday(), false); assert.equal(st.at, 240);
   const g = rushCrew({ day: 8, venue: 1, venueDay: 1, garyDay: 8, up: { shed: 1 } }, 4).crew;
   assert.equal(g.garyToday(), true);
-  assert.ok(Math.abs(g.mods.state('goldrush').at - (420 * 0.43 - 30 - 5)) < 1e-6, 'a Club Gary day: the wave is done 5 s before his warn');
+  assert.ok(Math.abs(g.mods.state('goldrush').at - (420 * 0.43 - 30 - 60)) < 1e-6, 'a Club Gary day: the wave is done 60 s before his warn (loop 11, A M2)');
   assert.equal(rushDay({ venue: 0, day: 3, venueDay: 3, gary: true }), null, 'never a Gary day at the Muni');
   assert.equal(rushSpots(crew.day, crew.venueDay, 4, 1).filter(s => s.pond).length, 1);
-  for (const save of [null, { day: 2, venue: 0, venueDay: 1 }, { day: 7, venue: 1, venueDay: 0 }]) {
+  for (const save of [null, { day: 7, venue: 1, venueDay: 0 }]) {   // loop 11: Muni day 2 has the mini rush (test/loop11.test.mjs)
     const r = rushCrew(save, 2);
     assert.equal(r.crew.mods.state('goldrush').at, null, JSON.stringify(save));
   }

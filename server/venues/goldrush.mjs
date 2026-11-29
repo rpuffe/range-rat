@@ -8,7 +8,7 @@ import { KIND_W, POND, LAST_CALL, GARY } from '../../web/js/sim.js';
 import { nearestReturn } from '../../web/js/layout.js';
 import { isPromotionDay } from '../../web/js/promoday.js';
 import { endWindows } from '../../web/js/dayend.js';
-import { RUSH, rushDay, rushTime, rushSpots, rushShot, rushSecs, rushPond, rushRow } from '../../web/js/goldrush.js';
+import { RUSH, rushDay, rushTime, rushSpots, rushShot, rushSecs, rushPond, rushRow, miniN } from '../../web/js/goldrush.js';
 
 const fresh = () => ({ which: null, at: null, fired: false, balls: [], held: {}, n: 0, banked: 0, dived: 0, claimed: 0, cash: 0, swept: false });
 const r2 = v => Math.round(v * 100) / 100;
@@ -29,14 +29,15 @@ function addGold(crew, s) {
 }
 
 function drop(crew, st) {
-  const n = crew.onlineCount(), spots = rushSpots(crew.day, crew.venueDay, n, crew.venue), secs = rushSecs(n);
+  const n = crew.onlineCount(), all = rushSpots(crew.day, crew.venueDay, n, crew.venue), secs = rushSecs(n);
+  const spots = st.which === 'mini' ? all.filter(s => !s.pond).slice(0, miniN(n)) : all;   // loop 11: the mini rush
   st.fired = true; st.n = spots.length;
   for (const s of spots) {
     const b = addGold(crew, { ...rushShot(s), kind: 'gold' });
     st.balls.push({ id: b.id, st: 'air', left: secs, pond: !!s.pond, x: s.x, z: s.z, by: null });
   }
   crew.stats.rushOut = (crew.stats.rushOut ?? 0) + spots.length;
-  crew.events.push({ t: 'rush', phase: 'drop', call: 'gold', n: spots.length, secs, pond: rushPond(n, crew.venue),   // calls.mjs: one call a ball
+  crew.events.push({ t: 'rush', phase: 'drop', call: 'gold', n: spots.length, secs, ...(st.which === 'mini' ? { mini: true } : {}), pond: rushPond(n, crew.venue),   // calls.mjs: one call a ball
     spots: spots.map(s => ({ x: s.x, z: s.z, pond: s.pond })) });
   crew.dirty = true;
 }

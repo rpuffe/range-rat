@@ -1,7 +1,7 @@
 {
  "id": "muni4",
  "label": "Muni · day 4 (Gary)",
- "made": "2026-11-27",
+ "made": "2026-11-29",
  "bot": "4P seed 7, morning snap",
  "players": 4,
  "save": {
@@ -25,9 +25,9 @@
    "reviews": 0,
    "launched": 1771,
    "filled": 80,
-   "spotless": 65.4,
-   "rushOut": 4,
-   "rushClaimed": 4
+   "rushOut": 6,
+   "rushClaimed": 6,
+   "spotless": 65.4
   },
   "up": {
    "gear": 3,
@@ -42,6 +42,32 @@
    "cart": 1
   },
   "diveByName": {},
+  "careerByName": {
+   "Rat0": {
+    "banked": 316,
+    "cash": 625.32,
+    "knockdowns": 3,
+    "days": 3
+   },
+   "Rat1": {
+    "banked": 85,
+    "cash": 1949.19,
+    "knockdowns": 2,
+    "days": 3
+   },
+   "Rat2": {
+    "banked": 214,
+    "cash": 393.41,
+    "knockdowns": 8,
+    "days": 3
+   },
+   "Rat3": {
+    "banked": 568,
+    "cash": 1108.27,
+    "knockdowns": 9,
+    "days": 3
+   }
+  },
   "lostFound": [],
   "commendations": 0,
   "reviews": 2,

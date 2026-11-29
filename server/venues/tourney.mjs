@@ -10,12 +10,12 @@ import { nearestReturn } from '../../web/js/layout.js';
 import { bossLive, bossDay } from '../../web/js/mowe.js';
 import { isPromotionDay } from '../../web/js/promoday.js';
 import { endWindows } from '../../web/js/dayend.js';
-import { TOURNEY, tourneyDay, flightTimes, memberSpots, dropShot, pondBall, TOURNEY_MEMO, ballSecs, garyWindow, tourneyRow,
+import { TOURNEY, tourneyDay, rematchFlight, REMATCH_LATEST, flightTimes, memberSpots, dropShot, pondBall, TOURNEY_MEMO, ballSecs, garyWindow, tourneyRow,
   tourneyEveDue, TOURNEY_EVE_LINE } from '../../web/js/tourney.js';   // council round 14 #3b (builder 3)
 import { BELL, atBell, bellOpen, hasLandmark, LANDMARK } from '../../web/js/landmarks.js';
 
 const fresh = () => ({
-  on: false, at: [], k: 0, balls: [], flights: [], held: {}, bell: false, bonus: 0,
+  on: false, rematch: false, at: [], k: 0, balls: [], flights: [], held: {}, bell: false, bonus: 0,
   banked: 0, claimed: 0, clean: 0, cash: 0, launched: 0,
 });
 
@@ -87,7 +87,9 @@ function divedBy(crew, e) {
 }
 
 function step(crew, st, dt) {
-  if (st.on && st.k < st.at.length && crew.shiftT >= st.at[st.k]) { st.k++; fly(crew, st, false); }
+  if (st.rematch && st.k < st.at.length && crew.shiftSecs - crew.shiftT < REMATCH_LATEST) st.k = st.at.length;   // too late: no flight today
+  const held = st.rematch && bossLive(crew.mower?.kind === 'boss' ? crew.mower : null);   // loop 11: the fight first
+  if (st.on && !held && st.k < st.at.length && crew.shiftT >= st.at[st.k]) { st.k++; if (st.rematch) st.seen = true; fly(crew, st, false); }
   for (const e of st.balls) {
     if (e.st === 'air' || e.st === 'out') {
       const b = crew.balls.get(e.id);
@@ -134,6 +136,12 @@ export default {
     Object.assign(st, fresh(), { seen: st.seen });
     if (crew.venue !== 1) return;
     st.on = tourneyDay({ venue: crew.venue, venueDay: crew.venueDay, endless: crew.endless, promo: isPromotionDay(crew), boss: !!crew.bossToday?.() });
+    // Loop 11 (A M1): a crew that lost the first boss spends its Tournament day on the rematch, then promotes. So a
+    // rematch day that would have been a Tournament day, and no flight seen yet, gets ONE flight once MOW-E is done.
+    if (!st.on && !st.seen && rematchFlight({ venue: crew.venue, venueDay: crew.venueDay, endless: crew.endless, promo: isPromotionDay(crew), boss: !!crew.bossToday?.() })) {
+      st.on = true; st.rematch = true; st.at = [flightTimes(crew.shiftSecs, dealsOf(crew), null).at(-1)];
+      return;
+    }
     if (!st.on) return;
     // Council round 14 #3b (B #3): on a Gary day the flights keep out of his warn..warn+120 s.
     st.at = flightTimes(crew.shiftSecs, dealsOf(crew), crew.garyToday?.() ? garyWindow(crew.shiftSecs, GARY.AT) : null);

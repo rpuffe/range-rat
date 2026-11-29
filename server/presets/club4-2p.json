@@ -1,17 +1,17 @@
 {
  "id": "club4-2p",
  "label": "Range Club · day 4 · 2P crew",
- "made": "2026-11-27",
+ "made": "2026-11-29",
  "bot": "2P seed 7, morning snap",
  "players": 2,
  "save": {
   "v": 5,
   "day": 8,
-  "cash": 34699.07,
+  "cash": 35103.31,
   "totals": {
    "picked": 4305,
    "deposited": 3274,
-   "cash": 88237.14,
+   "cash": 88574.25,
    "knockdowns": 132,
    "helped": 1136,
    "carted": 407,
@@ -25,14 +25,14 @@
    "reviews": 3,
    "launched": 5563,
    "filled": 234,
+   "rushOut": 9,
+   "rushClaimed": 9,
    "spotless": 65.4,
-   "rushOut": 7,
-   "rushClaimed": 7,
-   "sealCash": 2910.04,
+   "sealCash": 2910.15,
    "fries": 461,
    "served": 21,
    "dogs": 20,
-   "fedCash": 3676.46,
+   "fedCash": 3646.54,
    "dived": 126,
    "snags": 51
   },
@@ -55,6 +55,32 @@
   "diveByName": {
    "Rat 1": 2,
    "Rat 2": 2
+  },
+  "careerByName": {
+   "Rat0": {
+    "banked": 402,
+    "cash": 852.04,
+    "knockdowns": 6,
+    "days": 7
+   },
+   "Rat1": {
+    "banked": 245,
+    "cash": 24771.24,
+    "knockdowns": 14,
+    "days": 7
+   },
+   "Rat2": {
+    "banked": 214,
+    "cash": 393.41,
+    "knockdowns": 9,
+    "days": 4
+   },
+   "Rat3": {
+    "banked": 870,
+    "cash": 1810.91,
+    "knockdowns": 11,
+    "days": 4
+   }
   },
   "lostFound": [
    "keys",
@@ -112,8 +138,8 @@
    "mat13": 0.564
   },
   "records": {
-   "cash": 31164.87,
-   "banked": 381,
+   "cash": 31681.51,
+   "banked": 384,
    "day": 6,
    "curve": [
     0,
@@ -123,13 +149,13 @@
     3250.36,
     4191.67,
     13666.28,
-    18888.04,
-    21229.71,
-    21912.88,
-    22665.18,
-    24785.57,
-    26699.51,
-    31164.87
+    17657.4,
+    20291.85,
+    22423.02,
+    23181.82,
+    25302.21,
+    27216.15,
+    31681.51
    ]
   },
   "voiced": [
@@ -175,7 +201,7 @@
    "venue": 1,
    "title": "Club Retrieval Associate",
    "balls": 1003,
-   "cash": 76489.44,
+   "cash": 76826.55,
    "knockdowns": 69,
    "falls": 0,
    "treasures": 2,

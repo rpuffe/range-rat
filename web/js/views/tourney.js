@@ -5,6 +5,7 @@
 // server/venues/tourney.mjs. Xbox budget: the members are 3 people.js figures (shared material); the beams are one
 // InstancedMesh; the carts are two (body, canopy). Everything is built once, hidden when idle, no per-frame allocations.
 import * as THREE from 'three';
+import { beamFade } from '../beamfade.js';   // loop 11 (A M4): no beam fills the view
 import { buildPerson, animatePerson, SWING_SECS } from '../people.js';
 import { TOURNEY, teeOf, flightAlert, CLEAN_LINE, CLAIM_LINE, carryLine } from '../tourney.js';
 
@@ -109,7 +110,7 @@ export default {
             const b = balls?.get?.(e.id);
             const x = b ? b.x : e.x, z = b ? b.z : e.z;
             const k = Math.max(0.25, Math.min(1, e.t / TOURNEY.SECS)) * (1 + 0.05 * Math.sin(t * 5 + n));
-            p3.set(x, e.pond ? 0.2 : 0, z); s3.set(k, 0.4 + 0.6 * k, k); q.identity();
+            p3.set(x, e.pond ? 0.2 : 0, z); s3.set(k, 0.4 + 0.6 * k, k); q.identity(); s3.multiplyScalar(Math.max(1e-4, beamFade(ctx.camera?.position, p3.x, p3.z)));
             beams.setMatrixAt(n++, m4.compose(p3, q, s3));
             if (e.t < CART_SECS && c < MAXB) {                       // the caddie cart hums out to it
               const u = 1 - e.t / CART_SECS, cx = GARAGE.x + (x - GARAGE.x) * u, cz = GARAGE.z + (z - GARAGE.z) * u;

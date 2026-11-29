@@ -5,7 +5,8 @@
 // Xbox budget: the van is 3 meshes; the beams one InstancedMesh; the carts two. Built once, hidden when idle, no
 // per-frame allocations. The gold balls themselves are main.js's gold balls (their beacon ring comes free).
 import * as THREE from 'three';
-import { RUSH, RUSH_ALERT, rushClaimLine, RUSH_SWEEP_LINE, rushCarryLine } from '../goldrush.js';
+import { beamFade } from '../beamfade.js';   // loop 11 (A M4): no beam fills the view
+import { RUSH, RUSH_ALERT, RUSH_MINI_ALERT, rushClaimLine, RUSH_SWEEP_LINE, rushCarryLine } from '../goldrush.js';
 
 const MAXB = 6, BACK_SECS = 3, BEAM_H = 10, MERGE_SECS = 3, VAN_SECS = 14;
 const GOLD = 0xffc83a, RED = 0xc8262c, WHITE = 0xf6f4ee;
@@ -71,7 +72,7 @@ export default {
       onEvent(e) {
         if (e.t !== 'rush') return;
         if (e.phase === 'drop') {
-          ctx.say?.('ALERT', RUSH_ALERT, { key: 'goldrush' });   // the one centre ALERT (say.js -> centre.js)
+          ctx.say?.('ALERT', e.mini ? RUSH_MINI_ALERT : RUSH_ALERT, { key: 'goldrush' });   // the one centre ALERT (say.js -> centre.js); loop 11: the mini
           vanT = 0;
           for (let i = 0; i < 3; i++) setTimeout(() => ctx.SFX?.bell?.(1568), i * 420);   // the van's reversing beep
           for (let i = 0; i < (e.n | 0); i++) setTimeout(() => ctx.SFX?.scoop?.(), 2400 + i * 260);   // a golf-clap a landing
@@ -103,7 +104,7 @@ export default {
             const b = balls?.get?.(e.id);
             const x = b ? b.x : e.x, z = b ? b.z : e.z;
             const k = Math.max(0.25, Math.min(1, e.t / RUSH.SECS_1P)) * (1 + 0.06 * Math.sin(t * 6 + n));
-            p3.set(x, e.pond ? 0.2 : 0, z); s3.set(k, 0.4 + 0.6 * k, k); q.identity();
+            p3.set(x, e.pond ? 0.2 : 0, z); s3.set(k, 0.4 + 0.6 * k, k); q.identity(); s3.multiplyScalar(Math.max(1e-4, beamFade(ctx.camera?.position, p3.x, p3.z)));
             beams.setMatrixAt(n++, m4.compose(p3, q, s3));
             if (e.t < RUSH.CART_SECS && c < MAXB) {             // Site 13's cart hums out from the gate
               const u = 1 - e.t / RUSH.CART_SECS, cx = GATE.x + (x - GATE.x) * u, cz = GATE.z + (z - GATE.z) * u;
