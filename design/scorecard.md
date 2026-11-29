@@ -342,3 +342,45 @@ Per council-round14 §4.3, the named Highs only, each with a test (`test/hotfix1
 - **A H1, pay floats in the centre:** the crewmates', the washer's and Gary's check floats now hide while *any* centre item is up (a toast and the checklist line included), not only priority 0–1. A float born then starts hidden. The HUD cash still counts (`centrehooks.js worldTextHidden`).
 - **A H2, Gary's bubble:** his bubble steps aside while a centre item is up, except during a chat, where the bubble is the exchange (`centrehooks.js garyBubbleShown`).
 - **Not in the hotfix:** C #2, the CPU ×6 frame times. That is a perf budget, not a bug, and it needs the real Xbox numbers to set the bar. The Mediums stay on the list.
+
+## Round 11: after loop 11 (1a4f6be)
+
+Three reviewers, the same crews as round 10: A 4P, B solo, C 2P stress. Reports: `design/playtest-round11-{A,B,C}.md`.
+
+| Metric | A (4P) | B (1P) | C (2P) | **Avg** | R10 avg |
+|---|---|---|---|---|---|
+| Fun | 7.5 | 7 | 7 | **7.2** | 7.0 |
+| Clarity | 7 | 6.5 | 7.5 | **7.0** | 6.7 |
+| Text load | 7 | 7 | 7.5 | **7.2** | 7.0 |
+| Pacing | 7 | 6.5 | 7 | **6.8** | 6.5 |
+| Co-op | 7 | 7 | 6.5 | **6.8** | 6.7 |
+| Meaningful features | 7 | 6.5 | 7.5 | **7.0** | 6.8 |
+| Look & feel | 7 | 7 | 7.5 | **7.2** | 7.2 |
+| Polish | 7 | 6.5 | 6 | **6.5** | 6.0 |
+| One more shift | 7.5 | 7 | 7 | **7.2** | 7.0 |
+| Decision density | 6.5 | 6.5 | 6.5 | **6.5** | 6.3 |
+| **Overall** | **7.1** | **6.8** | **7.0** | **7.0** | 6.7 |
+
+**Verdict:** Overall reaches 7.0, the ship bar's number, for the first time (trend 6.8 → 6.5 → 6.8 → 6.7 → 6.7 → **7.0**).
+There's no Critical or High game bug. The §4.3 bar still fails on two items:
+- **The centre box isn't at 0.** A logged 11 overlaps and B logged 6, against 91 in round 10. Most fall in the ~0.5 s while a toast or hint fades out, as a washer float or Gary's bubble comes back.
+- **Perf with the CPU ×6:** p95 is 67–150 ms. It's 16.8 ms unthrottled.
+
+**Fixed in loop 11 and the hotfix:**
+- the ending-rejoin softlock;
+- solo Tiered: 2–4 shifts, down from 9–14;
+- the first-boss Tournament lockout: 2–3 Tournament days, up from 0–1;
+- the Gold Rush running into Gary;
+- the end-card totals and the Tiered stamp;
+- the rejoin line;
+- 2P landmarks: now bought at their own venue;
+- the endless-morning hitch.
+
+**Still open:**
+- **The Muni's opening minutes:** day 1 has 240 s with no call, and day 2 has 210 s before the mini rush.
+- **Floats and Gary's bubble during a toast's fade.**
+- **The crash day:** "THE CROWD IS BORED" comes during a late Stretch.
+- **Memos run 11–16 words.**
+- **Gary's mats are never named,** and a pickup Ⓐ near him starts a chat.
+- **Mid-shift save/restore duplicates cash.**
+- **Perf.**
