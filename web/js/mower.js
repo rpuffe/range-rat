@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { MOWER, BOSS, BOSS_LINES, WHISTLE, sidestep } from './mowe.js';
 import * as SFX from './sfx.js';
-import { MODEL_FILES, loadModel, fitBox, flatten, moweTint, swapIn } from './models.js';
+import { MODEL_FILES, loadModel, fitBox, flatten, robotTint, swapIn } from './models.js';
 
 const SMOKE = 0x8a8a8a, BLACK = 0x3a3a3a;   // smoke: the confetti pool's paper, tinted (a few, rising)
 
@@ -67,26 +67,39 @@ export function createMower({ scene, confetti = null }) {
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
   const lamps = [-0.45, 0.45].map(x => { const l = add(body, new THREE.BoxGeometry(0.22, 0.14, 0.04), lampMat, x, 0.75, -0.83); l.visible = false; return l; });
 
-  // The models pilot (design/models-pilot.md): the hero .glb replaces the static shell (chassis, seat, wheels, the deck
-  // and its blades) once it has loaded; the parts the game animates or lights (beacon, flag, bag, grille, lamps) stay
-  // procedural and move onto the model. No model (missing, failed): this build, exactly as before.
+  // The models pilot (design/models-pilot.md): MOW-E is a robot (Quaternius' Round Rover, CC0) once the .glb has loaded.
+  // It replaces the static shell (chassis, seat, wheels); the blade deck stays out front as the mower part, and the
+  // parts the game animates or lights (beacon, flag, bag, grille, lamps) move onto it. The robot adds a red camera eye
+  // behind its visor (it follows whoever it hunts, sweeps the field otherwise) and rolling wheels. No model (missing,
+  // failed): this build, exactly as before.
+  // The shell is listed when the model swaps in, so props.js's dressing of the old body (exhaust, nose lamps, bolts)
+  // hides with it; its deck dressing (pulley, chute) stays with the deck.
   const keep = new Set([beacon, mast, flag, flagMark, bag, grille, ...lamps]);
-  const shell = [...body.children.filter(o => o.isMesh && !keep.has(o)), deck];
-  let model = null;
-  const ON_MODEL = { beacon: [0, 2.36, 1.93], mast: [0.62, 1.55, 1.75], grille: [0, 1.45, 1.3], lampY: 0.5, lampZ: -2.02, bag: [0, 0.5, 0.78] };
+  let model = null, eye = null, eyeMat = null, eyeX = 0, roll = 0;
+  const robotWheels = [];
+  const ON_MODEL = { width: 2.8, deck: [0, 0.26, -1.45], beacon: [0, 1.95, 0.42], mast: [0.5, 2.3, 0.2], grille: [0, 1.4, 0.82],
+    lamps: [-0.75, 0.42, -1.92], bag: [0, 0.62, 0.62], eye: { y: 1.1, z: -0.9, reach: 0.26 } };
   loadModel(MODEL_FILES.mowe.url).then(m => {
     if (!m) return;
-    const f = fitBox(new THREE.Box3().setFromObject(m), { length: 4.0, cz: 0, turn: true });   // the model faces +z
+    const f = fitBox(new THREE.Box3().setFromObject(m), { width: ON_MODEL.width, cz: 0, turn: true });   // the visor faces +z
     m.scale.setScalar(f.scale); m.rotation.y = f.rotY; m.position.set(f.x, f.y, f.z);
-    flatten(THREE, m, moweTint);
-    if (!swapIn({ parent: body, shell, model: m })) return;
+    flatten(THREE, m, robotTint);
+    if (!swapIn({ parent: body, shell: body.children.filter(o => o.isMesh && !keep.has(o)), model: m })) return;
     model = m;
+    for (let i = 1; i <= 4; i++) { const w = m.getObjectByName('Wheel_' + i); if (w) robotWheels.push({ w, x0: w.rotation.x }); }
+    deck.position.set(...ON_MODEL.deck);
     beacon.position.set(...ON_MODEL.beacon);
     const [mx, my, mz] = ON_MODEL.mast, dx = mx - mast.position.x, dy = my - mast.position.y, dz = mz - mast.position.z;
     for (const o of [mast, flag, flagMark]) o.position.set(o.position.x + dx, o.position.y + dy, o.position.z + dz);
     grille.position.set(...ON_MODEL.grille);
-    for (const l of lamps) l.position.set(l.position.x, ON_MODEL.lampY, ON_MODEL.lampZ);
+    lamps.forEach((l, i) => l.position.set(i ? -ON_MODEL.lamps[0] : ON_MODEL.lamps[0], ON_MODEL.lamps[1], ON_MODEL.lamps[2]));
     bag.position.set(...ON_MODEL.bag);
+    // the eye: a red lens and a hot core in the visor; it slides across the visor (never past its rim)
+    eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
+    eye = new THREE.Group(); eye.position.set(0, ON_MODEL.eye.y, ON_MODEL.eye.z); body.add(eye);
+    eye.add(new THREE.Mesh(new THREE.CircleGeometry(0.15, 16).rotateY(Math.PI), eyeMat));
+    const core = new THREE.Mesh(new THREE.CircleGeometry(0.055, 10).rotateY(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffe2c8 }));
+    core.position.z = -0.01; eye.add(core);
   });
 
   // The legacy lane decal: a striped band 4 m wide across the field at the lane, with arrows.
@@ -353,6 +366,16 @@ export function createMower({ scene, confetti = null }) {
       const choked = boss && (snap.phase === 'plug' || snap.phase === 'tamed');
       beaconMat.color.setHex(snap.kind === 'tame' || choked ? 0xffa21a : 0xff2a1a);
       beacon.visible = Math.sin(t * (boss && !choked ? 16 : 10)) > -0.2;
+      if (eye) {   // the robot's eye and wheels (models pilot): the eye holds on its target, or sweeps; amber when choked or tame
+        const tp = boss && snap.phase === 'hunt' && snap.target != null ? scanTarget(snap.target) : null;
+        let goal = Math.sin(t * 1.3) * 0.55;
+        if (tp) { let a = Math.atan2(cur.x - tp.x, cur.z - tp.z) - cur.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); goal = Math.max(-0.8, Math.min(0.8, a)); }
+        else if (choked || snap.kind === 'tame') goal = 0;
+        eyeX += (goal - eyeX) * Math.min(1, dt * 6); eye.position.x = -eyeX / 0.8 * ON_MODEL.eye.reach;   // +a turns left: the view's -x
+        eyeMat.color.setHex(snap.kind === 'tame' || choked ? 0xffa21a : 0xff2a1a);
+        if (moving) roll += dt * 7;
+        for (const r of robotWheels) r.w.rotation.x = r.x0 + roll;
+      }
       body.position.y = moving ? Math.sin(t * 40) * 0.01 : boss && (snap.stall || snap.rage) ? Math.sin(t * 60) * 0.02 : 0;
       if (decal.visible) decalMat.opacity = snap.phase === 'warn' ? 0.35 + 0.25 * (0.5 + 0.5 * Math.sin(t * 8)) : 0.3;
       if (boss) {

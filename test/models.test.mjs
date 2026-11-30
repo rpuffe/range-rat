@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { MODEL_FILES, glbStats, fitBox, moweTint, swapIn, loadModel, _resetModelCache } from '../web/js/models.js';
+import { MODEL_FILES, glbStats, fitBox, robotTint, swapIn, loadModel, _resetModelCache } from '../web/js/models.js';
 import { MODEL_CREDIT } from '../web/js/settings.js';
 
 const file = u => new URL('../web' + u, import.meta.url);
@@ -16,7 +16,7 @@ test('every hero model is a real glb inside its triangle and byte budget (≤ 10
     assert.ok(st.bytes <= m.maxBytes, `${name}: ${st.bytes} bytes (≤ ${m.maxBytes})`);
     assert.ok(st.images <= 1, `${name}: ${st.images} textures (≤ 1)`);
   }
-  assert.equal(glbStats(readFileSync(file(MODEL_FILES.mowe.url))).tris, 2628);
+  assert.equal(glbStats(readFileSync(file(MODEL_FILES.mowe.url))).tris, 7052);   // Quaternius' Round Rover
 });
 
 test('glbStats refuses what is not a glb', () => {
@@ -54,21 +54,23 @@ test('a loaded model swaps in once: the shell hides, the model joins the body, a
   assert.ok(shell.every(o => !o.visible)); assert.deepEqual(kids, [scene]);
 });
 
-test('fitBox: MOW-E\'s 4 m footprint, standing on the ground, centred, turned to face -z', () => {
-  const box = { min: { x: -26, y: 0, z: -60 }, max: { x: 26, y: 69, z: 60 } };   // the downloaded mower, in its units
-  const f = fitBox(box, { length: 4, turn: true });
-  assert.ok(Math.abs(f.scale * 120 - 4) < 1e-9);
+test('fitBox: MOW-E\'s 2.8 m width, wheels on the grass, centred, turned to face -z', () => {
+  const box = { min: { x: 5.7255, y: -0.1495, z: -1.8453 }, max: { x: 11.5138, y: 5.0186, z: 1.8453 } };   // the Round Rover, as loaded
+  const f = fitBox(box, { width: 2.8, turn: true });
+  assert.ok(Math.abs(f.scale * (11.5138 - 5.7255) - 2.8) < 1e-9);
   assert.equal(f.rotY, Math.PI);
-  assert.ok(Math.abs(f.x) < 1e-9 && Math.abs(f.z) < 1e-9 && Math.abs(f.y) < 1e-9);
-  assert.ok(f.scale * 69 < 2.5, 'no taller than the old flag mast');
+  assert.ok(Math.abs(f.y - 0.1495 * f.scale) < 1e-9, 'its wheels on the grass');
+  assert.ok(Math.abs(f.x - (5.7255 + 11.5138) / 2 * f.scale) < 1e-9 && Math.abs(f.z) < 1e-9, 'turned PI: its centre lands on the origin');
+  assert.ok(f.scale * (5.0186 + 0.1495) < 2.6, 'no taller than the old flag mast');
   const off = fitBox({ min: { x: 0, y: -2, z: 0 }, max: { x: 2, y: 2, z: 4 } }, { length: 2, cx: 1, cz: 1 });
   assert.deepEqual(off, { scale: 0.5, rotY: 0, x: 0.5, y: 1, z: 0 });
 });
 
-test('moweTint: the red body goes Club white (dark red, FHI blue); greys, blacks and greens keep', () => {
-  assert.deepEqual(moweTint(220, 30, 20), [244, 241, 234]);
-  assert.deepEqual(moweTint(120, 20, 15), [45, 108, 192]);
-  for (const c of [[128, 128, 128], [20, 20, 20], [60, 140, 60], [240, 240, 240]]) assert.deepEqual(moweTint(...c), c);
+test('robotTint: mid greys lift toward the Club white; the visor black, the tyres and colours keep', () => {
+  const [r, g, b] = robotTint(128, 128, 128);
+  assert.ok(r > 190 && g > 190 && b > 185 && r >= g && g >= b, `grey → off-white (${r}, ${g}, ${b})`);
+  for (const c of [[20, 20, 20], [50, 52, 55], [200, 40, 30], [60, 140, 60], [255, 170, 30]]) assert.deepEqual(robotTint(...c), c);
+  assert.deepEqual(robotTint(244, 241, 234), [244, 241, 234], 'the white is a fixed point');
 });
 
 test('the server types .glb and its CSP lets the loader decode the embedded texture (blob:)', () => {
@@ -78,10 +80,10 @@ test('the server types .glb and its CSP lets the loader decode the embedded text
   assert.match(src, /connect-src 'self' blob:/);
 });
 
-test('the CC BY credit ships: in the game (Settings) and beside the file', () => {
-  assert.match(MODEL_CREDIT, /Poly by Google/); assert.match(MODEL_CREDIT, /CC BY 3\.0/);
+test('the credit ships: in the game (Settings) and beside the file, with its CC0 licence', () => {
+  assert.match(MODEL_CREDIT, /Round Rover/); assert.match(MODEL_CREDIT, /Quaternius/); assert.match(MODEL_CREDIT, /CC0/);
   const credits = readFileSync(file('/assets/models/CREDITS.md'), 'utf8');
-  assert.match(credits, /poly\.pizza\/m\/1pdSPagFCub/); assert.match(credits, /creativecommons\.org\/licenses\/by\/3\.0/);
+  assert.match(credits, /poly\.pizza\/m\/ejdkcNgMpr/); assert.match(credits, /publicdomain\/zero\/1\.0/);
 });
 
 test('the vendored GLTFLoader is r170 (the pinned three) and imports its utils from beside it', () => {

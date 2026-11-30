@@ -6,8 +6,8 @@
 // loader is imported on first use, so a client without it (or a test) never fetches it.
 
 export const MODEL_FILES = {
-  // "Lawn mower" by Poly by Google (CC-BY 3.0), via poly.pizza/m/1pdSPagFCub; see web/assets/models/CREDITS.md
-  mowe: { url: '/assets/models/mowe.glb', maxTris: 10000, maxBytes: 200 * 1024 },
+  // "Round Rover" by Quaternius (CC0), via poly.pizza/m/ejdkcNgMpr; see web/assets/models/CREDITS.md
+  mowe: { url: '/assets/models/mowe.glb', maxTris: 10000, maxBytes: 400 * 1024 },
 };
 
 // A .glb's header and JSON chunk: { bytes, tris, meshes, images, materials } (no buffers decoded). Throws on a non-glb.
@@ -26,19 +26,22 @@ export function glbStats(buf) {
   return { bytes: u8.byteLength, tris, meshes: (j.meshes ?? []).length, images: (j.images ?? []).length, materials: (j.materials ?? []).length };
 }
 
-// Uniform scale and offset that set a model's bounding box ({ min, max } plain xyz) to `length` along z, standing on
-// y = 0, centred on (cx, cz). turn: rotate it by PI about y first (a model that faces +z, for a view that faces -z).
-export function fitBox(box, { length, cx = 0, cz = 0, turn = false }) {
-  const s = length / (box.max.z - box.min.z);
+// Uniform scale and offset that set a model's bounding box ({ min, max } plain xyz) to `length` along z (or `width`
+// along x), standing on y = 0, centred on (cx, cz). turn: rotate it by PI about y first (a model that faces +z, for a
+// view that faces -z).
+export function fitBox(box, { length = null, width = null, cx = 0, cz = 0, turn = false }) {
+  const s = width != null ? width / (box.max.x - box.min.x) : length / (box.max.z - box.min.z);
   const mx = (box.min.x + box.max.x) / 2, mz = (box.min.z + box.max.z) / 2, sg = turn ? -1 : 1;
   return { scale: s, rotY: turn ? Math.PI : 0, x: cx - sg * mx * s, y: -box.min.y * s, z: cz - sg * mz * s };
 }
 
-// MOW-E's livery on the downloaded red mower: its strong reds become the Club's off-white, a darker red the FHI blue;
-// greys and blacks keep. r, g, b: 0..255 → [r, g, b].
-export function moweTint(r, g, b) {
-  if (r > 90 && r > g * 1.8 && r > b * 1.8) return r > 150 ? [244, 241, 234] : [45, 108, 192];
-  return [r, g, b];
+// MOW-E's livery on the robot: its mid greys lift toward the Club's off-white (the old body's 0xf4f1ea), so it reads
+// white like before; the visor's black, the tyres and anything coloured keep. r, g, b: 0..255 → [r, g, b].
+export function robotTint(r, g, b) {
+  const hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+  if (hi - lo > 24 || hi < 70) return [r, g, b];
+  const k = 0.6;
+  return [Math.round(r + (244 - r) * k), Math.round(g + (241 - g) * k), Math.round(b + (234 - b) * k)];
 }
 
 // Swap a view's procedural shell for a loaded model: hides every shell part and adds the model under parent. With no
@@ -86,8 +89,8 @@ export function tintTexture(THREE, tex, fn) {
   return out;
 }
 
-// The game's look on a loaded scene: one flat-shaded Lambert per source texture (the glb has no normals; flat shading
-// needs none), shadows cast like the primitives. fn: optional texel tint.
+// The game's look on a loaded scene: one flat-shaded Lambert per source texture (flat shading needs no normals, and
+// matches the primitives), shadows cast like the primitives. fn: optional texel tint, fn(r, g, b) → [r, g, b].
 export function flatten(THREE, scene, fn = null) {
   const mats = new Map();
   scene.traverse(o => {
