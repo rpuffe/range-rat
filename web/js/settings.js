@@ -209,6 +209,9 @@ export function padAdjust(el, dx) {
   return true;
 }
 
+// The models pilot's attribution (CC BY 3.0 asks for it where the work is used; web/assets/models/CREDITS.md).
+export const MODEL_CREDIT = 'MOW-E model: “Lawn mower” by Poly by Google, CC BY 3.0.';
+
 // Fill `root` with the settings controls. onBack: the Back button or Esc (B is handled by main.js).
 export function render(root, { onBack } = {}) {
   const s = get();
@@ -224,7 +227,8 @@ export function render(root, { onBack } = {}) {
     <div class="srow"><span>Deck replays</span><button type="button" class="quiet" data-toggle="deckReplays"></button><output></output></div>
   </div>
   <div class="row"><button type="button" id="settings-back">Back</button></div>
-  <p class="keys"><span class="kb">Esc</span><span class="gp">Ⓑ</span> to go back. Settings are kept in this browser.</p>`;
+  <p class="keys"><span class="kb">Esc</span><span class="gp">Ⓑ</span> to go back. Settings are kept in this browser.</p>
+  <p class="keys">${MODEL_CREDIT}</p>`;
   const paint = () => {
     const c = get();
     root.querySelector('[data-toggle="paMode"]').textContent = c.paMode === 'voice' ? 'Voice + captions' : 'Captions only';

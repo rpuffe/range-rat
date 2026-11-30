@@ -3,7 +3,7 @@
 // exits 1 on any failed assertion, and the candidate isn't reviewed until it exits 0.
 //
 //   node scripts/smoke.mjs [--only boss,rush,happy,crash,bank] [--url http://localhost:8094] [--browser <exe>]
-//                          [--headless] [--min-fps 20] [--keep]
+//                          [--headless] [--min-fps 20] [--keep] [--graphics low|high]
 //
 // Zero dependencies: it starts the game server (RR_DEV=1, a free port) unless --url is given, launches Edge or Chrome
 // with --remote-debugging-port, and talks the DevTools protocol over a tiny WebSocket client below (Node 20 has no
@@ -35,6 +35,7 @@ const flag = k => args.includes(k);
 const BEATS = ['boss', 'rush', 'happy', 'crash', 'bank'];
 const ONLY = (opt('--only') ?? BEATS.join(',')).split(',').filter(b => BEATS.includes(b));
 const MIN_FPS = Number(opt('--min-fps', '20'));
+const GRAPHICS = ['low', 'high'].includes(opt('--graphics')) ? opt('--graphics') : null;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = (...a) => console.log(`[smoke ${new Date().toISOString().slice(11, 19)}]`, ...a);
 
@@ -161,6 +162,8 @@ async function beatPage(cdpPort, preset, tweak = s => s) {
   const page = await cdp(t.json.webSocketDebuggerUrl);
   await page.send('Page.enable'); await page.send('Runtime.enable');
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { sessionStorage.setItem('range-rat.seat', ${JSON.stringify(JSON.stringify(seat))}); } catch {}` });
+  // --graphics low: the Xbox tier (settings.js KEY), so a frame-rate read covers the console's profile
+  if (GRAPHICS) await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('rangerat.settings.v1', ${JSON.stringify(JSON.stringify({ graphics: GRAPHICS }))}); } catch {}` });
   await page.send('Page.bringToFront');
   await page.send('Page.navigate', { url: `${base}/?debug&perf` });
   const ev = async (expr, timeout = 30000) => {
@@ -181,7 +184,7 @@ async function beatPage(cdpPort, preset, tweak = s => s) {
 // Ready (re-pressed every 2 s until the shift is on: a press during the page's first seconds can be lost); throws if not
 const startDay = async b => { for (let i = 0; i < 20; i++) { await b.ev('rr.startShift(), true'); if (await b.waitFor("rr.crew.phase === 'shift'", 2)) return true; } throw new Error('the shift never started (Ready pressed for 40 s)'); };
 const where = b => b.ev("JSON.stringify({ phase: rr.crew.phase, day: rr.crew.day, venue: rr.crew.venue, vd: rr.crew.venueDay, shiftT: Math.round(rr.crew.shiftT), mods: Object.keys(rr.crew.mods ?? {}) })").catch(e => e.message);
-const fpsCheck = async (beat, b) => { const fps = await b.ev('__smoke.fps(2000)', 10000); check(beat, fps >= MIN_FPS, `frame rate ${fps.toFixed(1)} fps (≥ ${MIN_FPS}; front the window)`); return fps; };
+const fpsCheck = async (beat, b, when = '') => { const fps = await b.ev('__smoke.fps(2000)', 10000); check(beat, fps >= MIN_FPS, `${when}frame rate ${fps.toFixed(1)} fps (≥ ${MIN_FPS}; front the window)`); return fps; };
 
 const BEAT = {
   // 1. The Club day-3 boss: the mower root moves (round 9's frozen MOW-E).
@@ -194,6 +197,7 @@ const BEAT = {
       const shown = await b.waitFor("!!(window.__smokeM && __smokeM.visible && rr.crew.mower && rr.crew.mower.kind === 'boss' && rr.crew.mower.phase !== 'warn')", 300, 250);
       check('boss', !!shown, 'MOW-E shows up on Club day 3' + (shown ? '' : ' ' + await where(b)));
       if (!shown) return;
+      await fpsCheck('boss', b, 'with MOW-E up, ');   // the models pilot: the boss's own frames, not the shift start
       const moved = await b.ev(`new Promise(res => { const m = __smokeM, x0 = m.position.x, z0 = m.position.z; let best = 0;
         const iv = setInterval(() => { best = Math.max(best, Math.hypot(m.position.x - x0, m.position.z - z0)); }, 100);
         setTimeout(() => { clearInterval(iv); res(best); }, 20000); })`, 30000);

@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { MOWER, BOSS, BOSS_LINES, WHISTLE, sidestep } from './mowe.js';
 import * as SFX from './sfx.js';
+import { MODEL_FILES, loadModel, fitBox, flatten, moweTint, swapIn } from './models.js';
 
 const SMOKE = 0x8a8a8a, BLACK = 0x3a3a3a;   // smoke: the confetti pool's paper, tinted (a few, rising)
 
@@ -42,7 +43,7 @@ export function createMower({ scene, confetti = null }) {
     const w = add(body, wheelGeo, dark, x, 0.34 * s, z); w.scale.setScalar(s);
   }
   // FHI flag on a mast (the tame pet wears a small white flag instead)
-  add(body, new THREE.CylinderGeometry(0.02, 0.02, 1.5, 5), dark, 0.55, 1.6, 0.7);
+  const mast = add(body, new THREE.CylinderGeometry(0.02, 0.02, 1.5, 5), dark, 0.55, 1.6, 0.7);
   const flag = add(body, new THREE.BoxGeometry(0.5, 0.3, 0.02), blue, 0.8, 2.15, 0.7);
   const flagMark = add(body, new THREE.BoxGeometry(0.2, 0.08, 0.025), white, 0.8, 2.15, 0.7);
   // Blade deck out front, with a spinning blade
@@ -65,6 +66,28 @@ export function createMower({ scene, confetti = null }) {
   // Headlights (two small bright quads at the nose).
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
   const lamps = [-0.45, 0.45].map(x => { const l = add(body, new THREE.BoxGeometry(0.22, 0.14, 0.04), lampMat, x, 0.75, -0.83); l.visible = false; return l; });
+
+  // The models pilot (design/models-pilot.md): the hero .glb replaces the static shell (chassis, seat, wheels, the deck
+  // and its blades) once it has loaded; the parts the game animates or lights (beacon, flag, bag, grille, lamps) stay
+  // procedural and move onto the model. No model (missing, failed): this build, exactly as before.
+  const keep = new Set([beacon, mast, flag, flagMark, bag, grille, ...lamps]);
+  const shell = [...body.children.filter(o => o.isMesh && !keep.has(o)), deck];
+  let model = null;
+  const ON_MODEL = { beacon: [0, 2.36, 1.93], mast: [0.62, 1.55, 1.75], grille: [0, 1.45, 1.3], lampY: 0.5, lampZ: -2.02, bag: [0, 0.5, 0.78] };
+  loadModel(MODEL_FILES.mowe.url).then(m => {
+    if (!m) return;
+    const f = fitBox(new THREE.Box3().setFromObject(m), { length: 4.0, cz: 0, turn: true });   // the model faces +z
+    m.scale.setScalar(f.scale); m.rotation.y = f.rotY; m.position.set(f.x, f.y, f.z);
+    flatten(THREE, m, moweTint);
+    if (!swapIn({ parent: body, shell, model: m })) return;
+    model = m;
+    beacon.position.set(...ON_MODEL.beacon);
+    const [mx, my, mz] = ON_MODEL.mast, dx = mx - mast.position.x, dy = my - mast.position.y, dz = mz - mast.position.z;
+    for (const o of [mast, flag, flagMark]) o.position.set(o.position.x + dx, o.position.y + dy, o.position.z + dz);
+    grille.position.set(...ON_MODEL.grille);
+    for (const l of lamps) l.position.set(l.position.x, ON_MODEL.lampY, ON_MODEL.lampZ);
+    bag.position.set(...ON_MODEL.bag);
+  });
 
   // The legacy lane decal: a striped band 4 m wide across the field at the lane, with arrows.
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 32;
@@ -214,6 +237,7 @@ export function createMower({ scene, confetti = null }) {
 
   return {
     root, decal,
+    get model() { return model; },   // the loaded .glb scene, or null while (or if) the procedural shell shows
     // The server's mower snapshot (mowe.js moweSnap) or null/undefined; me: your player id (the hunt's edge pulse).
     update(s, me = null) {
       const was = snap; snap = s || null; meId = me;
