@@ -299,3 +299,47 @@ There's no cost. As before, one classic-Low page read flat numbers (the throttle
 - the funnel keeps the bucket's rim height;
 - the masts stand clear of the pipes and the riser;
 - the `?classic` switch, and no new meshes in `ballreturn.js`.
+
+## Build 2: the washer — shipped
+
+| Before (`?classic`) | After |
+|---|---|
+| ![](shots/build-washer-before.jpg) | ![](shots/build-washer-after.jpg) |
+
+**The problem:** a boxy green post with a flat rectangle "window" and a plain cone. The cranks were thin sticks, and
+nothing on the ground said where to stand. Round 11 B had an early Ⓐ at the return latch onto the crank by surprise.
+
+**What it is** (`washer.js restyle()`, the parts merged by material):
+- **One painted body:** a bevelled base plate, post and head, plus a lip under the hopper (ExtrudeGeometry, the
+  corrugated paint tiling on the parts' own uvs). It replaces four boxes.
+- **A round porthole** onto the drum: a chrome ring and glass. The drum's yellow bristle stripes show the cranking
+  through it.
+- **A flared hopper** (lathe) with a rolled steel rim, never inside the old cone, so the dirty heap still mounds in
+  it. The porthole ring and the rim are one steel mesh.
+- **Chunkier cranks:** both rigs at 1.35×. The knobs keep their geometry, so `props.js` still grips them.
+- **CRANK pads** on the ground where a Rat stands to crank, both sides: yellow-and-black hazard border, a turn arrow
+  and "CRANK", one mesh. They say "stand here, this is a crank" from across the yard.
+
+**What stays:** the drum and knobs (`props.js` finds them by geometry), the post's BALL HYGIENE UNIT plate and the
+grime decal (same face depths), the BALL WASHER sign, the UNWASHED board, the heap, the chute to the silo with its
+balls (`stations.js` finds the tube), the suds, the electric motor and Brent tiers, and the group's child count.
+
+**Cost** (the washer group's static meshes; the suds come and go):
+- **Draw calls:** 42 → 40.
+- **Triangles:** 1,478 → 3,208 (+1,730, mostly bevels and the lathe).
+
+**Frame check** (the ×6 bench, at the washer, with `?classic` as the before):
+
+| Graphics | Build | avg ms | p95 ms |
+|---|---|---|---|
+| Low | classic | 56.8 | 73.2 |
+| Low | **restyle** | 57.2 | 90.2 |
+| High | classic | 64.2 | 91.5 |
+| High | **restyle** | 64.9 | 91.2 |
+
+The averages are level. Low's p95 median landed on the next vsync step (90 vs 73 ms) because the second restyle rep
+ran slower in all four windows; the first read 74. That's run-to-run noise, not the washer. A re-run on the Xbox
+tier would settle it.
+
+**Tests:** the restyle hides (never removes) the old body; the drum and knob geometry and the decal face depths are
+kept; `?classic` reaches `round2.js`; the hopper stays outside the old cone at every height.

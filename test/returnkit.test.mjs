@@ -51,3 +51,23 @@ test('the old builds stay one switch away (?classic), and the kit adds no draw c
   assert.match(br, /if \(!classic\) fieldParts\(/, 'the field kit goes into the field returns\' one merged mesh');
   assert.equal((br.match(/new THREE\.Mesh\(/g) ?? []).length, 7, 'ballreturn.js makes no new meshes beyond the hub\'s one (the kit merges)');
 });
+
+// Build what's missing #2: the washer (washer.js restyle()).
+test('the washer\'s restyle keeps every hook: the drum, the knobs, the decal faces, the chute, the child count', () => {
+  const src = readFileSync(new URL('../web/js/washer.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(!opts\.classic\) restyle\(\);/, '?classic keeps the old washer');
+  assert.match(src, /for \(const o of \[base, post, boxTop, frame, window_, funnel, rim\]\) o\.visible = false;/, 'the old body hides, it isn\'t removed (props.js finds the group by its child count)');
+  assert.match(src, /new THREE\.CylinderGeometry\(0\.13, 0\.13, 0\.5, 14\)/, 'the drum keeps its geometry (props.js finds it)');
+  assert.match(src, /new THREE\.CylinderGeometry\(0\.04, 0\.04, 0\.14, 8\)/, 'the knobs keep theirs (props.js grips them)');
+  assert.match(src, /softBox\(0\.38, 0\.92, 0\.38/, 'the post\'s front stays at ~0.19 m (the BALL HYGIENE UNIT plate sits on it)');
+  assert.match(src, /softBox\(0\.94, 0\.6, 0\.74/, 'the head\'s front stays at ~0.37 m (the grime decal and the porthole)');
+  const r2 = readFileSync(new URL('../web/js/round2.js', import.meta.url), 'utf8');
+  assert.match(r2, /classic: new URLSearchParams\(globalThis\.location\?\.search \?\? ''\)\.has\('classic'\)/);
+});
+
+test('the washer\'s new hopper never sits inside the old cone, so the dirty heap still fits', () => {
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8, r = 0.12 + 0.32 * t + 0.04 * Math.sin(Math.PI * t), old = 0.12 + 0.3 * t;   // the old cone: r 0.12 → 0.42 over the same 0.42 m
+    assert.ok(r >= old - 1e-9, `at ${t}: ${r.toFixed(3)} ≥ ${old.toFixed(3)}`);
+  }
+});

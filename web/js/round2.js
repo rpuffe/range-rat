@@ -40,7 +40,7 @@ export function setupRound2(ctx) {
   // The PA card is a PA item in the one centre-text queue (round 7 #3): the card shows the caption when its turn comes.
   const pa = createPA({ root: document.body, audio: () => SFX.audioHandle?.() ?? null,
     enqueue: it => ctx.say('PA', it.caption, { secs: it.secs, data: { show: it.show, hide: it.hide } }) });
-  const washer = createWasher(scene, { onTick: () => SFX.scoop() });
+  const washer = createWasher(scene, { onTick: () => SFX.scoop(), classic: new URLSearchParams(globalThis.location?.search ?? '').has('classic') });   // ?classic: the old washer
   const venues = createVenues(scene);
   const ending = createEnding({ scene, camera });   // its overlays mount on document.body; `root` would be a 3D parent
   const cctv = createCCTV({ camera, root: $('hud'), onFlag: ({ x, z }) => link()?.act({ t: 'mark', x, z }) });

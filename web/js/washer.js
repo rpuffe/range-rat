@@ -9,6 +9,7 @@ import { WASHER, SILO } from './sim.js';
 import { washerBoard } from './hoppertext.js';   // round 11: the board in plain words
 import { siloLevelY } from './layout.js';        // round 11: clean balls drop to the silo's fill
 import * as TEX from './textures.js';             // painted corrugated sheet and galvanised steel
+import { softBox, mergeKit } from './returnkit.js';   // build what's missing #2: the shaped body
 
 export const WASHER_POS = { x: WASHER.x, z: WASHER.z };
 // Where a Rat stands to crank: about 0.9 m out from each side of the box.
@@ -223,6 +224,54 @@ export function createWasher(scene, opts = {}) {
     boardTex.needsUpdate = true;
   }
   drawBoard(0, 0);
+
+  // Build what's missing #2 (design/models-pilot.md): the shaped washer, unless opts.classic (?classic). The old body
+  // parts stay in the group, hidden: props.js finds the drum and the knobs by their geometry, its decals sit on the
+  // post's and the head's fronts (same sizes here), and the group keeps its child count.
+  if (!opts.classic) restyle();
+  function restyle() {
+    for (const o of [base, post, boxTop, frame, window_, funnel, rim]) o.visible = false;
+    const M4 = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+    // one painted body: a bevelled base plate, post and head (the paint texture tiles on the parts' own uvs)
+    const body = new THREE.Mesh(mergeKit([
+      [softBox(0.96, 0.1, 0.96, 0.08, 0.025), 0xffffff, M4(0, 0.05, 0), 'uv'],
+      [softBox(0.38, 0.92, 0.38, 0.06, 0.03), 0xffffff, M4(0, 0.53, 0), 'uv'],
+      [softBox(0.94, 0.6, 0.74, 0.12, 0.04), 0xffffff, M4(0, 1.2, 0), 'uv'],
+      [softBox(0.98, 0.08, 0.78, 0.1, 0.02), 0xffffff, M4(0, 1.51, 0), 'uv'],          // the head's lip, under the hopper
+    ]), green);
+    body.castShadow = true; g.add(body);
+    // a round porthole onto the drum: a chrome ring and its glass
+    const glass = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24), glassMat);
+    glass.position.set(0, 1.2, 0.372); g.add(glass);
+    // the hopper: a flared lathe (never inside the old cone, so the heap still sits in it) and a rolled rim
+    const prof = [];
+    for (let i = 0; i <= 8; i++) { const t = i / 8; prof.push(new THREE.Vector2(0.12 + 0.32 * t + 0.04 * Math.sin(Math.PI * t), 1.49 + 0.44 * t)); }
+    const hop = new THREE.Mesh(new THREE.LatheGeometry(prof, 20), funnel.material); g.add(hop);
+    // the steel trim, one mesh: the porthole's chrome ring and the hopper's rolled rim
+    const trim = new THREE.Mesh(mergeKit([
+      [new THREE.TorusGeometry(0.2, 0.035, 8, 24), 0xffffff, M4(0, 1.2, 0.375), 'uv'],
+      [new THREE.TorusGeometry(0.44, 0.04, 8, 24).rotateX(Math.PI / 2), 0xffffff, M4(0, 1.93, 0), 'uv'],
+    ]), steel);
+    g.add(trim);
+    // chunkier cranks (the knobs keep their geometry: props.js grips them)
+    for (const side of ['L', 'R']) handleRigs[side].arm.parent.scale.setScalar(1.35);
+    // the crank pads: where a Rat stands to crank, yellow-and-black, "CRANK" and a turn arrow (one mesh, both pads)
+    if (typeof document !== 'undefined') {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const x = c.getContext('2d');
+      x.fillStyle = '#ffd23f'; x.fillRect(0, 0, 128, 128);
+      x.fillStyle = '#1b1d20'; for (let i = -128; i < 256; i += 28) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 14, 0); x.lineTo(i + 14 - 128, 128); x.lineTo(i - 128, 128); x.fill(); }
+      x.fillStyle = '#ffd23f'; x.fillRect(16, 16, 96, 96);
+      x.strokeStyle = '#1b1d20'; x.lineWidth = 8; x.beginPath(); x.arc(64, 58, 26, -0.4, Math.PI * 1.55); x.stroke();
+      x.fillStyle = '#1b1d20'; x.beginPath(); x.moveTo(90, 44); x.lineTo(76, 34); x.lineTo(78, 56); x.fill();
+      x.font = '900 20px Impact, "Arial Black", system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('CRANK', 64, 104);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const parts = [];
+      for (const wx of [-1, 1]) parts.push([new THREE.PlaneGeometry(0.8, 0.8).rotateX(-Math.PI / 2), 0xffffff, M4(wx * out * 1.4, 0.02, 0), 'uv']);
+      const pads = new THREE.Mesh(mergeKit(parts), new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      pads.renderOrder = 1; pads.receiveShadow = true; g.add(pads);
+    }
+  }
 
   // The clear chute: a tube along a sagging curve from the back of the box to the silo (stations.js finds it by
   // its first point).
