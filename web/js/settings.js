@@ -209,8 +209,8 @@ export function padAdjust(el, dx) {
   return true;
 }
 
-// The models pilot's credit (CC0 asks for none; we give it anyway; web/assets/models/CREDITS.md).
-export const MODEL_CREDIT = 'MOW-E model: “Round Rover” by Quaternius (CC0).';
+// The hero models' credits (web/assets/models/CREDITS.md): CC BY asks for one where the work is used; CC0 gets one anyway.
+export const MODEL_CREDIT = 'Models: MOW-E, “Round Rover” by Quaternius (CC0); the carts, “Golf cart” by Eric Wilson (CC BY 3.0).';
 
 // Fill `root` with the settings controls. onBack: the Back button or Esc (B is handled by main.js).
 export function render(root, { onBack } = {}) {

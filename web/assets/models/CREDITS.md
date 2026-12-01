@@ -11,3 +11,14 @@
   red camera eye, beacon, FHI flag, catcher bag, grille and headlights on it are the game's own.
 
 The in-game credit is the last line of the Settings screen (web/js/settings.js MODEL_CREDIT).
+
+## cart.glb: the crew carts and Gary's cart (web/js/cartmodel.js)
+
+- **"Golf cart"** by **Eric Wilson**, licensed under
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The owner approved this CC-BY model (no CC0 golf cart
+  was found on Poly Pizza, Kenney or Quaternius).
+- Source: <https://poly.pizza/m/cHsYy--qKC0> (the original Google Poly upload, 2017).
+- 1,750 triangles, flat colours (no texture), 100 KB.
+- Changes: the file itself is unmodified. At load, the game turns it to face the carts' way, fits it to the old cart
+  body's footprint (1.4 × 2.45 m, 1.9 m tall), and flat-shades it. The cage, bullseyes, gang reels, hopper, crew paint
+  panel, driver and Gary's pennant on it are the game's own.

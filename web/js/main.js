@@ -34,6 +34,7 @@ import { createSwing, strikeToLaunch } from './swing.js';
 import { createScenery } from './scenery.js';
 import { createKitchen } from './kitchen.js';
 import { createMower } from './mower.js';
+import { dressCart } from './cartmodel.js';   // the models pilot, asset 1: the carts
 import { moweBoard, laneName, BOSS_LINES, BOSS, inRing as moweRing, behind as moweBehind, bossFighting, atPost as moweAtPost, canBlow as moweCanBlow, stampText as moweStampText, moweRow, mowedLine } from './mowe.js';   // council round 11 #1: the boss; round 13: the loss path, the aimed whistle
 import { nearestReturn as moweReturn } from './layout.js';   // council round 13 #5a (builder 1): the whistle blows 20 m or more from the nearest return
 import { menuFor, GARY_LINE } from './menu.js';
@@ -372,9 +373,10 @@ function buildCart() {
   hood.position.set(0, 0.88, -0.85); g.add(hood);
   const seat = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.18, 0.6), dark);
   seat.position.set(0, 0.88, 0.25); g.add(seat);
+  const wheels = [];
   for (const [x, z] of [[-0.72, -0.8], [0.72, -0.8], [-0.72, 0.85], [0.72, 0.85]]) {
     const w = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.22, 14), dark);
-    w.rotation.z = Math.PI / 2; w.position.set(x, 0.3, z); w.castShadow = true; g.add(w);
+    w.rotation.z = Math.PI / 2; w.position.set(x, 0.3, z); w.castShadow = true; g.add(w); wheels.push(w);
   }
   // The cage: a wire box over the seat.
   const cage = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.55, 1.7, 4, 4, 4), new THREE.MeshBasicMaterial({ color: 0xd7dde3, wireframe: true }));
@@ -418,7 +420,9 @@ function buildCart() {
     m.visible = false; splotches.push(m); g.add(m);
   }
   scene.add(g);
-  return { g, targets, reels, fill, tipper, tipK: 0, driver, torso, body, cage, splotches, reelWidth: 0, flash: 0, wheelSpin: 0, hood };   // round 11: the hood wears the cart paint
+  const v = { g, targets, reels, fill, tipper, tipK: 0, driver, torso, body, cage, splotches, reelWidth: 0, flash: 0, wheelSpin: 0, hood, seat, wheels };   // round 11: the hood wears the cart paint
+  dressCart(v);   // the models pilot: the golf-cart model over these primitives, once it has loaded (cartmodel.js)
+  return v;
 }
 function setReels(c, width) {
   if (c.reelWidth === width) return;

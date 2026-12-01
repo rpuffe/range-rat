@@ -117,3 +117,121 @@ The tests also check:
    a CC0 model with the game's own animated parts (the deck, the eye, the bag) is what made it MOW-E.
 5. **Licensing:** prefer CC0, and credit it anyway. The budget test reads `MODEL_FILES`, so every new model is checked
    the moment it's listed.
+
+---
+
+# Rolling it out: the hero assets, one at a time
+
+The owner asked for the pilot's approach on the rest of the important assets (lead session, 2026-11-30): CC0 first,
+a procedural fallback each time, tests, a frame check, and each asset shipped on its own. Rigged people are planned
+here, not shipped. An asset that doesn't clearly look better is skipped, with the reason.
+
+## Asset 1: the golf carts (crew carts and Gary's cart) — shipped
+
+![A crew cart: the golf cart inside the game's cage, reels out front, the crew paint on the cowl](shots/models-cart-crew.png)
+![Gary's cart: Gary under the roof in his blazer, with his pennant and nameplate](shots/models-cart-gary.png)
+![The procedural crew cart, same spot (the fallback)](shots/models-cart-fallback.jpg)
+
+- **The model:** "Golf cart" by Eric Wilson, **CC BY 3.0**, from <https://poly.pizza/m/cHsYy--qKC0>.
+  - 1,750 triangles, 100 KB, eight flat colours, no texture.
+  - No CC0 golf cart exists on Poly Pizza, Kenney or Quaternius; the CC0 hits were rovers and market carts. The owner
+    approved this CC-BY cart in chat. Credit is in `CREDITS.md` and the Settings credit line.
+  - The other real golf cart (Michael Ruddy, CC BY, 3,088 tris) is 454 KB, over budget.
+- **How it fits:** `web/js/cartmodel.js` dresses every cart view that `main.js buildCart()` makes, crew and Gary.
+  - The cart is turned to face −z and fitted to the old body's footprint: 1.4 × 2.45 m, 1.9 m to the roof (per-axis,
+    `fitTo`). That keeps everything that hangs off the old footprint in place: the mud band and splotches, the owner's
+    paint stripes, the cage, the hopper on its hinge and `props.js`'s hopper frame.
+  - Hidden: the old body box, hood box, seat and wheels.
+  - The model's white shell becomes `v.body`, with its own material per cart, so the mud tint lands on it. The wet
+    sheen does too, when the model is in before `props.js` dresses the cart.
+  - The crew's cart paint (the stars cosmetic) moves from the old hood box to a slim panel on the cowl.
+  - The driver drops 0.32 m to sit under the roof, and Gary's hat, salute arm, pennant, nameplate and bubble ride
+    with him.
+- **What it costs:** the model's tyres are part of one dark mesh, so they don't roll. The old cylinders did (via
+  `props.js`). From the driver's seat this is barely visible.
+- **Looks:** from the front and side it reads as a golf cart (headlights, grille, roof struts, seats) instead of a
+  white box. On the crew cart the cage hides some of it. Gary's cart, with no cage, gains the most.
+- **Frame check** (the ×6 bench, the cart parked in view, the fallback by blocking `cart.glb`):
+
+| Graphics | Build | avg ms | p95 ms | draw calls |
+|---|---|---|---|---|
+| Low | procedural | 53.1 | 80.0 | 201 |
+| Low | **cart glb** | 53.0 | 80.0 | 199 |
+| High | procedural | 56.9 | 80.0 | 201 |
+| High | **cart glb** | 57.7 | 80.0 | 199 |
+
+  There is no difference: draw calls are level, because the eight colour parts replace about as many primitives. One
+  procedural-Low page read identical numbers in all four windows (the throttle hadn't taken), so it was dropped. This
+  run was slower overall than the MOW-E runs, so compare rows within one table only.
+- **Tests:** the budget (1,750 tris), the credit in both places, `fitTo`, and that a failed load dresses nothing.
+
+## Asset 2: the ball return and the washer — skipped
+
+- **No model to use.** Poly Pizza has no pedestal golf-ball washer; searches for "ball washer" and "golf ball washer"
+  return dishwashers and washing machines. Kenney and Quaternius have none either.
+- **Today's builds are bespoke and already rich.** The washer (`washer.js`) has two crank handles a Rat stands at,
+  a hopper of dirty balls, a brush drum, a clear chute into the silo with balls running in it, suds, a painted
+  corrugated sheet and the board in plain words. The "ball return" is the game's own pipe network (`ballreturn.js`:
+  the clear pipes, riser, silo and rolling balls laid out by `layout.js`). A stock model would lose the moving parts
+  and the layout.
+
+## Asset 3: Ball No. 1 and the glass case — skipped
+
+- **The ball:** the golf-ball models found are CC-BY spheres (Poly by Google; Jarlan Perez). They're no better than
+  today's ball, and Ball No. 1 is mostly its gold halves, trail and story moments.
+- **The case:** the only vitrine is a generic CC-BY "Display Case" (CMHT Oculus). Today's case is 3 draw calls with a
+  live canvas plaque on the plinth (the crew's names, record days, "A star named Gary"), which a stock model can't
+  carry. Quaternius' CC0 "Pedestal" could replace the plinth, but the plinth *is* the plaque, so it wouldn't clearly
+  look better.
+
+## Assets 4–5: Gary and the four Rats — the plan (not shipped; for the owner's review)
+
+**What the current rig gives the game** (`people.js`, one builder for Rats, Gary's walking figure, customers and
+crowds):
+
+- **Skeleton by groups:** `root` → `body` (height scale, yaw) → `rig` (pitch, roll, lift), then hips, knees, torso and
+  head.
+- **Arms by two-bone IK** (`solveArm`): the shoulder → hand targets come from a pose bag that blends between modes.
+  The modes are idle, walk, carry, address, swing (the timeline in `swingPose`), knocked, cheer, facepalm and sulk.
+- **Carried props by hand position:**
+  - the bucket hangs from the left hand with a pendulum sway, and sits on the ground at address;
+  - the tube and wand ride the right hand;
+  - the club is oriented from the pose's grip, shaft and face vectors;
+  - the club bag sits on the back;
+  - `main.js gearModel()` hangs the pressure-washer gear on `body`.
+- **Looks:** shirt (the crew colour per Rat), vest (the stars' cosmetics), hat style and colour, hair and skin are all
+  baked into vertex colours on one shared material. 16 meshes a person, most of them shared buffers.
+- **Knockdowns:** the `knocked` pose: rig pitch and lift, limbs flung.
+
+**How a rigged CC0 character keeps all of that:**
+
+1. **Model:** a Quaternius CC0 rigged character (the Ultimate Modular Men/Women packs), about 3–5k triangles, one
+   atlas texture. The rig is humanoid (hips, spine, neck, head, upper arm, forearm, hand, thigh, shin, foot).
+2. **Drive the bones from the existing pose bag, with no baked clips.** `computePose` stays as it is. `applyPose`
+   gets a second backend that writes the same numbers to bones:
+   - hips and knees from `lhx`, `lkx` and the rest;
+   - spine from `tx`/`ty`/`tz`;
+   - head from `hx`/`hy`/`hz`;
+   - arms from the same IK solve, setting the upper-arm and forearm bone rotations instead of placing segment meshes.
+
+   The swing timeline, the blending, the knockdown and the netcode don't change.
+3. **Props:** attach the bucket, tube, wand and club to the hand bones (found by name), keeping today's offsets. The
+   club still uses `orientClub` in hand space. The bag goes on the spine bone, and `gearModel` on the chest bone.
+4. **Looks:** a small palette texture per crew colour, or the atlas recoloured per Rat with `tintTexture` (as MOW-E's
+   grey went white). Hats stay procedural meshes on the head bone (cap, visor, bucket, straw), so the stars' hat and
+   vest cosmetics keep working. Vest: recolour the atlas's vest region.
+5. **Fallback:** `buildPerson` stays. Only the four Rats and Gary go through `loadModel` → swap, and customers and
+   crowds never do.
+6. **Cost:** a SkinnedMesh per Rat is 1–2 draw calls plus CPU skinning of about 4k vertices, ×5 people. That's small
+   next to today's 16 meshes a person. The open issue (the ×6 p95 at 67–150 ms) is CPU-side, so measure it with the
+   bench before shipping.
+7. **Work:** about a day or two. The bone mapping and rest-pose offsets are the fiddly part, because people.js's
+   segments are built facing +z with their own rest angles. Expect a round of tuning on the swing's look.
+
+**Is it worth it?** For **Gary: yes, probably.** He's one character with a few poses (driving, salute, notes, his walk
+in the cameo), on screen a lot, and the most personality per pixel. A rigid or lightly rigged Gary is low risk.
+
+For **the Rats: only if the owner wants the look upgrade badly.** They're the players' own avatars, mostly seen from
+behind or in first person, and the swing and knockdown feel is what matters. A rig swap risks that feel for a gain
+that's mostly in the third-person and Deck Cam shots. My recommendation is to do Gary first and judge from him. The
+owner decides.

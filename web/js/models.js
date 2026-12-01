@@ -8,7 +8,18 @@
 export const MODEL_FILES = {
   // "Round Rover" by Quaternius (CC0), via poly.pizza/m/ejdkcNgMpr; see web/assets/models/CREDITS.md
   mowe: { url: '/assets/models/mowe.glb', maxTris: 10000, maxBytes: 400 * 1024 },
+  // "Golf cart" by Eric Wilson (CC BY 3.0), via poly.pizza/m/cHsYy--qKC0: the crew carts and Gary's
+  cart: { url: '/assets/models/cart.glb', maxTris: 10000, maxBytes: 200 * 1024 },
 };
+
+// Per-axis scale and offset that set a model's bounding box to { x, y, z } metres (y omitted: the mean of the other two
+// scales), standing on y = 0, centred on (cx, cz). For a model fitted onto an old procedural footprint, so the parts that
+// hang off that footprint (mud bands, paint stripes, cages) still land on it. Keep the axes within ~20 % of each other.
+export function fitTo(box, { x, z, y = null, cx = 0, cz = 0 }) {
+  const sx = x / (box.max.x - box.min.x), sz = z / (box.max.z - box.min.z);
+  const sy = y != null ? y / (box.max.y - box.min.y) : (sx + sz) / 2;
+  return { sx, sy, sz, x: cx - (box.min.x + box.max.x) / 2 * sx, y: -box.min.y * sy, z: cz - (box.min.z + box.max.z) / 2 * sz };
+}
 
 // A .glb's header and JSON chunk: { bytes, tris, meshes, images, materials } (no buffers decoded). Throws on a non-glb.
 export function glbStats(buf) {
@@ -95,7 +106,7 @@ export function flatten(THREE, scene, fn = null) {
   const mats = new Map();
   scene.traverse(o => {
     if (!o.isMesh) return;
-    const src = o.material, key = src?.map?.uuid ?? 'none';
+    const src = o.material, key = src?.map?.uuid ?? 'c' + (src?.color?.getHexString?.() ?? 'fff');   // one per texture, or per flat colour
     if (!mats.has(key)) {
       const map = src?.map ? (fn ? tintTexture(THREE, src.map, fn) : src.map) : null;
       mats.set(key, new THREE.MeshLambertMaterial({ map, color: map ? 0xffffff : src?.color ?? 0xffffff, flatShading: true }));

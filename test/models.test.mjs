@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { MODEL_FILES, glbStats, fitBox, robotTint, swapIn, loadModel, _resetModelCache } from '../web/js/models.js';
+import { MODEL_FILES, glbStats, fitBox, fitTo, robotTint, swapIn, loadModel, _resetModelCache } from '../web/js/models.js';
 import { MODEL_CREDIT } from '../web/js/settings.js';
 
 const file = u => new URL('../web' + u, import.meta.url);
@@ -93,4 +93,31 @@ test('the vendored GLTFLoader is r170 (the pinned three) and imports its utils f
   assert.match(gl.slice(0, 300), /three@0\.170\.0/);
   assert.match(gl, /from '\.\/BufferGeometryUtils\.js'/);
   assert.ok(existsSync(file('/lib/BufferGeometryUtils.js')));
+});
+
+// Asset 1: the carts (cart.glb over main.js buildCart, by web/js/cartmodel.js).
+test('every hero model is credited, beside the file and in the game', () => {
+  const credits = readFileSync(file('/assets/models/CREDITS.md'), 'utf8');
+  for (const m of Object.values(MODEL_FILES)) assert.match(credits, new RegExp('## ' + m.url.split('/').pop().replace('.', '\.')), `${m.url} has a CREDITS.md section`);
+  assert.match(credits, /poly\.pizza\/m\/cHsYy--qKC0/); assert.match(credits, /Eric Wilson/);
+  assert.match(MODEL_CREDIT, /Golf cart/); assert.match(MODEL_CREDIT, /Eric Wilson/); assert.match(MODEL_CREDIT, /CC BY 3\.0/);
+  assert.equal(glbStats(readFileSync(file(MODEL_FILES.cart.url))).tris, 1750);
+});
+
+test('fitTo: the cart lands on the old body\'s footprint (1.4 × 2.45 m, 1.9 m tall), on the ground, centred', () => {
+  const box = { min: { x: -0.83, y: -0.86, z: -1.02 }, max: { x: 0.78, y: 1.04, z: 1.44 } };   // the golf cart, turned to face -z
+  const f = fitTo(box, { x: 1.4, z: 2.45, y: 1.9 });
+  assert.ok(Math.abs(f.sx * 1.61 - 1.4) < 1e-9 && Math.abs(f.sz * 2.46 - 2.45) < 1e-9 && Math.abs(f.sy * 1.9 - 1.9) < 1e-9);
+  assert.ok(Math.abs(f.y - 0.86 * f.sy) < 1e-9, 'its wheels on the ground');
+  assert.ok(Math.abs(f.x + (-0.83 + 0.78) / 2 * f.sx) < 1e-9 && Math.abs(f.z + (-1.02 + 1.44) / 2 * f.sz) < 1e-9, 'centred on the cart origin');
+  const u = fitTo({ min: { x: 0, y: 0, z: 0 }, max: { x: 2, y: 1, z: 4 } }, { x: 1, z: 1 });
+  assert.equal(u.sy, (0.5 + 0.25) / 2, 'no y: the mean of the other two');
+});
+
+test('the carts fall back cleanly: dressed only once the model has loaded, the primitives otherwise', () => {
+  const src = readFileSync(new URL('../web/js/cartmodel.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(!scene\) return;/, 'a failed load dresses nothing');
+  assert.match(src, /if \(!swapIn\(/, 'the shell hides only when the model went in');
+  const main = readFileSync(new URL('../web/js/main.js', import.meta.url), 'utf8');
+  assert.match(main, /dressCart\(v\);/, 'every cart view (crew and Gary) is offered the model');
 });
