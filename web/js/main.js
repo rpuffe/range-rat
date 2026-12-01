@@ -34,7 +34,8 @@ import { createSwing, strikeToLaunch } from './swing.js';
 import { createScenery } from './scenery.js';
 import { createKitchen } from './kitchen.js';
 import { createMower } from './mower.js';
-import { dressCart } from './cartmodel.js';   // the models pilot, asset 1: the carts
+import { dressCart } from './cartmodel.js';
+import { createGaryMarks } from './garymarks.js';   // build what's missing #4: Gary's mats, named on the mats   // the models pilot, asset 1: the carts
 import { moweBoard, laneName, BOSS_LINES, BOSS, inRing as moweRing, behind as moweBehind, bossFighting, atPost as moweAtPost, canBlow as moweCanBlow, stampText as moweStampText, moweRow, mowedLine } from './mowe.js';   // council round 11 #1: the boss; round 13: the loss path, the aimed whistle
 import { nearestReturn as moweReturn } from './layout.js';   // council round 13 #5a (builder 1): the whistle blows 20 m or more from the nearest return
 import { menuFor, GARY_LINE } from './menu.js';
@@ -981,6 +982,7 @@ function applySnapshot(s) {
   if (held !== gearLevel) setMyGear(held);
   applyCarts(s.carts ?? (s.cart ? [s.cart] : []));
   paintFixtures(s.fixtures);
+  garyMarks.update(s);
   const v = s.value ?? {};
   board.update({ bv: v.bv, rate: v.rate, upkeep: v.upkeep, hustle: v.hustle, curb: v.curb, pond: s.pond?.unlocked ? v.pond ?? 0 : null, fries: s.fries?.open ? v.fries ?? 0 : null,
     kpiLabel: VENUE_RULES[s.venue ?? 0]?.kpi ?? null, kpi: v.kpi ?? null, kpiNote: kpiNoteOf(s.mods), slogan: views?.banner(s) ?? null,   // round 4: the venue's own gauge
@@ -1242,6 +1244,7 @@ const kitchen = createKitchen({
 function openKitchen() { releaseMouse(); keys.clear(); kitchen.open({ menu: menuFor(crew.venue ?? 0) }); }
 // MOW-E, the Club's mower: it rakes a lane of balls into a tidy row and flattens Rats.
 const mowe = createMower({ scene, confetti });
+const garyMarks = createGaryMarks(scene);   // build what's missing #4: a clipboard by every mat Gary will check (red: it fails)
 mowe.setTargets(id => id === me.id ? me : others.get(id)?.g.position ?? null);
 // Council round 11 #1 (builder 1): the boss. One plug hold (Ⓐ / Space / Click held in the ring at its back); one centre
 // line per phase, once a fight (the build-up's is the PA caption); the win's STAMP and cannons; a loss only feeds.
@@ -2182,6 +2185,7 @@ function frame(now) {
   board.hideFloats(popsHidden());   // round 14 6.6, hotfix: pay floats gone at once while any centre item is up
   confetti.tick(dt);        // the shared confetti pool (round 6: the bell's stamp, the huddle)
   mowe.update(crew.mower ?? null, me.id); mowe.setPost(crew.moweWhistle > 0, crew.moweWhistle === 1, crew.moweWhistle === 3 && crew.moweWhistleBy !== me.id ? crew.moweWhistleBy : null);   // round 13 #5a: the whistle on its post, or on a mate's lanyard
+  garyMarks.tick(sceneT);
   mowe.tick(dt, sceneT, me);   // playtest round 9: this call had slipped into the comment above (MOW-E froze at the origin)
   kitchen.tick(dt);
   if (kitchen.isOpen && (!atShed(me) || me.down > 0)) kitchen.close();

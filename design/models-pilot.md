@@ -343,3 +343,38 @@ tier would settle it.
 
 **Tests:** the restyle hides (never removes) the old body; the drum and knob geometry and the decal face depths are
 kept; `?classic` reaches `round2.js`; the hopper stays outside the old cone at every height.
+
+## Build 3: Ball No. 1 and the glass case — not rebuilt
+
+The case is already a purpose-built 3-draw-call piece: a wood plinth whose front *is* the live canvas plaque (the
+crew's names, the record days, "A star named Gary"), a glass box, and the two gold halves as one InstancedMesh. Ball
+No. 1 is mostly its gold, its trail and its story moments. A brass-framed vitrine would be a small polish, not a clear
+win, and the plinth has to stay the plaque. Skipped; revisit only if a reviewer flags the case.
+
+## Hard to see or read: the candidates (from the round 10–11 reviews and the scorecard)
+
+| # | What the reviews say | An object cue? | Call |
+|---|---|---|---|
+| 1 | **"Gary's mats are never named"** (scorecard, round 11's open list) | Yes: mark the mats he'll check, on the mats | **Built (below)** |
+| 2 | "Bowls invisible" at Tiered (round 1 B) | Maybe: rims or flags on the bowls | Check it's still true first (it's from round 1) |
+| 3 | "Endless contracts are invisible" | No: that's UI text | Not an object job |
+| 4 | "The Stadium deck canopy (the black slab) covers the top third of the view"; round 11 C: "a red slab" at the endless return | Placement, not a model | Not an object job: move or fade it |
+| 5 | "Ball No. 1's beam doesn't exist" (round 6) | Since built (huddlerules.js ONE_BEAM) | Done |
+
+## Build 4: Gary's mats, named on the mats — shipped
+
+| Gary's warn, before: nothing says which mats he checks | After: "GARY CHECKS THIS MAT", red while it would fail |
+|---|---|
+| ![](shots/build-garymats-before.jpg) | ![](shots/build-garymats-after.jpg) |
+
+- **The cue:** from Gary's warn until he's past the mats, a clipboard on a post stands at the back corner of every mat
+  he'll check, on the walkway side, reading "GARY CHECKS THIS MAT". Solo, that's his two named mats; with a crew,
+  every mat in play (the server's `activeMats`).
+  - It's **red and wobbling** while that mat's mud is over his pass line (`GARY.CLEAN`, 0.34), and **green and still**
+    once it's hosed clean. It goes as soon as he's driving past the mats (to the cart, kitchen or stand).
+- **Code:** the rules are pure (`web/js/garymarkrules.js`, unit-tested); the view is `web/js/garymarks.js`. The server
+  adds `mats` and `nAct` to Gary's wire data.
+- **Cost:** one InstancedMesh, 46 triangles a marker, at most 16 markers, and only while his mats are ahead of him. That's
+  1 draw call during the warn and none otherwise, too small to show on the bench, so no bench run.
+- **Tests** (`test/garymarks.test.mjs`): solo's two mats, a crew's mats in play, red and green from his pass line,
+  shown until he's past the mats, and the server-to-client wiring.
