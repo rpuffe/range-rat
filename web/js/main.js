@@ -18,7 +18,7 @@ import { fixtureBuilt } from './bays.js';
 import { SIM, MATS, LINE, advanceBall, atStand, clampToField, SHOP, nextPrice, shopShows, tierLock, shopDay, shopVday as SHOP_VDAY, priceScale, perks,
   CART, BAYS, atBay, underReels, stepCart, gearPerks, WASH, money, SPRINT, sprintSecs, FIXTURES, FIXTURE_BY_ID, POND, inPond, onDock, FRIES, atShed, KIND_NAMES, KIND_BLURB, debutFloat, lobbyTagline,
   VENUE_RULES, GARY, BANK, BUCKETS } from './sim.js';
-import { createBallReturn, createFieldReturns } from './ballreturn.js';   // owner layout: the pipe from the return to the bank, the basket
+import { createBallReturn, createFieldReturns, createReturnHub } from './ballreturn.js';   // owner layout: the pipe from the return to the bank, the basket
 import { atFieldReturn, FILL_POINT } from './layout.js';   // council round 10 §C: the field ball returns
 import { detailFor } from './detail.js';
 import { stationsShown } from './stations.js';
@@ -199,6 +199,10 @@ const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.25, 0.45, 16, 1
 bucket.position.set(0, 1.22, 0); stand.add(bucket);
 stand.position.set(SIM.STAND.x, 0, SIM.STAND.z);
 scene.add(stand);
+// Build what's missing #1 (design/models-pilot.md): the return reads "bank here" from across the range. The kit's funnel
+// takes the blue bucket's place (the bucket stays, hidden: props.js finds it for the mud lip). ?classic: the old look.
+const CLASSIC = new URLSearchParams(location.search).has('classic');
+if (!CLASSIC) { stand.add(createReturnHub()); bucket.visible = false; box.material.color.setHex(0xb8322a); }   // FHI red, like the field returns (the mud tint starts from it)
 
 // Scenery: nets, trees, hills, the parking lot and entrance, the clubhouse, props.
 const scenery = createScenery(scene, { lowDetail: perf.low });
@@ -213,7 +217,7 @@ const confetti = sharedConfetti(scene);
 const board = createBoard(scene, { x: BANK.x, z: BANK.z + 1.2, onCross: d => { if (d === 'up') SFX.cash(1); } });   // round 6 #3: the target ding
 // The pipe from the return to the silo (through the washer once it's bought), and the customers' basket.
 const ballReturn = createBallReturn(scene, { pool: detailFor(perf.profile).pipeBalls });
-const fieldReturns = createFieldReturns(scene);   // council round 10 §C: the red boxes out in the field (+1 draw call)
+const fieldReturns = createFieldReturns(scene, { classic: CLASSIC });   // council round 10 §C: the red boxes out in the field (+1 draw call)
 // Council round 10 §D: the drone dispatch zone, a thin ring on the ground while it lasts (1 draw call, hidden otherwise).
 const dispatchRing = (() => {
   const m = new THREE.Mesh(new THREE.RingGeometry(DISPATCH.R - 0.35, DISPATCH.R, 64).rotateX(-Math.PI / 2),

@@ -235,3 +235,67 @@ For **the Rats: only if the owner wants the look upgrade badly.** They're the pl
 behind or in first person, and the swing and knockdown feel is what matters. A rig swap risks that feel for a gain
 that's mostly in the third-person and Deck Cam shots. My recommendation is to do Gary first and judge from him. The
 owner decides.
+
+---
+
+# Building what's missing, in code
+
+The owner, 2026-12-01: "Can we build the things that are missing and/or cause difficulties? ... starting with the ball
+return". There's no stock model for these, so they're authored in code (shaped three.js geometry, never Python or
+Blender scripting), merged by material so draw calls don't grow (≤ 10k triangles, ≤ 6 draw calls an asset). Every
+gameplay hook stays, and the old build stays one switch away: **`?classic`** in the URL.
+
+## Build 1: the ball returns — shipped
+
+**The problem:** the main return was a brown crate with a blue bucket. From across the range (57 m out) it doesn't
+read at all; only the Board does. The two field returns were small red boxes with a 1 m plate under their tube.
+
+| Before, 57 m out (the return is behind the Board's left leg, invisible) | After: the giant ball clears the Board |
+|---|---|
+| ![](shots/build-return-before-far-zoom.png) | ![](shots/build-return-after-far-zoom.png) |
+
+![Before, close: the brown crate and the blue bucket](shots/build-return-before-near.jpg)
+![After, close: the red cabinet, the funnel, the striped mast, the BALL RETURN · BANK HERE sign and the giant ball on its tee](shots/build-return-after-near.jpg)
+![RETURN 2 before: a small red box](shots/build-return2-before.jpg)
+![RETURN 2 after: its own mast, ball and sign above the tube](shots/build-return2-after.jpg)
+
+**What it is** (`web/js/returnkit.js`, one shared kit):
+- **The landmark:** a red-and-white striped mast with a giant golf tee (lathe) and a giant faceted golf ball
+  (icosahedron, whose facets read as dimples) on top. The main return's ball is 2 m across, its top at 9.8 m, so it
+  clears the Board's 6.6 m from the far end of the range. The field returns' balls (1.4 m) sit above their 3.8 m tube.
+- **The sign:** a bevelled red frame (ExtrudeGeometry). It reads "BALL RETURN" and "▼ BANK HERE ▼" on both faces at the
+  main return, and the existing "RETURN 2" / "RETURN 3" plates on the field masts.
+- **Main return:**
+  - The crate is now FHI red, like the field returns. The mud tint still starts from its colour.
+  - A chunky blue funnel hopper (lathe, rolled white rim) takes the bucket's place at the same rim height, so
+    `props.js`'s mud lip still lands on it. The bucket stays in the scene, hidden, so `props.js` still finds it.
+- **Field returns:** a rounded, bevelled red cabinet with a white livery band, in place of the plain box. The lid,
+  feed mouth, chrome collar, tube, couplings, posts and the whoosh are unchanged.
+
+**What stays:** the bin box (mud tint, wet sheen, the mud decal on its front, Gary's "hose the return"), the pipes to
+the bank and the washer, the field tube's route and posts (and the cart's collision with them), the batches of balls,
+the thunk, and the stand's contact shadow and worn ground.
+
+**Cost:**
+- **Triangles:** +1,388 at the main return; +1,080 for each field return.
+- **Draw calls:** none added. The hub is one mesh (vertex colours and a sign canvas) and the hidden bucket stops
+  drawing; the field kit merges into the field returns' existing mesh.
+
+**Frame check** (the ×6 bench, at the main return with both field returns owned; `?classic` is the before):
+
+| Graphics | Build | avg ms | p95 ms | draw calls |
+|---|---|---|---|---|
+| Low | classic | 57.4 | 83.8 | 281 |
+| Low | **kit** | 57.4 | 73.4 | 281 |
+| High | classic | 66.1 | 91.0 | 281 |
+| High | **kit** | 63.4 | 90.5 | 281 |
+
+There's no cost. As before, one classic-Low page read flat numbers (the throttle hadn't taken), so it was dropped.
+
+**Tests** (`test/returnkit.test.mjs`) build the kit for real under node, with the bare `three` resolved to
+`web/lib`:
+- the triangle budget and both sign faces;
+- the ball clears the Board (main return) and the tube (field returns);
+- the funnel keeps the bucket's rim height;
+- the masts stand clear of the pipes and the riser;
+- the `?classic` switch, and no new meshes in `ballreturn.js`.

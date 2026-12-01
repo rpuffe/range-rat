@@ -18,6 +18,7 @@ import { UPPER, PLAY_Z, bucketFor } from './customers.js';
 // (the tube's posts come from layout.js TUBE_POSTS: round 11)
 import { whoosh } from './tubesfx.js';
 import * as TEX from './textures.js';   // the galvanised metal band in the field returns' atlas
+import { hubParts, fieldParts, mergeKit, hubSignCanvas } from './returnkit.js';   // the returns' landmark kit (build what's missing #1)
 
 const v3 = p => new THREE.Vector3(p[0], p[1], p[2]);
 const DIRTY = new THREE.Color(0x8a6a45), MUDDY = new THREE.Color(0xc9b088), CLEAN = new THREE.Color(0xffffff);
@@ -284,7 +285,22 @@ export function createBallReturn(scene, { pool = 24 } = {}) {
 // every few metres. A pocket fed in whooshes through it as a batch of balls you can see (whoosh(id, n), and a sound).
 // Draw calls: the boxes + posts + couplings (one merged mesh, one canvas for the plates), the clear tube (one mesh),
 // the batches (one InstancedMesh). Rebuilt only when the tier changes. thunk(id) gives the box a little kick.
-export function createFieldReturns(scene) {
+// The main return's landmark (returnkit.js): the funnel hopper, the striped mast, the giant ball on its tee and the
+// "BALL RETURN · BANK HERE" sign, one mesh in the stand's frame (main.js adds it to the stand, unless ?classic).
+export function createReturnHub() {
+  const parts = [];
+  hubParts((g, c, m, mode) => parts.push([g, c, m, mode]));
+  const geo = mergeKit(parts, (u, v) => [u, 0.3125 + v * 0.6875], [0.5, 0.1]);   // the sign: the canvas's top 176 rows; the rest: white
+  const cv = hubSignCanvas();
+  const map = cv ? new THREE.CanvasTexture(cv) : null;
+  if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map, flatShading: true }));
+  mesh.name = 'returnHub'; mesh.castShadow = true;
+  return mesh;
+}
+
+// classic: the round 11 boxes (no landmark kit), kept as the fallback (?classic).
+export function createFieldReturns(scene, { classic = false } = {}) {
   const PLATES_H = FIELD_RETURNS.length * 64, ATLAS_H = 256;   // power of two: the plates on top, the metal band below
   const c = typeof document !== 'undefined' ? document.createElement('canvas') : null;
   let tex = null;
@@ -325,7 +341,8 @@ export function createFieldReturns(scene) {
       const cc = new THREE.Color(color), p = gg.attributes.position, n = gg.attributes.normal, u = gg.attributes.uv;
       for (let i = 0; i < p.count; i++) {
         pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); col.push(cc.r, cc.g, cc.b);
-        if (plate >= 0 && u) uv.push(u.getX(i), 1 - (plate * 64 + 64) / ATLAS_H + u.getY(i) * 64 / ATLAS_H);   // plate i's band
+        if (plate === -2) uv.push(0.06, 1 - 32 / ATLAS_H);   // plain: a cream texel inside plate 0's border (the kit's colours show true)
+        else if (plate >= 0 && u) uv.push(u.getX(i), 1 - (plate * 64 + 64) / ATLAS_H + u.getY(i) * 64 / ATLAS_H);   // plate i's band
         else if (u) uv.push(u.getX(i), 0.01 + u.getY(i) * (BAND_V - 0.02));   // everything else: the metal band
         else uv.push(0.5, BAND_V / 2);
       }
@@ -334,13 +351,16 @@ export function createFieldReturns(scene) {
     for (const r of owned) {
       const i = FIELD_RETURNS.indexOf(r), X = r.x, Z = r.z;
       put(new THREE.BoxGeometry(W + 0.2, 0.08, D + 0.2), 0x7d7f80, T(X, 0.04, Z));                // the concrete pad
-      put(new THREE.BoxGeometry(W, H, D), 0xb3261e, T(X, 0.08 + H / 2, Z));                      // the red box
+      if (!classic) fieldParts((g, c, m, mode) => put(g, c, m, mode === 'sign' ? i : -2), X, Z, { W, H, D });   // the cabinet and its landmark
+      else put(new THREE.BoxGeometry(W, H, D), 0xb3261e, T(X, 0.08 + H / 2, Z));                // the red box
       put(new THREE.BoxGeometry(W + 0.06, 0.07, D + 0.06), 0x7d1812, T(X, 0.08 + H + 0.035, Z)); // its lid
       put(new THREE.BoxGeometry(0.5, 0.16, 0.04), 0x1c1a18, T(X, 0.08 + H - 0.35, Z + D / 2 + 0.01));   // the feed mouth (+z: the bank side)
       put(new THREE.BoxGeometry(0.56, 0.04, 0.12), 0xd9d4c4, T(X, 0.08 + H - 0.44, Z + D / 2 + 0.05)); // its lip
-      put(new THREE.BoxGeometry(0.06, 0.6, 0.06), 0x6b5a45, T(X - 0.3, 0.08 + H + 0.35, Z + 0.2));    // the plate's post (beside the riser)
-      put(new THREE.PlaneGeometry(1.0, 0.25), 0xffffff, T(X - 0.3, 0.08 + H + 0.62, Z + 0.235), i);       // the plate, both faces
-      put(new THREE.PlaneGeometry(1.0, 0.25), 0xffffff, T(X - 0.3, 0.08 + H + 0.62, Z + 0.165, 0, Math.PI), i);
+      if (classic) {   // the plate on its own post (the kit puts it on the mast)
+        put(new THREE.BoxGeometry(0.06, 0.6, 0.06), 0x6b5a45, T(X - 0.3, 0.08 + H + 0.35, Z + 0.2));    // the plate's post (beside the riser)
+        put(new THREE.PlaneGeometry(1.0, 0.25), 0xffffff, T(X - 0.3, 0.08 + H + 0.62, Z + 0.235), i);       // the plate, both faces
+        put(new THREE.PlaneGeometry(1.0, 0.25), 0xffffff, T(X - 0.3, 0.08 + H + 0.62, Z + 0.165, 0, Math.PI), i);
+      }
       put(new THREE.CylinderGeometry(TR + 0.06, TR + 0.08, 0.12, 14), 0xc9ced3, T(X, 0.08 + H + 0.1, Z));  // the chrome collar on the lid
     }
     // Posts and couplings along each owned tube.
