@@ -35,6 +35,8 @@ import { createScenery } from './scenery.js';
 import { createKitchen } from './kitchen.js';
 import { createMower } from './mower.js';
 import { dressCart } from './cartmodel.js';
+import { dressGaryFigure, tickGaryFigure } from './garyfig.js';   // design/assets-people.md: the rigged Gary in his cart
+import { loadRigs } from './rigmodel.js';   // design/assets-people.md: the rigged Rats and Gary (loaded in the background; procedural until then)
 import { createGaryMarks } from './garymarks.js';   // build what's missing #4: Gary's mats, named on the mats   // the models pilot, asset 1: the carts
 import { moweBoard, laneName, BOSS_LINES, BOSS, inRing as moweRing, behind as moweBehind, bossFighting, atPost as moweAtPost, canBlow as moweCanBlow, stampText as moweStampText, moweRow, mowedLine } from './mowe.js';   // council round 11 #1: the boss; round 13: the loss path, the aimed whistle
 import { nearestReturn as moweReturn } from './layout.js';   // council round 13 #5a (builder 1): the whistle blows 20 m or more from the nearest return
@@ -637,7 +639,7 @@ function nameTag(text, color) {
 function addMate(p) {
   const g = new THREE.Group();
   const seed = [...p.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
-  const person = buildPerson({ seed, staff: true, shirt: parseInt(p.color.slice(1), 16), hat: lookHex(p.look?.hat) ?? undefined, vest: lookHex(p.look?.vest) ?? undefined });   // round 11: the stars' cosmetics
+  const person = buildPerson({ seed, staff: true, shirt: parseInt(p.color.slice(1), 16), hat: lookHex(p.look?.hat) ?? undefined, vest: lookHex(p.look?.vest) ?? undefined, rig: 'rat' });   // round 11: the stars' cosmetics; design/assets-people.md: the rigged Rat
   const body = person.root;
   g.add(body);
   const tag = nameTag(p.name, p.color); tag.position.y = (body.userData.height ?? 1.8) + 0.35; g.add(tag);
@@ -1243,6 +1245,7 @@ const kitchen = createKitchen({
 });
 function openKitchen() { releaseMouse(); keys.clear(); kitchen.open({ menu: menuFor(crew.venue ?? 0) }); }
 // MOW-E, the Club's mower: it rakes a lane of balls into a tidy row and flattens Rats.
+loadRigs();
 const mowe = createMower({ scene, confetti });
 const garyMarks = createGaryMarks(scene);   // build what's missing #4: a clipboard by every mat Gary will check (red: it fails)
 mowe.setTargets(id => id === me.id ? me : others.get(id)?.g.position ?? null);
@@ -2202,17 +2205,20 @@ function frame(now) {
     garyPose.x += (garyView.to.x - garyPose.x) * kg; garyPose.z += (garyView.to.z - garyPose.z) * kg;
     let dy = garyView.to.yaw - garyPose.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); garyPose.yaw += dy * kg;
     garyView.g.position.set(garyPose.x, 0, garyPose.z); garyView.g.rotation.y = garyPose.yaw;
+    dressGaryFigure(garyView);
+    let kSalute = 0, kNotes = 0;
     if (garyView.salute > 0) {   // round 6 #5: the salute, ~1.2 s: the arm comes up to the brim and the hat lifts
       garyView.salute = Math.max(0, garyView.salute - dt / 1.2);
       const k = Math.sin(Math.PI * (1 - garyView.salute));
-      garyView.arm.rotation.z = -2.6 * k; garyView.arm.rotation.x = -0.5 * k;
+      garyView.arm.rotation.z = -2.6 * k; garyView.arm.rotation.x = -0.5 * k; kSalute = k;
       garyView.hat.position.y = 2.08 + 0.18 * k; garyView.hat.rotation.x = -0.35 * k;
       if (garyView.salute <= 0 && garyView.to.phase !== 'drive') garyView.g.visible = false;
     } else if (garyView.notes > 0) {   // round 8 #2: stalled, the arm up in front of him (his clipboard), then down
       garyView.notes = Math.max(0, garyView.notes - dt);
       const k = Math.min(1, garyView.notes * 3, (GARY.STALL - garyView.notes) * 3);
-      garyView.arm.rotation.x = -1.3 * k; garyView.arm.rotation.z = -0.3 * k;
+      garyView.arm.rotation.x = -1.3 * k; garyView.arm.rotation.z = -0.3 * k; kNotes = k;
     }
+    tickGaryFigure(garyView, dt, kSalute, kNotes);
     // §6.3: his side of the chat, a three-word bit every 2 s, then "Right, then." for a second.
     const ch = garyView.to.chat;
     garyView.bubbleEnd = Math.max(0, garyView.bubbleEnd - dt);

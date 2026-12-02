@@ -22,3 +22,14 @@ The in-game credit is the last line of the Settings screen (web/js/settings.js M
 - Changes: the file itself is unmodified. At load, the game turns it to face the carts' way, fits it to the old cart
   body's footprint (1.4 × 2.45 m, 1.9 m tall), and flat-shades it. The cage, bullseyes, gang reels, hopper, crew paint
   panel, driver and Gary's pennant on it are the game's own.
+
+## rat.glb and gary.glb: the Rats and Gary (web/js/rigmodel.js, web/js/people.js)
+
+- **"Man"** (rat.glb, the four Rats) and **"Man in Suit"** (gary.glb, Gary), both by **Quaternius**, public domain under
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). No attribution is required; we credit them anyway.
+- Sources: <https://poly.pizza/m/HMnuH5geEG> (Man) and <https://poly.pizza/m/mQnGoME1ez> (Man in Suit).
+- 1,852 and 2,058 triangles; 221 KB and 280 KB; a shared 31-bone humanoid skeleton and flat-colour materials.
+- Changes: the baked animation clips are stripped (`node tools/glbstrip.mjs in.glb out.glb`; the game drives the bones from
+  its own pose code), nothing else. At load the game scales each to 1.75 m, gives every person its own materials (the
+  Rat's crew colour on the shirt, a skin and a hair colour), and poses the bones from the procedural rig.
+- `web/lib/SkeletonUtils.js` is three r170's (MIT, like the other vendored files), used to clone a skinned model per person.

@@ -63,7 +63,7 @@ export function createGaryCameo(scene) {
   function build() {
     if (root) return;
     root = new THREE.Group(); root.name = 'gary-cameo'; root.visible = false; scene.add(root);
-    fig = buildPerson({ seed: 'gary-regional', shirt: 0x2b3a67, pants: 0x474a52, skin: 0xe0ac86, hat: false });
+    fig = buildPerson({ seed: 'gary-regional', shirt: 0x2b3a67, pants: 0x474a52, skin: 0xe0ac86, hat: false, rig: 'gary' });   // design/assets-people.md: the rigged Gary
     root.add(fig.root);
     // The tie: a red quad hung from the collar, pivoting at the knot so it can flap.
     tie = new THREE.Group(); tie.position.set(0, 0.47, 0.135);

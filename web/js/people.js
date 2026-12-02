@@ -23,6 +23,7 @@
 // (down range, for an unrotated root). personAddress() stands them at a ball.
 
 import * as THREE from 'three';
+import { createPuppet, rigReady, whenRigReady } from './rigmodel.js';   // design/assets-people.md: a rigged CC0 character driven by this pose code
 
 export const SWING_IMPACT = 0.55;   // swing k at which the club meets the ball
 export const SWING_SECS = 1.6;      // natural duration of one full swing
@@ -179,6 +180,28 @@ function headGeo(skin, hairStyle, hair, hatStyle, hat) {
   });
 }
 
+// The hat alone (the rigged people keep these procedural: the stars' hat cosmetics), in the head group's frame.
+const hatGeo = (style, hat) => cached(`hat|${style}|${hat}`, () => {
+  const parts = [];
+  if (style === 'cap' || style === 'visor') {
+    if (style === 'cap') parts.push(paint(new THREE.SphereGeometry(0.124, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.85, 1.05).rotateX(-0.12).translate(0, 0.16, -0.005), hat));
+    else parts.push(cyl(0.118, 0.12, 0.045, 12, 0, 0.175, -0.003, hat));
+    parts.push(paint(new THREE.CylinderGeometry(0.115, 0.115, 0.01, 10, 1, false, -Math.PI / 2, Math.PI).rotateX(-0.2).translate(0, 0.153, 0.075), shade(hat, 0.8)));
+  } else if (style === 'bucket') {
+    parts.push(cyl(0.118, 0.126, 0.08, 12, 0, 0.19, 0, hat));
+    parts.push(cyl(0.2, 0.2, 0.012, 14, 0, 0.158, 0, shade(hat, 0.9)));
+  } else if (style === 'straw') {
+    parts.push(paint(new THREE.SphereGeometry(0.12, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.75, 1).translate(0, 0.17, 0), 0xe6cf8f));
+    parts.push(cyl(0.125, 0.125, 0.025, 12, 0, 0.172, 0, hat));
+    parts.push(cyl(0.24, 0.24, 0.01, 16, 0, 0.165, 0, 0xd8bd78));
+  }
+  return merge(parts);
+});
+// The Range Rat vest alone: the torso's orange band and its tape stripe, a shell round the rigged body.
+// In the rigged model's own units (4.82 tall), centred on its Torso bone: the safety vest as a shell round its waist and chest.
+const vestRigGeo = (vest) => cached(`vestR|${vest}`, () => lathe([[0.4, -0.62], [0.42, -0.3], [0.44, 0.05], [0.46, 0.3], [0.44, 0.46]], [-0.4, -0.22], (x, y) => (y > -0.4 && y < -0.22 ? VEST_TAPE : vest), 14));
+const vestGeo = (vest) => cached(`vest|${vest}`, () => lathe([[0.15, 0.0], [0.162, 0.1], [0.172, 0.28], [0.19, 0.42], [0.2, 0.445]], [0.2, 0.25], (x, y) => (y > 0.2 && y < 0.25 ? VEST_TAPE : vest), 12));
+
 const clubGeo = (kind) => cached(`club|${kind}`, () => {
   const L = CLUB_LEN[kind];
   const parts = [cyl(0.017, 0.015, 0.24, 8, 0, -0.12, 0, 0x1d1d22), cyl(0.0105, 0.011, L - 0.24, 6, 0, -0.24 - (L - 0.24) / 2, 0, 0xc8ccd2)];
@@ -237,6 +260,7 @@ export function buildPerson(opts = {}) {
   else if (typeof ho === 'string' && HAT_STYLES.has(ho)) hatStyle = ho;
   else if (ho != null && ho !== true) { hatStyle = 'cap'; hatCol = hexOf(ho); }
   else hatStyle = hv < 0.34 ? 'none' : hv < 0.66 ? 'cap' : hv < 0.78 ? 'visor' : hv < 0.9 ? 'bucket' : 'straw';
+  if (opts.hatColor != null && hatStyle !== 'none') hatCol = hexOf(opts.hatColor);   // a named colour for a named style (Gary's green hat)
   const sleeve = rv[9] < 0.3 ? shirt : null;          // long sleeves on some
   const shorts = rv[10] < 0.18;
   const shoe = pick(SHOES, rv[11]);
@@ -263,7 +287,7 @@ export function buildPerson(opts = {}) {
   const bz = 0.62 * (0.95 + 0.1 * (build - 0.92) / 0.2);
   chest.scale.set(build, 1, bz);
   const head = new THREE.Group(); head.position.set(0, D.sY + 0.06, 0.01); torso.add(head);
-  mk(headGeo(skin, hairStyle, hair, hatStyle, hatCol), head);
+  const headMesh = mk(headGeo(skin, hairStyle, hair, hatStyle, hatCol), head);
   const mkArm = s => ({
     up: mk(upperGeo(shirt), torso), fo: mk(foreGeo(skin, sleeve), torso),
     UA: D.UA, FA: D.FA, shoulder: new THREE.Vector3(s * D.sX, D.sY, 0),
@@ -277,7 +301,7 @@ export function buildPerson(opts = {}) {
 
   const p = {
     root,
-    parts: { body, rig, torso, head, chest, pelvis, legL: legs.L, legR: legs.R, armL, armR, club, bucket, tube, wand, bag },
+    parts: { body, rig, torso, head, headMesh, chest, pelvis, legL: legs.L, legR: legs.R, armL, armR, club, bucket, tube, wand, bag },
     carry: 'none', club: false, clubKind: iron ? 'iron' : 'driver',
     height, build, sd: (hashStr(String(seed)) % 1000) / 1000,
     ball: new THREE.Vector3(),         // root-local ground point of the ball in address/swing
@@ -296,8 +320,37 @@ export function buildPerson(opts = {}) {
   root.userData.person = p;
   root.userData.height = 1.75 * height + (hatStyle === 'straw' || hatStyle === 'bucket' ? 0.03 : 0);   // for name tags
   p.ball.set(SWG[p.clubKind].z * height, 0, 0);
+  // The rigged people (design/assets-people.md): only the ones that ask (opts.rig: a Rat, Gary), never customers or crowds.
+  if (opts.rig && !RIG_OFF) {
+    p.rigSpec = { kind: opts.rig, shirt, pants, skin, hair, hatStyle, hatCol, staff, vest: opts.vest != null ? hexOf(opts.vest) : VEST };
+    if (rigReady(opts.rig)) swapRig(p); else whenRigReady(() => swapRig(p));
+  }
   animatePerson(p, 0, { mode: 'idle' });
   return p;
+}
+
+// ?classic, or ?models=off: no rigged people at all (the procedural ones, exactly as before)
+export const RIG_DISABLED = () => RIG_OFF;   // tests
+const RIG_OFF = typeof location !== 'undefined' && /[?&](classic|models=off)/.test(location.search);
+// Swap a person's procedural body for the rigged model (once it has loaded): the body hides; the hat, the vest and every
+// carried prop stay on the procedural groups, which still take the pose, and the puppet copies that pose onto the bones.
+function swapRig(p) {
+  if (p.puppet || !p.rigSpec) return;
+  const s = p.rigSpec, pup = createPuppet(s.kind, s);
+  if (!pup) return;
+  p.puppet = pup;
+  const { body, torso, chest, pelvis, legL, legR, armL, armR, headMesh } = p.parts;
+  for (const m of [chest, pelvis, legL.thigh, legL.shin, legR.thigh, legR.shin, armL.up, armL.fo, armR.up, armR.fo]) m.visible = false;
+  body.add(pup.holder);
+  headMesh.visible = false;   // the procedural head; the hat is parented to the model's Head bone (the procedural groups sit at their own height in a seated pose)
+  if (s.hatStyle !== 'none') {
+    const hat = pup.attach('Head', new THREE.Mesh(hatGeo(s.hatStyle, s.hatCol), sharedMat()));
+    const K = 1 / pup.scale;   // the hat geometry is in metres; the bone's frame is in the model's units
+    hat.scale.setScalar(1.1 * K); hat.position.y = -0.03 * K;   // the rigged head is a little bigger
+    p.hatLift = (k = 0) => { hat.position.y = (-0.03 + 0.1 * k) * K; hat.rotation.x = -0.35 * k; };
+  }
+  if (s.staff) { const v = pup.attach('Torso', new THREE.Mesh(vestRigGeo(s.vest), sharedMat())); v.scale.set(1.12, 1, 0.86); v.position.z = 0.05; p.parts.vest = v; }
+  if (p.anim.mode) applyPose(p, p.anim.cur);
 }
 
 // props' visibility depends on carry / club / mode; re-evaluate and re-pose now
@@ -490,6 +543,14 @@ function computePose(p, P, mode, st, A) {
     P.br = Math.sin(T * 1.1) * 0.7; P.tx = 0.2; P.hx = 0.5; P.hy = 0.4 * Math.sin(t * 3.4) * smooth(0, 0.4, t); P.roll = 0.02 * Math.sin(T * 0.9);
     P.rhx = -0.5 * kick; P.rkx = 0.12 + 0.35 * kick; P.lhz = D.stance + 0.04;
     setV(P, 'al', sX + 0.02, sY - 0.5, 0.0); setV(P, 'ar', -(sX + 0.02), sY - 0.5, 0.0);
+  } else if (mode === 'sit') {
+    // seated, thighs forward and shins down, hands on the wheel; salute lifts the right hand to the brim, notes to the clipboard
+    const k1 = clamp01(st?.salute ?? 0), k2 = clamp01(st?.notes ?? 0);
+    P.lhx = P.rhx = -1.45; P.lkx = P.rkx = 1.5; P.lhz = 0.06; P.rhz = -0.06; P.tx = 0.05; P.hx = -0.05; P.br = Math.sin(T * 1.4) * 0.5;
+    setV(P, 'al', sX + 0.02, sY - 0.3, 0.4); setV(P, 'ar', -(sX + 0.02), sY - 0.3, 0.4);
+    setV(P, 'pl', 0.5, -0.3, -1); setV(P, 'pr', -0.6, -0.3, -1);
+    if (k1 > 0) { setV(P, 'ar', lerp(-(sX + 0.02), -0.1, k1), lerp(sY - 0.3, sY + 0.44, k1), lerp(0.4, 0.17, k1)); setV(P, 'pr', -1, 0.1, -0.2); P.hx = -0.05 - 0.1 * k1; }
+    if (k2 > 0) { setV(P, 'ar', lerp(-(sX + 0.02), -0.06, k2), lerp(sY - 0.3, sY - 0.02, k2), lerp(0.4, 0.3, k2)); setV(P, 'pr', -0.8, -0.2, -0.3); P.hx = 0.3 * k2; }
   } else if (mode === 'facepalm') {
     const u = t % 3.2, sh = smooth(0.6, 0.9, u) * (1 - smooth(2.2, 2.5, u));
     P.br = Math.sin(T * 1.2) * 0.5; P.tx = 0.15; P.hx = 0.3; P.hy = 0.22 * Math.sin(t * 3) * sh; P.roll = 0.03 * Math.sin(T * 0.8);
@@ -540,13 +601,15 @@ function applyPose(p, P) {
     _qb.setFromEuler(_eu.set(P.bsx, 0, P.bsz));            // bucket lives in body space: upright, plus its pendulum sway
     bucket.quaternion.copy(_qb).slerp(_qId, P.bg);
   }
+  if (p.puppet) p.puppet.apply(p, P);   // the rigged body copies this pose onto its bones
 }
 
 // ---------------------------------------------------------------- animate
-const MODES = new Set(['idle', 'walk', 'carry', 'address', 'swing', 'knocked', 'cheer', 'facepalm', 'sulk']);
+const MODES = new Set(['idle', 'walk', 'carry', 'address', 'swing', 'knocked', 'cheer', 'facepalm', 'sulk', 'sit']);
 
 // state: { mode: 'idle' } | { mode: 'walk'|'carry', speed } | { mode: 'address' } | { mode: 'swing', k }
 //      | { mode: 'knocked' } | { mode: 'cheer' } | { mode: 'facepalm' } | { mode: 'sulk' }
+//      | { mode: 'sit', salute: 0..1, notes: 0..1 }   (design/assets-people.md: Gary in his cart: hands on the wheel, the salute to the brim, his clipboard up)
 export function animatePerson(p, dt, state = { mode: 'idle' }) {
   const A = p.anim;
   dt = Math.min(Math.max(dt || 0, 0), 0.1);
