@@ -127,8 +127,11 @@ export function readable(sign, viewer, { minDot = 0.5 } = {}) {
 
 // Tag a mesh as the sign `id` (the debug view checks it). `normal` is the mesh's local readable normal when its
 // geometry is not a plain +z-facing plane (e.g. a plane rotated flat in the geometry: { x: 0, y: 1, z: 0 }).
+// signHook.fn(mesh): set by signlook.js on the Low tier, which swaps the face's material (null on High).
+export const signHook = { fn: null };
 export function tagSign(mesh, id, normal) {
   mesh.userData.sign = id;
+  signHook.fn?.(mesh);
   if (normal) mesh.userData.signNormal = normal;
   return mesh;
 }

@@ -91,6 +91,7 @@ import { actPick } from './actpick.js';                    // playthrough 4 C1: 
 import { poachShopTag } from './owner.js';               // council round 14 #5b (builder 3's hand-off): "Counts double today"
 import { createRecap, reportRowsHtml } from './recap.js';  // round 11 (builder "today"): the night card, contracts, the locker; round 14 #0b: module rows
 import { duskLevel, duskBall, liftStep, LOW_WATER, lowPondColor } from './lookrules.js';
+import { installLowSigns } from './signlook.js';
 import { skyK, floodsOn, lookHex } from './today.js';       // round 11 (builder "today"): Night Range, the cosmetics
 import { initSkip } from './skip.js';                      // round 11: skip ahead (test), dev + localhost only
 import { createReadyGate, READY } from './readygate.js';
@@ -137,6 +138,7 @@ const loadBar = p => {
 };
 TEX.configure({ low: perf.low });   // Low (Xbox): half-size textures and no bump maps
 TEX.setAnisotropy(perf.low ? 2 : 4);
+const lowSigns = perf.low ? installLowSigns() : null;   // owner: signs were black on Low; unlit paper there (signlook.js)
 TEX.preload({ renderer, onProgress: p => loadBar(0.7 * p) });
 
 const lambert = color => new THREE.MeshLambertMaterial({ color });
@@ -2185,6 +2187,7 @@ function frame(now) {
   fall += ((me.down > 0 ? 1 : 0) - fall) * Math.min(1, dt * (me.down > 0 ? 12 : 4));
   const skyKNow = crew.phase === 'shift' ? skyK(crew.today, crew.shiftT / crew.shiftSecs) : crew.phase === 'report' ? 1 : 0;
   sky.setTime(skyKNow);   // round 11: Night Range holds the dusk
+  if (lowSigns) lowSigns.setLight(skyKNow);
   if (pondSheen) { pondSheen.offset.x += dt * 0.012; pondSheen.offset.y += dt * 0.007; }   // Low's pond ripple
   sky.follow(skyAt.set(me.x, 0, me.z));
   if (drivingNow) {

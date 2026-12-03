@@ -29,3 +29,15 @@ What I built (Low only; High untouched):
 - scuba.js `applyTint` uses `lowPondColor(clarity)` on Low: clear 0x3bb4cc down to a darker blue 0x2a6f8a, never brown. Underwater fog is unchanged.
 Judgement call: on Low a dirty pond is a darker blue, not brown. The Clarity meter on the board still tells the story, and brown stays on High where it is part of the joke.
 Shots: `fb-look-pond-{before,after}-{low,high}-k{0.9,0.3}.jpg` (High is unchanged, shown as a control). Tests: `lowPondColor`/`lowCreekColor`/`isBlueish` in `test/lookrules.test.mjs`.
+
+## 3. "the sign is also black on low settings."
+What I found: every sign face is a canvas texture on a Lambert (weathered by `TEX.signFinish`). I could not reproduce black in headless
+Edge on either tier (the pond sign shows dim grey at sunset before the fix), so as with the water the console's Low lighting is the
+suspect. The fix takes lighting out of the equation on Low.
+What I built (Low only): `signlook.js` installs a hook in `signs.js tagSign()`, so every tagged sign (pond, washer, kitchen, arch,
+shed, yardage, jumbo, county, for sale, Lost & Found, road, mats...) swaps its textured Lambert face for an unlit Basic one the moment
+it is built, including venues built later. One Basic per source material (cache), no new draw calls. `signLight(k)` dims it from 1.0
+at noon to 0.7 at sunset so it sits in the evening and never goes dark; applied only when it moves a 1/40 step.
+Judgement call: unlit signs on Low glow slightly at dusk next to lit scenery. 0.7 at sunset is a compromise; raise `SIGN_DUSK` if the owner wants them dimmer.
+Shots: `fb-look-sign-{before,after}-{low,high}-k{0.9,0.3}.jpg`. Tests: `signLight` in `test/lookrules.test.mjs`.
+Not covered: signs drawn inside overlay DOM (they are HTML, unaffected) and any sign mesh that is not routed through `tagSign` (none found).
