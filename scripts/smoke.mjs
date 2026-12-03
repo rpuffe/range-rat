@@ -14,7 +14,7 @@
 //   boss   Club day 3 (club2 + one day): the `mower` root moves ≥ 10 m within 20 s of showing up.
 //   rush   Muni day 3 (muni3): the Gold Rush's beams are up, and its ALERT is the only centre item.
 //   happy  Tiered (tiered1): Happy Hour fires (s.mods.happyhour, and its ALERT shows).
-//   crash  The Stadium's Promotion Day (stadiumPromo), an idle seat: the loss line is shown ≥ 2.5 s, alone.
+//   crash  The Stadium's Promotion Day (stadiumPromo), an idle seat: MOW-E's start line (or win stamp) is shown ≥ 2.5 s, alone.
 //   bank   The Last Bucket (lastbucket-4p): the seat carries Ball No. 1 to the stand; through the bank to the end card,
 //          __centre.overlaps === 0, and the end card is up ≥ 10 s with Ready pressed early.
 // Every beat first reads the frame rate (rAF over 2 s) and fails under --min-fps (default 20): a check taken in a
@@ -237,10 +237,10 @@ const BEAT = {
     try {
       await startDay(b); await fpsCheck('crash', b);
       const res = await b.ev(`new Promise(res => { const t0 = performance.now(); let since = null, best = 0, shared = 0;
-        const iv = setInterval(() => { const u = __smoke.up(), on = u.some(x => /It took the bunting|MOW-E 2\\.0 left/.test(x.text));
+        const iv = setInterval(() => { const u = __smoke.up(), on = u.some(x => /Survive \d+ s|MOW-E 2\.0 TAMED/.test(x.text));   // fb-mowe: no loss line any more; the start line and the win stamp are the centre text
           if (on) { since ??= performance.now(); best = Math.max(best, (performance.now() - since) / 1000); if (u.length > 1) shared++; } else since = null;
           if ((!on && best > 0) || performance.now() - t0 > 330000) { clearInterval(iv); res({ best, shared }); } }, 100); })`, 340000);
-      check('crash', res.best >= 2.5, `the loss line was shown ${res.best.toFixed(1)} s (≥ 2.5)`);
+      check('crash', res.best >= 2.5, `the start line / win stamp was shown ${res.best.toFixed(1)} s (≥ 2.5)`);
       check('crash', res.shared === 0, `alone in the centre (${res.shared} shared samples)`);
     } finally { await b.close(); }
   },

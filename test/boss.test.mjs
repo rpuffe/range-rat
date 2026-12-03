@@ -1,7 +1,8 @@
 // Council round 11 #1 (builder 1): MOW-E Goes Rogue (the boss), the tame pet, MOW-E 2.0 (design/council-round11.md §2).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOSS, TAME, BOSS_LINES, crewHP, huntSpeed, bossDay, bossDue, newBoss, stepBoss, hoseBoss, behind, ringOf, inRing,
+import { fightSecs, ventShave, ventHit, ventOpen, powerDown, nextTarget, beamCount, beamOffsets, laserYaws, inBeam, tidy } from '../web/js/mowe.js';
+import { BOSS, TAME, BOSS_LINES, crewHP, huntSpeed, bossDay, bossDue, newBoss, stepBoss, behind, ringOf, inRing,
   bossPayout, bossBoard, bossSnap, bossLive, richest, tameDue, newTame, stepTame, tameBoard, moweSnap, moweBoard, cleanMowe, eatable, MOWER,
   meterSecs, coolLeft, updateSnap, updateBoard, WHISTLE, atPost, whistleOpen, tameRun,
   whistleStrip, inStrip, canBlow, newWhistlePass, bossAt, isCrash, bossOwnsScreen, bossSettled, mowedLine, rematchNext, promoNear, lostLine, stampText, moweRow, moweEve, sidestep, scoreBoard, BURST_MULT } from '../web/js/mowe.js';
@@ -17,22 +18,10 @@ import { Crew } from '../server/crew.mjs';
 import { midDue } from '../web/js/story.js';   // round 13 #3c
 
 const step = (s, secs, ctx = {}, dt = 0.05) => { const outs = []; for (let i = 0; i < Math.round(secs / dt); i++) outs.push(stepBoss(s, dt, ctx)); return outs; };
-const fight = (n = 4, o = {}) => { const s = newBoss({ n, ...o }); step(s, BOSS.WARN + 0.01); assert.equal(s.phase, 'harvest'); return s; };
+const fight = (n = 4, o = {}) => { const s = newBoss({ n, ...o }); step(s, BOSS.WARN + 0.01); assert.equal(s.phase, 'hunt'); return s; };
 // A Rat standing straight behind it at d m.
 const rear = (s, d = 4, id = 'r') => ({ id, x: s.x + Math.sin(s.yaw) * d, z: s.z + Math.cos(s.yaw) * d });
 const front = (s, d = 4, id = 'f') => ({ id, x: s.x - Math.sin(s.yaw) * d, z: s.z - Math.cos(s.yaw) * d });
-
-test('the HP, meter and hunt-speed tables by crew size (round 12 #1b), the rematch is tired, the encore is +1 and +10 %', () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map(crewHP), [3, 4, 9, 12, 13, 14]);
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map(meterSecs), [2, 2, 3, 4, 4, 4]);
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map(huntSpeed), [4.0, 4.2, 4.4, 4.6, 4.8, 5.0]);
-  assert.equal(newBoss({ n: 4 }).hpMax, 12); assert.equal(newBoss({ n: 4 }).meterSecs, 4);
-  assert.equal(newBoss({ n: 4, lost: 1 }).hpMax, 11, 'the rematch: HP −1');
-  assert.equal(newBoss({ n: 1, lost: 1 }).hpMax, 2, 'never under 2');
-  const e = newBoss({ n: 4, encore: true });
-  assert.equal(e.hpMax, 13); assert.ok(Math.abs(e.hunt - 4.6 * 1.1) < 1e-9); assert.ok(Math.abs(e.speed - BOSS.SPEED * 1.1) < 1e-9);
-  assert.equal(newBoss({ n: 1 }).knockR, BOSS.KNOCK_R_SOLO); assert.equal(newBoss({ n: 2 }).knockR, BOSS.KNOCK_R);
-});
 
 test('when: Club day 3 at 30 %, the rematch, the encore on Stadium day >= 2; never endless or Promotion Day', () => {
   const st = { tame: false, lost: 0, encore: false };
@@ -66,207 +55,12 @@ test('the build-up: 15 s in the shed, the Board counts down, the near lanes are 
   step(s, 5);
   assert.equal(bossBoard(s), 'MOW-E · ROGUE · 0:10');
   assert.deepEqual([s.x, s.z], [BOSS.SHED.x, BOSS.SHED.z], 'it waits in the shed');
-  assert.equal(hoseBoss(s, rear(s), 5).ok, false, 'no hosing it in the shed');
   for (const z of BOSS.LANES) for (const x of [BOSS.X0, BOSS.X1]) assert.ok(Math.hypot(x - WASH.STATION.x, z - WASH.STATION.z) < WASH.HOSE, `(${x}, ${z}) in hose`);
   assert.deepEqual(BOSS.SHED, MAP.MOWER_SHED); assert.deepEqual(BOSS.POND, { x: MAP.POND.x, z: MAP.POND.z, r: MAP.POND.r });
   assert.ok(Math.hypot(BOSS.BOX.x0 - WASH.STATION.x, BOSS.BOX.z0 - WASH.STATION.z) < WASH.HOSE, 'the arena\'s far corner');
   assert.ok(BOSS.BOX.z0 > MAP.POND.z + MAP.POND.r, 'the arena stops short of the pond');
   const out = step(s, 10.05).find(o => o.phase);
-  assert.equal(out?.phase, 'harvest');
-});
-
-test('round 12 #1a: your own meter, from its rear arc: meterSecs ÷ washRate, twice as fast while stalled; a hit cools only you', () => {
-  let s = fight(2);   // 2P: a 2 s meter, 4 HP
-  assert.ok(behind(s, rear(s)) && !behind(s, front(s)));
-  const side = { x: s.x + Math.cos(s.yaw) * 4, z: s.z - Math.sin(s.yaw) * 4 };   // 90° off its nose: not the grille
-  assert.ok(!behind(s, side), 'its side is not its back');
-  assert.equal(hoseBoss(s, front(s), 1).ok, false, 'its nose: no');
-  assert.equal(hoseBoss(s, rear(s, 12), 1, { reach: 7 }).ok, false, 'out of reach');
-  assert.equal(hoseBoss(s, rear(s), 1.9).hit, false);
-  assert.ok(Math.abs(s.meter.r - 0.95) < 1e-9, 'it is my meter');
-  const r = hoseBoss(s, rear(s), 0.1);
-  assert.ok(r.hit); assert.equal(s.hp, 3); assert.equal(s.by.r, 1); assert.equal(s.meter.r, 0);
-  // only the scorer cools (8 s); the 1 s global stagger holds everyone else
-  assert.equal(coolLeft(s, 'r'), BOSS.COOL_ME);
-  assert.equal(hoseBoss(s, rear(s), 0.5).why, 'cool', 'my nozzle sputters');
-  assert.equal(hoseBoss(s, rear(s, 4, 'b'), 0.5).why, 'stagger', 'nobody fills in the 1 s after a hit');
-  step(s, BOSS.STAGGER_ALL + 0.05);
-  const b = hoseBoss(s, rear(s, 4, 'b'), 0.5); assert.ok(b.fill && !b.hit, 'then the others keep spraying');
-  assert.equal(hoseBoss(s, rear(s), 0.5).why, 'cool');
-  step(s, BOSS.COOL_ME);
-  assert.equal(coolLeft(s, 'r'), 0); assert.ok(hoseBoss(s, rear(s), 0.1).fill, 'cooled down: yours again');
-  s = fight(2);
-  assert.equal(hoseBoss(s, rear(s), 1.3, { rate: 1.5 }).hit, false);
-  assert.equal(hoseBoss(s, rear(s), 0.04, { rate: 1.5 }).hit, true, 'the Fan: 1.33 s');
-  s = fight(2); s.stall = 3;
-  assert.equal(hoseBoss(s, rear(s), 1.0).hit, true, 'stalled: 1.0 s');
-  s = fight(4);
-  assert.equal(hoseBoss(s, rear(s), 3.9).hit, false); assert.equal(hoseBoss(s, rear(s), 0.1).hit, true, '4P: a 4 s meter');
-});
-
-test('round 12 #1a: crossfire ×1.25, meters decay in the harvest, a hit staggers it (1 s), the bolt at most every 8 s', () => {
-  let s = fight(2);
-  hoseBoss(s, rear(s, 4, 'a'), 0.4);
-  const r = hoseBoss(s, rear(s, 4, 'b'), 0.4);
-  assert.ok(r.cross); assert.ok(Math.abs(s.meter.b - 0.4 * 1.25 / 2) < 1e-9, 'b fills ×1.25 while a sprays too');
-  step(s, BOSS.CROSS_WIN + 0.1);
-  assert.ok(!hoseBoss(s, rear(s, 4, 'b'), 0.1).cross, 'a stopped: no crossfire');
-  // decay: 1 s after your last spray, 0.5/s (no banking a meter across a bolt)
-  s = fight(2); s.burst = false; s.goal = { x: s.x, z: s.z }; s.seekT = 99;
-  hoseBoss(s, rear(s), 1.6);   // 0.8
-  step(s, 1.0); assert.ok(Math.abs(s.meter.r - 0.8) < 0.03, 'held for 1 s');
-  step(s, 1.0); assert.ok(Math.abs(s.meter.r - 0.3) < 0.04, 'then −0.5/s');
-  s.phase = 'hunt'; s.meter.r = 0.6; s.rage = 0; step(s, 3); assert.equal(s.meter.r, 0.6, 'the hunt never drains a meter');
-  // the stagger and the bolt
-  s = fight(2); s.wp = 0; s.burst = false;
-  hoseBoss(s, rear(s, 4, 'a'), 2);
-  assert.equal(s.stagger, BOSS.STAGGER); assert.equal(s.bolt, BOSS.BOLT_SECS);
-  const x0 = s.x, z0 = s.z; step(s, 0.9);
-  assert.ok(Math.hypot(s.x - x0, s.z - z0) < 1e-9, 'it stops while it staggers');
-  step(s, 2); s.bolt = 0;
-  hoseBoss(s, rear(s, 4, 'b'), 2);
-  assert.equal(s.bolt, 0, 'a second hit inside 8 s: no bolt');
-  step(s, BOSS.BOLT_COOL); s.hp = 4; s.phase = 'harvest';
-  hoseBoss(s, rear(s, 4, 'c'), 2);
-  assert.equal(s.bolt, BOSS.BOLT_SECS, 'after 8 s it bolts again');
-});
-
-test('a cart in front stalls it 6 s, then it shoves it 4 m aside, and that cart cannot block it for 8 s', () => {
-  const s = fight(); s.burst = false; s.x = 0; s.z = -24; s.yaw = -Math.PI / 2;   // heading +x
-  const cart = { i: 0, x: 2.5, z: -24 };
-  let outs = step(s, 0.05, { carts: [cart] });
-  assert.ok(outs[0].honk && s.stall > 0);
-  outs = step(s, BOSS.STALL - 0.1, { carts: [cart] });
-  assert.ok(outs.every(o => !o.shove)); assert.ok(Math.abs(s.x) < 1e-9, 'it waits');
-  outs = step(s, 0.2, { carts: [cart] });
-  const sh = outs.find(o => o.shove)?.shove;
-  assert.ok(sh && sh.i === 0 && Math.abs(Math.hypot(sh.dx, sh.dz) - BOSS.SHOVE) < 1e-6 && Math.abs(sh.dx) < 1e-6, 'sideways, 4 m');
-  // the same cart, right back in its face: no stall during the cooldown
-  outs = step(s, 2, { carts: [{ i: 0, x: s.x + 2.5, z: -24 }] });
-  assert.ok(outs.every(o => !o.honk), 'cooldown');
-  assert.ok(step(s, 0.05, { carts: [{ i: 0, x: s.x - 2.5, z: -24 }] }).every(o => !o.honk), 'a cart behind it never stalls it');
-});
-
-test('phase 2 starts at half HP (rounded up) or after 40 s', () => {
-  let s = fight(2);
-  hoseBoss(s, rear(s, 4, 'a'), 2); assert.equal(s.phase, 'harvest');
-  step(s, 1.1); hoseBoss(s, rear(s, 4, 'b'), 2); assert.equal(s.phase, 'hunt', '4 → 2');
-  s = fight(4); s.hp = 7; hoseBoss(s, rear(s), 4); assert.equal(s.phase, 'hunt', '4P: 12 → 6');
-  s = fight(1); hoseBoss(s, rear(s), 2); assert.equal(s.phase, 'hunt', 'solo 3 → 2');
-  s = fight(4);
-  const outs = step(s, BOSS.HARVEST_MAX + 0.1);
-  assert.ok(outs.some(o => o.phase === 'hunt')); assert.equal(s.hp, 12);
-  assert.ok(s.rage > 0 || s.ph > 0, 'it revs first');
-});
-
-test('the hunt picks the nearest Rat on foot: never a driver, a diver, a Rat aloft or one just flattened', () => {
-  const s = fight(4); s.burst = false; s.x = 0; s.z = -24;
-  s.hp = 7; hoseBoss(s, rear(s), 4); assert.equal(s.phase, 'hunt'); s.stagger = 0; s.rage = 0;
-  const rats = [
-    { id: 'drv', x: 1, z: -24, driving: true }, { id: 'div', x: 0, z: -22, diving: true }, { id: 'up', x: -1, z: -24, aloft: true },
-    { id: 'off', x: 0, z: -25, online: false }, { id: 'down', x: 0, z: -23, down: 2 }, { id: 'far', x: 20, z: -24 }, { id: 'near', x: 8, z: -30 },
-  ];
-  const o = stepBoss(s, 0.05, { rats });
-  assert.equal(o.target, 'near'); assert.equal(s.target, 'near');
-  // re-aims every 3 s (a sidestep works): the aim point stays put meanwhile
-  const aim = { ...s.aim }; rats.find(r => r.id === 'near').x = 30;
-  step(s, 1, { rats }); assert.deepEqual(s.aim, aim);
-  step(s, 2.1, { rats }); assert.notDeepEqual(s.aim, aim);
-  // knocked: that Rat can't be re-targeted for 5 s
-  const s2 = fight(2); s2.burst = false; s2.phase = 'hunt'; s2.x = 0; s2.z = -24;
-  const r2 = [{ id: 'a', x: 0.5, z: -24 }, { id: 'b', x: 15, z: -24 }];
-  const k = stepBoss(s2, 0.05, { rats: r2 });
-  assert.deepEqual(k.knocked, ['a']);
-  stepBoss(s2, 0.05, { rats: r2 });
-  assert.equal(s2.target, 'b');
-});
-
-test('it eats resting balls within 3 m (not souvenirs, sunk balls or Ball No. 1), one every 0.6 s, until the catcher is full', () => {
-  const s = fight(4); s.burst = false; s.x = 0; s.z = -24; s.goal = { x: 0, z: -24 }; s.seekT = 99; s.speed = 0;
-  const balls = [{ id: 1, x: 1, z: -24, rest: true, kind: 'range' }, { id: 2, x: 2.9, z: -24, rest: true, kind: 'gold' }, { id: 3, x: 3.5, z: -24, rest: true },
-    { id: 4, x: 0, z: -23, rest: true, sunk: true }, { id: 5, x: 0, z: -25, rest: true, kind: 'one' }, { id: 6, x: -1, z: -24, rest: true, hands: true }, { id: 7, x: 0, z: -24.5, rest: false }];
-  const weigh = b => (b.kind === 'gold' ? 10 : 1);
-  const o = stepBoss(s, 0.01, { balls, weigh });
-  assert.deepEqual(o.eaten, [1], 'the nearest first'); assert.ok(s.grazing, 'it slows to graze');
-  const left = () => balls.filter(b => !s.ateIds?.has(b.id) && b.id !== 1);
-  assert.deepEqual(step(s, 0.5, { balls: left(), weigh }).flatMap(x => x.eaten), [], 'not before 0.6 s');
-  assert.deepEqual(step(s, 0.15, { balls: left(), weigh }).flatMap(x => x.eaten), [2]);
-  assert.equal(s.eaten, 2); assert.equal(s.eatenW, 11);
-  assert.ok(Math.abs(BOSS.CATCHER * BOSS.EAT_EVERY - 18) < 1e-9, 'an unblocked harvest on a pile fills the catcher in 18 s');
-  assert.ok(!eatable({ rest: true, cup: 1 }));
-  s.eaten = BOSS.CATCHER;
-  assert.deepEqual(stepBoss(s, 0.01, { balls: [{ id: 9, x: 0.5, z: -24, rest: true }] }).eaten, [], 'full');
-  // the harvest heads for the richest spot in its arena
-  const pile = Array.from({ length: 6 }, (_, i) => ({ id: 20 + i, x: 30 + i * 0.5, z: -40, rest: true }));
-  assert.deepEqual(richest({ x: 0, z: -10 }, [...pile, { id: 30, x: 0, z: -12, rest: true }]), { x: 30, z: -40, n: 6 });
-  assert.equal(richest({ x: 0, z: -10 }, [{ id: 31, x: -12, z: -78, rest: true }]), null, 'the pond is out of bounds');
-});
-
-// The plug's tug-of-war: n Rats online, the first k holding Use on the ring (they walk with it), stepped dt at a time.
-function pull(s, n, k, secs, dt = 0.05) {
-  const outs = [];
-  for (let i = 0; i < Math.round(secs / dt); i++) {
-    const rats = Array.from({ length: n }, (_, j) => ({ id: 'p' + j, x: s.ring?.x ?? 0, z: s.ring?.z ?? 0, holding: j < k }));
-    outs.push(stepBoss(s, dt, { rats }));
-    if (s.phase !== 'plug') break;
-  }
-  return outs;
-}
-const plugged = (n = 4) => { const s = fight(n); s.phase = 'hunt'; s.hp = 1; s.rage = 0; s.burst = false; s.x = 20; s.z = -30; const r = hoseBoss(s, rear(s), 4); assert.equal(r.phase, 'plug'); return s; };
-
-test('round 12 #1c, the plug: the bar fills at (holders ÷ crew) ÷ 3 s, so everyone holding takes 3 s at any size', () => {
-  const s = plugged(4);
-  const ring = ringOf(s);
-  assert.ok(inRing(s, ring) && !inRing(s, front(s, 3)));
-  let outs = pull(s, 4, 4, 2.9); assert.equal(s.phase, 'plug'); outs = pull(s, 4, 4, 0.2);
-  assert.equal(s.phase, 'tamed', '4 of 4: 3 s'); assert.ok(outs.some(o => o.phase === 'tamed'));
-  const solo = plugged(1); pull(solo, 1, 1, 2.9); assert.equal(solo.phase, 'plug'); pull(solo, 1, 1, 0.2); assert.equal(solo.phase, 'tamed', 'solo: 3 s');
-  const t3 = plugged(4); pull(t3, 4, 3, 3.9); assert.equal(t3.phase, 'plug'); pull(t3, 4, 3, 0.2); assert.equal(t3.phase, 'tamed', '3 of 4: 4 s');
-  const t2 = plugged(4); pull(t2, 4, 2, 5.9); assert.equal(t2.phase, 'plug'); pull(t2, 4, 2, 0.2); assert.equal(t2.phase, 'tamed', '2 of 4 (half the crew: no yank loss): 6 s');
-});
-
-test('round 12 #1c: it crawls home dragging the ring, yanks every 1.5 s (−0.06 unless half the crew holds), drains, reboots', () => {
-  const s = plugged(4), r0 = { ...s.ring }, sh0 = Math.hypot(s.x - BOSS.SHED.x, s.z - BOSS.SHED.z);
-  const outs = pull(s, 4, 1, 6);
-  const sh1 = Math.hypot(s.x - BOSS.SHED.x, s.z - BOSS.SHED.z);
-  assert.ok(sh1 < sh0 + 3, 'it turns for home');
-  assert.ok(Math.hypot(s.ring.x - r0.x, s.ring.z - r0.z) > 3, 'the ring goes with it');
-  assert.equal(outs.filter(o => o.yank).length, 4, 'a yank every 1.5 s');
-  // one of four: 6 s × (1/4)/3 = 0.5, less four yanks of 0.06
-  assert.ok(Math.abs(s.plug - (0.5 - 4 * BOSS.YANK_LOSS)) < 0.02, `a lone holder at 4P loses ground on every yank (${s.plug.toFixed(3)})`);
-  pull(s, 4, 1, 4); assert.ok(Math.hypot(s.x - BOSS.SHED.x, s.z - BOSS.SHED.z) < sh1 - 3, 'then crawls toward the shed');
-  const lone = plugged(4); const lo = pull(lone, 4, 1, 40);
-  const secs = lo.length * 0.05; assert.equal(lone.phase, 'tamed'); assert.ok(secs > 15 && secs < 26, `a lone holder at 4P still wins, slowly (${secs.toFixed(1)} s)`);
-  // let go: it drains 0.1/s; the 10 s idle reboot stays
-  const d = plugged(2); pull(d, 2, 2, 1.5); const k = d.plug; pull(d, 2, 0, 1); assert.ok(Math.abs(d.plug - (k - BOSS.PULL_DRAIN)) < 0.01, 'drains 0.1/s');
-  const t = plugged(1); const cap = t.cap;
-  pull(t, 1, 0, 9.9); assert.equal(t.phase, 'plug');
-  const ro = pull(t, 1, 0, 0.2);
-  assert.ok(ro.some(o => o.reboot)); assert.equal(t.phase, 'hunt'); assert.equal(t.hp, 1); assert.equal(t.cap, cap + BOSS.REBOOT_CAP);
-  assert.equal(BOSS.HOLD_WALK, 2.0); assert.ok(BOSS.HOLD_WALK > BOSS.CRAWL, 'holders can walk it home');
-});
-
-test('the cap: 100 s and it flees home; the win limps into the pond; the Board says so', () => {
-  const s = fight(4);
-  const outs = step(s, BOSS.CAP + 0.1);
-  assert.ok(outs.some(o => o.phase === 'fled')); assert.equal(s.phase, 'fled');
-  assert.equal(bossBoard(s), 'MOW-E WINS · REMATCH NEXT CLUB DAY', '9.11');
-  let home = false; for (let i = 0; i < 1200 && !home; i++) home = stepBoss(s, 0.05).home;
-  assert.ok(home); assert.equal(s.out, 'gone');
-  s.final = true; assert.equal(bossBoard(s), 'MOW-E WINS · WARRANTY EXPIRED');
-  // the win: from anywhere in the arena, the splash (the pond event) comes within 10 s of the stamp
-  for (const [x, z] of [[56, -6], [-24, -6], [56, -56], [20, -30]]) {
-    const w = plugged(1); w.x = x; w.z = z; w.ring = ringOf(w);
-    pull(w, 1, 1, 3.2);
-    assert.equal(w.phase, 'tamed'); assert.equal(bossBoard(w), 'MOW-E TAMED');
-    let t = 0, splash = false; for (; t < 20 && !splash; t += 0.05) splash = stepBoss(w, 0.05).sunk;
-    assert.ok(splash && t <= 10, `the splash ${t.toFixed(1)} s after the stamp from (${x}, ${z})`);
-    assert.ok(Math.hypot(w.x - BOSS.POND.x, w.z - BOSS.POND.z) < BOSS.POND.r, 'at the pond');
-    step(w, BOSS.SINK + 0.1); assert.equal(w.sink, 1); assert.equal(w.out, 'gone');
-  }
-  const e = newBoss({ encore: true }); step(e, BOSS.WARN + 0.1);
-  assert.equal(bossBoard(e), 'MOW-E 2.0 VS SITE 12 · ' + '■'.repeat(13));
-  assert.equal(bossBoard(fight(4)), 'MOW-E · ' + '■'.repeat(12) + ' · ATE 0');
+  assert.equal(out?.phase, 'hunt');
 });
 
 test('round 12 #5b: the catcher bursts at the ring (MOW-E balls ×2 within 8 m, gold within 6 m), nobody is flattened, the bell banks leftovers ×1', () => {
@@ -277,12 +71,10 @@ test('round 12 #5b: the catcher bursts at the ring (MOW-E balls ×2 within 8 m, 
   for (const m of crew.mats) m.next = 1e9;   // no customers
   crew.shiftT = 126; crew.tick(0.05);
   const m = crew.mower;
-  m.phase = 'plug'; m.x = 10; m.z = -30; m.ring = ringOf(m); m.eaten = 12; m.eatenW = 15;
-  const ring = { ...m.ring };
-  Object.assign(p, { x: ring.x, z: ring.z, holding: true });
+  m.phase = 'hunt'; m.mode = 'vent'; m.ventT = 99; m.x = 10; m.z = -30; m.eaten = 12; m.eatenW = 15; m.ft = m.cap - 0.1;   // fb-mowe: the clock runs out
+  const ring = ringOf(m); Object.assign(p, { x: ring.x, z: ring.z });
   let tamedAt = null, pondAt = null;
   for (let i = 0; i < 15 * 20; i++) {
-    if (m.phase === 'plug' && m.ring) Object.assign(p, { x: m.ring.x, z: m.ring.z });   // walk it home
     clock.t += 50; crew.tick(0.05);
     for (const e of crew.events) { if (e.t === 'mower' && e.phase === 'tamed') tamedAt = crew.shiftT; if (e.t === 'mower' && e.phase === 'pond') pondAt = crew.shiftT; }
     crew.events = [];
@@ -290,7 +82,7 @@ test('round 12 #5b: the catcher bursts at the ring (MOW-E balls ×2 within 8 m, 
   assert.ok(tamedAt != null && pondAt != null && pondAt - tamedAt <= 10, `the pond PA on the splash (${(pondAt - tamedAt).toFixed(1)} s)`);
   const at = m.burstAt;
   const drag = Math.hypot(at.x - ring.x, at.z - ring.z);
-  assert.ok(drag >= 2 && drag < 6, `it bursts where the ring was dragged to (${drag.toFixed(1)} m)`);
+  assert.ok(drag < 0.5, `it bursts where it powered down (${drag.toFixed(1)} m)`);
   const mowe = [...crew.balls.values()].filter(b => b.mowe), gold = [...crew.balls.values()].filter(b => b.kind === 'gold');
   assert.equal(mowe.length, 12); assert.ok(mowe.every(b => b.rest), 'they come to rest');
   for (const b of mowe) assert.ok(Math.hypot(b.x - at.x, b.z - at.z) <= BOSS.FOUNT_R, `a MOW-E ball within 8 m (${Math.hypot(b.x - at.x, b.z - at.z).toFixed(1)})`);
@@ -303,8 +95,9 @@ test('round 12 #5b: the catcher bursts at the ring (MOW-E balls ×2 within 8 m, 
   assert.ok(crew.cash > cash); assert.equal([...crew.balls.values()].filter(b => b.mowe).length, 0);
 });
 
-test('a win pays the bounty and a commendation; a loss loses the catcher; two losses tame him', () => {
-  assert.deepEqual(bossPayout({ eaten: 30, eatenW: 33, n: 4 }), { n: 45, w: 49.5, gold: 4, bounty: BOSS.BOUNTY }, 'round 13 #3d: ×1.5');
+test('a win pays the bounty and a commendation; the (dormant) loss path still loses the catcher; two losses tame him', () => {
+  assert.deepEqual(bossPayout({ eaten: 30, eatenW: 33, n: 4, knocks: 0 }), { n: 45, w: 49.5, gold: 4, bounty: BOSS.BOUNTY * BOSS.TIDY, tidy: true }, 'round 13 #3d: ×1.5; a tidy crew earns the bounty ×1.5');
+  assert.deepEqual(bossPayout({ eaten: 30, eatenW: 33, n: 4, knocks: 9 }), { n: 45, w: 49.5, gold: 4, bounty: BOSS.BOUNTY, tidy: false }, 'a crew that was flattened a lot still wins, just without the tidy bonus');
   assert.equal(bossPayout({ eaten: 0, eatenW: 0, n: 9 }).gold, BOSS.GOLD);
   const clock = { t: 1e6 };
   const crew = new Crew('BOSS', { venue: 1, day: 7, venueDay: 2, up: { cart: 1, wand: 1 } }, { shiftSecs: 420, seed: 3, now: () => clock.t });
@@ -315,10 +108,9 @@ test('a win pays the bounty and a commendation; a loss loses the catcher; two lo
   assert.equal(crew.mower?.kind, 'boss');
   assert.ok(crew.events.some(e => e.t === 'pa' && e.id === 'rogue'));
   const m = crew.mower;
-  m.phase = 'plug'; m.ring = ringOf(m); m.eaten = 10; m.eatenW = 10;
+  m.phase = 'hunt'; m.mode = 'vent'; m.ventT = 99; m.eaten = 10; m.eatenW = 10; m.ft = m.cap - 0.05;
   const cash = crew.cash, comm = crew.commendations, n0 = crew.balls.size;
-  Object.assign(p, { x: m.ring.x, z: m.ring.z, holding: true });
-  for (let i = 0; i < 70 && m.phase === 'plug'; i++) { if (m.ring) Object.assign(p, { x: m.ring.x, z: m.ring.z }); clock.t += 50; crew.tick(0.05); }   // walk it home
+  for (let i = 0; i < 70 && m.phase === 'hunt'; i++) { clock.t += 50; crew.tick(0.05); }   // the clock runs out
   assert.equal(m.phase, 'tamed');
   assert.ok(crew.events.some(e => e.t === 'mower' && e.phase === 'tamed' && e.n === 10), 'n: the MOW-E balls in the fountain');
   assert.ok(crew.cash > cash, 'the bounty'); assert.equal(crew.commendations, Math.min(10, comm + 1));
@@ -335,21 +127,21 @@ test('a win pays the bounty and a commendation; a loss loses the catcher; two lo
   assert.equal(lose.cash, cash2, 'the eaten balls are gone');
   assert.deepEqual(lose.moweSt, { tame: false, lost: 1, encore: false }); assert.equal(lose.moweMemo, BOSS_LINES.eotm);
   assert.ok(lose.events.some(e => e.t === 'mower' && e.phase === 'fled' && e.kept === 20));
-  lose.mower = null; lose.moweStart(); assert.equal(lose.mower.hpMax, crewHP(1) - 1, 'the rematch is tired');
+  lose.mower = null; lose.moweStart(); assert.equal(lose.mower.cap, fightSecs(1));
   lose.moweLose();
   assert.deepEqual(lose.moweSt, { tame: true, lost: 2, encore: false }); assert.equal(lose.moweMemo, BOSS_LINES.warranty);
   assert.equal(lose.mower.final, true);
 });
 
-test('the bell mid-fight is a loss (never stuck), and a fight on a short shift ends before the bell', () => {
+test('the bell mid-fight is a WIN (it powers down: never stuck, never lost), and a fight on a short shift ends before the bell', () => {
   const clock = { t: 1e6 };
   const crew = new Crew('BOSS', { venue: 1, day: 7, venueDay: 2 }, { shiftSecs: 120, seed: 3, now: () => clock.t });
   const p = crew.join('A'); crew.connect(p);
   crew.startShift();
   for (let i = 0; i < 125 * 20 && crew.phase === 'shift'; i++) { clock.t += 50; crew.tick(0.05); }
   assert.equal(crew.phase, 'report');
-  assert.equal(crew.moweSt.lost, 1, 'it fled before (or at) the bell');
-  assert.ok(crew.mower.phase === 'fled');
+  assert.equal(crew.moweSt.lost, 0, 'no loss, ever'); assert.equal(crew.moweSt.tame, true);
+  assert.ok(crew.mower.phase === 'tamed');
 });
 
 test('round 13 #5b, the tame pass: two a shift (30 / 65 %), to the richest spot, ±4 m, at most 12, banks at a return, never knocks', () => {
@@ -487,18 +279,13 @@ test('the boss morning: Gary slips a day and no Today is dealt', () => {
   assert.equal(g.garyDay, 9, 'a visit due on the boss morning comes tomorrow');
 });
 
-test('the snapshot and the Board: the boss, the encore, the plug', () => {
+test('the snapshot and the Board: the boss, the countdown', () => {
   const s = fight(4);
   const snap = bossSnap(s);
-  for (const k of ['kind', 'phase', 'x', 'z', 'yaw', 'hp', 'hpMax', 'eaten', 'stall', 'open', 'target', 'plug', 'ring', 'sink', 'left']) assert.ok(k in snap, k);
+  for (const k of ['kind', 'phase', 'x', 'z', 'yaw', 'eaten', 'open', 'vent', 'laser', 'mode', 'target', 'ring', 'sink', 'left']) assert.ok(k in snap, k);
   assert.equal(moweSnap(s).kind, 'boss'); assert.equal(moweBoard(s), bossBoard(s));
   assert.ok(bossLive(s));
-  assert.ok(snap.meters && 'full' in snap, 'round 12: the meters and the grille glow');
-  hoseBoss(s, rear(s, 4, 'me'), 1); hoseBoss(s, rear(s, 4, 'you'), 4.5);
-  const sm = bossSnap(s);
-  assert.deepEqual(sm.meters.me, [0.25, 0]); assert.deepEqual(sm.meters.you, [0, BOSS.COOL_ME]); assert.equal(sm.full, 0.25, 'the glow: the fullest live meter');
-  s.phase = 'plug'; s.plug = 0.6; assert.equal(bossBoard(s), 'PULL! ■■□□');
-  assert.equal(bossSnap(s).meters, null, 'no meters at the plug');
+  assert.equal(snap.left, 70, 'the clock: 4P gets 70 s'); assert.equal(bossBoard(s), 'MOW-E · SURVIVE · 1:10');
   assert.equal(moweSnap(null), null);
 });
 
@@ -588,13 +375,13 @@ test('round 13 #3a: a loss fires the red stamp, then one line; "Rematch tomorrow
   assert.equal(lostLine({ rematch: false }), BOSS_LINES.lostLater); assert.equal(lostLine({ encore: true, crash: true }), BOSS_LINES.crashLeft);
 });
 
-test('round 13 #3a: the bell beating the fight still writes the report row', () => {
+test('round 13 #3a (fb-mowe): the bell beating the fight still writes the report row, now a win', () => {
   const clock = { t: 1e6 };
   const crew = new Crew('BELL', { venue: 1, day: 7, venueDay: 2 }, { shiftSecs: 420, seed: 3, now: () => clock.t });
   crew.join('A'); crew.startShift(); crew.shiftT = 126; crew.tick(0.05);
   assert.equal(crew.mower?.kind, 'boss');
   crew.endShift();
-  assert.equal(crew.report.mowe?.won, false); assert.equal(crew.moweSt.lost, 1);
+  assert.equal(crew.report.mowe?.won, true); assert.equal(crew.moweSt.lost, 0);   // fb-mowe: no fail state
 });
 
 test('round 13 #3b: tomorrowText says MOW-E on the boss eve and the rematch eve', () => {
@@ -610,7 +397,7 @@ test('round 13 #3b: tomorrowText says MOW-E on the boss eve and the rematch eve'
   assert.equal(crew.report.tomorrow, BOSS_LINES.eve);
 });
 
-test('round 13 #3c (round 14 #4a: at 60 s): MOW-E 2.0 crashes a Stadium Promotion Day: encore, warns at 60 s, a loss still promotes and sets encore', () => {
+test('round 13 #3c (round 14 #4a: at 60 s): MOW-E 2.0 crashes a Stadium Promotion Day: encore, warns at 60 s, a win (it powers down) promotes and sets encore', () => {
   const st = { tame: true, encore: false };
   assert.equal(bossDay({ venue: 3, venueDay: 2, promo: true, st }), 'encore');
   assert.equal(bossDay({ venue: 3, venueDay: 2, promo: true, st: { ...st, encore: true } }), null, 'one encore');
@@ -630,11 +417,11 @@ test('round 13 #3c (round 14 #4a: at 60 s): MOW-E 2.0 crashes a Stadium Promotio
   crew.shiftT = 60; crew.events = []; crew.tick(0.05);
   assert.equal(crew.mower?.kind, 'boss'); assert.ok(crew.mower.crash && crew.mower.encore);
   assert.ok(crew.events.some(e => e.t === 'pa' && e.id === 'crash'));
-  crew.events = []; crew.moweLose();
-  const e = crew.events.find(x => x.t === 'mower' && x.phase === 'fled');
-  assert.equal(e.line, BOSS_LINES.crashLeft); assert.equal(crew.moweSt.encore, true, 'encore played either way');
+  crew.events = []; crew.moweEnd();   // fb-mowe: no losing; the clock (or the bell) powers it down
+  const e = crew.events.find(x => x.t === 'mower' && x.phase === 'tamed');
+  assert.ok(e.crash); assert.equal(crew.moweSt.encore, true, 'encore played');
   assert.equal(bossDay({ venue: 3, venueDay: 2, promo: true, st: crew.moweSt }), null);
-  assert.equal(crew.promoDay, crew.day, 'a loss doesn\'t touch Promotion Day: the bell still promotes');
+  assert.equal(crew.promoDay, crew.day, 'Promotion Day stands: the bell still promotes');
 });
 
 test('round 13 #3c: the crash morning plays Gary\'s Stadium mid beat', () => {
@@ -660,7 +447,7 @@ test('round 13 #3d/#3e/#3f: the burst is ×1.5; the dodge side is perpendicular 
   assert.ok(bossOwnsScreen(newBoss({ n: 2 })), 'from the warn');
   const w = fight(2); w.phase = 'tamed'; assert.ok(!bossOwnsScreen(w), 'not after the stamp'); assert.ok(!bossOwnsScreen(null));
   // the tell: the snapshot's rev flag comes in the last REV s before a re-aim
-  const h = fight(1); h.phase = 'hunt'; h.rage = 0; h.stall = 0; h.aimT = 0.3; assert.equal(bossSnap(h).rev, true); h.aimT = 2; assert.equal(bossSnap(h).rev, false);
+  const h = fight(1); h.mode = 'rev'; h.revT = 1; h.mt = 0.7; assert.equal(bossSnap(h).rev, true, 'the rev puff comes just before the dash'); h.mt = 0.1; assert.equal(bossSnap(h).rev, false);
 });
 
 test('round 13: every new MOW-E line is 8 words or fewer', () => {
@@ -746,10 +533,10 @@ test('round 14 #4c: the Stadium crowd does not decay during the fight (an idle c
   for (let i = 1; i < l.crowd.length; i++) assert.ok(l.crowd[i] >= l.crowd[i - 1] - 1e-9, `the crowd fell mid-fight at sample ${i}`);
 });
 
-test('round 14 #4b: bossSettled: false while live and for 8 s after it fled or was tamed; a Club loss holds Gary too', () => {
+test('round 14 #4b: bossSettled: false while live and for 11 s after it was tamed; a Club fight holds Gary too', () => {
   assert.ok(bossSettled(null)); assert.ok(bossSettled({ kind: 'tame', phase: 'out' }));
   const s = fight(2); assert.ok(!bossSettled(s));
-  s.ft = s.cap; step(s, 0.05); assert.equal(s.phase, 'fled'); assert.ok(!bossSettled(s));
+  s.ft = s.cap; step(s, 0.05); assert.equal(s.phase, 'tamed'); assert.ok(!bossSettled(s));
   step(s, BOSS.SETTLE - 0.2); assert.ok(!bossSettled(s), 'not before SETTLE'); step(s, 0.3); assert.ok(bossSettled(s));
   // a Club loss: the fight times out after Gary's 43 % and he waits the 8 s
   const clock = { t: 1e6 };
@@ -761,7 +548,7 @@ test('round 14 #4b: bossSettled: false while live and for 8 s after it fled or w
   for (let i = 0; i < 430 * 20 && crew.phase === 'shift'; i++) {
     clock.t += 50; crew.tick(0.05);
     for (const e of crew.events) {
-      if (e.t === 'mower' && e.boss && e.phase === 'fled') end ??= crew.shiftT;
+      if (e.t === 'mower' && e.boss && e.phase === 'tamed') end ??= crew.shiftT;
       if (e.t === 'gary' && e.phase === 'warn') gary ??= crew.shiftT;
     }
     crew.events = [];
@@ -793,4 +580,191 @@ test('round 14 #4e: Employee of the Shift needs > 0 banked; the rematch eve says
   assert.equal(crew.ledger().find(e => e.id === a.id).award, 'Employee of the Shift');
   assert.equal(BOSS_LINES.rematchEve, "Tomorrow: MOW-E's rematch. Grab a wand early.");
   assert.ok(wordCount(BOSS_LINES.rematchEve) <= 8);
+});
+
+// =====================================================================================================================
+// fb-mowe (owner feedback): "the mowe thing was confusing as hell. i like the lazer, but it should be maybe a time thing,
+// not a spray thing. We should make mowe more agressive, but we shouldnt fail. but it should attack everyone", then
+// "or make it more clear how to actually defeat it". The fight is a timed survival with a laser, a vent to shoot, no failure.
+// =====================================================================================================================
+const SPREAD = () => [{ id: 'a', x: 0, z: -20 }, { id: 'b', x: 20, z: -30 }, { id: 'c', x: 40, z: -22 }, { id: 'd', x: 10, z: -44 }];
+// Park it at the start of an aim (as if a charge just ended): returns the first aim tick's output.
+const toAim = (s, rats) => { s.burst = false; s.mode = 'charge'; s.cd = 0; s.run = 0; s.chg = 1; s.mt = 0; return stepBoss(s, 0.05, { rats }); };
+
+test('fb-mowe: a timed survival, 60-75 s by crew size, a countdown on the Board, and the clock ends it', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(fightSecs), [60, 60, 65, 70, 70, 75]);
+  for (const n of [1, 2, 3, 4, 5, 6]) assert.equal(newBoss({ n }).cap, fightSecs(n));
+  assert.equal(bossBoard(newBoss({ n: 4 })), 'MOW-E · ROGUE · 0:15', 'the build-up is unchanged');
+  const s = fight(4);
+  assert.equal(bossBoard(s), 'MOW-E · SURVIVE · 1:10');
+  step(s, 10.5, { rats: SPREAD() });
+  assert.equal(bossBoard(s), 'MOW-E · SURVIVE · 1:00', 'it counts down');
+  assert.ok(Math.abs(bossSnap(s).left - 59.5) < 0.1);
+  const outs = step(s, 70, { rats: SPREAD() });
+  assert.ok(outs.some(o => o.phase === 'tamed'), 'the clock runs out: MOW-E overheats and powers down');
+  assert.equal(s.phase, 'tamed'); assert.equal(bossBoard(s), 'MOW-E TAMED');
+  assert.ok(!outs.some(o => o.phase === 'fled'));
+  assert.ok(Math.abs(newBoss({ n: 4, encore: true }).k - BOSS.ENCORE_SPEED) < 1e-9 && newBoss({ n: 4, encore: true }).cap === 70, 'MOW-E 2.0 is faster, not longer');
+  assert.equal(bossBoard(fight(4, { encore: true })), 'MOW-E 2.0 · SURVIVE · 1:10');
+});
+
+test('fb-mowe: there is no failing: idle, flattened over and over, a crew still wins, just without the tidy bonus', () => {
+  for (const n of [1, 2, 4]) {
+    const s = fight(n);
+    const rats = SPREAD().slice(0, n).map(r => ({ ...r, x: s.x + 6 * (1 + (r.id.charCodeAt(0) - 97)), z: s.z }));
+    let knocked = 0, fled = false;
+    for (const o of step(s, fightSecs(n) + 1, { rats })) { knocked += o.knocked.length; fled ||= o.phase === 'fled'; }
+    assert.ok(!fled, `${n}P: never fled`); assert.equal(s.phase, 'tamed', `${n}P: the clock wins it`);
+    assert.ok(knocked > 0, `${n}P: an idle crew does get flattened`);
+  }
+  const s = fight(4); s.knocks = 99;
+  assert.ok(!tidy(s) && bossPayout(s).bounty === BOSS.BOUNTY, 'a flattened crew: the plain bounty');
+  assert.ok(tidy({ knocks: 4, n: 4 }) && !tidy({ knocks: 5, n: 4 }) && tidy({ knocks: 0, n: 1 }) && !tidy({ knocks: 2, n: 1 }));
+  assert.equal(bossPayout({ knocks: 0, n: 4 }).bounty, BOSS.BOUNTY * BOSS.TIDY);
+  // every Rat down all fight: it still ends
+  const d = fight(2); step(d, 61, { rats: [{ id: 'a', x: 0, z: -20, down: 3 }, { id: 'b', x: 5, z: -20, down: 3 }] }); assert.equal(d.phase, 'tamed');
+  // the server: the bell (a clock-out) mid-fight is a win
+  assert.equal(powerDown(fight(2)).phase, 'tamed'); assert.equal(powerDown(null).phase, null); assert.equal(powerDown(newBoss({ n: 2 })).phase, 'tamed', 'even in the build-up');
+  assert.equal(powerDown({ ...fight(2), phase: 'tamed' }).phase, null, 'once');
+});
+
+test('fb-mowe: it attacks EVERYONE: the charges and the lasers take the crew in turn', () => {
+  const rats = SPREAD();
+  assert.equal(nextTarget({ last: null }, rats).id, 'a'); assert.equal(nextTarget({ last: 'a' }, rats).id, 'b'); assert.equal(nextTarget({ last: 'd' }, rats).id, 'a', 'round the crew');
+  const skip = [{ id: 'a', x: 0, z: 0 }, { id: 'drv', x: 0, z: 0, driving: true }, { id: 'div', diving: true }, { id: 'up', aloft: true }, { id: 'off', online: false }, { id: 'down', down: 2 }, { id: 'z', x: 1, z: 1 }];
+  assert.equal(nextTarget({ last: 'a' }, skip).id, 'z', 'never a driver, a diver, a Rat aloft, an absent or a flattened one');
+  assert.equal(nextTarget({ last: 'z' }, skip).id, 'a'); assert.equal(nextTarget({ last: null }, []), null); assert.equal(nextTarget({ last: null }, [{ id: 'x', down: 1 }]), null);
+  const s = fight(4), seq = [], kinds = [];
+  for (let i = 0; i < 70 * 20; i++) {
+    const o = stepBoss(s, 0.05, { rats });
+    if (o.target !== undefined && o.target !== null) { seq.push(o.target); kinds.push(s.mode); }
+  }
+  for (const id of ['a', 'b', 'c', 'd']) assert.ok(seq.filter(x => x === id).length >= 2, `${id} is targeted at least twice (${seq.join('')})`);
+  assert.ok(seq.slice(0, 8).every((x, i, a) => i === 0 || x !== a[i - 1]), 'it moves on to someone else each time');
+  assert.ok(kinds.includes('rev') && kinds.includes('aim'), 'charges and lasers both pick targets');
+  // a lone laser volley shows who it is after (the scan line / the red edge): the target is in the snapshot
+  const t = fight(2); toAim(t, SPREAD().slice(0, 2)); assert.equal(bossSnap(t).target, t.target); assert.ok(t.target != null);
+});
+
+test('fb-mowe: the laser is telegraphed: lines, then a locked line, then the beams; sidestep it and you are fine', () => {
+  const s = fight(2); s.x = 0; s.z = -24;
+  const t = { id: 't', x: 20, z: -24 }, side = { id: 'side', x: -40, z: -40 }, rats = [t, side];
+  toAim(s, rats);
+  assert.equal(s.mode, 'aim'); assert.equal(s.target, 't');
+  const snap0 = bossSnap(s);
+  assert.equal(snap0.laser.st, 0); assert.equal(snap0.laser.lock, false); assert.equal(snap0.laser.yaws.length, 1, 'one beam early on');
+  assert.ok(s.aimT >= 1.5, `a long, readable telegraph (${s.aimT.toFixed(2)} s)`);
+  let lockedAt = null, yawsAtLock = null, fired = null;
+  for (let i = 0; i < 200 && !fired; i++) {
+    const o = stepBoss(s, 0.05, { rats });
+    if (s.mode === 'aim' && s.laser.lock && lockedAt == null) { lockedAt = s.mt; yawsAtLock = [...s.laser.yaws]; }
+    if (s.mode === 'aim' && lockedAt != null) assert.deepEqual(s.laser.yaws, yawsAtLock, 'the lines stand still once locked');
+    if (o.fire) fired = o;
+    if (s.mode === 'aim') assert.equal(o.knocked.length, 0, 'nothing hurts during the telegraph');
+  }
+  assert.ok(lockedAt != null && s.aimT - lockedAt >= BOSS.AIM_LOCK - 0.06, `locked for the last ${BOSS.AIM_LOCK} s (${lockedAt})`);
+  assert.ok(fired && s.mode === 'fire'); assert.equal(s.laser.st, 1);
+  const psi = s.laser.yaws[0];
+  const at = d => ({ x: s.x - Math.sin(psi) * d, z: s.z - Math.cos(psi) * d }), off = (d, k) => ({ x: at(d).x + Math.cos(psi) * k, z: at(d).z - Math.sin(psi) * k });
+  assert.ok(inBeam(s, psi, at(10)) && inBeam(s, psi, at(60)));
+  assert.ok(!inBeam(s, psi, off(10, 2)), 'two metres to the side is clear'); assert.ok(inBeam(s, psi, off(10, 0.6)));
+  assert.ok(!inBeam(s, psi, at(-5)), 'behind it is clear'); assert.ok(!inBeam(s, psi, at(BOSS.LASER_LEN + 3)), 'past its reach is clear');
+  // fire: the target (still on the line) is flattened; a Rat that sidestepped is not
+  const a = fight(2); a.x = 0; a.z = -24;
+  const tt = { id: 't', x: 20, z: -24 }, ss = { id: 's', x: 20, z: -24 };
+  toAim(a, [tt, ss]);
+  let hit = null;
+  for (let i = 0; i < 200 && !hit; i++) {
+    if (a.mode === 'aim' && a.laser.lock) { const p = { x: a.x - Math.sin(a.laser.yaws[0]) * 12 - Math.cos(a.laser.yaws[0]) * 3, z: a.z - Math.cos(a.laser.yaws[0]) * 12 + Math.sin(a.laser.yaws[0]) * 3 }; ss.x = p.x; ss.z = p.z; }
+    const o = stepBoss(a, 0.05, { rats: [tt, ss] });
+    if (o.knocked.length) hit = o.knocked;
+  }
+  assert.deepEqual(hit, ['t'], 'only the Rat who stayed on the line goes down');
+});
+
+test('fb-mowe: it ramps up: more beams, shorter tells, faster dashes, a shorter vent, and a volley every cycle', () => {
+  assert.deepEqual([0, 0.33, 0.34, 0.66, 0.67, 1].map(r => beamCount(r, 4)), [1, 1, 2, 2, 3, 3]);
+  assert.deepEqual([0, 0.5, 1].map(r => beamCount(r, 2)), [1, 2, 2], 'a crew of 1-2 tops out at two beams');
+  assert.deepEqual(laserYaws(1, 1), [1]); assert.equal(laserYaws(1, 3).length, 3); assert.equal(laserYaws(1, 3)[1], 1);
+  assert.deepEqual(beamOffsets(2), [0, BOSS.FAN], 'the target is always on a beam: you have to move');
+  const s = fight(4), rats = SPREAD(), aims = [], vents = [], dashes = [];
+  let prevMode = null;
+  for (let i = 0; i < 70 * 20 && s.phase === 'hunt'; i++) {
+    const o = stepBoss(s, 0.05, { rats });
+    if (o.aimStart) aims.push({ t: s.ft, nb: s.nb, aimT: s.aimT });
+    if (o.vent) vents.push({ t: s.ft, T: s.ventT });
+    if (s.mode === 'charge' && prevMode !== 'charge') dashes.push(s.cspeed);
+    prevMode = s.mode;
+  }
+  assert.ok(aims.length >= 5, `a volley most cycles (${aims.length})`);
+  assert.equal(aims[0].nb, 1); assert.equal(aims[aims.length - 1].nb, 3);
+  assert.ok(aims.every((a, i) => i === 0 || a.nb >= aims[i - 1].nb), 'never fewer beams later');
+  assert.ok(aims[aims.length - 1].aimT < aims[0].aimT - 0.3, 'the telegraph shortens');
+  assert.ok(dashes[dashes.length - 1] > dashes[0] + 1, 'the dashes speed up');
+  assert.ok(vents.length >= 5 && vents[vents.length - 1].T < vents[0].T, 'the vent window shrinks a little');
+  assert.ok(vents.length === aims.length || vents.length === aims.length - 1, 'every volley is followed by a vent window');
+  assert.ok(vents[0].t < 14, `the first vent comes early enough to teach it (${vents[0].t.toFixed(1)} s)`);
+});
+
+test('fb-mowe: the vent: a golf shot through the glowing vent knocks a chunk off the clock; once a Rat, two a window, one solo', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(ventShave), [10, 10, 9, 8, 8, 7], 'about 8-10 s, more for a smaller crew');
+  const mk = (n = 4) => { const s = fight(n); s.burst = false; s.x = 0; s.z = -24; s.mode = 'vent'; s.mt = 0; s.ventT = 4; s.ventN = 0; s.ventBy = {}; s.ventCap = n <= 1 ? 1 : 2; return s; };
+  const ball = (dx = 1, y = 1) => ({ id: Math.random(), x: dx, z: -24, y });
+  let s = mk(4);
+  assert.ok(ventOpen(s) && bossSnap(s).vent && bossBoard(s) === 'MOW-E · VENT OPEN · 1:10');
+  assert.equal(ventHit(s, ball(), null), null, 'a customer ball does not count');
+  assert.equal(ventHit(s, ball(9), 'a'), null, 'far'); assert.equal(ventHit(s, ball(1, 6), 'a'), null, 'way over the top');
+  const r1 = ventHit(s, ball(), 'a');
+  assert.equal(r1.shave, 8); assert.equal(s.ft, 8); assert.equal(bossSnap(s).left, 62, 'the countdown drops by the chunk'); assert.equal(s.by.a, 1); assert.equal(s.hits, 1);
+  assert.equal(ventHit(s, ball(), 'a'), null, 'once a Rat a window');
+  assert.ok(ventHit(s, ball(), 'b')); assert.equal(s.ft, 16);
+  assert.ok(!ventOpen(s), 'two hits and the vent clunks shut'); assert.equal(ventHit(s, ball(), 'c'), null);
+  assert.ok(s.mt >= s.ventT - BOSS.VENT_TAIL - 1e-9, 'a beat later the window is over');
+  s = mk(1); assert.equal(ventHit(s, ball(), 'a').shave, 10); assert.equal(ventHit(s, ball(), 'b'), null, 'solo: one a window');
+  s = mk(4); s.mode = 'rev'; assert.equal(ventHit(s, ball(), 'a'), null, 'only while it is venting');
+  s = mk(4); s.ft = s.cap - 3; const fin = ventHit(s, ball(), 'a');
+  assert.equal(fin.phase, 'tamed'); assert.equal(s.phase, 'tamed', 'the chunk that is the rest of the clock wins it'); assert.equal(fin.left, 0);
+  // it follows every laser volley: aim -> fire -> vent
+  const f = fight(2); const rats = SPREAD().slice(0, 2); toAim(f, rats);
+  let opened = null; for (let i = 0; i < 300 && !opened; i++) { const o = stepBoss(f, 0.05, { rats }); if (o.vent) opened = o; }
+  assert.ok(opened && f.mode === 'vent' && ventOpen(f));
+  let shut = false; for (let i = 0; i < 300 && !shut; i++) { stepBoss(f, 0.05, { rats }); shut = f.mode !== 'vent'; }
+  assert.ok(shut, 'and it closes again');
+});
+
+test('fb-mowe: in a crew: the start line, the vent hit event, the clock drop, no wand needed', () => {
+  const clock = { t: 1e6 };
+  const crew = new Crew('VENT', { venue: 1, day: 7, venueDay: 2 }, { shiftSecs: 420, seed: 3, now: () => clock.t });
+  const p = crew.join('A'); crew.connect(p); const q = crew.join('B'); crew.connect(q);
+  crew.startShift();
+  for (const m of crew.mats) m.next = 1e9;
+  crew.shiftT = 126; crew.tick(0.05);
+  const m = crew.mower; assert.equal(m.kind, 'boss'); assert.equal(m.cap, 60);
+  assert.ok(crew.events.some(e => e.t === 'mower' && e.phase === 'warn' && e.secs === 60));
+  crew.events = [];
+  for (let i = 0; i < 16 * 20 && m.phase === 'warn'; i++) { clock.t += 50; crew.tick(0.05); }
+  const start = crew.events.find(e => e.t === 'mower' && e.phase === 'hunt');
+  assert.ok(start && start.secs === 60, 'the fight starts with its length in the event: the one centre line');
+  assert.ok(wordCount(BOSS_LINES.start(start.secs)) <= SAY.MAX_WORDS);
+  // open the vent and put a golf shot through it
+  m.mode = 'vent'; m.mt = 0; m.ventT = 4; m.ventN = 0; m.ventBy = {}; m.ventCap = 2; m.x = 10; m.z = -30;
+  const b = crew.addBall({ x: 10.5, y: 1.5, z: -30, vx: 0, vy: 0, vz: 0, kind: 'range' }); b.by = p.id; b.rest = false;
+  const ft0 = m.ft; crew.events = []; crew.tick(0.05);
+  const hit = crew.events.find(e => e.t === 'moweVentHit');
+  assert.ok(hit && hit.by === p.id && hit.shave === 10 && hit.left < 60, 'the hit event carries the chunk');
+  assert.ok(m.ft >= ft0 + 9.9, 'the clock dropped'); assert.equal(p.shift.moweHits, 1);
+  crew.events = []; crew.tick(0.05); assert.ok(!crew.events.some(e => e.t === 'moweVentHit'), 'one ball, one hit');
+  // the wand does nothing to it any more
+  assert.equal(crew.wash(p, 1, 'mower'), false);
+  // a shot that finishes the clock wins it
+  m.mode = 'vent'; m.mt = 0; m.ventN = 0; m.ventBy = {}; m.ft = m.cap - 2;
+  const b2 = crew.addBall({ x: 10.5, y: 1.5, z: -30, vx: 0, vy: 0, vz: 0, kind: 'range' }); b2.by = q.id; b2.rest = false;
+  crew.events = []; crew.tick(0.05);
+  assert.ok(crew.events.some(e => e.t === 'mower' && e.phase === 'tamed')); assert.equal(crew.moweSt.tame, true); assert.equal(crew.moweSt.lost, 0);
+});
+
+test('fb-mowe: every new line is 8 words or fewer, and the hint is one line at the start', () => {
+  for (const l of [BOSS_LINES.start(60), BOSS_LINES.start(75), BOSS_LINES.vent, BOSS_LINES.ventHit('Pip', 10), BOSS_LINES.tidy]) assert.ok(wordCount(l) <= SAY.MAX_WORDS, `${wordCount(l)}: ${l}`);
+  assert.equal(BOSS_LINES.start(60), 'Survive 60 s! Shoot its glowing vent!');
+  assert.equal(BOSS_LINES.vent, "It's overheating! Hit the glowing vent!");
 });

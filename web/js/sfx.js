@@ -635,6 +635,20 @@ export function slam() {
   burst(c, { dur: 0.25, vol: 0.22, type: 'bandpass', f: 1400, fEnd: 700, q: 4, attack: 0.001 });
   [0.12, 0.2, 0.27].forEach((t, i) => burst(c, { t, dur: 0.05, vol: 0.08 - i * 0.02, type: 'bandpass', f: 2200, q: 6 }));
 }
+// fb-mowe: the laser fires (a rising zap and a crackle) and a shot clonks off the vent (a metal ring, a low thud).
+export function zap() {
+  const c = live();
+  if (!c) return;
+  tone(c, { freq: 1800, endFreq: 240, type: 'sawtooth', dur: 0.4, vol: 0.12, attack: 0.002 });
+  burst(c, { dur: 0.35, vol: 0.1, type: 'bandpass', f: 3200, fEnd: 900, q: 3, attack: 0.001 });
+}
+export function ventClonk() {
+  const c = live();
+  if (!c) return;
+  tone(c, { freq: 220, endFreq: 150, type: 'square', dur: 0.3, vol: 0.2, attack: 0.001 });
+  tone(c, { freq: 660, endFreq: 520, dur: 0.5, vol: 0.12, attack: 0.001 });
+  burst(c, { dur: 0.08, vol: 0.14, type: 'bandpass', f: 2400, q: 5, attack: 0.001 });
+}
 // Your nozzle cools after your hit: a hiss and a sputter.
 export function sputter() {
   const c = live();

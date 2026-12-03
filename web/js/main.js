@@ -781,7 +781,8 @@ function onEvent(e) {
       if (!e.boss && e.phase === 'warn' && e.lane != null) { SFX.horn('mower'); say('ALERT', `MOW-E mows ${laneName(e.lane)} in 12 s. Move!`); }   // the legacy pass (BOSS.ON = 0)
       mowe.event(e); moweEvent(e);   // council round 11 #1 (builder 1): the boss's phases (one centre line each, once a fight)
       break;
-    case 'moweHit': case 'moweShove': case 'moweTarget': case 'moweYank': mowe.event(e); break;   // round 13: the yank's creak was never wired
+    case 'moweHit': case 'moweShove': case 'moweTarget': case 'moweYank': mowe.event(e); break;
+    case 'moweLaser': case 'moweVent': case 'moweVentHit': mowe.event(e); moweEvent(e); break;   // fb-mowe: the laser's beep and zap, the vent's line, the clonk and the clock dropping   // round 13: the yank's creak was never wired
     case 'moweWhistle': mowe.event(e); moweEvent(e); break;   // round 13 #5c: the whistle's sound and its feed line
     case 'moweBank': SFX.scoop(); moweEvent(e); break;   // the tame pet banks at a return: THUNK (the Board said BRINGING n HOME)
     case 'rake':
@@ -1334,15 +1335,15 @@ const ratName = id => id === me.id ? 'You' : crew.players?.find(p => p.id === id
 function moweEvent(e) {
   if (e.t === 'moweWhistle') { feed(e.take ? BOSS_LINES.took(ratName(e.by)) : BOSS_LINES.blew(ratName(e.by))); return; }   // round 13 #5c
   if (e.t === 'moweBank') { if (e.whistle) feed(BOSS_LINES.brought(e.n)); return; }
-  if (!e.boss) return;
-  const pad = document.body.classList.contains('pad');
-  if (e.phase === 'warn') { moweSaid = new Set(); moweMowed.n = 0; }
   const once = (k, text) => { if (!moweSaid.has(k)) { moweSaid.add(k); say('ALERT', text, { key: 'mowe' }); } };   // one key: a new phase's line replaces the last
+  if (e.t === 'moweVent') { once('vent', BOSS_LINES.vent); return; }   // fb-mowe: the first glow teaches the verb; later windows are just the glow
+  if (e.t === 'moweVentHit') { feed(BOSS_LINES.ventHit(ratName(e.by), e.shave)); return; }
+  if (!e.boss) return;
+  if (e.phase === 'warn') { moweSaid = new Set(); moweMowed.n = 0; }
   if (e.phase === 'tamed' || e.phase === 'fled') sayer.forget('mowe');   // the stamp never shares the screen with a phase line
-  if (e.phase === 'harvest') once('loose', BOSS_LINES.loose);
-  else if (e.phase === 'hunt') once('hunt', (crew.mower?.crew ?? 4) <= 2 ? BOSS_LINES.huntSolo : BOSS_LINES.hunt);   // round 13 #3e: 1–2 Rats learn the sidestep
-  else if (e.phase === 'plug') once('plug', BOSS_LINES.plug(pad ? GLYPH.A : 'Space'));
+  if (e.phase === 'hunt') once('start', BOSS_LINES.start(e.secs ?? 60));   // fb-mowe: the one start line (how long, how to win faster)
   else if (e.phase === 'tamed') {
+    if (e.tidy) feed(BOSS_LINES.tidy);
     const text = moweStampText({ won: true, encore: !!e.crash });
     say('STAMP', text, { secs: 3, data: { show: () => { mowe.stamp(true, text); SFX.jackpot(); }, hide: () => mowe.stamp(false) } });
     for (const dx of [-2.5, 2.5]) confetti.burst(SIM.STAND.x + dx, 1.2, SIM.STAND.z, { n: confettiCount(140, perf.low, 70), secs: 2.5, speed: 5, up: 11 });

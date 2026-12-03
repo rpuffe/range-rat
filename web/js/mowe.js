@@ -141,8 +141,8 @@ export const BOSS = {
   POND: { x: -12, z: -78, r: 8 },   // MAP.POND (the win's cutscene; test/boss.test.mjs checks it matches)
   BURST: 7,                 // m/s out of the shed to the first lane
   SPEED: 3.5,               // m/s, the harvest (a walking Rat, 4.2, keeps up)
-  EAT_R: 3,                 // m: a resting ball this close can go in the catcher...
-  EAT_EVERY: 0.6, GRAZE: 0.35,           // ...one every 0.6 s (council round 12 #5c: an unblocked harvest fills 30 in ~18 s; a block shrinks it)
+  EAT_R: 4,                 // m: a resting ball this close can go in the catcher (fb-mowe: it vacuums as it charges)...
+  EAT_EVERY: 0.3, GRAZE: 0.35,           // ...one every 0.6 s (council round 12 #5c: an unblocked harvest fills 30 in ~18 s; a block shrinks it)
   CATCHER: 30,              // ...until it's full (the bag at its biggest): a win fountains at most 30 MOW-E balls (×2 each)
   HIT_SECS: 2,              // seconds of spray that fill YOUR meter (÷ the nozzle's washRate; twice as fast while stalled)
   // Council round 12 #1a: each Rat has their own hit meter (no shared vent). A full meter is your hit, and YOUR nozzle
@@ -162,7 +162,7 @@ export const BOSS = {
   METER_BY_N: [2, 2, 2, 3, 4, 4, 4],
   HARVEST_MAX: 40,
   REAIM: 3, TURN: 120 * D2R,
-  KNOCK_R: 1.3, KNOCK_R_SOLO: 1.0, IMMUNE: 5,
+  KNOCK_R: 1.3, KNOCK_R_SOLO: 1.0, IMMUNE: 4,
   PLUG_IDLE: 10,
   // Council round 12 #1c, the plug as a tug-of-war: it crawls home at 1 m/s dragging the ring; the bar fills at
   // (holders ÷ crew online) ÷ 3 s; every 1.5 s it yanks (0.5 m, and −0.06 unless half the crew holds); nobody holding
@@ -181,7 +181,25 @@ export const BOSS = {
   STANDS_EXIT: { x: -78, z: -70 },   // ...and, lost, drives off through the left stands (it took the bunting)
   LIMP: 6, LIMP_SECS: 8.5, HOME: 5, SINK: 3, AFTER: 30,   // the outros (m/s; the limp speeds up to reach the pond in 8.5 s)
   ENCORE_HP: 1, ENCORE_SPEED: 1.1,
+  // Owner feedback (fb-mowe): the fight is a timed survival, not a spray fight. FIGHT_BY_N seconds [-, 1P..6P] and the
+  // crew just has to outlast MOW-E's laser rampage; no meters, no wand, no plug, no loss. A cycle is: charge at the next
+  // Rat (rev, then a straight dash at where they stood), a laser volley at the next Rat (a telegraphed aim, a locked line,
+  // then the beams), then the VENT window: it overheats, a glowing vent opens, and a golf shot through it knocks a chunk
+  // (SHAVE_BY_N seconds) off the clock. Everything ramps with the fight's progress (0..1): [from, to].
+  FIGHT_BY_N: [60, 60, 60, 65, 70, 70, 75],
+  SHAVE_BY_N: [10, 10, 10, 9, 8, 8, 7],       // a vent hit's chunk (a smaller crew shoots less, so each shot counts more)
+  VENT_T: [4.5, 3.5], VENT_R: 3.2, VENT_Y: 4.5, VENT_CAP: 2, VENT_CAP_1P: 1, VENT_TAIL: 1,   // seconds open; the shot's reach (m, m high); hits a window; the pause after the last
+  REV_T: [1.0, 0.6], REV_LOCK: 0.3, CHARGE: [6.5, 9], CHARGE_MAX: 2.4, CHARGE_OVER: 3,   // the dash locks its aim 0.3 s before it goes
+  AIM_T: [1.7, 1.1], AIM_LOCK: 0.6, FIRE_T: 0.5, LASER_HALF: 0.9, LASER_LEN: 70, FAN: 0.6,   // the laser: lines show for AIM_T, the last AIM_LOCK s they stand still
+  AIM_TURN: 200 * D2R, REV_TURN: 240 * D2R, INTRO_PAUSE: 1.5,
+  TIDY: 1.5,                // the bounty ×1.5 for a tidy crew (at most one knockdown each)
 };
+const lerp = (r, [a, b]) => a + (b - a) * Math.max(0, Math.min(1, r));
+export const fightSecs = n => BOSS.FIGHT_BY_N[Math.max(1, Math.min(6, Math.floor(Number(n) || 1)))];
+export const ventShave = n => BOSS.SHAVE_BY_N[Math.max(1, Math.min(6, Math.floor(Number(n) || 1)))];
+// How many laser beams at this progress (0..1): 1, then 2, then 3 (a crew of 1–2 tops out at 2).
+export const beamCount = (r, n = 4) => Math.min(n <= 2 ? 2 : 3, r < 0.34 ? 1 : r < 0.67 ? 2 : 3);
+export const beamOffsets = nb => nb <= 1 ? [0] : nb === 2 ? [0, BOSS.FAN] : [-BOSS.FAN, 0, BOSS.FAN];
 // The tame pet, at every venue from the morning after the boss. Council round 12 #5d: three passes a shift (20 %, 45 %,
 // 70 %), each to the field's richest spot (a RUN m drive either side of it, gathering ±HALF m, up to CAP a pass), then
 // the nearest return. Plus the whistle: once a shift, Use at the MOW-E post by the return sends a bonus pass now.
@@ -199,6 +217,11 @@ export const BURST_MULT = BOSS.PAYX;
 
 // The centre lines (each <= 8 words) and the memo's second lines. `btn` is the Use glyph ('Ⓐ', or 'Space').
 export const BOSS_LINES = {
+  // fb-mowe: the survival fight's two lines. start: once, as it comes out of the shed; vent: the first time the vent glows.
+  start: secs => `Survive ${secs} s! Shoot its glowing vent!`,
+  vent: "It's overheating! Hit the glowing vent!",
+  ventHit: (name, shave) => `${name} hit the vent! −${shave} s`,   // the feed
+  tidy: 'Tidy crew bonus: bounty ×1.5.',
   loose: 'MOW-E is loose! Block it. Hose its back!',
   hunt: 'Now it hunts. Lead it into a cart!',
   huntSolo: 'Step aside, then hose its back!',   // council round 13 #3e: a crew of 1–2 learns the sidestep
@@ -275,27 +298,20 @@ export const BOSS_PATH = WP;
 
 export function newBoss({ n = 4, encore = false, lost = 0, crash = false } = {}) {
   n = clampN(n);
-  const hpMax = Math.max(2, crewHP(n) + (encore ? BOSS.ENCORE_HP : -Math.min(1, lost | 0)));   // the rematch: "it's tired"
   const k = encore ? BOSS.ENCORE_SPEED : 1;
   return {
-    kind: 'boss', encore: !!encore, crash: !!(encore && crash), lostN: encore ? 0 : lost | 0, n, phase: 'warn', t: BOSS.WARN, ph: 0, ft: 0, cap: BOSS.CAP, clock: 0,
+    kind: 'boss', encore: !!encore, crash: !!(encore && crash), lostN: encore ? 0 : lost | 0, n, phase: 'warn', t: BOSS.WARN, ph: 0, ft: 0, cap: fightSecs(n), clock: 0,
     catcher: n >= 3 ? BOSS.CATCHER_3P : BOSS.CATCHER,   // council round 13 #3d: 24 at 3P+ (the payout trim)
-    hp: hpMax, hpMax, meterSecs: meterSecs(n), speed: BOSS.SPEED * k, hunt: huntSpeed(n) * k, knockR: n === 1 ? BOSS.KNOCK_R_SOLO : BOSS.KNOCK_R,
+    k, tele: encore ? 0.9 : n <= 2 ? 1.2 : 1, knockR: n === 1 ? BOSS.KNOCK_R_SOLO : BOSS.KNOCK_R,   // the encore is 10 % faster and tells 10 % less; a crew of 1–2 gets a longer tell
     x: BOSS.SHED.x, z: BOSS.SHED.z, yaw: Math.atan2(-(WP[0].x - BOSS.SHED.x), -(WP[0].z - BOSS.SHED.z)),
-    wp: 0, burst: true, eaten: 0, eatenW: 0, eatT: BOSS.EAT_EVERY, stagger: 0, stall: 0, stallCart: -1, cool: {},
-    target: null, aimT: 0, aim: null, immune: {}, rage: 0, bolt: 0, boltNext: 0, seekT: 0, goal: null,
-    meter: {}, coolMe: {}, sprayAt: {}, allUntil: 0,   // round 12 #1a: per-Rat meters (id → 0..1), cooled-until, last spray, the global stagger
-    plug: 0, idle: 0, holders: 0, crew: n, ring: null, ring0: null, yankT: 0, yanks: 0, limp: BOSS.LIMP, rebooted: 0,
-    hits: 0, by: {}, knocks: 0, stalls: 0, out: null, sink: 0, moving: false,
+    wp: 0, burst: true, eaten: 0, eatenW: 0, eatT: BOSS.EAT_EVERY, immune: {}, target: null, aim: null, last: null,
+    mode: null, mt: 0, chg: 1, laser: null, nb: 1, locked: false, aimT: 0, revT: 0, cd: 0, run: 0, cspeed: 0,
+    vents: 0, ventN: 0, ventBy: {}, ventCap: BOSS.VENT_CAP, ventT: 0, shaved: 0, flash: 0,
+    ring: null, sink: 0, hits: 0, by: {}, knocks: 0, out: null, moving: false, crew: n,
   };
 }
 // Round 12 #1a: is that Rat's nozzle cooling? Seconds left (0: no).
-export const coolLeft = (s, id) => Math.max(0, (s?.coolMe?.[id] ?? 0) - (s?.clock ?? 0));
-// Is anyone else spraying it right now (crossfire)? A cooled Rat's spray doesn't count.
-function crossfire(s, id) {
-  for (const k in s.sprayAt) if (k !== String(id) && s.sprayAt[k] >= s.clock - BOSS.CROSS_WIN && !(coolLeft(s, k) > 0)) return true;
-  return false;
-}
+export const coolLeft = () => 0;   // fb-mowe: no spray meters any more
 
 const fwd = s => ({ x: -Math.sin(s.yaw), z: -Math.cos(s.yaw) });
 // Is the Rat at (x, z) in its rear arc (more than 110° off its nose)?
@@ -311,20 +327,21 @@ export const inRing = (s, p) => !!s?.ring && Math.hypot(p.x - s.ring.x, p.z - s.
 // What it may eat: a resting ground ball (not sunk, snagged, drifting, Ball No. 1, a treasure, nor a Rats-only souvenir/hazard).
 export const eatable = b => !!b && b.rest && !b.sunk && !b.creek && !b.drift && !b.drifting && !b.treasure && !b.hands && !b.cup && b.kind !== 'one' && b.kind !== 'treasure';
 const huntable = (s, r) => !!r && r.online !== false && !(r.down > 0) && !r.driving && !r.diving && !r.aloft && !((s.immune[r.id] ?? -1) > s.clock);
-export const bossLive = s => !!s && s.kind === 'boss' && (s.phase === 'warn' || s.phase === 'harvest' || s.phase === 'hunt' || s.phase === 'plug');
-export const bossFighting = s => !!s && s.kind === 'boss' && (s.phase === 'harvest' || s.phase === 'hunt');
+export const bossLive = s => !!s && s.kind === 'boss' && (s.phase === 'warn' || s.phase === 'hunt');
+export const bossFighting = s => !!s && s.kind === 'boss' && s.phase === 'hunt';
 
 function setPhase(s, ph, out) {
   s.phase = ph; s.ph = 0; if (out) out.phase = ph;
-  if (ph === 'hunt') { s.aimT = 0; s.target = null; s.rage = BOSS.RAGE; s.acc = 0; }
-  if (ph === 'plug') { s.plug = 0; s.idle = 0; s.stall = 0; s.stallCart = -1; s.stagger = 0; s.target = null; s.ring = ringOf(s); s.ring0 = { ...s.ring }; s.yankT = 0; s.moving = false; }
-  if (ph === 'tamed') {
-    s.burstAt = s.ring ? { ...s.ring } : ringOf(s);   // round 12 #5b: where the catcher bursts and the gold lands
+  if (ph === 'hunt') { s.target = null; s.aim = null; s.mode = 'intro'; s.mt = 0; s.last = null; s.chg = 1; }   // the fight proper (fb-mowe)
+  if (ph === 'tamed') {   // it overheats and powers down where it stands, then limps to the pond
+    s.burstAt = s.ring ? { ...s.ring } : ringOf(s);   // where the catcher bursts and the gold lands
     const b = pondBank(s); s.limp = Math.max(BOSS.LIMP, Math.hypot(b.x - s.x, b.z - s.z) / BOSS.LIMP_SECS);   // the splash is in ~9 s
-    s.out = 'limp'; s.t = 0; s.ring = null; s.target = null;
+    s.out = 'limp'; s.t = 0; s.ring = null; s.target = null; s.mode = null; s.laser = null;
   }
-  if (ph === 'fled') { s.out = 'home'; s.t = 0; s.ring = null; s.target = null; s.stall = 0; s.stagger = 0; }
+  if (ph === 'fled') { s.out = 'home'; s.t = 0; s.ring = null; s.target = null; s.stall = 0; s.stagger = 0; s.mode = null; s.laser = null; }
 }
+// The fight is over and the crew won: it overheats and powers down (the timer ran out, or the bell came first). Never a loss.
+export function powerDown(s) { const out = { phase: null }; if (s?.kind === 'boss' && bossLive(s)) setPhase(s, 'tamed', out); return out; }
 
 // Turn toward (tx, tz) at most `turn` rad/s, then roll forward. Returns the distance left.
 function steer(s, tx, tz, speed, dt, turn = BOSS.TURN) {
@@ -395,136 +412,137 @@ const pondBank = s => {
   return { x: P.x + dx / d * (P.r - 1.5), z: P.z + dz / d * (P.r - 1.5) };
 };
 
-// Spray from a Rat on foot with the wand. secs: seconds of spray (crew.wash's clamp); rate: the nozzle's washRate;
-// reach: the wand's reach. Returns { ok, why?, hit?, hp?, phase? }: ok false when it isn't hittable from there.
-// Round 12 #1a: the spray fills THAT Rat's meter (cool: your nozzle is cooling; stagger: the 1 s after any hit; fill:
-// it counted, cross: with crossfire).
-export function hoseBoss(s, rat, secs, { rate = 1, reach = 7 } = {}) {
-  if (!bossFighting(s) || !(secs > 0)) return { ok: false, why: 'idle' };
-  if (Math.hypot(rat.x - s.x, rat.z - s.z) > reach + BOSS.BODY_R) return { ok: false, why: 'far' };
-  if (!behind(s, rat)) return { ok: false, why: 'front' };
-  const id = rat.id;
-  if (s.rage > 0) return { ok: true, hit: false, why: 'shut' };   // it revs and turns: the grille is shut
-  if (coolLeft(s, id) > 0) return { ok: true, hit: false, why: 'cool' };   // your nozzle sputters grey
-  s.sprayAt[id] = s.clock;
-  if (s.clock < s.allUntil) return { ok: true, hit: false, why: 'stagger' };
-  const cross = crossfire(s, id);
-  s.meter[id] = (s.meter[id] ?? 0) + secs * rate * (s.stall > 0 ? 2 : 1) * (cross ? BOSS.CROSSFIRE : 1) / (s.meterSecs ?? BOSS.HIT_SECS);
-  if (s.meter[id] < 1 - 1e-9) return { ok: true, hit: false, fill: true, cross };
-  s.meter[id] = 0; s.coolMe[id] = s.clock + BOSS.COOL_ME; s.allUntil = s.clock + BOSS.STAGGER_ALL;
-  s.hp = Math.max(0, s.hp - 1); s.hits++; s.by[id] = (s.by[id] ?? 0) + 1;
-  if (s.stall <= 0) {
-    s.stagger = BOSS.STAGGER;
-    if (s.phase === 'harvest' && s.clock >= s.boltNext) { s.bolt = BOSS.BOLT_SECS; s.boltNext = s.clock + BOSS.BOLT_COOL; }
-  }
-  const out = { ok: true, hit: true, fill: true, cross, hp: s.hp, phase: null };
-  if (s.hp <= 0) setPhase(s, 'plug', out);
-  else if (s.phase === 'harvest' && s.hp <= Math.ceil(s.hpMax / 2)) setPhase(s, 'hunt', out);
+// The vent (fb-mowe): after each laser volley MOW-E overheats and a glowing vent opens for VENT_T s. A golf shot
+// (ball b, shot by Rat `by`) through it, within VENT_R m and under VENT_Y m high, knocks shave seconds off the clock.
+// Each Rat counts once a window and the window takes VENT_CAP hits (1 solo). Returns null (a miss) or
+// { shave, left, phase, ventDone } (phase: 'tamed' when that chunk was the rest of the clock).
+export function ventOpen(s) { return !!s && s.kind === 'boss' && s.phase === 'hunt' && s.mode === 'vent' && (s.ventN ?? 0) < (s.ventCap ?? BOSS.VENT_CAP); }
+export function ventHit(s, b, by) {
+  if (!ventOpen(s) || !b || by == null || s.ventBy[by]) return null;
+  if (Math.hypot(b.x - s.x, b.z - s.z) > BOSS.VENT_R || (b.y ?? 0) > BOSS.VENT_Y) return null;
+  s.ventBy[by] = true; s.ventN++; s.hits++; s.by[by] = (s.by[by] ?? 0) + 1; s.flash = 0.6;
+  const shave = ventShave(s.n); s.ft = Math.min(s.cap, s.ft + shave); s.shaved += shave;
+  const out = { shave, left: Math.max(0, s.cap - s.ft), phase: null, ventDone: s.ventN >= s.ventCap };
+  if (s.ft >= s.cap) setPhase(s, 'tamed', out);
+  else if (out.ventDone) s.mt = Math.max(s.mt, s.ventT - BOSS.VENT_TAIL);   // the vent clunks shut a beat later
   return out;
 }
+// Can that Rat be a target? (Everyone on foot and standing: the crew takes turns.)
+const targetable = r => !!r && r.online !== false && !(r.down > 0) && !r.driving && !r.diving && !r.aloft;
+// The next Rat after the last target, round-robin through the crew.
+export function nextTarget(s, rats) {
+  const n = rats.length; if (!n) return null;
+  const at = rats.findIndex(r => r.id === s.last);
+  for (let k = 1; k <= n; k++) { const r = rats[(at + k + n) % n]; if (targetable(r)) return r; }
+  return null;
+}
+const turnTo = (s, x, z, rate, dt) => { let dy = Math.atan2(-(x - s.x), -(z - s.z)) - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); s.yaw += Math.max(-rate * dt, Math.min(rate * dt, dy)); };
+const progress = s => Math.max(0, Math.min(1, s.ft / s.cap));
+// A laser beam's world yaw list: the locked yaw plus its fan offsets.
+export const laserYaws = (yaw, nb) => beamOffsets(nb).map(o => yaw + o);
+// Is (px, pz) inside a beam from (s.x, s.z) along yaw psi?
+export function inBeam(s, psi, p, half = BOSS.LASER_HALF) {
+  const dx = -Math.sin(psi), dz = -Math.cos(psi), ox = s.x + dx * 0.8, oz = s.z + dz * 0.8;
+  const along = (p.x - ox) * dx + (p.z - oz) * dz, perp = Math.abs((p.x - ox) * dz - (p.z - oz) * dx);
+  return along >= 0 && along <= BOSS.LASER_LEN && perp <= half;
+}
+function enter(s, mode, rats, out) {
+  s.mode = mode; s.mt = 0; s.laser = null;
+  const r = progress(s);
+  if (mode === 'rev') {   // it picks the next Rat and swings round to them
+    const prey = nextTarget(s, rats); s.last = prey?.id ?? s.last;
+    s.target = prey?.id ?? null; s.aim = prey ? { x: prey.x, z: prey.z } : null; out.target = s.target;
+    s.revT = lerp(r, BOSS.REV_T) * s.tele;
+  }
+  if (mode === 'charge') { s.cd = s.aim ? Math.hypot(s.aim.x - s.x, s.aim.z - s.z) + BOSS.CHARGE_OVER : 12; s.run = 0; s.cspeed = lerp(r, BOSS.CHARGE) * s.k; }
+  if (mode === 'aim') {
+    const prey = nextTarget(s, rats); s.last = prey?.id ?? s.last;
+    s.target = prey?.id ?? null; s.aim = prey ? { x: prey.x, z: prey.z } : { x: BOSS.HOSE.x - 40, z: s.z }; out.target = s.target;
+    s.aimT = lerp(r, BOSS.AIM_T) * s.tele; s.nb = beamCount(r, s.n); s.locked = false; out.aimStart = true;
+    s.laser = { st: 0, yaws: laserYaws(s.yaw, s.nb), lock: false };
+  }
+  if (mode === 'fire') { s.laser = { st: 1, yaws: laserYaws(s.yaw, s.nb), lock: true }; out.fire = true; }
+  if (mode === 'vent') {
+    s.target = null; out.target = null; s.aim = null; s.vents++;
+    s.ventN = 0; s.ventBy = {}; s.ventCap = s.n <= 1 ? BOSS.VENT_CAP_1P : BOSS.VENT_CAP; s.ventT = lerp(r, BOSS.VENT_T) * (s.n <= 2 ? 1.15 : 1); out.vent = true;
+  }
+}
 
-// One tick. ctx: { balls (Map or array), rats: [{ id, x, z, down, driving, diving, aloft, online, holding }],
-// carts: [{ i, x, z }], weigh: b => pay weight }. Mutates the boss only; returns what the crew applies:
+// One tick. ctx: { balls (Map or array), rats: [{ id, x, z, down, driving, diving, aloft, online }], weigh: b => pay weight }.
+// Mutates the boss only; returns what the crew applies:
 //   eaten [ids] (delete them), knocked [ids] (the pocket goes in the catcher, then knockDown), phase (a change),
-//   shove { i, dx, dz } (move that cart, +SHOVE_MUD), honk (a cart stalled it), target (the hunt picked a new Rat;
-//   null: none; undefined: no change), reboot, sunk (the win's pond), home (the loss reached the shed).
+//   target (a new target; null: none; undefined: no change), aimStart / fire / vent (a laser telegraph began, it fired,
+//   the vent opened), sunk (the win's pond), home (a loss reached the shed).
 export function stepBoss(s, dt, ctx = {}) {
-  const out = { eaten: [], knocked: [], phase: null, shove: null, honk: false, target: undefined, reboot: false, sunk: false, home: false, yank: false };
+  const out = { eaten: [], knocked: [], phase: null, shove: null, honk: false, target: undefined, reboot: false, sunk: false, home: false, yank: false, aimStart: false, fire: false, vent: false };
   if (!s || s.kind !== 'boss') return out;
   s.clock += dt;
   const rats = ctx.rats ?? [];
   if (s.phase === 'warn') {
     s.t -= dt;
-    if (s.t <= 0) { s.t = 0; setPhase(s, 'harvest', out); }
-    return out;
-  }
-  if (s.phase === 'plug') {   // round 12 #1c: the tug-of-war
-    let online = 0, hold = 0;
-    for (const r of rats) {
-      if (r.online === false) continue;
-      online++;
-      if (r.holding && !(r.down > 0) && !r.driving && !r.diving && inRing(s, r)) hold++;
-    }
-    online = Math.max(1, online); s.holders = hold; s.crew = online;
-    // It crawls home, dragging the ring, and lurches every YANK s.
-    steer(s, BOSS.SHED.x, BOSS.SHED.z, BOSS.CRAWL, dt, BOSS.CRAWL_TURN); inBox(s);
-    if ((s.yankT += dt) >= BOSS.YANK) {
-      s.yankT -= BOSS.YANK; s.yanks++; out.yank = true;
-      const f = fwd(s); s.x += f.x * BOSS.YANK_JERK; s.z += f.z * BOSS.YANK_JERK; inBox(s);
-      if (hold * 2 < online) s.plug = Math.max(0, s.plug - BOSS.YANK_LOSS);
-    }
-    s.ring = ringOf(s);
-    if (hold > 0) {
-      s.idle = 0; s.plug = Math.min(1, s.plug + dt * hold / online / BOSS.PULL_SECS);
-      if (s.plug >= 1 - 1e-9) setPhase(s, 'tamed', out);
-    } else {
-      s.plug = Math.max(0, s.plug - BOSS.PULL_DRAIN * dt);
-      if ((s.idle += dt) >= BOSS.PLUG_IDLE) {
-        s.hp = 1; s.cap += BOSS.REBOOT_CAP; s.plug = 0; s.idle = 0; s.rebooted++; s.ring = null;
-        setPhase(s, 'hunt', out); out.reboot = true;
-      }
-    }
+    if (s.t <= 0) { s.t = 0; setPhase(s, 'hunt', out); }
     return out;
   }
   if (s.phase === 'tamed' || s.phase === 'fled') {
     s.t += dt;
-    // Round 12 #5b: the pond event (and its PA) is the splash, the moment it reaches the bank.
+    // The pond event (and its PA) is the splash, the moment it reaches the bank.
     if (s.out === 'limp') { if (driveTo(s, pondBank(s), s.limp ?? BOSS.LIMP, dt, 0.4)) { s.out = 'sink'; s.splashT = s.t; out.sunk = true; } }
     else if (s.out === 'sink') { s.moving = false; s.sink = Math.min(1, s.sink + dt / BOSS.SINK); if (s.sink >= 1) { s.out = 'gone'; s.goneT = s.t; } }
     else if (s.out === 'home' && driveTo(s, s.crash ? BOSS.STANDS_EXIT : BOSS.SHED, BOSS.HOME, dt, 0.8)) { s.out = 'gone'; s.goneT = s.t; out.home = true; }   // round 13 #3c: the crash leaves through the stands
     return out;
   }
-  // harvest / hunt
-  s.ft += dt; s.ph += dt;
-  // #1a: no banking a meter across a bolt. Only in the harvest (where it bolts): in the hunt the hunted Rat sprays in
-  // bursts between dodges, and a solo Rat is always the one hunted (measured: decay there lost 1p-chase its fights).
-  if (s.phase === 'harvest') for (const k in s.meter) if (s.meter[k] > 0 && s.clock - (s.sprayAt[k] ?? -1e9) > BOSS.DECAY_AFTER) s.meter[k] = Math.max(0, s.meter[k] - BOSS.DECAY * dt);
-  if (s.ft >= s.cap) { setPhase(s, 'fled', out); return out; }
-  if (s.phase === 'harvest' && s.ph >= BOSS.HARVEST_MAX) setPhase(s, 'hunt', out);
-  if (s.stall > 0) {
-    s.moving = false;
-    s.stall -= dt;
-    if (s.stall <= 0) { s.stall = 0; out.shove = shoveOf(s, ctx.carts); s.cool[s.stallCart] = s.clock + BOSS.COOL; s.stallCart = -1; }
-    return out;
-  }
-  if (s.stagger > 0) { s.moving = false; s.stagger = Math.max(0, s.stagger - dt); return out; }
-  if (s.rage > 0) {   // it revs in place and swings round to the nearest Rat
-    s.moving = false; s.rage = Math.max(0, s.rage - dt);
-    const prey = pickPrey(s, rats);
-    if (prey) { let dy = Math.atan2(-(prey.x - s.x), -(prey.z - s.z)) - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); s.yaw += Math.max(-BOSS.TURN * dt, Math.min(BOSS.TURN * dt, dy)); }
-    return out;
-  }
-  if (!s.burst) {
-    const c = blocker(s, ctx.carts);
-    if (c) { s.stall = BOSS.STALL; s.stallCart = c.i; s.stalls++; s.moving = false; out.honk = true; return out; }
-  }
-  if (s.phase === 'hunt') {
-    s.aimT -= dt;
-    const cur = s.target != null ? rats.find(r => r.id === s.target) : null;
-    if (!huntable(s, cur) || s.aimT <= 0) {
-      const prey = pickPrey(s, rats), id = prey?.id ?? null;
-      if (id !== s.target) out.target = id;
-      s.target = id; s.aimT = BOSS.REAIM; s.aim = prey ? { x: prey.x, z: prey.z } : null;
+  // the fight: the clock always runs, and when it runs out MOW-E overheats and powers down
+  s.ft += dt; s.ph += dt; s.mt += dt;
+  if (s.flash > 0) s.flash = Math.max(0, s.flash - dt);
+  if (s.ft >= s.cap) { setPhase(s, 'tamed', out); return out; }
+  const r = progress(s);
+  s.moving = false;
+  switch (s.mode) {
+    case 'intro': {   // out of the shed to the first lane, then a breath before the first charge
+      if (s.burst) { const w = WP[0]; const d = steer(s, w.x, w.z, BOSS.BURST, dt, Math.PI * 4); s.moving = true; if (d < 1.5) { s.burst = false; s.mt = 0; } }
+      else if (s.mt >= BOSS.INTRO_PAUSE) enter(s, 'rev', rats, out);
+      break;
+    }
+    case 'rev': {
+      const prey = rats.find(p => p.id === s.target);
+      if (prey && s.mt < s.revT - BOSS.REV_LOCK && targetable(prey)) s.aim = { x: prey.x, z: prey.z };   // it tracks them, then locks
+      if (s.aim) turnTo(s, s.aim.x, s.aim.z, BOSS.REV_TURN, dt);
+      if (s.mt >= s.revT) enter(s, 'charge', rats, out);
+      break;
+    }
+    case 'charge': {   // a straight dash at where they stood: sidestep it
+      const f = fwd(s), step = s.cspeed * dt;
+      s.x += f.x * step; s.z += f.z * step; s.run += step; s.moving = true; inBox(s);
+      if (s.run >= s.cd || s.mt >= BOSS.CHARGE_MAX) { s.chg--; enter(s, s.chg > 0 ? 'rev' : 'aim', rats, out); }
+      break;
+    }
+    case 'aim': {   // the laser's telegraph: red lines from it, tracking, then standing still for AIM_LOCK s
+      const prey = rats.find(p => p.id === s.target);
+      if (!s.locked) {
+        if (prey && targetable(prey)) s.aim = { x: prey.x, z: prey.z };
+        turnTo(s, s.aim.x, s.aim.z, BOSS.AIM_TURN, dt);
+        if (s.mt >= s.aimT - BOSS.AIM_LOCK) s.locked = true;
+      }
+      s.laser = { st: 0, yaws: laserYaws(s.yaw, s.nb), lock: s.locked };
+      if (s.mt >= s.aimT) enter(s, 'fire', rats, out);
+      break;
+    }
+    case 'fire': {
+      for (const p of rats) {
+        if (!huntable(s, p) || out.knocked.includes(p.id)) continue;
+        if (s.laser.yaws.some(psi => inBeam(s, psi, p))) { out.knocked.push(p.id); s.knocks++; s.immune[p.id] = s.clock + BOSS.IMMUNE; }
+      }
+      if (s.mt >= BOSS.FIRE_T) { s.chg = r >= 0.5 && s.n >= 3 ? 2 : 1; enter(s, 'vent', rats, out); }
+      break;
+    }
+    case 'vent': {
+      if (s.mt >= s.ventT) enter(s, 'rev', rats, out);
+      break;
     }
   }
-  // Where to: the hunt's aim; the harvest's richest spot (re-picked every SEEK s, or on arrival); else the near lanes.
-  if (s.phase === 'harvest' && !s.burst) {
-    s.seekT -= dt;
-    if (s.seekT <= 0 || !s.goal || Math.hypot(s.goal.x - s.x, s.goal.z - s.z) < 1.2) { s.goal = richest(s, ctx.balls); s.seekT = BOSS.SEEK; }
-  }
-  const bolt = s.bolt > 0; if (bolt) s.bolt = Math.max(0, s.bolt - dt);
-  if (s.phase === 'hunt' && s.aim) { steer(s, s.aim.x, s.aim.z, s.hunt, dt); inBox(s); s.burst = false; }
-  else if (s.phase === 'harvest' && !s.burst && s.goal) { steer(s, s.goal.x, s.goal.z, bolt ? BOSS.BOLT : s.grazing ? s.speed * BOSS.GRAZE : s.speed, dt); inBox(s); }
-  else {
-    const w = WP[s.wp % WP.length];
-    const d = steer(s, w.x, w.z, s.burst ? BOSS.BURST : s.phase === 'hunt' ? s.hunt : bolt ? BOSS.BOLT : s.speed, dt, s.burst ? Math.PI * 4 : BOSS.TURN);
-    if (d < 1.5) { s.wp = (s.wp + 1) % WP.length; s.burst = false; }
-    if (!s.burst) inBox(s);
-  }
-  // Eat: round 12 #5c, the nearest resting ball within EAT_R, one every EAT_EVERY s (it never banks a backlog).
-  // While there's something to eat in reach, the harvest slows to graze (GRAZE): a window to hose it, or block it.
-  s.eatT = Math.min(BOSS.EAT_EVERY, (s.eatT ?? BOSS.EAT_EVERY) + dt); s.grazing = false;
-  if (s.eaten < (s.catcher ?? BOSS.CATCHER)) {
+  // Eat: the nearest resting ball within EAT_R, one every EAT_EVERY s (it never banks a backlog); not while it vents.
+  s.eatT = Math.min(BOSS.EAT_EVERY, (s.eatT ?? BOSS.EAT_EVERY) + dt);
+  if (s.mode !== 'vent' && s.eaten < (s.catcher ?? BOSS.CATCHER)) {
     const bs = ctx.balls instanceof Map ? ctx.balls.values() : ctx.balls ?? [];
     let best = null, bd = Infinity;
     for (const b of bs) {
@@ -532,37 +550,34 @@ export function stepBoss(s, dt, ctx = {}) {
       const d = Math.hypot(b.x - s.x, b.z - s.z);
       if (d <= BOSS.EAT_R && d < bd) { bd = d; best = b; }
     }
-    s.grazing = !!best;
     if (best && s.eatT >= BOSS.EAT_EVERY - 1e-9) { out.eaten.push(best.id); s.eaten++; s.eatenW += (ctx.weigh ?? (() => 1))(best); s.eatT = 0; }
   }
-  // Knock.
-  if (!s.burst) for (const r of rats) {
-    if (!huntable(s, r) || Math.hypot(r.x - s.x, r.z - s.z) >= s.knockR) continue;
-    out.knocked.push(r.id); s.knocks++; s.immune[r.id] = s.clock + BOSS.IMMUNE;
-    if (s.target === r.id) { s.target = null; s.aimT = 0; s.aim = null; out.target = null; }
+  // Knock: only the charge's body (the laser's hits are above).
+  if (s.mode === 'charge') for (const p of rats) {
+    if (!huntable(s, p) || Math.hypot(p.x - s.x, p.z - s.z) >= s.knockR) continue;
+    out.knocked.push(p.id); s.knocks++; s.immune[p.id] = s.clock + BOSS.IMMUNE;
   }
   return out;
 }
 
 // The win's payout (§2.2): every eaten ball (spilled pockets included) ×2, as weight; five gold balls; the bounty.
-export const bossPayout = s => ({ n: (s?.eaten ?? 0) * BOSS.PAYX, w: (s?.eatenW ?? 0) * BOSS.PAYX, gold: Math.min(BOSS.GOLD, s?.n ?? BOSS.GOLD), bounty: BOSS.BOUNTY });
+// fb-mowe: a tidy crew (at most one knockdown a Rat) earns the bounty ×1.5.
+export const tidy = s => !!s && (s.knocks ?? 0) <= (s.n ?? 1);
+export const bossPayout = s => ({ n: (s?.eaten ?? 0) * BOSS.PAYX, w: (s?.eatenW ?? 0) * BOSS.PAYX, gold: Math.min(BOSS.GOLD, s?.n ?? BOSS.GOLD), bounty: BOSS.BOUNTY * (tidy(s) ? BOSS.TIDY : 1), tidy: tidy(s) });
 
 const pips = (hp, max) => '■'.repeat(Math.max(0, hp)) + '□'.repeat(Math.max(0, max - hp));
 const mmss = t => { const k = Math.max(0, Math.ceil(t)); return `${Math.floor(k / 60)}:${String(k % 60).padStart(2, '0')}`; };
 // What the clients see.
 export function bossSnap(s) {
   if (!s || s.kind !== 'boss') return null;
-  // Round 12 #1a: meters { id: [fill 0..1, cooling s] } (each Rat's crosshair ring); full: the fullest live meter (the grille's glow).
-  let meters = null, full = 0;
-  if (bossFighting(s)) {
-    meters = {};
-    for (const k in s.meter) { const c = coolLeft(s, k); meters[k] = [Math.round(s.meter[k] * 100) / 100, Math.round(c * 10) / 10]; if (!(c > 0)) full = Math.max(full, s.meter[k]); }
-    for (const k in s.coolMe) if (!(k in meters) && coolLeft(s, k) > 0) meters[k] = [0, Math.round(coolLeft(s, k) * 10) / 10];
-  }
-  return { kind: 'boss', encore: s.encore, phase: s.phase, t: s.t, x: s.x, z: s.z, yaw: s.yaw, hp: s.hp, hpMax: s.hpMax, eaten: s.eaten,
-    stall: s.stall > 0, hit: s.stagger > 0, open: s.rage <= 0 && s.clock >= (s.allUntil ?? 0), rage: s.rage > 0, target: s.target, plug: s.plug, holders: s.holders, crew: s.crew, ring: s.ring, sink: s.sink, out: s.out,
-    left: Math.max(0, s.cap - s.ft), hits: s.hits, moving: s.moving, final: !!s.final, meters, full: Math.round(full * 100) / 100, yanks: s.yanks ?? 0,
-    crash: !!s.crash, lostN: s.lostN ?? 0, rev: s.phase === 'hunt' && s.rage <= 0 && s.stall <= 0 && s.aimT > 0 && s.aimT <= REV };   // council round 13: the crash, the scoreline, the rev puff
+  const fight = bossFighting(s), r2 = v => Math.round(v * 100) / 100;
+  return { kind: 'boss', encore: s.encore, phase: s.phase, t: s.t, x: s.x, z: s.z, yaw: s.yaw, eaten: s.eaten,
+    mode: fight ? s.mode : null, target: s.target, ring: s.ring, sink: s.sink, out: s.out, crew: s.crew,
+    left: Math.max(0, s.cap - s.ft), shaved: s.shaved, hits: s.hits, moving: s.moving, final: !!s.final,
+    laser: fight && s.laser ? { st: s.laser.st, lock: s.laser.lock, yaws: s.laser.yaws.map(r2) } : null,   // the beams' world yaws (forward is (-sin, -cos))
+    vent: ventOpen(s), venting: fight && s.mode === 'vent', ventLeft: fight && s.mode === 'vent' ? r2(Math.max(0, s.ventT - s.mt)) : 0, flash: s.flash > 0,
+    open: ventOpen(s), rage: fight && (s.mode === 'rev' || s.mode === 'aim'), rev: fight && s.mode === 'rev' && s.mt > (s.revT ?? 0) - 0.5,
+    crash: !!s.crash, lostN: s.lostN ?? 0 };
 }
 // Round 12 #5a: the boss morning, from the bell to the warn: the Board's update bar and the near lanes' stripes.
 // shiftT: seconds into the shift. Returns { kind: 'update', pct } until the warn, else null.
@@ -585,10 +600,8 @@ export function bossBoard(s) {
   const after = s.out !== 'gone' || s.t - (s.goneT ?? 0) < BOSS.AFTER;
   switch (s.phase) {
     case 'warn': return `${name} · ROGUE · ${mmss(s.t)}`;
-    case 'harvest': case 'hunt': return s.encore ? `MOW-E 2.0 VS SITE 12 · ${pips(s.hp, s.hpMax)}` : `MOW-E · ${pips(s.hp, s.hpMax)} · ATE ${s.eaten}`;
-    case 'plug': { const n = Math.min(4, Math.floor((s.plug ?? 0) * 4 + 1e-9)); return `PULL! ${'■'.repeat(n)}${'□'.repeat(4 - n)}`; }   // round 12 #1c
+    case 'hunt': return `${name} · ${(s.vent ?? ventOpen(s)) ? 'VENT OPEN' : 'SURVIVE'} · ${mmss(s.left ?? s.cap - s.ft)}`;   // the countdown (fb-mowe)
     case 'tamed': return after ? `${name} TAMED` : null;
-    // 9.11; council round 13 #3a: after the loss the scoreline stays up until the rematch's morning.
     case 'fled': return after ? (s.encore ? 'MOW-E 2.0 WINS' : s.final ? 'MOW-E WINS · WARRANTY EXPIRED' : 'MOW-E WINS · REMATCH NEXT CLUB DAY') : s.encore || s.final ? null : scoreBoard(s.lostN ?? 1);
     default: return null;
   }

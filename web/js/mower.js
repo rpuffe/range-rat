@@ -122,7 +122,59 @@ export function createMower({ scene, confetti = null }) {
   { const m4 = new THREE.Matrix4(); BOSS.LANES.forEach((z, i) => { m4.makeTranslation((BOSS.X0 + BOSS.X1) / 2, 0.045, z); hazLanes.setMatrixAt(i, m4); }); }
   hazLanes.visible = false; hazLanes.renderOrder = 2; hazLanes.frustumCulled = false; scene.add(hazLanes);
 
-  // The scan line: its sensor to its target, while it hunts (one Line, two points, updated in place).
+  // fb-mowe: the laser. Up to three flat red strips along the ground (the real danger zone: BOSS.LASER_HALF each side), thin and
+// pulsing while it aims, solid when the aim locks, white-hot when it fires; and the vent: a glowing hatch on its back under a
+// tall orange light pillar, shown for the few seconds a golf shot through it knocks time off the clock. 4 meshes, hidden unless used.
+const beamMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
+const beams = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 1), beamMat); m.visible = false; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); return m; });
+const ventMat = new THREE.MeshBasicMaterial({ color: 0xffa020, transparent: true, opacity: 0.9 });
+const ventHatch = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.3, 1.1), ventMat); ventHatch.position.set(0, 1.55, 0.35); ventHatch.visible = false; root.add(ventHatch);
+const pillarMat = new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending });
+const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.6, 14, 14, 1, true), pillarMat); pillar.position.y = 7; pillar.visible = false; pillar.frustumCulled = false; root.add(pillar);
+// The countdown, top centre (DOM, rewritten only when the text changes): 'MOW-E 1:05', orange 'VENT OPEN' while the vent glows.
+let clockEl = null, clockTxt = '', clockVent = false;
+const clockDom = () => {
+  if (clockEl || typeof document === 'undefined') return clockEl;
+  clockEl = document.createElement('div'); clockEl.id = 'mowe-clock';
+  clockEl.style.cssText = 'position:fixed;left:50%;top:74px;transform:translateX(-50%);z-index:28;pointer-events:none;padding:4px 18px;border-radius:14px;white-space:nowrap;'
+    + 'font:900 clamp(22px,3.2vw,38px)/1.15 system-ui,sans-serif;letter-spacing:.05em;color:#fff;background:rgba(30,30,44,.74);text-shadow:0 2px 0 rgba(0,0,0,.45);opacity:0;transition:opacity .2s,background .2s';
+  document.body.appendChild(clockEl);
+  return clockEl;
+};
+const mmss = k => `${Math.floor(k / 60)}:${String(k % 60).padStart(2, '0')}`;
+function clockTick() {
+  const on = snap?.kind === 'boss' && snap.phase === 'hunt';
+  if (!on) { if (clockEl && clockEl.style.opacity !== '0') clockEl.style.opacity = '0'; return; }
+  if (!clockDom()) return;
+  const txt = `${snap.encore ? 'MOW-E 2.0' : 'MOW-E'}  ${mmss(Math.max(0, Math.ceil(snap.left ?? 0)))}${snap.vent ? '  VENT OPEN' : ''}`;
+  if (txt !== clockTxt) { clockTxt = txt; clockEl.textContent = txt; }
+  if (snap.vent !== clockVent) { clockVent = !!snap.vent; clockEl.style.background = clockVent ? 'rgba(255,140,20,.92)' : 'rgba(30,30,44,.74)'; }
+  if (clockEl.style.opacity !== '1') clockEl.style.opacity = '1';
+}
+// A hit drops the clock: a floating '−9 s' off the countdown (Web Animations, once per hit).
+function clockDrop(shave) {
+  if (!clockDom() || !clockEl.animate) return;
+  const f = document.createElement('div');
+  f.textContent = `−${shave} s`;
+  f.style.cssText = 'position:fixed;left:50%;top:128px;z-index:29;pointer-events:none;font:900 clamp(30px,5vw,60px)/1 system-ui,sans-serif;color:#7dff9a;text-shadow:0 3px 0 rgba(0,0,0,.55);transform:translateX(-50%)';
+  document.body.appendChild(f);
+  const a = f.animate([{ opacity: 1, transform: 'translateX(-50%) scale(1.5)' }, { opacity: 1, transform: 'translateX(-50%) scale(1)', offset: 0.2 }, { opacity: 0, transform: 'translateX(-50%) translateY(-24px)' }], { duration: 1500, easing: 'ease-out' });
+  a.onfinish = () => f.remove();
+  clockEl.animate([{ background: 'rgba(60,200,100,.95)' }, { background: clockVent ? 'rgba(255,140,20,.92)' : 'rgba(30,30,44,.74)' }], { duration: 700 });
+}
+function beamsTick(t) {
+  const L = snap?.kind === 'boss' && snap.phase === 'hunt' ? snap.laser : null;
+  for (let i = 0; i < beams.length; i++) {
+    const m = beams[i], psi = L?.yaws?.[i];
+    if (psi == null) { m.visible = false; continue; }
+    const fire = L.st === 1, w = fire ? BOSS.LASER_HALF * 2 : L.lock ? BOSS.LASER_HALF * 2 : 0.5 + 0.2 * Math.sin(t * 14), len = BOSS.LASER_LEN;
+    m.visible = true; m.rotation.y = psi; m.scale.set(w, 1, len);
+    m.position.set(tgt.x - Math.sin(psi) * (0.8 + len / 2), 0.12, tgt.z - Math.cos(psi) * (0.8 + len / 2));
+  }
+  if (L) { beamMat.color.setHex(L.st === 1 ? 0xffe0d0 : 0xff2a1a); beamMat.opacity = L.st === 1 ? 0.95 : L.lock ? 0.5 + 0.3 * Math.abs(Math.sin(t * 22)) : 0.28; }
+}
+
+// The scan line: its sensor to its target, while it hunts (one Line, two points, updated in place).
   const scanGeo = new THREE.BufferGeometry(); scanGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
   const scanMat = new THREE.LineBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.85, depthTest: false });
   const scan = new THREE.Line(scanGeo, scanMat); scan.visible = false; scan.frustumCulled = false; scan.renderOrder = 3; scene.add(scan);
@@ -257,6 +309,8 @@ export function createMower({ scene, confetti = null }) {
       const upd = snap?.kind === 'update';   // round 12 #5a: the boss morning before the warn: only the near lanes' stripes
       if (!snap || upd) {
         root.visible = false; decal.visible = false; hazLanes.visible = upd; scan.visible = false; ring.visible = false; door.visible = false;
+        for (const b of beams) b.visible = false;
+        ventHatch.visible = pillar.visible = false;
         for (const c of cones) c.visible = false;
         if (edge) edge.style.opacity = '0';
         if (amber) amber.style.opacity = '0';
@@ -280,7 +334,8 @@ export function createMower({ scene, confetti = null }) {
       if (boss && snap.phase === 'warn') taught = false;   // round 13 #3e: the sidestep is taught the first hunt of each fight
       ring.visible = boss && snap.phase === 'plug' && !!snap.ring;
       if (ring.visible) { ring.position.set(snap.ring.x, 0.07, snap.ring.z); ringFill(Math.round((snap.plug ?? 0) * T)); }
-      scan.visible = boss && snap.phase === 'hunt' && snap.target != null;
+      scan.visible = boss && snap.phase === 'hunt' && snap.target != null && (snap.mode === 'rev' || snap.mode === 'charge');   // the charge's lock-on (the laser draws its own strips)
+      ventHatch.visible = pillar.visible = boss && !!snap.vent;
       flag.material = tame ? flagWhite : blue; flagMark.visible = !tame;
       const wasHunted = hunted;
       hunted = boss && snap.phase === 'hunt' && snap.target != null && snap.target === meId;
@@ -308,6 +363,9 @@ export function createMower({ scene, confetti = null }) {
       else if (e.t === 'mower' && e.phase === 'pond') SFX.gurgle();
       else if (e.t === 'mower' && e.phase === 'home' && !e.encore) SFX.slam?.();   // round 13 #3a: the shed door slams
       else if (e.t === 'moweTarget' && e.id != null && e.id === meId) SFX.horn('mower');   // a beep: it's after you
+      else if (e.t === 'moweLaser' && e.st === 'fire') SFX.zap?.();
+      else if (e.t === 'moweVent') { smoke(14, SMOKE, 4); engine?.cough?.(); }
+      else if (e.t === 'moweVentHit') { SFX.ventClonk?.(); smoke(10, BLACK, 3); engine?.cough?.(); clockDrop(e.shave); }
       else if (e.t === 'moweYank') { jerkT = 0.18; SFX.creak?.(e.plug ?? 0, true); }   // round 12 #1c: the lurch
       else if (e.t === 'moweWhistle') SFX.whistle?.();
     },
@@ -346,6 +404,7 @@ export function createMower({ scene, confetti = null }) {
     setTargets(fn) { scanTarget = fn; },
     tick(dt, t = 0, ear = null) {
       meterTick(dt, ear);
+      clockTick(); beamsTick(t);
       if (post.visible !== postOn) post.visible = postOn;
       { const cp = whistleBy != null ? scanTarget(whistleBy) : null;   // round 13 #5a: a mate's lanyard
         carried.visible = !!cp;
@@ -383,7 +442,9 @@ export function createMower({ scene, confetti = null }) {
         bag.scale.set(0.8 + 0.2 * s, s, s);
         // Round 12 #1a: the glow follows the fullest meter on it (a hit coming pulses); dark in the 1 s after a hit.
         const full = snap.full ?? 0;
-        grilleMat.emissiveIntensity = choked || !snap.open ? 0.05 : 0.35 + 1.0 * full + (full > 0.75 ? 0.5 * Math.abs(Math.sin(t * 14)) : 0) + (snap.stall ? 0.3 * Math.abs(Math.sin(t * 9)) : 0);
+        grilleMat.emissiveIntensity = choked || snap.venting && !snap.vent ? 0.05 : snap.vent ? 1.4 + 0.6 * Math.abs(Math.sin(t * 10)) : 0.35 + (snap.rage ? 0.5 * Math.abs(Math.sin(t * 14)) : 0);
+        if (snap.vent) { ventMat.opacity = 0.65 + 0.35 * Math.abs(Math.sin(t * 9)); pillarMat.opacity = 0.2 + 0.12 * Math.abs(Math.sin(t * 6)); ventHatch.scale.setScalar(1 + 0.12 * Math.sin(t * 12)); }
+        if (snap.venting && (smokeT -= dt) <= 0) { smokeT = 0.35; smoke(3, snap.vent ? SMOKE : BLACK, 3); }   // it steams while it overheats
         // Round 12 #5a: three amber pulses, 2 s apart, on the screen edge facing the shed (the warn's first 6 s).
         if (snap.phase === 'warn' && ear && amberEl()) {
           const age = BOSS.WARN - (snap.t ?? 0), ph = age % 2, on = age < 6 && ph < 0.9;

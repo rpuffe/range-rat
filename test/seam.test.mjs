@@ -101,7 +101,7 @@ test('GOLDEN: cartBlocked, fieldFor, clampToField and BV are unchanged at venues
   assert.equal('kpi' in ballValue({ perks: perks({}), curb: 1 }), false, 'no kpi key unless a venue has one');
 });
 
-// Carts lane (owner feedback): the Club crew run re-recorded for ONE cause, the squares' share (2.5%, fixed slice; 4f9be46d with
+// Carts lane (owner feedback): the Club crew run re-recorded for ONE cause, the squares' share (2.5%, fixed slice; 1876559c with
 // the old 0.15 band restored comes out e653c779 again). The West Bridge (cart2) moved the Muni run, the landings and the cart grid:
 // balls that fell in the creek there land on the deck now.
 // Club golden re-recorded for council round 6 #8 (squares: x2, 0.15 share, and the reels refuse them); the Muni run is day 1.
@@ -116,18 +116,20 @@ test('GOLDEN: a whole seeded crew plays out identically at the Muni and the Club
   // Council round 11: the Club pair re-recorded (Muni unchanged). Causes, each checked by its builder: the MOW-E boss on
   // Club day 3 (BOSS.ON = 0 restores the old pair) and the bouncy ball's debut moving from Club day 3 to day 4.
   assert.equal(fnv(crewRun(null)), '23527c9f');
-  assert.equal(fnv(crewRun(CLUB_SAVE)), '4f9be46d');
+  // fb-mowe (owner-directed): the Club pair re-recorded again. One cause: the MOW-E fight is now a timed survival with a laser
+  // and a vent (no spray fight, no loss), so an idle seeded crew's Club day 3 plays out differently (BOSS.ON = 0 is unchanged).
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '1876559c');
 });
 
 test('GOLDEN: with the creek snags off, the Club run is the pre-round-10 fingerprint', (t) => {
   SNAG.ON = 0; t.after(() => { SNAG.ON = 1; });
-  assert.equal(fnv(crewRun(CLUB_SAVE)), '9332d947');
+  assert.equal(fnv(crewRun(CLUB_SAVE)), 'c5537894');
 });
 
 test('GOLDEN: a module that lives at venue 2+ changes nothing at venues 0-1', () => {
   const noisy = { id: 'noisy', venue: 2, kpi: () => 0, launchMod: (c, st, shot) => ({ ...shot, vx: shot.vx + 9 }), tick: c => { c.cash += 1000; } };
   assert.equal(fnv(crewRun(null, { modules: [noisy] })), '23527c9f');
-  assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), '4f9be46d');
+  assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), '1876559c');
 });
 
 // ---- the fourth gauge ------------------------------------------------------------------------------------------------

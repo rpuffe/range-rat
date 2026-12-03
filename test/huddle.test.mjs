@@ -116,7 +116,7 @@ test('8.5: the morning deal stands down while Ball No. 1 is down, carried or in 
   for (const phase of ['down', 'carried', 'huddle']) assert.equal(standDown({ lastBucket: { phase } }), true, phase);
   for (const phase of ['sky', 'done']) assert.equal(standDown({ lastBucket: { phase } }), false, phase);
   assert.equal(standDown({}), false);
-  for (const phase of ['warn', 'harvest', 'hunt', 'plug']) assert.equal(standDown({ mower: { kind: 'boss', phase } }), true, phase);
+  for (const phase of ['warn', 'hunt']) assert.equal(standDown({ mower: { kind: 'boss', phase } }), true, phase);   // fb-mowe: no harvest or plug phase any more
   assert.equal(standDown({ mower: { kind: 'boss', phase: 'tamed' } }), false);
   // The server: a crew with the basket short at the Last Bucket's carry deals nothing, and its snapshot has no line.
   const { Crew } = await import('../server/crew.mjs');
