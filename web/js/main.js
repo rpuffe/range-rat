@@ -90,7 +90,7 @@ import { createDusk } from './duskview.js';                // end of the day: th
 import { actPick } from './actpick.js';                    // playthrough 4 C1: Ball No. 1 before a full pocket
 import { poachShopTag } from './owner.js';               // council round 14 #5b (builder 3's hand-off): "Counts double today"
 import { createRecap, reportRowsHtml } from './recap.js';  // round 11 (builder "today"): the night card, contracts, the locker; round 14 #0b: module rows
-import { duskLevel, duskBall, liftStep } from './lookrules.js';
+import { duskLevel, duskBall, liftStep, LOW_WATER, lowPondColor } from './lookrules.js';
 import { skyK, floodsOn, lookHex } from './today.js';       // round 11 (builder "today"): Night Range, the cosmetics
 import { initSkip } from './skip.js';                      // round 11: skip ahead (test), dev + localhost only
 import { createReadyGate, READY } from './readygate.js';
@@ -165,7 +165,7 @@ scene.add(ground);
   scene.add(s);
 }
 // Dimple Creek: the creek, its crossings, the flags, Dimples Rock, the Old Tractor (map.js rules).
-const terrain = createTerrain({ scene });
+const terrain = createTerrain({ scene, low: perf.low });
 let terrainVenue = -1;
 const world = () => ({ venue: crew?.venue ?? 0, vday: worldVday(crew?.venue, crew?.venueDay, crew?.endless), ret: crew?.up?.returns ?? 0, amph: crew?.up?.amph ?? 0 });   // round 11: ret, the tube's posts   // round 11: the Club day (clubdays.js)
 const shopVday = () => worldVday(crew?.venue, SHOP_VDAY(crew?.phase, crew?.venueDay ?? 0), crew?.endless);   // the Club day the shop shops for (round 14 #0b: the lobby too)
@@ -283,8 +283,18 @@ function paintFixtures(fx) {
 
 // The pond: a sunken bowl with a murky surface, a muddy bottom and a jetty on the near shore.
 // It opens with the Range Club; until then it isn't on the map (round2.js toggles it).
-const pondWater = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48),
-  new THREE.MeshLambertMaterial({ color: 0x2f6f73, transparent: true, opacity: 0.78, side: THREE.DoubleSide }));
+// Owner: the pond and river were brown on Low. Low gets an unlit blue surface with a slow ripple sheen (one texture, no lights);
+// scuba.js keeps the colour on a blue ramp for Low (lookrules.js), so a murky pond is a darker blue, never brown.
+let pondSheen = null;
+if (perf.low && typeof document !== 'undefined') {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'); g.fillStyle = '#e8f4ff'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 40; i++) { const x = (i * 53) % 128, y = (i * 37) % 128, w = 8 + (i * 7) % 18; g.fillStyle = i % 2 ? 'rgba(255,255,255,0.75)' : 'rgba(60,110,150,0.22)'; g.fillRect(x, y, w, 2); g.fillRect(x - 128, y, w, 2); }
+  pondSheen = new THREE.CanvasTexture(c); pondSheen.wrapS = pondSheen.wrapT = THREE.RepeatWrapping; pondSheen.repeat.set(4, 4); pondSheen.colorSpace = THREE.SRGBColorSpace;
+}
+const pondWater = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48), perf.low
+  ? new THREE.MeshBasicMaterial({ color: lowPondColor(1), map: pondSheen, transparent: true, opacity: LOW_WATER.POND_OPACITY, side: THREE.DoubleSide })
+  : new THREE.MeshLambertMaterial({ color: 0x2f6f73, transparent: true, opacity: 0.78, side: THREE.DoubleSide }));
 pondWater.rotation.x = -Math.PI / 2; pondWater.position.set(POND.x, 0.03, POND.z); scene.add(pondWater);
 const pondBed = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48), TEX.mat('stones', 0x3b3322, { world: 1.2, mode: 'top' }));
 pondBed.rotation.x = -Math.PI / 2; pondBed.position.set(POND.x, POND.BOTTOM - 0.06, POND.z); scene.add(pondBed);
@@ -2175,6 +2185,7 @@ function frame(now) {
   fall += ((me.down > 0 ? 1 : 0) - fall) * Math.min(1, dt * (me.down > 0 ? 12 : 4));
   const skyKNow = crew.phase === 'shift' ? skyK(crew.today, crew.shiftT / crew.shiftSecs) : crew.phase === 'report' ? 1 : 0;
   sky.setTime(skyKNow);   // round 11: Night Range holds the dusk
+  if (pondSheen) { pondSheen.offset.x += dt * 0.012; pondSheen.offset.y += dt * 0.007; }   // Low's pond ripple
   sky.follow(skyAt.set(me.x, 0, me.z));
   if (drivingNow) {
     // Chase cam: behind and above my cart, looking a little ahead of it.

@@ -15,6 +15,7 @@
 
 import * as THREE from 'three';
 import { tagSign } from './signs.js';
+import { lowPondColor } from './lookrules.js';
 import { POND_DEEP, bedAt, deepness, deepDist, TREASURE, TREASURE_BY_ID, waterLook, CREEK_DIVE } from './dive.js';
 import { FOLLOW, boilBubble, bagAt, pickGlints, pickSparkles, caseSpin } from './scubafollow.js';   // round 6 #9
 
@@ -1330,7 +1331,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
     if (Math.abs(tintClar - clarCur) < 0.004) return;
     tintClar = clarCur;
     const look = lookFor(clarCur);
-    if (waterMesh?.material?.color) waterMesh.material.color.setHex(look.surface);
+    if (waterMesh?.material?.color) waterMesh.material.color.setHex(lowDetail && mode !== 'eva' ? lowPondColor(clarCur) : look.surface);   // Low: blue ramp, never brown (lookrules.js)
     surfMat.uniforms.uTint.value.setHex(look.fog);
     U.uClar.value = clarCur;
     refreshAmt();
@@ -1438,7 +1439,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
   // Low detail (perf.js: Xbox / Graphics Low): no light shafts, half the silt, half the kelp. Safe to flip live.
   let lowDetail = false;
   function setLowDetail(on) {
-    lowDetail = !!on;
+    lowDetail = !!on; tintClar = -1;
     shafts.visible = !lowDetail;
     motes.geometry.setDrawRange(0, lowDetail ? MOTES >> 1 : MOTES);
     kelp.count = lowDetail ? KELP >> 1 : KELP;

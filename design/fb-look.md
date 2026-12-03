@@ -16,3 +16,16 @@ Judgement calls: a marker mesh per ball was rejected (draw calls, and 800 balls)
 lose a little tint at dusk; the kind colours still read in daylight when it matters for sorting.
 Shots: `fb-look-balls-{before,after}-{low,high}-k{0.9,0.3}.jpg` (k 0.3 is noon: identical, proves no daytime change).
 Tests: `test/lookrules.test.mjs` (level ramp, floor, cart vs foot, clamp, lift stepping).
+
+## 2. "The pond and river are brown all the time in lower graphics settings."
+What I found: the Low tier (Graphics Low, and Auto on Xbox) lights the creek as a textured Lambert and the pond as a Lambert whose
+colour scuba.js drives from Pond Clarity (`waterLook`: clear teal down to murky brown, 0x5b5a2c). I could not reproduce brown in headless
+Edge (swiftshader) at any time of day, on either tier, so I could not pin the exact cause on the console's GPU. Likely: sunset-warm
+Lambert light on a mid-blue, plus clarity falling as balls sink (the murky end of the ramp IS brown), plus the pond bed showing through
+a 0.78 surface. The fix removes all of those on Low rather than chasing one.
+What I built (Low only; High untouched):
+- Creek: unlit `MeshBasicMaterial` with the same streak texture (still scrolls at the current's speed), opacity 0.92.
+- Pond: unlit Basic, a small ripple-sheen canvas texture drifting slowly (one texture, no per-frame work beyond two offset adds), opacity 0.9.
+- scuba.js `applyTint` uses `lowPondColor(clarity)` on Low: clear 0x3bb4cc down to a darker blue 0x2a6f8a, never brown. Underwater fog is unchanged.
+Judgement call: on Low a dirty pond is a darker blue, not brown. The Clarity meter on the board still tells the story, and brown stays on High where it is part of the joke.
+Shots: `fb-look-pond-{before,after}-{low,high}-k{0.9,0.3}.jpg` (High is unchanged, shown as a control). Tests: `lowPondColor`/`lowCreekColor`/`isBlueish` in `test/lookrules.test.mjs`.

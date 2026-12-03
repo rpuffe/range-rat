@@ -11,6 +11,7 @@
 // No top-level side effects: everything is built inside createTerrain().
 import * as THREE_NS from 'three';
 import { SIGN_BY_ID, yawOf, tagSign } from './signs.js';
+import { LOW_WATER } from './lookrules.js';
 import { MAP, creekPoint, creekLength, inPondArea } from './map.js';
 import { CREEK_DIVE } from './dive.js';
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
@@ -23,7 +24,7 @@ const seeded = seed => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-export function createTerrain({ scene, THREE = THREE_NS } = {}) {
+export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   const rnd = seeded(1962);
   const R = (a, b) => a + (b - a) * rnd();
   const { HW } = MAP.CREEK;
@@ -150,8 +151,11 @@ export function createTerrain({ scene, THREE = THREE_NS } = {}) {
     flowTex.wrapS = flowTex.wrapT = THREE.RepeatWrapping;
     flowTex.colorSpace = THREE.SRGBColorSpace;
   }
-  const waterMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: flowTex, transparent: true, opacity: 0.84, emissive: 0x0c2a38, ...decal(5) });
-  if (!flowTex) waterMat.color.set(0x4f9fc0);
+  // Owner: the river was brown on Low. There it is unlit (Basic) so no light, shadow or sunset tint can turn it; the streak texture is the sheen.
+  const waterMat = low
+    ? new THREE.MeshBasicMaterial({ color: 0xffffff, map: flowTex, transparent: true, opacity: LOW_WATER.CREEK_OPACITY, ...decal(5) })
+    : new THREE.MeshLambertMaterial({ color: 0xffffff, map: flowTex, transparent: true, opacity: 0.84, emissive: 0x0c2a38, ...decal(5) });
+  if (!flowTex) waterMat.color.set(low ? LOW_WATER.CREEK : 0x4f9fc0);
   const water = new THREE.Mesh(ribbon(HW, 0.05, () => new THREE.Color(1, 1, 1)), waterMat);
   water.name = 'creek-water'; water.frustumCulled = false;
   waterMat.side = THREE.DoubleSide;   // council round 10 #5: seen from below by a creek diver
