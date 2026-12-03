@@ -7,28 +7,28 @@
  "save": {
   "v": 5,
   "day": 5,
-  "cash": 4021.62,
+  "cash": 4207.98,
   "totals": {
-   "picked": 3008,
-   "deposited": 2271,
-   "cash": 11747.7,
-   "knockdowns": 63,
-   "helped": 419,
-   "carted": 281,
+   "picked": 3178,
+   "deposited": 2294,
+   "cash": 12104.07,
+   "knockdowns": 69,
+   "helped": 404,
+   "carted": 214,
    "swings": 0,
    "pings": 0,
-   "runOver": 2,
+   "runOver": 16,
    "washed": 9.2,
-   "scrubbed": 1678,
-   "unwashed": 201,
-   "lostPremium": 1403.67,
+   "scrubbed": 1773,
+   "unwashed": 165,
+   "lostPremium": 1137.3700000000001,
    "reviews": 3,
-   "launched": 2726,
-   "filled": 123,
+   "launched": 2706,
+   "filled": 124,
    "rushOut": 6,
    "rushClaimed": 6,
-   "spotless": 65.4,
-   "sealCash": 669.44
+   "spotless": 64.68,
+   "sealCash": 698.19
   },
   "up": {
    "gear": 3,
@@ -46,27 +46,27 @@
   "diveByName": {},
   "careerByName": {
    "Rat0": {
-    "banked": 402,
-    "cash": 852.04,
-    "knockdowns": 5,
+    "banked": 411,
+    "cash": 831.71,
+    "knockdowns": 19,
     "days": 4
    },
    "Rat1": {
-    "banked": 85,
-    "cash": 3035.94,
-    "knockdowns": 6,
+    "banked": 205,
+    "cash": 3783.9,
+    "knockdowns": 4,
     "days": 4
    },
    "Rat2": {
-    "banked": 214,
-    "cash": 393.41,
-    "knockdowns": 9,
+    "banked": 270,
+    "cash": 509.36,
+    "knockdowns": 4,
     "days": 4
    },
    "Rat3": {
-    "banked": 870,
-    "cash": 1810.91,
-    "knockdowns": 11,
+    "banked": 790,
+    "cash": 1607.13,
+    "knockdowns": 24,
     "days": 4
    }
   },
@@ -77,47 +77,47 @@
   "fries": 0,
   "venue": 1,
   "venueDay": 0,
-  "outstanding": 3013374668,
+  "outstanding": 3013374724,
   "pendingReveal": 1,
   "endless": false,
   "garyDay": 6,
   "fixtures": {
-   "sign": 0.143,
+   "sign": 0.165,
    "stand": 0.106,
    "mat0": 0,
    "mat1": 0,
-   "mat2": 0.114,
+   "mat2": 0,
    "mat3": 0,
    "mat4": 0,
    "mat5": 0,
    "mat6": 0,
    "mat7": 0,
-   "mat8": 0.102,
+   "mat8": 0,
    "mat9": 0,
-   "mat10": 0.054,
-   "mat11": 0.126,
-   "mat12": 0.03,
-   "mat13": 0.09
+   "mat10": 0,
+   "mat11": 0.138,
+   "mat12": 0.06,
+   "mat13": 0.066
   },
   "records": {
-   "cash": 4940.16,
-   "banked": 941,
-   "day": 3,
+   "cash": 5448.39,
+   "banked": 842,
+   "day": 4,
    "curve": [
-    426.17,
-    610.9,
-    997.16,
-    1367.77,
-    1678.91,
-    2074.98,
-    2241.19,
-    2590.91,
-    2792.5,
-    3116.64,
-    3510.18,
-    3718.42,
-    4127.41,
-    4940.16
+    31.5,
+    74.86,
+    337.04,
+    562.14,
+    1078.15,
+    1601.97,
+    1763.14,
+    2170.64,
+    2372.53,
+    2591.9,
+    2789.42,
+    3750.03,
+    4580.88,
+    5448.39
    ]
   },
   "voiced": [
@@ -153,9 +153,9 @@
    "shifts": 4,
    "venue": 1,
    "title": "Club Retrieval Associate",
-   "balls": 2271,
-   "cash": 11747.7,
-   "knockdowns": 63,
+   "balls": 2294,
+   "cash": 12104.07,
+   "knockdowns": 69,
    "falls": 0,
    "treasures": 0,
    "rats": [
@@ -163,25 +163,25 @@
      "name": "Rat3",
      "color": "#6fcf7c",
      "award": "Sweep King",
-     "line": "1,038 balls picked"
+     "line": "1,197 balls picked"
     },
     {
      "name": "Rat0",
      "color": "#e8604c",
      "award": "Most Sprayed",
-     "line": "108 things hosed clean"
+     "line": "109 things hosed clean"
     },
     {
      "name": "Rat2",
      "color": "#f2c94c",
-     "award": "Most Horizontal",
-     "line": "9 times flat"
+     "award": "Bucket Brigade",
+     "line": "12 buckets filled"
     },
     {
      "name": "Rat1",
      "color": "#4c9be8",
-     "award": "Crank Champion",
-     "line": "782 balls scrubbed"
+     "award": "Most Horizontal",
+     "line": "4 times flat"
     }
    ]
   },

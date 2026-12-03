@@ -6,37 +6,39 @@
  "players": 4,
  "save": {
   "v": 5,
-  "day": 12,
-  "cash": 106470.84,
+  "day": 11,
+  "cash": 32763.1,
   "totals": {
-   "picked": 8126,
-   "deposited": 5667,
-   "cash": 300050.86,
-   "knockdowns": 372,
-   "helped": 1984,
-   "carted": 831,
+   "picked": 6829,
+   "deposited": 4962,
+   "cash": 207726.61,
+   "knockdowns": 335,
+   "helped": 1706,
+   "carted": 624,
    "swings": 0,
    "pings": 0,
-   "runOver": 218,
-   "washed": 341.7,
-   "scrubbed": 4855,
-   "unwashed": 310,
-   "lostPremium": 8851.220000000001,
-   "reviews": 10,
-   "launched": 10280,
-   "filled": 416,
-   "rushOut": 10,
-   "rushClaimed": 10,
-   "spotless": 65.4,
-   "sealCash": 8630.24,
-   "served": 121,
-   "fries": 1187,
-   "dogs": 97,
-   "fedCash": 33124.95,
-   "dived": 443,
-   "snags": 289,
-   "memberOut": 24,
-   "memberClaimed": 22
+   "runOver": 215,
+   "washed": 356,
+   "scrubbed": 4043,
+   "unwashed": 366,
+   "lostPremium": 11866.28,
+   "reviews": 9,
+   "launched": 9224,
+   "filled": 371,
+   "rushOut": 18,
+   "rushClaimed": 16,
+   "spotless": 64.68,
+   "sealCash": 2299.52,
+   "served": 100,
+   "fries": 978,
+   "dogs": 76,
+   "fedCash": 20905.76,
+   "rushBanked": 1,
+   "dived": 621,
+   "snags": 239,
+   "memberOut": 18,
+   "memberClaimed": 17,
+   "refused": 1
   },
   "up": {
    "gear": 3,
@@ -51,7 +53,7 @@
    "shoes": 2,
    "hardhat": 1,
    "returns": 2,
-   "pond": 2,
+   "pond": 1,
    "amen": 1
   },
   "diveByName": {
@@ -62,86 +64,85 @@
   },
   "careerByName": {
    "Rat0": {
-    "banked": 402,
-    "cash": 852.04,
-    "knockdowns": 5,
-    "days": 11
+    "banked": 411,
+    "cash": 831.71,
+    "knockdowns": 24,
+    "days": 10
    },
    "Rat1": {
-    "banked": 327,
-    "cash": 8484.13,
-    "knockdowns": 29,
-    "days": 11
+    "banked": 266,
+    "cash": 5014.38,
+    "knockdowns": 22,
+    "days": 10
    },
    "Rat2": {
-    "banked": 635,
-    "cash": 15652.46,
-    "knockdowns": 69,
-    "days": 11
+    "banked": 331,
+    "cash": 1324.48,
+    "knockdowns": 42,
+    "days": 10
    },
    "Rat3": {
-    "banked": 1393,
-    "cash": 61090.06,
-    "knockdowns": 29,
-    "days": 11
+    "banked": 1624,
+    "cash": 57752.27,
+    "knockdowns": 45,
+    "days": 10
    }
   },
   "lostFound": [
    "keys",
    "trophy",
    "shades",
-   "duck",
-   "boot"
+   "duck"
   ],
-  "commendations": 10,
+  "commendations": 9,
   "reviews": 0,
-  "pondSunk": 42,
+  "pondSunk": 31,
   "fries": 20,
   "venue": 2,
   "venueDay": 0,
-  "outstanding": 1513371272,
+  "outstanding": 1513372056,
   "pendingReveal": 2,
   "endless": false,
-  "garyDay": 13,
+  "garyDay": 12,
   "fixtures": {
-   "sign": 0.038,
-   "stand": 0.218,
-   "mat0": 0.003,
-   "mat1": 0.003,
-   "mat2": 0.075,
-   "mat3": 0.036,
+   "sign": 0.113,
+   "stand": 0.084,
+   "mat0": 0,
+   "mat1": 0.222,
+   "mat2": 0.228,
+   "mat3": 0.231,
    "mat4": 0,
-   "mat5": 0.075,
-   "mat6": 0.24,
-   "mat7": 0.237,
-   "mat8": 0.249,
-   "mat9": 0.204,
-   "mat10": 0.21,
-   "mat11": 0.126,
-   "mat12": 0.081,
-   "mat13": 0.108,
-   "mat14": 0.06,
-   "mat15": 0.225
+   "mat5": 0,
+   "mat6": 0,
+   "mat7": 0,
+   "mat8": 0,
+   "mat9": 0,
+   "mat10": 0,
+   "mat11": 0,
+   "mat12": 0,
+   "mat13": 0,
+   "mat14": 0,
+   "mat15": 0
   },
   "records": {
-   "cash": 55181.75,
-   "banked": 543,
-   "day": 11,
+   "cash": 42985.55,
+   "banked": 444,
+   "day": 10,
    "curve": [
-    701.42,
-    5331.7,
-    6581.8,
-    7583.5,
-    9240.58,
-    12348.27,
-    13366.28,
-    14851.87,
-    16094.64,
-    17508.19,
-    20502.09,
-    35530.89,
-    44297.73,
-    55181.75
+    157.27,
+    11204.26,
+    12902.61,
+    15589.66,
+    17384.08,
+    25505.39,
+    28766.19,
+    29353.46,
+    33054.58,
+    36847.57,
+    38273.79,
+    40088.94,
+    40845.06,
+    42985.55
    ]
   },
   "voiced": [
@@ -184,41 +185,41 @@
    }
   },
   "night": {
-   "minutes": 49,
+   "minutes": 42,
    "fromDay": 5,
-   "day": 11,
-   "shifts": 7,
+   "day": 10,
+   "shifts": 6,
    "venue": 2,
    "title": "Experiential Retrieval Lead",
-   "balls": 3396,
-   "cash": 288303.16,
-   "knockdowns": 309,
+   "balls": 2668,
+   "cash": 195622.54,
+   "knockdowns": 266,
    "falls": 0,
-   "treasures": 5,
+   "treasures": 4,
    "rats": [
     {
      "name": "Rat3",
      "color": "#6fcf7c",
      "award": "Deepest Diver",
-     "line": "443 balls off the bottom"
-    },
-    {
-     "name": "Rat2",
-     "color": "#f2c94c",
-     "award": "Most Sprayed",
-     "line": "96 things hosed clean"
+     "line": "621 balls off the bottom"
     },
     {
      "name": "Rat1",
      "color": "#4c9be8",
      "award": "Fry Lord",
-     "line": "27 served"
+     "line": "36 served"
+    },
+    {
+     "name": "Rat2",
+     "color": "#f2c94c",
+     "award": "Most Sprayed",
+     "line": "79 things hosed clean"
     },
     {
      "name": "Rat0",
      "color": "#e8604c",
-     "award": "Showed Up",
-     "line": "Corporate noticed"
+     "award": "Most Horizontal",
+     "line": "5 times flat"
     }
    ]
   },

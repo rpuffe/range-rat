@@ -7,34 +7,34 @@
  "save": {
   "v": 5,
   "day": 8,
-  "cash": 25394.68,
+  "cash": 46349.5,
   "totals": {
-   "picked": 4068,
-   "deposited": 3224,
-   "cash": 81969.08,
-   "knockdowns": 107,
-   "helped": 1143,
-   "carted": 324,
+   "picked": 4287,
+   "deposited": 3269,
+   "cash": 86088.48000000001,
+   "knockdowns": 91,
+   "helped": 1129,
+   "carted": 289,
    "swings": 0,
    "pings": 0,
-   "runOver": 20,
-   "washed": 36.199999999999996,
-   "scrubbed": 2546,
-   "unwashed": 230,
-   "lostPremium": 3106.0800000000004,
+   "runOver": 16,
+   "washed": 54.800000000000004,
+   "scrubbed": 2622,
+   "unwashed": 229,
+   "lostPremium": 3982.63,
    "reviews": 3,
-   "launched": 5151,
+   "launched": 5122,
    "filled": 224,
-   "rushOut": 9,
-   "rushClaimed": 9,
-   "spotless": 65.4,
-   "sealCash": 669.44,
-   "fries": 428,
+   "rushOut": 11,
+   "rushClaimed": 11,
+   "spotless": 64.68,
+   "sealCash": 1911.25,
+   "fries": 432,
    "served": 16,
-   "dogs": 15,
-   "fedCash": 1421.31,
-   "dived": 135,
-   "snags": 35
+   "dogs": 16,
+   "fedCash": 1235.65,
+   "dived": 195,
+   "snags": 36
   },
   "up": {
    "gear": 3,
@@ -49,7 +49,7 @@
    "shoes": 2,
    "hardhat": 1,
    "returns": 2,
-   "pond": 2,
+   "pond": 1,
    "amen": 1
   },
   "diveByName": {
@@ -57,27 +57,27 @@
   },
   "careerByName": {
    "Rat0": {
-    "banked": 518,
-    "cash": 21635.83,
-    "knockdowns": 11,
+    "banked": 586,
+    "cash": 24194.01,
+    "knockdowns": 21,
     "days": 7
    },
    "Rat1": {
-    "banked": 85,
-    "cash": 3035.94,
-    "knockdowns": 6,
+    "banked": 205,
+    "cash": 3783.9,
+    "knockdowns": 4,
     "days": 4
    },
    "Rat2": {
-    "banked": 214,
-    "cash": 393.41,
-    "knockdowns": 9,
+    "banked": 270,
+    "cash": 509.36,
+    "knockdowns": 4,
     "days": 4
    },
    "Rat3": {
-    "banked": 870,
-    "cash": 1810.91,
-    "knockdowns": 11,
+    "banked": 790,
+    "cash": 1607.13,
+    "knockdowns": 24,
     "days": 4
    }
   },
@@ -85,9 +85,9 @@
    "keys",
    "trophy"
   ],
-  "commendations": 4,
+  "commendations": 7,
   "reviews": 3,
-  "pondSunk": 24,
+  "pondSunk": 8,
   "fries": 20,
   "goals": {
    "venue": 1,
@@ -101,10 +101,12 @@
    "n": {
     "fed": 180,
     "reviews": 3,
-    "treasures": 2
+    "treasures": 2,
+    "seal": 1
    },
    "done": [
     "fed",
+    "seal",
     "treasures",
     "reviews"
    ],
@@ -112,45 +114,45 @@
   },
   "venue": 1,
   "venueDay": 3,
-  "outstanding": 3013373715,
+  "outstanding": 3013373749,
   "pendingReveal": 0,
   "endless": false,
   "garyDay": 8,
   "fixtures": {
-   "sign": 1,
-   "stand": 0.752,
-   "mat0": 0.615,
-   "mat1": 0.618,
-   "mat2": 0.609,
-   "mat3": 0.582,
-   "mat4": 0.573,
-   "mat5": 0.591,
-   "mat6": 0.561,
-   "mat7": 0.579,
-   "mat8": 0.582,
-   "mat9": 0.543,
-   "mat10": 0.483,
-   "mat11": 0.471
+   "sign": 0.316,
+   "stand": 0.235,
+   "mat0": 0.192,
+   "mat1": 0.171,
+   "mat2": 0.183,
+   "mat3": 0.186,
+   "mat4": 0.162,
+   "mat5": 0.186,
+   "mat6": 0.174,
+   "mat7": 0.168,
+   "mat8": 0.162,
+   "mat9": 0.165,
+   "mat10": 0.144,
+   "mat11": 0.162
   },
   "records": {
-   "cash": 30273.56,
-   "banked": 360,
-   "day": 6,
+   "cash": 34284.65,
+   "banked": 358,
+   "day": 7,
    "curve": [
     0,
-    834.36,
-    11167,
-    12218.03,
-    16758.2,
-    18104.36,
-    19983.18,
-    22158.99,
-    24327.43,
-    25387.77,
-    26922.44,
-    27657.03,
-    28838.12,
-    30273.56
+    1225.44,
+    2160.54,
+    13520.86,
+    18364.27,
+    19730.15,
+    23394.17,
+    26638.99,
+    28303.25,
+    29738.37,
+    30333.27,
+    32116.85,
+    33126.9,
+    34284.65
    ]
   },
   "voiced": [
@@ -195,9 +197,9 @@
    "shifts": 3,
    "venue": 1,
    "title": "Club Retrieval Associate",
-   "balls": 953,
-   "cash": 70221.38,
-   "knockdowns": 44,
+   "balls": 975,
+   "cash": 73984.41,
+   "knockdowns": 22,
    "falls": 0,
    "treasures": 2,
    "rats": [
@@ -205,7 +207,7 @@
      "name": "Rat0",
      "color": "#e8604c",
      "award": "Deepest Diver",
-     "line": "135 balls off the bottom"
+     "line": "195 balls off the bottom"
     }
    ]
   },
