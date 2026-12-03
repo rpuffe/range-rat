@@ -249,6 +249,11 @@ export const SHOP = [
     { name: 'Gas carts', desc: 'Fill up at the garage. A full tank lasts most of a shift.' },
     { name: 'Electric carts', cost: 3000, desc: 'Every cart plugs in overnight. No gas and no fill-ups. The garage keeps its wrench.' },
   ] },
+  // The breakdown event (breakdownrules.js, design/council-upkeep.md): a crew-wide opt-out. One purchase, nothing breaks.
+  { id: 'service', title: 'Service plan', minVenue: 1, tiers: [
+    { name: 'Pay as you go', desc: 'Now and then a machine breaks. A wrench fixes it, or it fixes itself.' },
+    { name: 'Service plan', cost: 6000, desc: 'Nothing breaks. The mechanic waves.' },
+  ] },
   { id: 'shed', title: 'Snack shed', minVenue: 1, tiers: [
     { name: 'Boarded up', desc: 'The old shed. Something smells like fryer oil.' },
     { name: 'Snack shed', cost: 200, desc: 'Reopens the shed. Fries raise what every ball pays.' },
@@ -405,6 +410,7 @@ export function perks(up = {}) {
     cartReel: [0, 2.4, 4.2, 4.2, 4.2][up.cart ?? 0],
     cartSpeed: [0, 9, 11, 11, 11][up.cart ?? 0],
     amph: Math.max(0, Math.min(2, up.amph ?? 0)),    // carts lane: 1 = ATV tyres (the creek), 2 = duck floats (the pond too)
+    service: (up.service ?? 0) >= 1,                // the Service plan: no breakdowns
     electric: (up.electric ?? 0) >= 1,              // the machine shop (garagerules.js): electric carts burn no gas
     autopilot: (up.cart ?? 0) >= 4,                 // council round 10 §D: an undriven cart laps (or harvests) by itself
     returns: Math.max(0, Math.min(2, up.returns ?? 0)),   // council round 10 §C: 1 = the Field return, 2 = + the Back return

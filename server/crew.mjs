@@ -21,6 +21,7 @@ import { tourneyEve } from './venues/tourney.mjs';   // council round 14 #3b (bu
 import { RUSH_EVE } from '../web/js/goldrush.js';      // council round 14 #1 (builder 2's hand-off): the Gold Rush's eve line
 import { endingReadyFrom, ENDING_READY_SECS } from '../web/js/dayend.js';   // council round 14 6.7 (builder 4): the end card's hold
 import { GARAGE, gasOpen, repairOpen, garageOpen, fuelOf, wearOf, burn, cartSpeedMul, gasFlow, perfectFill, addWear, fixAmount, atPump, cartAtPump } from '../web/js/garagerules.js';   // the machine shop (gas, repairs, electric carts)
+import { BREAK, breakable, rollAt, pickMachine, breakdownDue, newBreak, mend, breakTick, breakLeft, skipCost, skipPrice, atMachine, BREAK_AT } from '../web/js/breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
 import { halfLapPose } from '../web/js/autopilot.js';   // playthrough 5 C6
 import { debrisLeft } from './venues/orbit.mjs';
 import { ORBIT, debrisBalls, skyToClear } from '../web/js/orbit.js';
@@ -167,6 +168,8 @@ export class Crew {
     this.shiftSecs = shiftSecs ?? SIM.SHIFT_SECS;
     this.now = now;
     this.rng = mulberry32(seed ?? crypto.randomBytes(4).readUInt32LE());
+    this.bdSeed = ((seed ?? 12345) ^ 0xb0de) >>> 0;   // the breakdown's own stream: it never touches the game's rng
+    this.bd = null; this.bdDone = false; this.bdRollAt = null; this.bdPick = 0; this.lastShiftCash = 0;
     this.players = new Map();
     this.balls = new Map();
     this.nextBall = 1;
@@ -516,6 +519,8 @@ export class Crew {
       else if (a?.t === 'board') this.board(p);
       else if (a?.t === 'chat') p.chatHeld = !!a.on;   // owner playtest 3 §6.3: Ⓐ held to chat to a parked Gary (stepChat)
       else if (a?.t === 'leave') this.leaveCart(p);
+      else if (a?.t === 'mend') this.mendInput(p, a);   // the breakdown: a wrench turn at the broken machine
+      else if (a?.t === 'mendpay') this.mendPay(p);     // ...or pay to skip
       else if (a?.t === 'gas') this.gasInput(p, a);   // the machine shop's pump (garagerules.js)
       else if (a?.t === 'fix') this.fixInput(p, a);   // ...and its wrench (the Club on)
       else if (a?.t === 'swing') this.swing(p, a);
@@ -898,6 +903,44 @@ export class Crew {
     }
   }
 
+  // ---- the breakdown event (breakdownrules.js) -----------------------------------------
+  // At most one a shift, from the Club on, on a machine the crew owns. Never on a boss day, Promotion Day, a Gary visit, the
+  // first two shifts of a venue, or while a cart is out of gas or in the shop. It repairs itself after 45 s.
+  stepBreakdown(dt) {
+    if (this.bd) { if (breakTick(this.bd, dt)) this.mendDone(null, 0); return; }
+    if (this.bdDone || this.bdRollAt == null || this.shiftT < this.bdRollAt) return;
+    const now = this.now(), gw = this.garageWorld();
+    const players = [...this.players.values()];
+    const c = { phase: this.phase, venue: this.venue, venueDay: this.venueDay, endless: this.endless, shiftT: this.shiftT, shiftSecs: this.shiftSecs, rollAt: this.bdRollAt,
+      done: this.bdDone, service: (this.up.service ?? 0) >= 1, machine: pickMachine(this.up, this.bdPick),
+      boss: !!this.bossToday() || this.mower?.kind === 'boss', promo: isPromotionDay(this),
+      gary: !!this.gary || !!(this.garyIntro && !this.garyIntro.done) || !!this.garyRide,
+      cartOut: gasOpen(gw) && this.carts.some(k => fuelOf(k) <= 0.001),
+      shopBusy: players.some(p => now - Math.max(p.gasAt ?? 0, p.fixAt ?? 0) < BREAK.SHOP_GRACE * 1000) };
+    if (!breakdownDue(c)) { if (this.shiftT > this.shiftSecs * 0.9) this.bdDone = true; return; }
+    const at = BREAK_AT[c.machine];
+    this.bd = newBreak(c.machine); this.bdDone = true; this.dirty = true;
+    this.events.push({ t: 'break', machine: c.machine, x: at.x, z: at.z });
+  }
+  mendDone(p, paid) {
+    const m = this.bd?.machine; this.bd = null; this.dirty = true;
+    this.events.push({ t: 'mended', machine: m, by: p?.id ?? null, ...(paid ? { paid } : {}), ...(p ? {} : { auto: true }) });
+  }
+  mendInput(p, a) {
+    const b = this.bd;
+    if (!b || this.phase !== 'shift' || p.down > 0 || p.diving || this.driving(p) || !atMachine(p, b.machine)) return false;
+    const now = this.now(); if (now - (p.mendAt ?? 0) < BREAK.HIT_GAP * 1000) return false;
+    p.mendAt = now; this.dirty = true;
+    if (mend(b, a.q)) this.mendDone(p, 0);
+    return true;
+  }
+  mendPay(p) {
+    const b = this.bd;
+    if (!b || this.phase !== 'shift' || p.down > 0 || p.diving || this.driving(p) || !atMachine(p, b.machine)) return false;
+    const cost = skipCost(this.lastShiftCash, this.cash); if (cost == null) return false;
+    this.cash = cents(this.cash - cost); this.mendDone(p, cost); return true;
+  }
+
   // ---- the machine shop (garagerules.js) ----------------------------------------------
   garageWorld() { return { venue: this.venue, day: this.day, endless: this.endless, electric: !!this.perks.electric }; }
   // Driving burns gas (steady driving only); a blocked cart at speed is a crash.
@@ -1074,7 +1117,7 @@ export class Crew {
   // ---- the ball washer (council round 2, §4.4) ---------------------------------------
   crank(p, side, turns) {
     const now = this.now();
-    if ((side !== 'L' && side !== 'R') || !this.perks.washer || p.down > 0 || !atHandle(p, side) || !Number.isFinite(turns) || turns <= 0) return false;
+    if ((side !== 'L' && side !== 'R') || !this.perks.washer || this.bd?.machine === 'washer' || p.down > 0 || !atHandle(p, side) || !Number.isFinite(turns) || turns <= 0) return false;
     const dt = Math.min(1, (now - (p.crankAt || now - 250)) / 1000);
     p.crankAt = now;
     const t = Math.min(turns, WASHER.CRANK_MAX * dt * 1.15);   // a little jitter room, never free turns at dt = 0
@@ -1231,6 +1274,8 @@ export class Crew {
     // Ball No. 1 is never swept: losing it would hold the clock for ever.
     for (const [id, b] of this.balls) if (!b.sunk && b.kind !== 'one') { this.balls.delete(id); this.events.push({ t: 'gone', id }); }
     this.shiftSecs = this.shiftOverride ?? (this.endless || this.venue > 0 ? SIM.SHIFT_SECS : shiftSecsFor(this.day));
+    this.lastShiftCash = this.stats?.cash ?? 0;   // the skip fee reads the last shift's income (breakdownrules.js)
+    { const r = mulberry32((this.bdSeed + this.day * 7919) >>> 0); this.bd = null; this.bdDone = false; this.bdRollAt = rollAt(this.shiftSecs, r()); this.bdPick = r(); }
     this.phase = 'shift'; this.shiftT = 0; this.stats = freshStats(); this.report = null; this.mult = 1; this.sweeps = 0; this.lastCallRung = false; this.reRallied = false; this.rallyDeal = null; this.gaugeWas = null; this.warned = false; this.skyHoldT = 0;
     this.gary = null; this.mower = null; this.paShift = 0; this.jackpotSaid = false;
     // Owner playtest 3 §6: the Seal resets each morning; a missed visit comes today, one on a reveal morning slips a day.
@@ -2389,7 +2434,7 @@ export class Crew {
       const n = closing ? 0 : nOpen;   // round 11: the tapering bays; no customer ball after T-2:00, so no scuffing either
       const eatEvery = VENUE_RULES[this.venue].eatEvery ?? FRIES.EAT_EVERY;
       // §3.3: the dispenser's two chutes and the filler (SHOP `filler`: 20 s at the Muni, 10 s from the Club).
-      for (const e of stepBasket(this.basket, dt, { where: id => { const p = this.players.get(id); return p && p.online > 0 && p.down <= 0 && !this.driving(p) ? p : null; }, machine: machineSecs(this.up.filler) })) {
+      for (const e of stepBasket(this.basket, dt, { where: id => { const p = this.players.get(id); return p && p.online > 0 && p.down <= 0 && !this.driving(p) ? p : null; }, machine: this.bd?.machine === 'filler' ? 0 : machineSecs(this.up.filler) })) {
         this.stats.filled = (this.stats.filled ?? 0) + 1; this.dirty = true;
         const p = this.players.get(e.by); if (p) p.shift.buckets = (p.shift.buckets ?? 0) + 1;
         if (this.today) this.todayN.buckets = (this.todayN.buckets ?? 0) + 1;   // round 11: the report's Ball Shortage line
@@ -2442,10 +2487,11 @@ export class Crew {
       if (this.fedSt.fed > 1 && this.goals) { this.fedAcc = (this.fedAcc ?? 0) + dt; const k = Math.floor(this.fedAcc); if (k > 0) { this.fedAcc -= k; this.goalTick('fed', k); } }
       fedTick(this.fedSt, dt);   // council round 10 #2: FED wears off on working time (the cleanup minute counts)
       this.stepTray(dt);         // round 11: a Rat walking past the shed carries out a waiting dog (web/js/tray.js)
+      this.stepBreakdown(dt);    // the machines: at most one breakdown a shift (breakdownrules.js)
     }
-    if (this.phase === 'shift' && !paused && this.perks.autoFry && (this.autoFryT += dt) >= this.perks.autoFry) { this.autoFryT = 0; this.addFries(this.perks.autoFry <= 3 ? 2 : 1, 'machine'); }   // the conveyor drops 2 (playtest: 4P out-ate it)
+    if (this.phase === 'shift' && !paused && this.perks.autoFry && this.bd?.machine !== 'kitchen' && (this.autoFryT += dt) >= this.perks.autoFry) { this.autoFryT = 0; this.addFries(this.perks.autoFry <= 3 ? 2 : 1, 'machine'); }   // the conveyor drops 2 (playtest: 4P out-ate it)
     // The electric / industrial ball washer works through the hopper on its own.
-    if (this.phase === 'shift' && this.perks.washAuto && this.hopper.n > 0) {
+    if (this.phase === 'shift' && this.perks.washAuto && this.bd?.machine !== 'washer' && this.hopper.n > 0) {
       this.hopper.frac += this.perks.washAuto * dt;
       const k = Math.floor(this.hopper.frac);
       if (k > 0) { this.hopper.frac -= k; this.washBalls(k, 'machine'); }
@@ -2804,6 +2850,7 @@ export class Crew {
       fixtures: Object.fromEntries(Object.entries(this.fixtures).map(([k, v]) => [k, +v.toFixed(2)])),
       helpers: this.helpers.map(h => ({ id: h.id, name: h.name, x: +h.x.toFixed(2), z: +h.z.toFixed(2), yaw: +h.yaw.toFixed(3), pocket: h.pocket, down: +h.down.toFixed(2) })),
       garage: { gas: gasOpen(this.garageWorld()), repair: repairOpen(this.garageWorld()), electric: !!this.perks.electric, open: garageOpen(this.garageWorld()) },
+      broken: this.phase === 'shift' && this.bd ? { machine: this.bd.machine, left: +breakLeft(this.bd).toFixed(2), hits: +this.bd.hits.toFixed(2), cost: skipPrice(this.lastShiftCash) } : null,
       carts: this.carts.map(cartWire),
       cart: this.cart && cartWire(this.cart),   // the legacy alias (one release): the first cart
       up: this.up,

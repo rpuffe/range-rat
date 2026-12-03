@@ -32,7 +32,7 @@ function text(c, s, x, y, size, col = INK, align = 'center', maxW) {
   if (maxW) c.fillText(s, x, y, maxW); else c.fillText(s, x, y);
 }
 
-export function createGarage({ root, onGas, onFix, onSound, state } = {}) {
+export function createGarage({ root, onGas, onFix, onMend, onPay, onSound, state } = {}) {
   let opened = false, built = false, wrapEl = null, cv = null, c = null;
   let S = null;                       // { stage: 'menu'|'gas'|'fix'|'done', cart, jobs, t, ... }
   let sel = 0;
@@ -42,10 +42,20 @@ export function createGarage({ root, onGas, onFix, onSound, state } = {}) {
   const cartNow = () => state?.()?.carts?.find(k => k.i === S.cart) ?? null;
 
   function begin(stage) {
-    S.stage = stage; S.st = 0; S.pump = 0; S.acc = 0; S.sweet = 0; S.local = S.stage === 'fix' ? wearOf(cartNow()) : fuelOf(cartNow()); S.shown = S.local;
+    S.stage = stage; S.st = 0; S.pump = 0; S.acc = 0; S.sweet = 0; S.local = S.stage === 'fix' ? wearOf(cartNow()) : S.stage === 'mfix' ? (state?.()?.broken?.hits ?? 0) : fuelOf(cartNow()); S.shown = S.local;
     S.lock = 0.25; S.msg = ''; S.flash = 0; S.bolts = 0; S.lastQ = null; S.wasHeld = false;
   }
+  const cashNow = () => state?.()?.cash ?? 0;
+  function choose(i) {
+    if (S.jobs.mach) {   // a broken machine (breakdownrules.js): the wrench, or pay to skip
+      if (i === 0) begin('mfix');
+      else if (S.mach.cost != null && cashNow() >= S.mach.cost) { try { onPay && onPay(); } catch { /* the server decides */ } S.stage = 'paid'; S.st = 0; snd('clink'); }
+      return;
+    }
+    begin(i === 0 ? 'gas' : 'fix');
+  }
   function menu() {
+    if (S.jobs.mach) { S.stage = 'menu'; S.st = 0; S.lock = 0.25; sel = 0; return; }
     if (S.jobs.gas && S.jobs.fix) { S.stage = 'menu'; S.st = 0; S.lock = 0.25; sel = 0; return; }
     begin(S.jobs.gas ? 'gas' : 'fix');
   }
@@ -60,8 +70,15 @@ export function createGarage({ root, onGas, onFix, onSound, state } = {}) {
 
   function press() {
     if (!S) return;
-    if (S.stage === 'menu') { if (S.lock <= 0) { begin(sel === 0 ? 'gas' : 'fix'); } return; }
+    if (S.stage === 'menu') { if (S.lock <= 0) choose(sel); return; }
     if (S.stage === 'done') { if (S.st > 0.5) leaveOrMenu(); return; }
+    if (S.stage === 'mfix' && S.lock <= 0) {
+      const w = wrench(), good = w >= FIX_ZONE[0] && w <= FIX_ZONE[1];
+      S.lastQ = good ? 'good' : 'ok'; S.flash = 0.35; S.bolts++;
+      try { onMend && onMend({ q: S.lastQ }); } catch { /* the server decides */ }
+      S.local = Math.max(S.local, 0) + (good ? 1 : 0.5); snd(good ? 'clink' : 'chop');
+      if (S.local >= 3 - 1e-9) finish('fixed');
+    }
     if (S.stage === 'fix' && S.lock <= 0) {
       const w = wrench(), good = w >= FIX_ZONE[0] && w <= FIX_ZONE[1];
       S.lastQ = good ? 'good' : 'ok'; S.flash = 0.35; S.bolts++;
@@ -72,7 +89,8 @@ export function createGarage({ root, onGas, onFix, onSound, state } = {}) {
     }
   }
   function leaveOrMenu() {
-    if (S.jobs.gas || S.jobs.fix) { if (S.jobs.gas && S.jobs.fix) menu(); else begin(S.jobs.gas ? 'gas' : 'fix'); } else close();
+    if (S.jobs.mach) close();
+    else if (S.jobs.gas || S.jobs.fix) { if (S.jobs.gas && S.jobs.fix) menu(); else begin(S.jobs.gas ? 'gas' : 'fix'); } else close();
   }
   function setHeld(src, v) { const was = held[src]; held[src] = v; if (v && !was) press(); }
 
@@ -87,7 +105,7 @@ export function createGarage({ root, onGas, onFix, onSound, state } = {}) {
     if (S.stage === 'menu') {
       const i = cardAt(pointerPos(e));
       if (type === 'move' && i >= 0) sel = i;
-      else if (type === 'down' && i >= 0 && S.lock <= 0) { sel = i; begin(i === 0 ? 'gas' : 'fix'); }
+      else if (type === 'down' && i >= 0 && S.lock <= 0) { sel = i; choose(i); }
       return;
     }
     if (type === 'down') setHeld('ptr', true); else if (type === 'up') setHeld('ptr', false);
@@ -131,6 +149,10 @@ export function createGarage({ root, onGas, onFix, onSound, state } = {}) {
       } else { if (S.acc > 0) flush(); S.local = Math.max(S.local, srv); }
       S.shown += (S.local - S.shown) * Math.min(1, dt * 12);
       if (S.local >= 0.999) { flush(); S.jobs.gas = false; finish(S.sweet / Math.max(0.01, S.pump) >= GARAGE.PERFECT_SWEET && S.pump >= GARAGE.PERFECT_MIN * GARAGE.FILL_SECS * 0.5 ? 'perfect' : 'full'); }
+    } else if (S.stage === 'mfix' || S.stage === 'paid') {
+      const b = state?.()?.broken;
+      if (!b) finish('fixed');   // fixed by a mate, by the clock, or by the fee
+      else if (S.stage === 'mfix') { S.local = Math.max(S.local, b.hits ?? 0); S.shown += (S.local - S.shown) * Math.min(1, dt * 10); }
     } else if (S.stage === 'fix') {
       S.shown += (S.local - S.shown) * Math.min(1, dt * 10);
     } else if (S.stage === 'done' && S.st > 3) leaveOrMenu();
@@ -166,16 +188,16 @@ export function createGarage({ root, onGas, onFix, onSound, state } = {}) {
     text(c, label, 320, y - 22, 18, DIM);
   }
   function drawMenu() {
-    text(c, 'WHAT NEEDS DOING?', 22, 34, 36, ACCENT, 'left');
+    text(c, S.jobs.mach ? `THE ${S.mach.label.toUpperCase()} IS DOWN` : 'WHAT NEEDS DOING?', 22, 34, 36, ACCENT, 'left');
     const cart = cartNow();
-    const cards = [['GAS', `${Math.round(fuelOf(cart) * 100)}% FULL`, S.jobs.gas], ['FIX', `${Math.round(wearOf(cart) * 100)}% WORN`, S.jobs.fix]];
+    const cards = S.jobs.mach ? [['WRENCH', '3 TURNS', true], ['FIX NOW', S.mach.cost == null ? '' : `$${S.mach.cost}`, S.mach.cost != null && cashNow() >= S.mach.cost]] : [['GAS', `${Math.round(fuelOf(cart) * 100)}% FULL`, S.jobs.gas], ['FIX', `${Math.round(wearOf(cart) * 100)}% WORN`, S.jobs.fix]];
     cards.forEach(([name, sub, on], i) => {
       const x = CARD.x(i), y = CARD.y, hot = i === sel;
       c.fillStyle = hot ? 'rgba(255,179,71,0.25)' : 'rgba(255,255,255,0.08)'; rrect(c, x, y, CARD.w, CARD.h, 18); c.fill();
       c.strokeStyle = hot ? ACCENT : 'rgba(255,248,236,0.3)'; c.lineWidth = hot ? 5 : 2; rrect(c, x, y, CARD.w, CARD.h, 18); c.stroke();
-      text(c, i === 0 ? '⛽' : '🔧', x + CARD.w / 2, y + 80, 70);
+      text(c, S.jobs.mach ? (i === 0 ? '🔧' : '💵') : i === 0 ? '⛽' : '🔧', x + CARD.w / 2, y + 80, 70);
       text(c, name, x + CARD.w / 2, y + 150, 34, on ? INK : DIM);
-      text(c, on ? sub : 'ALL GOOD', x + CARD.w / 2, y + 190, 20, on ? GREEN : DIM);
+      text(c, on ? sub : S.jobs.mach ? sub || 'NOT ENOUGH' : 'ALL GOOD', x + CARD.w / 2, y + 190, 20, on ? GREEN : DIM);
     });
   }
   function drawGas() {
@@ -187,23 +209,24 @@ export function createGarage({ root, onGas, onFix, onSound, state } = {}) {
     if (isHeld() && S.local < 1) { c.strokeStyle = inGreen() ? GREEN : INK; c.lineWidth = 8; c.beginPath(); c.moveTo(330, 150); c.quadraticCurveTo(420, 120, 500, 150); c.stroke(); }
   }
   function drawFix() {
-    const cart = cartNow();
-    text(c, 'TIGHTEN THE BOLTS', 22, 34, 36, ACCENT, 'left');
-    drawCart(80, 130, wearTone(S.local));
-    drawGauge(500, 80, 70, 200, S.shown, `${Math.round(S.shown * 100)}% WORN`, false);
+    const cart = cartNow(), m = S.stage === 'mfix';
+    text(c, m ? `FIX THE ${S.mach.label.toUpperCase()}` : 'TIGHTEN THE BOLTS', 22, 34, 36, ACCENT, 'left');
+    if (m) { c.fillStyle = '#c0392b'; rrect(c, 160, 100, 160, 140, 14); c.fill(); c.fillStyle = '#1b2a1b'; c.fillRect(185, 125, 110, 40); text(c, '⚙', 240, 205, 44, INK); text(c, 'OUT OF ORDER', 240, 268, 18, BAD); } else drawCart(80, 130, wearTone(S.local));
+    if (m) drawGauge(500, 80, 70, 200, S.shown / 3, `${Math.min(3, Math.floor(S.local + 1e-9))} / 3`);
+    else drawGauge(500, 80, 70, 200, S.shown, `${Math.round(S.shown * 100)}% WORN`, false);
     drawBar(320, wrench(), FIX_ZONE, S.flash > 0 ? (S.lastQ === 'good' ? 'CLEAN TURN' : 'SLIPPED') : 'TAP IN THE GREEN');
-    for (let i = 0; i < 8; i++) { c.fillStyle = i < S.bolts % 9 ? GREEN : 'rgba(255,255,255,0.25)'; c.beginPath(); c.arc(130 + i * 40, 250, 10, 0, 7); c.fill(); }
+    for (let i = 0; i < (m ? 3 : 8); i++) { c.fillStyle = i < (m ? Math.floor(S.local + 1e-9) : S.bolts % 9) ? GREEN : 'rgba(255,255,255,0.25)'; c.beginPath(); c.arc((m ? 205 : 130) + i * 40, m ? 290 : 250, 10, 0, 7); c.fill(); }
     void cart;
   }
   function drawDone() {
-    text(c, S.kind === 'fixed' ? 'ALL TIGHT' : S.kind === 'perfect' ? 'PERFECT FILL' : 'FULL TANK', 320, 150, 52, S.kind === 'perfect' ? ACCENT : GREEN);
+    text(c, S.kind === 'fixed' ? (S.jobs.mach ? 'BACK IN BUSINESS' : 'ALL TIGHT') : S.kind === 'perfect' ? 'PERFECT FILL' : 'FULL TANK', 320, 150, 52, S.kind === 'perfect' ? ACCENT : GREEN);
     if (S.kind === 'perfect') text(c, `TURBO ${GARAGE.PERFECT_BOOST} S`, 320, 215, 28, INK);
     text(c, S.joke, 320, 280, 20, DIM, 'center', 600);
   }
   function hint() {
     if (S.stage === 'menu') return 'Left / Right to choose · A to start · B to leave';
     if (S.stage === 'gas') return 'Hold A to pump · stay in the green · B to leave';
-    if (S.stage === 'fix') return 'Tap A when the wrench hits the green · B to leave';
+    if (S.stage === 'fix' || S.stage === 'mfix') return 'Tap A when the wrench hits the green · B to leave';
     return 'A to continue';
   }
   function draw() {
@@ -213,7 +236,8 @@ export function createGarage({ root, onGas, onFix, onSound, state } = {}) {
     const g = c.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, 'rgba(46,38,66,0.96)'); g.addColorStop(1, 'rgba(26,20,38,0.98)');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    if (S.stage === 'menu') drawMenu(); else if (S.stage === 'gas') drawGas(); else if (S.stage === 'fix') drawFix(); else drawDone();
+    if (S.stage === 'menu') drawMenu(); else if (S.stage === 'gas') drawGas(); else if (S.stage === 'fix' || S.stage === 'mfix') drawFix(); else if (S.stage === 'paid') { text(c, 'PAID', 320, 190, 52, GREEN); text(c, 'THE MECHANIC WAVES', 320, 260, 22, DIM); }
+    else if (S.stage === 'never') drawFix(); else drawDone();
     c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(0, H - 40, W, 40);
     text(c, hint(), 320, H - 20, 19, DIM, 'center', 610);
   }
@@ -231,7 +255,8 @@ export function createGarage({ root, onGas, onFix, onSound, state } = {}) {
   function open(opts = {}) {
     if (!built) build();
     S = { t: 0, st: 0, lock: 0.25, cart: opts.cart | 0, jobs: { gas: !!opts.gas, fix: !!opts.fix }, stage: 'menu' };
-    if (!S.jobs.gas && !S.jobs.fix) S.jobs.gas = true;
+    if (opts.machine) { S.jobs = { mach: true }; S.mach = { id: opts.machine, label: opts.label ?? 'machine', cost: opts.cost ?? null }; }
+    else if (!S.jobs.gas && !S.jobs.fix) S.jobs.gas = true;
     opened = true; wrapEl.style.display = 'flex';
     held.key = held.ptr = held.pad = false;
     menu(); draw();

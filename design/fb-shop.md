@@ -57,3 +57,40 @@ Judgement calls:
   never wears, the morning fill).
 - Shots: `design/shots/fb-shop-pump.jpg` (the pump in the world, with the prompt), `fb-shop-gas.jpg` (the pump overlay),
   `fb-shop-menu.jpg`, `fb-shop-done.jpg`.
+
+## Item 4: the breakdown event
+
+> Owner (via the coordinator): "The owner wants a breakdown event too", spec = the fun panel's verdict in
+> `design/council-upkeep.md` (Part 1, ranked recommendation 2 and 3).
+
+Rules: `web/js/breakdownrules.js` (pure) and `test/breakdown.test.mjs`. Server: `stepBreakdown`, `mendInput`, `mendPay`
+in `server/crew.mjs`. The overlay is the shop's own (`garage.js` grew a "machine" mode), the smoke is in `garageview.js`.
+
+- **Three machines only**: the ball washer (hand crank and auto), the bucket filler, the kitchen's auto-peeler (the
+  conveyor too). Only machines the crew owns can break. **At most one a shift**, rolled for a random moment between 25% and
+  75% of the shift (its own seeded stream: it never touches the game's RNG).
+- **When it never fires**: before the Club (see below), in a venue's first two shifts, on a boss day (an untamed Club boss
+  makes every Club day from day 3 a boss day), on Promotion Day, while Gary is on site, while any cart is out of gas, or
+  while a Rat has just worked the pump or the cart wrench. If it can't fire, it tries again until 90% of the shift and
+  then gives up for the day. With the **Service plan** it never fires.
+- **The fix**: stand at the machine, Ⓐ opens the shop's wrench overlay: *WRENCH* (three clean turns, a slipped one
+  counts half: 5 to 10 s) or *FIX NOW* (pay to skip). Any one Rat, any crew size, pad-friendly. The server rate-limits
+  turns to one per 0.3 s per Rat and checks the Rat is within 3 m.
+- **It repairs itself at 45 s** (shift time), so nothing can stall a crew, solo included.
+- **Pay to skip**: 15% of the last shift's income, floor $10, only if the crew can pay. It is the only money that ever moves.
+  No bill, no deduction, nothing taken unless a crew chooses it.
+- **Service plan** (`up.service`, $6,000 base, from the Club, crew-wide like every row): one purchase, nothing breaks.
+- **Text**: one centre line when it breaks ("The washer is down!", "The bucket filler is down!", "The peeler is down!",
+  all 5 words or fewer) and "Fixed. Back in business." to the Rat who fixed it. The machine smokes in the world and the
+  pad prompt reads "fix the washer". The cart's wrench prompt is suppressed while a machine is down (one repair loop at a
+  time), as the panel asked.
+
+Judgement calls:
+- **Club on, not the Muni.** The Service plan is a Club row, and the panel said a crew must always be able to opt out, so a
+  Muni crew never meets a breakdown. (The panel's "never in the first two shifts" is enforced at the Club too.)
+- **No "fast fix pays a x1.1 bump" reward.** The coordinator's spec leaves it out and it touches the pay formula. The event
+  stays a net-neutral chore with a choice.
+- **A hand-run kitchen has no machine to break**: the kitchen counts once the electric peeler is bought.
+- **What stops while broken**: the washer's hopper and crank, the filler's bucket timer, the peeler's baskets. Everything
+  else (customers, pay, Gary) carries on, so a crew that ignores it only loses that one machine for under 45 s.
+- Shots: `fb-shop-broken.jpg`, `fb-shop-mendmenu.jpg`, `fb-shop-mend.jpg`, `fb-shop-mended.jpg`.

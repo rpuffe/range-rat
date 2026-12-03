@@ -36,6 +36,7 @@ import { createScenery } from './scenery.js';
 import { createKitchen } from './kitchen.js';
 import { createGarage } from './garage.js';   // the machine shop: the pump and the wrench (garagerules.js)
 import { createGarageView } from './garageview.js';
+import { BREAK_AT, BREAK_LINES, atMachine } from './breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
 import { GARAGE, GARAGE_LINES, atPump, cartAtPump, cartToServe, fuelOf, wearOf, fuelState, cartSpeedMul, wearTone } from './garagerules.js';
 import { createMower } from './mower.js';
 import { dressCart } from './cartmodel.js';
@@ -875,6 +876,8 @@ function onEvent(e) {
       if (e.perfect && e.by === me.id) toast(GARAGE_LINES.perfect, 2.5, 'garage');
       break;
     case 'fixed': SFX.cash(1); break;
+    case 'break': if (crew.phase === 'shift') { SFX.bonk?.(0.5); toast(BREAK_LINES[e.machine] ?? 'A machine is down!', 3, 'break'); } break;   // one centre line; the smoke and the prompt say the rest
+    case 'mended': SFX.cash(1); if (e.by === me.id) toast(BREAK_LINES.fixed, 2, 'break'); break;
     case 'crash': if (cartViews[e.cart ?? 0]) cartViews[e.cart ?? 0].flash = 0.6; SFX.bonk?.(0.6); break;
     case 'served':
       if (e.item === 'beer' && e.quality !== 'burnt') beersPoured++;
@@ -1298,12 +1301,18 @@ const garage = createGarage({
   state: () => crew,
   onGas: ({ cart, secs, sweet }) => link?.act({ t: 'gas', cart, secs, sweet }),
   onFix: ({ cart, q }) => link?.act({ t: 'fix', cart, q }),
+  onMend: ({ q }) => link?.act({ t: 'mend', q }),   // a broken machine: one wrench turn
+  onPay: () => link?.act({ t: 'mendpay' }),         // ...or pay to skip
   onSound(name) { if (name === 'pour') SFX.scoop(); else if (name === 'clink' || name === 'ding') SFX.cash(1); else if (name === 'chop') SFX.swing(0.15); },
 });
-const garageJobs = c => ({ gas: !!crew.garage?.gas && fuelOf(c) < 0.999, fix: !!crew.garage?.repair && wearOf(c) >= GARAGE.WEAR_MIN });
+const garageJobs = c => ({ gas: !!crew.garage?.gas && fuelOf(c) < 0.999, fix: !!crew.garage?.repair && !crew.broken && wearOf(c) >= GARAGE.WEAR_MIN });   // one repair loop at a time: the cart's wrench waits while a machine is down
 const garageCart = () => (driving() ? (cartAtPump(crewCarts()[myCartIdx()]) ? crewCarts()[myCartIdx()] : null) : atPump(me) ? cartToServe(crewCarts().filter(c => !c.driver || c.driver === me.id)) : null);
 const canGarage = () => { if (!playing() || crew.phase !== 'shift' || me.down > 0 || me.diving || me.wand || !crew.garage?.open) return false; const c = garageCart(); if (!c) return false; const j = garageJobs(c); return j.gas || j.fix; };
-function openGarage() { releaseMouse(); keys.clear(); const c = garageCart(), j = garageJobs(c); garage.open({ cart: c.i, gas: j.gas, fix: j.fix }); }
+// A broken machine (breakdownrules.js): the same overlay, the same wrench, plus the pay-to-skip card.
+let garageMach = null;
+const canMend = () => playing() && crew.phase === 'shift' && me.down <= 0 && !me.diving && !me.wand && !driving() && !!crew.broken && atMachine(me, crew.broken.machine);
+function openMend() { releaseMouse(); keys.clear(); garageMach = crew.broken.machine; garage.open({ machine: garageMach, label: BREAK_AT[garageMach].label, cost: crew.broken.cost }); }
+function openGarage() { garageMach = null; releaseMouse(); keys.clear(); const c = garageCart(), j = garageJobs(c); garage.open({ cart: c.i, gas: j.gas, fix: j.fix }); }
 function openKitchen() { releaseMouse(); keys.clear(); kitchen.open({ menu: menuFor(crew.venue ?? 0) }); }
 // MOW-E, the Club's mower: it rakes a lane of balls into a tidy row and flattens Rats.
 loadRigs();
@@ -1362,6 +1371,7 @@ function pressAct(fromPad = false) {
   if (canFill()) { filling = true; link.act({ t: 'fill', on: true }); return; }
   if (fromPad && r2?.unlatch()) return;                  // a latched crank or pump: this tap lets go
   if (playing() && me.down <= 0 && views?.use(fromPad)) return; // a venue view's own use (grab debris, ...)
+  if (canMend()) { openMend(); return; }
   if (canGarage()) { openGarage(); return; }
   if (playing() && crew.fries?.open && atShed(me) && !me.wand) { openKitchen(); return; }
   if (playing() && dockOpen(me) && !me.diving && crew.players.some(p => p.diving && p.id !== me.id)) { pumping = true; r2?.pumpBegin(fromPad); return; }   // round2.js cranks (mouse or right stick) and sends {t:'pump', turns}
@@ -1951,6 +1961,7 @@ function hud(dt = 0) {
     : crew.pond?.unlocked && hasTube(crew.up) && atTube(me) && (carrying() > 0 || me.treasure) ? `${ibtn}  Feed the tube${crew.pond.tube ? ` (${crew.pond.tube} in flight)` : ''}`
     : atFieldRet(me) && (carrying() > 0 || me.treasure) ? `${ibtn}  Send them home`   // council round 10 §C (3 words)
     : dockOpen(me) ? 'Walk into the pond to dive for sunk balls'
+    : canMend() ? `${btn}: fix the ${BREAK_AT[crew.broken.machine].label}`
     : canGarage() ? `${btn}: ${garageJobs(garageCart()).gas ? 'fill up' : 'repair'} the cart`
     : atShed(me) && crew.fries?.open ? `${btn}: kitchen · fries ${crew.fries.stock}/${crew.fries.max}`
     : atShed(me) && (crew.up?.shed ?? 0) >= 1 ? 'The snack shed is boarded up'   // owner notes: no shed in the world until it opens (stations.js)
@@ -2283,8 +2294,9 @@ function frame(now) {
   kitchen.tick(dt);
   if (kitchen.isOpen && (!atShed(me) || me.down > 0)) kitchen.close();
   garage.tick(dt);
-  if (garage.isOpen && (!garageCart() || me.down > 0)) garage.close();
+  if (garage.isOpen && ((garageMach ? !atMachine(me, garageMach) : !garageCart()) || me.down > 0)) garage.close();
   garageView.show(crew.garage?.open && crew.phase !== 'lobby');
+  garageView.smoke(crew.phase === 'shift' ? crew.broken?.machine ?? null : null, sceneT);
   fuelWatch();
   scenery.tick(dt, sceneT += dt, crew.phase === 'shift' ? crew.shiftT / crew.shiftSecs : crew.phase === 'report' ? 1 : 0);
   // Ambience: birds by morning, crickets at dusk, distant thwacks, the floodlight hum, muffled underwater.
