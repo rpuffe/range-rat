@@ -54,6 +54,7 @@ import greens from './greens.js';   // council round 10 #6: the landing marker a
 import goldrush from './goldrush.js';   // council round 14 #1 (builder 2): the Gold Rush's van, beams and Site 13's cart
 import happyhour from './happyhour.js';   // council round 14 #2a (builder 2): Happy Hour's neon beams on the greens
 import spruce from './spruce.js';   // pacing lane: Spruce up (spruce.js)
+import cabin from './cabin.js';   // pacing lane: the Rat Cabin toys (cabin.js)
 
 export const VIEWS = [
   tiered,
@@ -80,6 +81,7 @@ export const VIEWS = [
   //
   happyhour,
   spruce,
+  cabin,
 ];
 
 // main.js: createViews(ctx) runs the list above (views/registry.js has the runner; tests use it directly).

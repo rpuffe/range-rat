@@ -16,6 +16,7 @@ import { TETHER_ROW } from './orbit.js';
 import { OWNER_ROW, POACH_ROW } from './owner.js';
 import { LANDMARK_ROW } from './landmarks.js';   // council round 13 #4a (builder 2's row; builder 4 lists it)
 import { SPRUCE_ROW } from './spruce.js';   // pacing lane: Spruce up, a visible cash sink (council-upkeep.md #5)
+import { CABIN_ROW } from './cabin.js';   // pacing lane: the Rat Cabin's silly toys
 import { clubOpen, clubDayLabel } from './clubdays.js';   // round 11 (builder "feel"): stagger the Club, one idea a day   // endless (round 7 #9): the Owner's projects
 import { BUILD_ROW, WING_X, builtMats, builtUpper } from './bays.js';   // round 11 (owner): Build more bays
 
@@ -300,6 +301,7 @@ export const SHOP = [
   OWNER_ROW,     // endless only (round 7 #9): the Owner's projects (`endless: true`)
   LANDMARK_ROW,  // council round 13 #4a: Range landmarks, one tier per venue from Club day 4 (landmarks.js)
   SPRUCE_ROW,    // pacing lane: Spruce up, five visible tiers from Muni day 3 (spruce.js)
+  CABIN_ROW,     // pacing lane: the Rat Cabin, four silly toys (cabin.js)
   POACH_ROW,     // council round 13 #4b: endless, once a day, priced off yesterday (owner.js poachPrice; crew.buyPoach)
   { id: 'ads', title: 'Advertising', minDay: 2, tiers: [
     { name: 'Word of mouth', desc: 'Customers trickle in.' },
