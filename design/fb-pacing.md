@@ -43,7 +43,7 @@ Judgement calls:
 Shots: `design/shots/fb-pacing-spruce-fence.jpg` (paint, bunting, flower beds), `fb-pacing-spruce-fountain.jpg` (fountain, lamps).
 Tests: `test/spruce.test.mjs`.
 
-## 2. The Rat Cabin (silly toys)
+## 2. The Rat Cabin (silly toys). Shipped: 7c74628
 Built: shop row `cabin` (`web/js/cabin.js`, view `web/js/views/cabin.js`), four crew-wide toys in the yard right of the gate, each
 one button, no pay: hat stand ($120, Muni day 3: toss a hat), radio ($300, day 3: five tunes, never the same twice running),
 mascot ($800, day 4: Dimples the foam gopher wobbles and says a line), flag pole ($2,500, Club: run the pennant up and down).
