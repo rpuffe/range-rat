@@ -89,6 +89,7 @@ import { createDusk } from './duskview.js';                // end of the day: th
 import { actPick } from './actpick.js';                    // playthrough 4 C1: Ball No. 1 before a full pocket
 import { poachShopTag } from './owner.js';               // council round 14 #5b (builder 3's hand-off): "Counts double today"
 import { createRecap, reportRowsHtml } from './recap.js';  // round 11 (builder "today"): the night card, contracts, the locker; round 14 #0b: module rows
+import { duskLevel, duskBall, liftStep } from './lookrules.js';
 import { skyK, floodsOn, lookHex } from './today.js';       // round 11 (builder "today"): Night Range, the cosmetics
 import { initSkip } from './skip.js';                      // round 11: skip ahead (test), dev + localhost only
 import { createReadyGate, READY } from './readygate.js';
@@ -515,14 +516,16 @@ beaconMesh.frustumCulled = false; beaconMesh.count = 0; scene.add(beaconMesh);
 // Council round 11 8.11 (A #9): balls vanished at dusk. From T−90 a resting ball past DUSK_BALL.FAR m from the camera
 // draws ×1.25, and the ball material gets an emissive lift of 0.35 (material-wide: no new draw call, no per-instance
 // shader), so the closing scramble is a hunt you can see.
-const DUSK_BALL = { FROM: 90, FAR: 15, SCALE: 1.25, LIFT: 0.35 };
+// Owner feedback (look lane): the lift now ramps in with the sky (lookrules.js), and from the cart it is stronger and every
+// resting ball past 4 m grows, so balls read at sunset from the chase camera. Rules and numbers: lookrules.js.
 let duskLift = -1;
 const oneBeamAt = { x: 0, z: 0, carried: null };   // council round 12 #3a: huddlerules.js oneBeam's out object
 function drawBalls() {
   let i = 0, g = 0, q = 0, beacons = 0;
-  const dusk = crew?.phase === 'shift' && (crew.shiftSecs ?? 0) - (crew.shiftT ?? 0) <= DUSK_BALL.FROM;
-  if ((dusk ? 1 : 0) !== duskLift) { duskLift = dusk ? 1 : 0; ballMesh.material.emissive.setScalar(dusk ? DUSK_BALL.LIFT : 0); squareMesh.material.emissive.setScalar(dusk ? DUSK_BALL.LIFT : 0); }
-  const cx = camera.position.x, cz = camera.position.z, far2 = DUSK_BALL.FAR * DUSK_BALL.FAR;
+  const level = crew?.phase === 'shift' ? duskLevel(skyK(crew.today, crew.shiftT / crew.shiftSecs), (crew.shiftSecs ?? 0) - (crew.shiftT ?? 0)) : 0;
+  const db = duskBall(level, driving()), dusk = db.scale > 1, lift = liftStep(db.lift);
+  if (lift !== duskLift) { duskLift = lift; ballMesh.material.emissive.setScalar(lift); squareMesh.material.emissive.setScalar(lift); }
+  const cx = camera.position.x, cz = camera.position.z, far2 = db.farM * db.farM;
   // Council round 12 #3a (builder 3): Ball No. 1's gold beam takes the first beacon instance: 25 m on the ball while it's
   // down, a 4 m pillar over its carrier (drawn where I see them) while it's carried. No new draw call.
   const ob = oneBeam(crew, balls.values(), oneBeamAt);
@@ -537,7 +540,7 @@ function drawBalls() {
     if (b.hidden || b.kind === 'one' || i >= ballMesh.instanceMatrix.count) continue;   // Ball No. 1 is drawn by ending.js
     // A real ball is sub-pixel past ~40 m; grow far ones so the field reads as dots.
     const s = Math.max(1, Math.hypot(b.x - me.x, b.z - me.z) / 25) * (b.kind === 'glow' ? 1.3 : 1)
-      * (dusk && b.rest && (b.x - cx) * (b.x - cx) + (b.z - cz) * (b.z - cz) > far2 ? DUSK_BALL.SCALE : 1);
+      * (dusk && b.rest && (b.x - cx) * (b.x - cx) + (b.z - cz) * (b.z - cz) > far2 ? db.scale : 1);
     ballM.compose(ballP.set(b.x, b.y, b.z), ballQ, ballS.set(s, s, s));
     if (b.kind === 'glow') glowMesh.setMatrixAt(g++, ballM);
     else if (b.kind === 'square') { if (q < squareMesh.instanceMatrix.count) squareMesh.setMatrixAt(q++, ballM); }
@@ -2161,7 +2164,8 @@ function frame(now) {
 
   // Knocked flat: the camera drops to the grass and tips over, then gets up.
   fall += ((me.down > 0 ? 1 : 0) - fall) * Math.min(1, dt * (me.down > 0 ? 12 : 4));
-  sky.setTime(crew.phase === 'shift' ? skyK(crew.today, crew.shiftT / crew.shiftSecs) : crew.phase === 'report' ? 1 : 0);   // round 11: Night Range holds the dusk
+  const skyKNow = crew.phase === 'shift' ? skyK(crew.today, crew.shiftT / crew.shiftSecs) : crew.phase === 'report' ? 1 : 0;
+  sky.setTime(skyKNow);   // round 11: Night Range holds the dusk
   sky.follow(skyAt.set(me.x, 0, me.z));
   if (drivingNow) {
     // Chase cam: behind and above my cart, looking a little ahead of it.
