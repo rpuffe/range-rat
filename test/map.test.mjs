@@ -51,7 +51,8 @@ test('geometry: the creek meets the pond, the bridges sit on the creek, crossing
     assert.ok(creekProject(b.x, b.z).d < 0.05, `${b.id} is on the creek centreline`);
     assert.ok(Math.abs(Math.cos(b.yaw) * b.ux - Math.sin(b.yaw) * b.uz) < 1e-9, `${b.id} yaw is across the flow`);
   }
-  assert.equal(MAP.BRIDGES.filter(b => b.cart).length, 1);
+  assert.equal(MAP.BRIDGES.filter(b => b.cart).length, 2, 'a cart bridge on each branch of the creek (carts lane)');
+  assert.deepEqual(MAP.BRIDGES.filter(b => b.cart).map(b => b.branch).sort(), ['in', 'out']);
   for (const o of [...MAP.ROCKS, ...MAP.BOXES, ...MAP.FLAGS]) assert.ok(creekProject(o.x, o.z).d > 5, `${o.id} clear of the creek`);
 });
 

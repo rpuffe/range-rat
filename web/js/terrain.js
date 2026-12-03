@@ -250,7 +250,7 @@ export function createTerrain({ scene, THREE = THREE_NS } = {}) {
       fixed.box(br.len * 0.96, 0.03, br.w * 0.7, deckHi, [0, 0.225, 0], null, f);   // a worn strip down the middle
       for (const sx of [-1, 1]) fixed.box(0.5, 0.16, br.w + 0.2, beam, [sx * (br.len / 2 - 0.1), 0.08, 0], null, f);
       for (const sz of [-1, 1]) fixed.box(br.len, 0.08, 0.1, beam, [0, 0.1, sz * (br.w / 2 - 0.1)], null, f);   // stringers
-    } else if (br.id === 'cart') {
+    } else if (br.cart) {
       const boards = 12, bw = br.w / boards;
       for (let i = 0; i < boards; i++) fixed.box(br.len, 0.14, bw - 0.03, i % 2 ? deckLo : deckHi, [0, 0.2, -br.w / 2 + bw * (i + 0.5)], null, f);
       for (const sz of [-1, 0, 1]) fixed.box(br.len, 0.2, 0.22, beam, [0, 0.05, sz * (br.w / 2 - 0.2)], null, f);   // beams under the deck

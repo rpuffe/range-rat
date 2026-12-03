@@ -28,7 +28,7 @@ test('#3: every NEW line, venue memo and pair line is 8 words or fewer', () => {
 test('#3: Club day 4 debuts bouncy and the splitter; day 3 belongs to MOW-E; the splitter stays day 7 elsewhere', () => {
   assert.equal(CLUB_DAY.bouncy, 4); assert.equal(CLUB_DAY.splitter, 4); assert.equal(CLUB_DAY.mower, 3);
   assert.equal(clubOpen('splitter', 1, 3), false); assert.equal(clubOpen('splitter', 1, 4), true);
-  assert.equal(pickKind(9, 1, () => 0.02, 3), 'square', 'Club day 3: no splitter, no bouncy (the draw falls through)');
+  assert.equal(pickKind(9, 1, () => 0.02, 3), 'range', 'Club day 3: no splitter, no bouncy (the draw falls through to a plain ball; the square slice is r 0.10-0.125)');
   assert.equal(pickKind(9, 1, () => 0.02, 4), 'splitter');
   assert.equal(pickKind(6, 2, () => 0.02), 'bouncy', 'Tiered, global day 6: no splitter yet');
   assert.equal(pickKind(7, 2, () => 0.02), 'splitter');

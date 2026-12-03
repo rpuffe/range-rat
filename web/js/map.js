@@ -32,6 +32,8 @@ export const MAP = {
     { id: 'plank', x: -38, z: -52, len: 5, w: 1.4, cart: false },   // across IN seg 1, foot only
     { id: 'cart', x: 18, z: -99, len: 6, w: 5.0, cart: true },      // across OUT seg 1, the only vehicle crossing
     { id: 'stones', x: 40, z: -106, len: 4.5, w: 1.2, cart: false },// across OUT seg 2, foot only
+    // Owner feedback (carts lane): "a bridge on both sides of the river for the cart". The west crossing, across IN seg 2.
+    { id: 'cart2', x: -23.65, z: -65, len: 6, w: 5.0, cart: true },
   ],
   FLAGS: [{ id: 'red', x: -4, z: -48 }, { id: 'yellow', x: 26, z: -76 }, { id: 'blue', x: -6, z: -140 }],
   ROCKS: [{ id: 'dimples', x: 34, z: -150, r: 2.2, h: 2.2 }],           // a 1962 promotional boulder in a necktie
@@ -47,6 +49,7 @@ export const MAP = {
     { id: 'plank', name: 'the Plank', x: -38, z: -52, y: 2.2, kind: 'bridge' },
     { id: 'cart', name: 'the Bridge', x: 18, z: -99, y: 2.6, kind: 'bridge' },
     { id: 'stones', name: 'the Stones', x: 40, z: -106, y: 2.0, kind: 'bridge' },
+    { id: 'cart2', name: 'the West Bridge', x: -23.65, z: -65, y: 2.6, kind: 'bridge' },
     { id: 'dimples', name: 'the Rock', x: 34, z: -150, y: 3.6, kind: 'rock' },
     { id: 'tractor', name: 'the Tractor', x: -48, z: -128, y: 3.2, kind: 'box' },
     { id: 'backnet', name: 'the Back Net', x: 0, z: -190, y: 6, kind: 'net' },
@@ -241,13 +244,17 @@ function postBlocked(x, z, world) {
   for (const p of TUBE_POSTS) if (p.tier <= ret && Math.abs(x - p.x) < TUBE_POST_R && Math.abs(z - p.z) < TUBE_POST_R && Math.hypot(x - p.x, z - p.z) < TUBE_POST_R) return true;
   return false;
 }
+// Owner feedback (carts lane): the cart's amphibious kit (world.amph, up.amph): 1 = ATV tyres, the creek is driveable;
+// 2 = duck floats, the pond is too. Rocks, the tractor, the kerb and the nets still stop it.
+export const amphOf = world => world?.amph ?? 0;
 export function cartBlocked(x, z, world) {
   const F = MAP.FIELD;
   if (x < F.xMin || x > F.xMax || z < F.zMin || z > F.zMax + 6) return true;
-  if (inPondArea(x, z, 1)) return true;
+  const amph = amphOf(world);
+  if (amph < 2 && inPondArea(x, z, 1)) return true;
   for (const r of MAP.ROCKS) if (Math.hypot(x - r.x, z - r.z) < r.r + 1.2) return true;
   for (const b of MAP.BOXES) if (Math.abs(x - b.x) < b.w / 2 + 1.2 && Math.abs(z - b.z) < b.d / 2 + 1.2) return true;
-  if (z < -30 && z > -125 && creekProject(x, z).d < HW + 1.0) {   // cheap box reject first; the creek lives here
+  if (amph < 1 && z < -30 && z > -125 && creekProject(x, z).d < HW + 1.0) {   // cheap box reject first; the creek lives here
     const br = onBridge(x, z);
     if (!(br && br.cart)) return true;
   }
@@ -467,4 +474,11 @@ export function nearestLandmark(x, z, world, maxD = 14) {
     if (d < bd) { bd = d; best = l; }
   }
   return best && { ...best, d: bd };
+}
+
+// Is this spot water or mud a cart is floating on (the creek's wet part off the bridges, or the pond)? Drives the slow-down and the floats.
+export function cartAfloat(x, z, world) {
+  if (amphOf(world) < 1) return false;
+  if (inPondArea(x, z)) return true;
+  return z < -30 && z > -125 && creekProject(x, z).d < HW && !onBridge(x, z);
 }

@@ -80,15 +80,15 @@ function crewRun(save, opts = {}) {          // a whole seeded crew: customers, 
 const CLUB_SAVE = { venue: 1, day: 6, venueDay: 2, stamps: 2, up: { cart: 1, helpers: 2, shed: 1, washer: 2 } };   // stamps 2: the quota climbs with stamps (playtest), so this keeps the recorded day-3 target
 
 test('GOLDEN: ball landings at the Muni and the Club are unchanged', () => {
-  assert.equal(fnv(landings(0)), 'b27ddabd');
-  assert.equal(fnv(landings(1)), 'b488577a');
+  assert.equal(fnv(landings(0)), '229baff0');
+  assert.equal(fnv(landings(1)), 'e6913cb6');
   assert.deepEqual(landings(1).slice(140, 143), ['-64.47534,-77.40055,0.06000,r', '64.46103,-57.91526,0.06000,r', '41.42574,-78.22139,0.06000,r'],
     'the side nets still catch at +-64.5');
 });
 
 test('GOLDEN: cartBlocked, fieldFor, clampToField and BV are unchanged at venues 0-1', () => {
-  assert.equal(fnv(cartGrid(0)), '57cd6cee');
-  assert.equal(fnv(cartGrid(1)), '57cd6cee');
+  assert.equal(fnv(cartGrid(0)), 'c3045e28');
+  assert.equal(fnv(cartGrid(1)), 'c3045e28');
   for (const w of [undefined, { venue: 0 }, { venue: 1 }, { venue: 2 }, { venue: 3 }]) assert.equal(fnv(fieldClamps(w)), 'c2fe5e4b', JSON.stringify(w));
   for (const v of [0, 1, 2, 3]) {
     assert.equal(fieldFor({ venue: v }), MAP.FIELD);
@@ -101,6 +101,9 @@ test('GOLDEN: cartBlocked, fieldFor, clampToField and BV are unchanged at venues
   assert.equal('kpi' in ballValue({ perks: perks({}), curb: 1 }), false, 'no kpi key unless a venue has one');
 });
 
+// Carts lane (owner feedback): the Club crew run re-recorded for ONE cause, the squares' share (2.5%, fixed slice; 4f9be46d with
+// the old 0.15 band restored comes out e653c779 again). The West Bridge (cart2) moved the Muni run, the landings and the cart grid:
+// balls that fell in the creek there land on the deck now.
 // Club golden re-recorded for council round 6 #8 (squares: x2, 0.15 share, and the reels refuse them); the Muni run is day 1.
 // Both re-recorded for the owner layout (2026-11-24), checked one cause at a time: the Muni run moved only with the
 // customers' walk to the basket by the dispenser (was 10b46ff0), the Club run only with the bank point moving to the
@@ -112,19 +115,19 @@ test('GOLDEN: cartBlocked, fieldFor, clampToField and BV are unchanged at venues
 test('GOLDEN: a whole seeded crew plays out identically at the Muni and the Club (no modules)', () => {
   // Council round 11: the Club pair re-recorded (Muni unchanged). Causes, each checked by its builder: the MOW-E boss on
   // Club day 3 (BOSS.ON = 0 restores the old pair) and the bouncy ball's debut moving from Club day 3 to day 4.
-  assert.equal(fnv(crewRun(null)), 'dee0fab1');
-  assert.equal(fnv(crewRun(CLUB_SAVE)), 'e653c779');
+  assert.equal(fnv(crewRun(null)), '23527c9f');
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '4f9be46d');
 });
 
 test('GOLDEN: with the creek snags off, the Club run is the pre-round-10 fingerprint', (t) => {
   SNAG.ON = 0; t.after(() => { SNAG.ON = 1; });
-  assert.equal(fnv(crewRun(CLUB_SAVE)), '50bf5913');
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '9332d947');
 });
 
 test('GOLDEN: a module that lives at venue 2+ changes nothing at venues 0-1', () => {
   const noisy = { id: 'noisy', venue: 2, kpi: () => 0, launchMod: (c, st, shot) => ({ ...shot, vx: shot.vx + 9 }), tick: c => { c.cash += 1000; } };
-  assert.equal(fnv(crewRun(null, { modules: [noisy] })), 'dee0fab1');
-  assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), 'e653c779');
+  assert.equal(fnv(crewRun(null, { modules: [noisy] })), '23527c9f');
+  assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), '4f9be46d');
 });
 
 // ---- the fourth gauge ------------------------------------------------------------------------------------------------

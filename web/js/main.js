@@ -167,7 +167,7 @@ scene.add(ground);
 // Dimple Creek: the creek, its crossings, the flags, Dimples Rock, the Old Tractor (map.js rules).
 const terrain = createTerrain({ scene });
 let terrainVenue = -1;
-const world = () => ({ venue: crew?.venue ?? 0, vday: worldVday(crew?.venue, crew?.venueDay, crew?.endless), ret: crew?.up?.returns ?? 0 });   // round 11: ret, the tube's posts   // round 11: the Club day (clubdays.js)
+const world = () => ({ venue: crew?.venue ?? 0, vday: worldVday(crew?.venue, crew?.venueDay, crew?.endless), ret: crew?.up?.returns ?? 0, amph: crew?.up?.amph ?? 0 });   // round 11: ret, the tube's posts   // round 11: the Club day (clubdays.js)
 const shopVday = () => worldVday(crew?.venue, SHOP_VDAY(crew?.phase, crew?.venueDay ?? 0), crew?.endless);   // the Club day the shop shops for (round 14 #0b: the lobby too)
 
 // The mats. Customers (crowd.js) walk in at the gate, grab a bucket at the
@@ -1094,7 +1094,7 @@ function renderShop() {
   const scale = priceScale(size);
   const html = `<h3>${crew.phase === 'report' ? 'Overnight shop' : 'Shop'} <span>${money(crew.cash)} to spend</span></h3>
     ${size > 1 ? `<p class="note">Prices are ×${scale.toFixed(1)} for a crew of ${size}.</p>` : ''}
-    <ul>${shopSort(SHOP.filter(item => shopShows(item, crew.venue ?? 0, day, crew.endless, size, vday)),   // playthrough 3: the Owner's projects first in endless
+    <ul>${shopSort(SHOP.filter(item => shopShows(item, crew.venue ?? 0, day, crew.endless, size, vday, crew.up)),   // playthrough 3: the Owner's projects first in endless
       { endless: !!crew.endless, maxed: item => !item.tiers[(item.personal ? (item.id === 'dive' ? me.dive ?? 0 : me.gear ?? 0) : crew.up?.[item.id] ?? 0) + 1] })   // playthrough 5: maxed rows last
       .map(item => {
       const mineLvl = item.id === 'dive' ? me.dive ?? 0 : me.gear ?? 0;
@@ -1768,7 +1768,7 @@ function cheapest() {
   const size = Math.max(1, crew.players.filter(p => p.online).length), day = shopDay(crew.phase, crew.day ?? 1);
   let best = Infinity;
   const vday = shopVday();
-  for (const item of SHOP) if (shopShows(item, crew.venue ?? 0, day, crew.endless, 1, vday)) { const p = nextPrice(item.id, crew.up, size, item.id === 'dive' ? me.dive ?? 0 : me.gear ?? 0, crew.venue ?? 0, day, crew.endless, vday); if (p != null && p < best) best = p; }
+  for (const item of SHOP) if (shopShows(item, crew.venue ?? 0, day, crew.endless, 1, vday, crew.up)) { const p = nextPrice(item.id, crew.up, size, item.id === 'dive' ? me.dive ?? 0 : me.gear ?? 0, crew.venue ?? 0, day, crew.endless, vday); if (p != null && p < best) best = p; }
   return Number.isFinite(best) ? best : 15;
 }
 const TODO_DONE = { pick: 'Picked up!', bank: 'Banked!', sign: 'Spotless!', buy: 'Bought!' };

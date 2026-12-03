@@ -16,7 +16,8 @@ import * as THREE from 'three';
 import { SIM, WASH, FRIES, LINE, BAYS, BANK } from './sim.js';   // round 11: LINE, the whole line (bays.js)
 import { BASKET } from './layout.js';
 import { siloFill } from './basket.js';   // round 11: the dispenser window reads the silo supply
-import { MAP } from './map.js';
+import { MAP, cartAfloat } from './map.js';
+import { createAmphKit } from './cartamph.js';   // carts lane: the ATV / duck kit
 import { WASHER_POS } from './washer.js';
 import { detailFor, emit, wetStep, sagPoints, rollAngle, gaugeAngle, ease, throttle, rng, lightBalance } from './detail.js';
 import { createStations, findStations, REVEAL } from './stations.js';   // owner notes: the washer and shed appear when they matter
@@ -1216,7 +1217,9 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
     for (let i = 0; i < v.n; i++) { tmp.copy(shed.vent); shed.g.localToWorld(tmp); steam.spawn(tmp.x, tmp.y, tmp.z, R(-0.1, 0.1) + 0.15, R(0.5, 0.8), R(-0.1, 0.1), R(1.6, 2.6), 0.15, 0.8, -0.05, 0.3); }
   }
 
+  const amphKit = createAmphKit(THREE);
   function tickCarts(dt) {
+    const amph = crew()?.up?.amph ?? 0;
     for (const v of cartViews) {
       if (!v) continue;
       decorateCart(v);
@@ -1225,6 +1228,7 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
       const dx = x - P.lastX, dz = z - P.lastZ; P.lastX = x; P.lastZ = z;
       const fwd = -(dx * Math.sin(v.g.rotation.y) + dz * Math.cos(v.g.rotation.y));   // + going forward (-z local)
       const d = Math.abs(dx) + Math.abs(dz) > 5 ? 0 : fwd;                               // ignore teleports
+      if (amph > 0 || v.amph) amphKit.update(v, amph, cartAfloat(x, z, { amph }), performance.now() / 1000, d);   // carts lane: ATV tyres / duck floats
       for (const w of P.wheels) w.rotation.x -= rollAngle(d, 0.3);
       if (!v.pose || v.pose.v === 0) for (const r of v.reels.children) r.rotation.x -= rollAngle(d, 0.26);   // the ones main.js doesn't spin
       const mud = Math.min(1, crew()?.carts?.[cartViews.indexOf(v)]?.mud ?? crew()?.cart?.mud ?? 0);

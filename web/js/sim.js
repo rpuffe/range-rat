@@ -3,7 +3,7 @@
 // flights look smooth between server ticks (the server's word wins at rest).
 // The map (Dimple Creek: the creek, its crossings, the nets, the landmarks)
 // lives in map.js; world-dependent physics takes `world` ({venue}) as an argument.
-import { groundContact, ballFeatures, startDrift, cartBlocked, keepInField, fieldFor } from './map.js';
+import { groundContact, ballFeatures, startDrift, cartBlocked, cartAfloat, keepInField, fieldFor } from './map.js';
 import { DIVE_ROW, POND_ROW } from './dive.js';
 export { CREEK_DIVE } from './dive.js';   // council round 10 #5: the creek dive's numbers live with the pond's
 // Venue shop rows (council round 4, wave C): each venue build uncomments ITS OWN import here and its row in
@@ -61,6 +61,7 @@ export const CART = {
   CAGE_H: 2.3,          // m
   RUN_OVER_SPEED: 3,    // m/s, faster than this and people on foot go flying
   BOOST: 1.6,           // speed multiplier during a ping boost
+  WATER_MUL: 0.6,       // carts-lane: an ATV / duck cart afloat (creek or pond) paddles at 60% speed
   BOOST_SECS: 20,
   JACKPOT_R: 15,        // m, a jackpot hoovers every resting ball this close (until the hopper is full)
   UNLOAD_SECS: 1.5,     // owner playtest 3 §5.3: the hopper tips over 1.5 s at the return; the bank lands at the end
@@ -105,6 +106,7 @@ export function stepCart(c, throttle, steer, dt, vmax, world) {
   const accel = throttle > 0 ? 5 : throttle < 0 ? (c.v > 0.3 ? 12 : 3) : 0;
   c.v += throttle * accel * dt;
   if (!throttle) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 3.5 * dt);   // rolls to a stop
+  if (cartAfloat(c.x, c.z, world)) vmax *= CART.WATER_MUL;   // carts lane: afloat, it paddles
   c.v = Math.max(-3, Math.min(vmax, c.v));
   c.yaw -= steer * Math.max(-1, Math.min(1, c.v / 3)) * 1.25 * dt;
   c.x += -Math.sin(c.yaw) * c.v * dt;
@@ -234,6 +236,13 @@ export const SHOP = [
     // Council round 10 §D: an undriven cart laps the Ping Track itself (half credit); hold Ⓨ at it to harvest.
     { name: 'Autopilot', cost: 250000, minVenue: 3, desc: 'An empty cart drives the Ping Track by itself. Ping it from a bay. Hold Ⓨ at it to send it harvesting.' },
   ] },
+  // Owner feedback (carts lane): "an atv/duck option which will let it go over the river then over the pond". Crew-wide, bought
+  // once for every cart; the row appears once the crew owns a cart (`needs`).
+  { id: 'amph', title: 'ATV / duck kit', minVenue: 1, needs: 'cart', tiers: [
+    { name: 'Plain tyres', desc: 'Carts stay on dry land and the bridges.' },
+    { name: 'ATV tyres', cost: 6000, desc: 'Every cart drives straight across the creek. Slowly, and wetly.' },
+    { name: 'Duck floats', cost: 20000, club: 'pond', desc: 'And across the pond, on pontoons. Every cart is a duck now. Quack.' },
+  ] },
   { id: 'shed', title: 'Snack shed', minVenue: 1, tiers: [
     { name: 'Boarded up', desc: 'The old shed. Something smells like fryer oil.' },
     { name: 'Snack shed', cost: 200, desc: 'Reopens the shed. Fries raise what every ball pays.' },
@@ -318,9 +327,10 @@ export const HELPER_NAMES = ['Kyle', 'Madison', 'Tanner', 'Brayden'];
 // the snack shed (the kitchen) at the Range Club. Hidden rows are not shown at all.
 // Owner playtest 3 §4: a row with `maxCrew` hides for bigger crews (Open every bay: at 4+ Rats every mat is open).
 // Round 11 (clubdays.js): a row with `club` (a CLUB_DAY key) hides at the Club before that Club day (vday).
-export const shopShows = (item, venue = 0, day = Infinity, endless = false, crew = 1, vday = null) =>   // round 7 #9: an `endless` row shows only in endless
+export const shopShows = (item, venue = 0, day = Infinity, endless = false, crew = 1, vday = null, up = undefined) =>   // round 7 #9: an `endless` row shows only in endless
   (item.minVenue ?? 0) <= venue && (venue > 0 || (item.minDay ?? 0) <= day) && (!item.endless || !!endless) &&
-  (!item.maxCrew || Math.max(1, crew) <= item.maxCrew) && (!item.club || endless || clubOpen(item.club, venue, vday));
+  (!item.maxCrew || Math.max(1, crew) <= item.maxCrew) && (!item.club || endless || clubOpen(item.club, venue, vday)) &&
+  (!item.needs || up === undefined || (up[item.needs] ?? 0) > 0);   // carts lane: `needs` hides a row until the crew owns that row's first tier
 // Why the next tier can't be bought yet: 'Day 4' (a Muni tier's own day) or the venue's name. Null when it can.
 // Round 11: a tier with `club` (a CLUB_DAY key) is locked at the Club before that Club day: 'Club day 3'.
 export function tierLock(item, lvl, venue = 0, day = Infinity, vday = null) {
@@ -343,7 +353,7 @@ export const shopVday = (phase, vday) => (phase === 'report' || phase === 'lobby
 export const priceScale = crewSize => 1 + 0.4 * (Math.max(1, crewSize) - 1);
 export function nextPrice(id, up, crewSize, gearLevel = 0, venue = 0, day = Infinity, endless = false, vday = null) {   // round 11: vday (clubdays.js)
   const item = Object.hasOwn(SHOP_BY_ID, id) ? SHOP_BY_ID[id] : null;
-  if (!item || !shopShows(item, venue, day, endless, crewSize, endless ? null : vday)) return null;
+  if (!item || !shopShows(item, venue, day, endless, crewSize, endless ? null : vday, up ?? {})) return null;
   if (item.repeat === 'day') return null;   // council round 13 #4b: the poach is priced off yesterday's bank (owner.js poachPrice), not a tier
   const lvl = item.personal ? gearLevel : up?.[id] ?? 0;
   const t = item.tiers[lvl + 1];
@@ -387,6 +397,7 @@ export function perks(up = {}) {
     cartCap: [0, 150, 300, 300, 300][up.cart ?? 0],   // owner playtest 3 §5.3: half the hopper, a fast unload
     cartReel: [0, 2.4, 4.2, 4.2, 4.2][up.cart ?? 0],
     cartSpeed: [0, 9, 11, 11, 11][up.cart ?? 0],
+    amph: Math.max(0, Math.min(2, up.amph ?? 0)),    // carts lane: 1 = ATV tyres (the creek), 2 = duck floats (the pond too)
     autopilot: (up.cart ?? 0) >= 4,                 // council round 10 §D: an undriven cart laps (or harvests) by itself
     returns: Math.max(0, Math.min(2, up.returns ?? 0)),   // council round 10 §C: 1 = the Field return, 2 = + the Back return
     shed: up.shed ?? 0,
