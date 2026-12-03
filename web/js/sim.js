@@ -655,7 +655,7 @@ export const POND = {
   LEAD_CHANCE: 0.06,
   CLEAR_AT: 80,                   // clarity = 1 - sunk / CLEAR_AT (softened from 30: a crew that skips the pond for a shift still makes quota)
   MAX_SUNK: 60,
-  BOTTOM: -1.1,                   // where sunk balls rest
+  BOTTOM: -3.0,                   // where sunk balls rest (owner feedback: the pond is deep; was -1.1)
   AIR: 20,                        // seconds of air (mask)
   AIR_REFILL: 6,                  // per second, back on land
   PUMP: 2,                        // per second, while a crewmate pumps

@@ -302,6 +302,7 @@ pondWall.position.set(POND.x, POND.BOTTOM / 2, POND.z); scene.add(pondWall);
 const diveLight = new THREE.SpotLight(0xd8ffe8, 0, 10, 0.5, 0.5, 1);
 camera.add(diveLight); camera.add(diveLight.target); diveLight.target.position.set(0, 0, -3);
 const surfaceFog = { color: new THREE.Color(), near: 0, far: 0 };
+let diveEye = null;   // the diver's smoothed eye height while sinking into the pond
 // The underwater world: caustics, light shafts, kelp, fish, a catfish, lost-and-found junk, bubbles.
 const scuba = createScuba(scene, camera, POND, { onPing: ({ pan }) => SFX.glint?.(pan) });
 pondMeshes.push(scuba.group); scuba.group.visible = false;
@@ -2177,7 +2178,9 @@ function frame(now) {
   } else {
     const creek = !drivingNow && creekDiving(me), under = (wetPond(me) && !drivingNow) || creek;
     // eyeY follows the bed down into the Deep End; in the creek the eye sits BED + 0.55 (council round 10 #5)
-    camera.position.set(me.x, creek ? CREEK_DIVE.BED + CREEK_DIVE.EYE : under ? eyeY(me.x, me.z) : EYE - fall * (EYE - 0.25), me.z);
+    // Owner feedback: the descent reads as depth: the eye sinks from the surface to the bed over ~2 s, not a snap.
+    if (under && !creek) { const tgt = eyeY(me.x, me.z); if (diveEye === null) diveEye = 0.15; diveEye = diveEye > tgt ? Math.max(tgt, diveEye - Math.max(0.5, (diveEye - tgt) * 1.6) * dt) : tgt; } else diveEye = null;
+    camera.position.set(me.x, creek ? CREEK_DIVE.BED + CREEK_DIVE.EYE : under ? diveEye : EYE - fall * (EYE - 0.25), me.z);
     if (crew.phase === 'lobby' && (crew.venue ?? 0) >= 2) camera.position.z += 6;   // council round 11 8.15 (C #9): the lobby view clears the deck's pillars
     if (under !== !!scene.userData.under) {    // murky green, a flashlight, the surface overhead
       scene.userData.under = under;

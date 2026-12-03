@@ -7,7 +7,7 @@
 // POND by test/scuba.test.mjs.
 
 // The pond, as sim.js's POND defines it (mirrored; a test keeps them equal).
-export const PD_POND = { x: -12, z: -78, r: 8, BOTTOM: -1.1, DOCK: { x: -12, z: -68.5 }, DOCK_R: 2.2 };
+export const PD_POND = { x: -12, z: -78, r: 8, BOTTOM: -3.0, DOCK: { x: -12, z: -68.5 }, DOCK_R: 2.2 };
 
 // ---- 4.1 The Deep End ------------------------------------------------------------------
 // A 3 m-radius sinkhole at the far side of the pond. Its centre is 5.83 m from the pond's centre,
@@ -15,8 +15,8 @@ export const PD_POND = { x: -12, z: -78, r: 8, BOTTOM: -1.1, DOCK: { x: -12, z: 
 // inside the pond (the scuba.js bed clips it).
 export const POND_DEEP = {
   x: -15, z: -83, r: 3,
-  SHELF: -1.1,            // the pond bed everywhere else (= POND.BOTTOM)
-  FLOOR: -4.5,            // the bottom of the hole
+  SHELF: -3.0,            // the pond bed everywhere else (= POND.BOTTOM)
+  FLOOR: -8.5,            // the bottom of the hole (was -4.5; the pond got deeper)
   FLOOR_R: 0.38,          // the flat floor is this fraction of r; the wall slopes up from there to r
   AIR_DRAIN: 2,           // air drains x2 down here (x1 with twin tanks or better)
   FOG_FACTOR: 0.5,        // "it's dark down there": the fog's far distance halves
@@ -297,13 +297,18 @@ export const WATER = {
   SURFACE_CLEAR: 0x2fa6a0, SURFACE_MURKY: 0x5b5a2c,
   FOG_CLEAR: 0x1f6a5e,     FOG_MURKY: 0x3b3a1c,
 };
-export function waterLook(clarity, x, z) {
+// `y` (optional, the eye's height, 0 = the surface): the deeper you are the darker and shorter the view (owner feedback:
+// the dive should read as deep). Absent, the look is the old depth-blind one.
+export const DEPTH_DARK = 9;   // m below the surface where the water is at its darkest
+export function waterLook(clarity, x, z, y) {
   const c = clamp01(clarity ?? 1);
   const dn = x === undefined ? 0 : deepness(x, z);
+  const d01 = y === undefined ? 0 : clamp01(-y / DEPTH_DARK);
+  const fog = lerpHex(WATER.FOG_MURKY, WATER.FOG_CLEAR, c);
   return {
     surface: lerpHex(WATER.SURFACE_MURKY, WATER.SURFACE_CLEAR, c),
-    fog: lerpHex(WATER.FOG_MURKY, WATER.FOG_CLEAR, c),
-    far: (6 + 8 * c) * (1 - (1 - POND_DEEP.FOG_FACTOR) * dn),
+    fog: d01 ? lerpHex(fog, 0x04101c, d01 * 0.85) : fog,
+    far: (6 + 8 * c) * (1 - (1 - POND_DEEP.FOG_FACTOR) * dn) * (1 - 0.3 * d01),
     near: 0.5,
   };
 }

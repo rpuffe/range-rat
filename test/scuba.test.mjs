@@ -25,13 +25,13 @@ test('the mirrored pond numbers match sim.js', () => {
   assert.equal(POND_DEEP.SHELF, POND.BOTTOM);
 });
 
-test('the Deep End: a 3 m sinkhole from -1.1 down to -4.5', () => {
-  assert.deepEqual([POND_DEEP.x, POND_DEEP.z, POND_DEEP.r, POND_DEEP.FLOOR], [-15, -83, 3, -4.5]);
+test('the Deep End: a 3 m sinkhole from the -3 m bed down to -8.5 (owner feedback: deeper)', () => {
+  assert.deepEqual([POND_DEEP.x, POND_DEEP.z, POND_DEEP.r, POND_DEEP.FLOOR], [-15, -83, 3, -8.5]);
   assert.ok(inDeepEnd({ x: -15, z: -83 }) && !inDeepEnd({ x: -12, z: -78 }));
   assert.ok(inDeepCore({ x: -15, z: -83 }) && !inDeepCore({ x: -15 + 2.9, z: -83 }));
   assert.equal(bedAt(POND.x + 7, POND.z), POND.BOTTOM, 'the shelf is flat');
-  assert.equal(bedAt(-15, -83), -4.5, 'the floor');
-  assert.equal(bedAt(-15 + POND_DEEP.r, -83), -1.1, 'the lip is back at the shelf');
+  assert.equal(bedAt(-15, -83), -8.5, 'the floor');
+  assert.equal(bedAt(-15 + POND_DEEP.r, -83), -3, 'the lip is back at the shelf');
   let last = -9;
   for (let d = 0; d <= 3; d += 0.25) { const y = bedAt(-15 + d, -83); assert.ok(y >= last - 1e-9, 'the wall rises monotonically'); last = y; }
   assert.equal(deepness(-15, -83), 1); assert.equal(deepness(-15 + 3.01, -83), 0);
@@ -482,7 +482,7 @@ test('the pond row is a crew row: priced by crew size, Club and up', () => {
 });
 
 // ---- council round 6 #9: scuba you can follow from the dock (web/js/scubafollow.js, pure) ----
-import { FOLLOW, pickGlints, bagAt, boilBubble, caseSpin } from '../web/js/scubafollow.js';
+import { FOLLOW, pickGlints, pickSparkles, bagAt, boilBubble, caseSpin } from '../web/js/scubafollow.js';
 
 test('round 6 #9: the glint selector picks only sunk lead and gold inside the torch cone and range, nearest first, ≤ 20', () => {
   const eye = { x: 0, y: -1, z: 0 }, dir = { x: 0, y: 0, z: -1 };
@@ -624,4 +624,27 @@ test('owner feedback: a ball through a Rat in or under the pond does not knock t
   const w = addPlayer(g.crew, 'W', POND.x, POND.z); g.run(0.1);
   g.crew.knockDown(w, 'mower');
   assert.ok(w.down > 0, 'other knockdown sources are not gated');
+});
+
+test('owner feedback: the pond is deep (bed below -2.5 m, surface and footprint unchanged) and the water darkens with depth', () => {
+  assert.ok(POND.BOTTOM <= -2.5 && POND_DEEP.FLOOR <= -7);
+  assert.equal(POND.r, 8); assert.deepEqual([POND.x, POND.z], [-12, -78]);   // the footprint the carts lane relies on
+  const shallow = waterLook(1, -12, -78, -0.3), deep = waterLook(1, -12, -78, -6);
+  assert.ok(deep.far < shallow.far, 'the view shortens with depth');
+  assert.ok(deep.fog < shallow.fog, 'and the fog colour darkens');
+  assert.equal(waterLook(1, -12, -78).far, 14, 'without a depth it is the old look');
+});
+
+test('owner feedback: plain sunk balls sparkle within 8 m in any direction, nearest first, lead and gold left to the torch', () => {
+  const eye = { x: 0, y: -2, z: 0 };
+  const balls = [
+    { id: 1, kind: 'range', sunk: true, x: 0, y: -3, z: 5 },       // behind: still counts
+    { id: 2, kind: 'range', sunk: true, x: 1, y: -3, z: 1 },
+    { id: 3, kind: 'range', sunk: true, x: 9, y: -3, z: 0 },       // too far
+    { id: 4, kind: 'lead', sunk: true, x: 0, y: -3, z: 1 },        // the torch's
+    { id: 5, kind: 'range', sunk: false, x: 0, y: -3, z: 1 },      // not sunk
+  ];
+  assert.deepEqual(pickSparkles(balls, eye).map(b => b.id), [2, 1]);
+  const many = Array.from({ length: 40 }, (_, i) => ({ id: i, kind: 'range', sunk: true, x: 0, y: -3, z: 0.5 + i * 0.1 }));
+  assert.equal(pickSparkles(many, eye).length, FOLLOW.SPARKLE_MAX);
 });

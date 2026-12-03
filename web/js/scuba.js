@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { tagSign } from './signs.js';
 import { POND_DEEP, bedAt, deepness, deepDist, TREASURE, TREASURE_BY_ID, waterLook, CREEK_DIVE } from './dive.js';
-import { FOLLOW, boilBubble, bagAt, pickGlints, caseSpin } from './scubafollow.js';   // round 6 #9
+import { FOLLOW, boilBubble, bagAt, pickGlints, pickSparkles, caseSpin } from './scubafollow.js';   // round 6 #9
 
 const TAU = Math.PI * 2;
 
@@ -269,7 +269,11 @@ void main(){
                     exp(-abs(c.y) * 34.0) * (1.0 - smoothstep(0.0, 0.5, abs(c.x))));
   float a = (core + cross * 0.9) * vA;
   if (a < 0.01) discard;
+#ifdef SILVER
+  gl_FragColor = vec4(vec3(0.78, 0.95, 1.0) * a, a);
+#else
   gl_FragColor = vec4(vec3(1.0, 0.86, 0.42) * a, a);
+#endif
 }`;
 
 // ---------- the module ----------
@@ -377,8 +381,8 @@ export function createScuba(scene, camera, POND, opts = {}) {
     });
     if (w || b) attach({ water: w, bed: b });
   }
-  const wallCaustics = new THREE.Mesh(keep(new THREE.CylinderGeometry(R - 0.05, R - 0.05, 1.1, 48, 1, true)), causticMat(true));
-  wallCaustics.position.y = -0.6; wallCaustics.renderOrder = 1; wallCaustics.frustumCulled = false;
+  const wallCaustics = new THREE.Mesh(keep(new THREE.CylinderGeometry(R - 0.05, R - 0.05, -POND.BOTTOM, 48, 1, true)), causticMat(true));
+  wallCaustics.position.y = POND.BOTTOM / 2 - 0.05; wallCaustics.renderOrder = 1; wallCaustics.frustumCulled = false;
   underOnly.add(wallCaustics);
 
   // --- light shafts: 6 soft cones from the surface, one instanced draw ---
@@ -424,7 +428,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
       const reed = i >= KELP - 7;
       let a = rand() * TAU, d = reed ? R - 0.7 - rand() * 0.8 : 3.8 + rand() * (R - 4.8);
       for (let g = 0; g < 12 && nearPit(Math.cos(a) * d, Math.sin(a) * d, 0.4); g++) { a = rand() * TAU; d = reed ? R - 0.7 - rand() * 0.8 : 3.8 + rand() * (R - 4.8); }
-      const h = reed ? 1.4 + rand() * 0.5 : 0.7 + rand() * 0.7;
+      const h = (reed ? 1.4 + rand() * 0.5 : 0.7 + rand() * 0.7) * (-POND.BOTTOM / 1.1) ** 0.6;   // taller kelp in the deeper pond
       p.set(Math.cos(a) * d, bedY(Math.cos(a) * d, Math.sin(a) * d) - 0.02, Math.sin(a) * d);
       q.setFromEuler(e.set(0, rand() * TAU, 0));
       const w = 0.8 + rand() * 0.6;
@@ -1167,13 +1171,37 @@ export function createScuba(scene, camera, POND, opts = {}) {
   })));
   torchGlints.frustumCulled = false; torchGlints.renderOrder = 6;
   underOnly.add(torchGlints);
+  // 3b. Owner feedback: plain balls on the bottom wink (silver, the same shader), within SPARKLE_R in any direction.
+  const SP = FOLLOW.SPARKLE_MAX;
+  const spGeo = keep(new THREE.BufferGeometry());
+  const spP = new Float32Array(SP * 3);
+  {
+    const S = new Float32Array(SP), Ph = new Float32Array(SP);
+    for (let i = 0; i < SP; i++) { S[i] = 0.018 + rand() * 0.02; Ph[i] = rand(); }
+    spGeo.setAttribute('position', new THREE.BufferAttribute(spP, 3).setUsage(THREE.DynamicDrawUsage));
+    spGeo.setAttribute('aSize', new THREE.BufferAttribute(S, 1));
+    spGeo.setAttribute('aPh', new THREE.BufferAttribute(Ph, 1));
+    spGeo.setDrawRange(0, 0);
+  }
+  const sparkles = new THREE.Points(spGeo, keep(new THREE.ShaderMaterial({
+    uniforms: { uTime: U.uTime, uScale: glintU.uScale, uR: { value: FOLLOW.SPARKLE_R }, uGlow: { value: 0 } }, defines: { SILVER: 1 },
+    vertexShader: GLINT_VERT, fragmentShader: GLINT_FRAG, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  })));
+  sparkles.frustumCulled = false; sparkles.renderOrder = 6;
+  underOnly.add(sparkles);
   let tgAcc = 0;
   const eyeW = new THREE.Vector3(), dirW = new THREE.Vector3();
   function stepTorchGlints(dt, balls) {
     if ((tgAcc += dt) < 0.1) return;   // the selection runs at 10 Hz; the twinkle is in the shader
     tgAcc = 0;
-    if (lowDetail || !balls) { tgGeo.setDrawRange(0, 0); return; }
+    if (!balls) { tgGeo.setDrawRange(0, 0); spGeo.setDrawRange(0, 0); return; }
     camera.getWorldPosition(eyeW); camera.getWorldDirection(dirW);
+    {   // the sparkles run on Low too, a few of them (16 points, 10 Hz): the bottom reads as full of balls
+      const sp = pickSparkles(typeof balls.values === 'function' ? balls.values() : balls, eyeW).slice(0, lowDetail ? 6 : SP);
+      sp.forEach((b, i) => { spP[i * 3] = b.x - PX; spP[i * 3 + 1] = (b.y ?? bedAt(b.x, b.z)) + 0.05; spP[i * 3 + 2] = b.z - PZ; });
+      spGeo.setDrawRange(0, sp.length); spGeo.attributes.position.needsUpdate = true;
+    }
+    if (lowDetail) { tgGeo.setDrawRange(0, 0); return; }
     const got = pickGlints(typeof balls.values === 'function' ? balls.values() : balls, eyeW, dirW);
     got.forEach((b, i) => { tgP[i * 3] = b.x - PX; tgP[i * 3 + 1] = (b.y ?? bedAt(b.x, b.z)) + 0.03; tgP[i * 3 + 2] = b.z - PZ; });
     tgGeo.setDrawRange(0, got.length);
@@ -1295,9 +1323,9 @@ export function createScuba(scene, camera, POND, opts = {}) {
     clarTgt = Math.max(0, Math.min(1, c));
     if (snap || !clarSet) { clarCur = clarTgt; clarSet = true; }
   }
-  const lookFor = (clar, wx, wz) => mode === 'eva'
+  const lookFor = (clar, wx, wz, wy) => mode === 'eva'
     ? { surface: 0x05070f, fog: 0x02030a, far: 22, near: 0.5 }
-    : waterLook(clar, wx, wz);
+    : waterLook(clar, wx, wz, wy);
   function applyTint() {
     if (Math.abs(tintClar - clarCur) < 0.004) return;
     tintClar = clarCur;
@@ -1337,7 +1365,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
     // The water gets darker and thicker down the Deep End, and murkier with Pond Clarity.
     if (scene.fog) {
       // Council round 10 #5: in the creek (state.creek) the water runs clear teal, with the pond's 9 m fog.
-      const look = s.creek ? { ...waterLook(1), far: CREEK_DIVE.FOG_FAR } : lookFor(clarCur, cx + PX, cz + PZ);
+      const look = s.creek ? { ...waterLook(1), far: CREEK_DIVE.FOG_FAR } : lookFor(clarCur, cx + PX, cz + PZ, cy);
       scene.fog.color.setHex(look.fog); scene.fog.near = look.near; scene.fog.far = look.far;
     }
 
@@ -1346,7 +1374,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
     for (let i = 0; !lowDetail && i < SHAFTS; i++) {   // lowDetail: shafts are hidden, skip the matrix writes too
       const d = shaftData[i];
       e.set(Math.sin(T * 0.21 + d.ph) * 0.07, 0, 0.2 + Math.sin(T * 0.17 + d.ph * 2) * 0.08);
-      q.setFromEuler(e); p.set(d.x, SURF, d.z); sc.set(d.s, 1, d.s);
+      q.setFromEuler(e); p.set(d.x, SURF, d.z); sc.set(d.s, -POND.BOTTOM / 1.1, d.s);
       shafts.setMatrixAt(i, m.compose(p, q, sc));
     }
     shafts.instanceMatrix.needsUpdate = true;

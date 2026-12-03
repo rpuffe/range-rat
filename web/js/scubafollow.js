@@ -11,6 +11,8 @@ export const FOLLOW = {
   GLINT_COS: Math.cos(0.5),   // the torch cone (main.js diveLight: angle 0.5 rad)
   GLINT_MAX: 20,
   GLINT_KINDS: new Set(['lead', 'gold']),
+  SPARKLE_R: 8,       // m, plain range balls on the bottom wink at you from this far, any direction (owner feedback)
+  SPARKLE_MAX: 16,
 };
 
 const frac = v => v - Math.floor(v);
@@ -52,6 +54,18 @@ export function pickGlints(balls, eye, dir, { r = FOLLOW.GLINT_R, cos = FOLLOW.G
     if (d > r || d < 1e-6) continue;
     if ((dx * dir.x + dy * dir.y + dz * dir.z) / d < cos) continue;
     out.push({ b, d });
+  }
+  out.sort((p, q) => p.d - q.d);
+  return out.slice(0, max).map(o => o.b);
+}
+
+// The plain sunk balls that wink on the bottom: within `r` of the eye, any direction, nearest first, at most `max`.
+export function pickSparkles(balls, eye, { r = FOLLOW.SPARKLE_R, max = FOLLOW.SPARKLE_MAX } = {}) {
+  const out = [];
+  for (const b of balls) {
+    if (!b?.sunk || FOLLOW.GLINT_KINDS.has(b.kind)) continue;   // lead and gold have their own gold glint
+    const d = Math.hypot(b.x - eye.x, (b.y ?? 0) - eye.y, b.z - eye.z);
+    if (d <= r) out.push({ b, d });
   }
   out.sort((p, q) => p.d - q.d);
   return out.slice(0, max).map(o => o.b);
