@@ -605,3 +605,23 @@ test('creek: the Club card\'s second treasure lies under the Cart Bridge', () =>
   assert.deepEqual([s.x, s.z, s.y], [18, -99, CREEK_DIVE.BED]);
   assert.deepEqual(treasureSpotFor(5, TREASURE[0].id), treasureSpot(5, TREASURE[0].id));
 });
+
+test('owner feedback: a ball through a Rat in or under the pond does not knock them down; on the bank it still does', () => {
+  const shootAt = (crew, x, z) => crew.addBall({ x: x - 6, y: 1, z, vx: 20, vy: 1, vz: 0 });
+  for (const flagged of [true, false]) {
+    const { crew, run } = makeCrew(); openShift(crew);
+    const d = addPlayer(crew, 'D', POND.x, POND.z);
+    if (flagged) run(0.1);
+    shootAt(crew, POND.x, POND.z); run(0.5);
+    assert.equal(d.down, 0, 'a diver is not floored (flagged: ' + flagged + ')');
+    assert.equal(crew.stats.knockdowns, 0);
+  }
+  const { crew, run } = makeCrew(); openShift(crew);
+  const f = addPlayer(crew, 'F', POND.x + POND.r + 3, POND.z);
+  shootAt(crew, f.x, f.z); run(0.5);
+  assert.ok(f.down > 0, 'the bank still knocks');
+  const g = makeCrew(); openShift(g.crew);
+  const w = addPlayer(g.crew, 'W', POND.x, POND.z); g.run(0.1);
+  g.crew.knockDown(w, 'mower');
+  assert.ok(w.down > 0, 'other knockdown sources are not gated');
+});

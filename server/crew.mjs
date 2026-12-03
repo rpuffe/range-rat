@@ -2396,6 +2396,7 @@ export class Crew {
       }
       for (const p of [...this.players.values(), ...this.helpers]) {
         if (!p.helper && (this.driving(p) || this.aloft(p))) continue;   // the cage keeps the driver safe; riders are 120 m up
+        if (p.diving || p.creekDiving || inPond(p)) continue;   // owner feedback: in or under the pond, a ball can't floor you
         if (b.by === p.id || b.kind === 'one') continue;       // your own swing leaves from your feet
         if (p.helper && b.by) continue;                          // crew swings sail over the teenagers (playtest 2: they walk the line of fire)
         if (this.custT < (this.lookUntil ?? 0) && (!p.helper || this.custT < (this.moweLookUntil ?? 0))) continue;   // council round 10 #4: everyone stops to look at the deck (9.10: helpers too, in the boss fight)
