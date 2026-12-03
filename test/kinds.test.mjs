@@ -112,7 +112,7 @@ test('pickKind: day 3 brings gold (rare); the square ball waits for day 5', () =
   assert.deepEqual(Object.keys(c).sort(), ['gold', 'range']);
   assert.equal(sample(4, 0).square, undefined, 'no square on day 4');
   const d5 = sample(5, 0);
-  within(d5.square ?? 0, 0.13, 0.15, 'square on day 5 (round 6 #8: was ~0.27)');
+  within(d5.square ?? 0, 0.02, 0.03, 'square on day 5 (carts lane: 2.5%, was 15%, was ~0.27)');
   within(d5.gold ?? 0, 0.003, 0.008, 'gold on day 5');
 });
 
@@ -377,8 +377,8 @@ test('round 6 #8: the cart reels refuse a square ball; a walker picks it up; it 
   assert.equal(KIND_BLURB.square, "Worth ×2. The reels can't take it.");
 });
 
-test('round 6 #8: the square share over 10,000 seeded draws: ~14% at the Muni from day 5, ~5% at the Club', () => {
-  within(sample(5, 0, 10000).square ?? 0, 0.13, 0.15, 'Muni day 5');
-  within(sample(7, 1, 10000).square ?? 0, 0.04, 0.06, 'Club day 7');
-  within(sample(5, 1, 10000).square ?? 0, 0.04, 0.06, 'Club day 5');
+test('round 6 #8: the square share over 10,000 seeded draws: ~2.5% everywhere (carts lane: fewer; was 15% at the Muni, 5% at the Club)', () => {
+  within(sample(5, 0, 10000).square ?? 0, 0.02, 0.03, 'Muni day 5');
+  within(sample(7, 1, 10000).square ?? 0, 0.02, 0.03, 'Club day 7');
+  within(sample(5, 1, 10000).square ?? 0, 0.02, 0.03, 'Club day 5');
 });

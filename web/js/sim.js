@@ -444,7 +444,8 @@ export function pickKind(day, venue, rng, vday = null) {
   if (kindOpen('gold', day, venue, vday) && r < 0.005) return 'gold';
   if (kindOpen('splitter', day, venue, vday) && r < 0.045) return 'splitter';
   if (kindOpen('bouncy', day, venue, vday) && r < 0.10) return 'bouncy';
-  if (kindOpen('square', day, venue, vday) && r < 0.15) return 'square';      // round 6 #8: fewer (was 0.28), worth ×2, and the reels can't take them
+  // Owner feedback (carts lane): fewer still. A fixed 2.5% slice (r 0.10 to 0.125), where it was 5% (Club) to 15% (Muni).
+  if (kindOpen('square', day, venue, vday) && r >= 0.10 && r < 0.125) return 'square';   // worth ×2, and the reels can't take them
   return 'range';
 }
 // Council round 11 #3 (builder 4): ball kinds are announced in the morning, never mid-shift. The kinds that are open

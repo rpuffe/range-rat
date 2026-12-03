@@ -232,12 +232,13 @@ test('club days: the pond and gold day 2; the creek dive, the Back return, MOW-E
 
 test('club days: kinds stagger (square day 1, gold day 2, bouncy day 4) with one rng draw', () => {
   const at = (r, vday) => pickKind(4, 1, () => r, vday);
-  assert.equal(at(0.001, 1), 'square', 'gold held back on day 1: the draw falls to square');
+  assert.equal(at(0.001, 1), 'range', 'gold held back on day 1: the draw falls to a plain ball');
   assert.equal(at(0.001, 2), 'gold');
-  assert.equal(at(0.08, 2), 'square', 'bouncy held back on day 2');
-  assert.equal(at(0.08, 3), 'square', 'council round 11 #3: Club day 3 belongs to MOW-E');
+  assert.equal(at(0.08, 2), 'range', 'bouncy held back on day 2');
+  assert.equal(at(0.11, 2), 'square', 'the square slice is fixed (r 0.10-0.125), held back or not');
+  assert.equal(at(0.08, 3), 'range', 'council round 11 #3: Club day 3 belongs to MOW-E');
   assert.equal(at(0.08, 4), 'bouncy');
-  assert.equal(at(0.12, 1), 'square', 'square from Club day 1 even on global day 4');
+  assert.equal(at(0.11, 1), 'square', 'square from Club day 1 even on global day 4');
   assert.equal(pickKind(4, 0, () => 0.12), 'range', 'the Muni is unchanged');
   assert.equal(pickKind(4, 1, () => 0.001), 'gold', 'no vday: as before');
 });

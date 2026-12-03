@@ -38,6 +38,7 @@ import { createMower } from './mower.js';
 import { dressCart } from './cartmodel.js';
 import { dressGaryFigure, tickGaryFigure } from './garyfig.js';   // design/assets-people.md: the rigged Gary in his cart
 import { loadRigs } from './rigmodel.js';   // design/assets-people.md: the rigged Rats and Gary (loaded in the background; procedural until then)
+import { SQUARE_HINT, createSquareHint } from './squarehint.js';
 import { createGaryMarks } from './garymarks.js';   // build what's missing #4: Gary's mats, named on the mats   // the models pilot, asset 1: the carts
 import { moweBoard, laneName, BOSS_LINES, BOSS, inRing as moweRing, behind as moweBehind, bossFighting, atPost as moweAtPost, canBlow as moweCanBlow, stampText as moweStampText, moweRow, mowedLine } from './mowe.js';   // council round 11 #1: the boss; round 13: the loss path, the aimed whistle
 import { nearestReturn as moweReturn } from './layout.js';   // council round 13 #5a (builder 1): the whistle blows 20 m or more from the nearest return
@@ -488,7 +489,7 @@ ballMesh.setColorAt(0, new THREE.Color(0xf4f1e8));   // allocate instance colour
 const glowMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(SIM.BALL_R, 12, 8),
   new THREE.MeshBasicMaterial({ color: 0x9dff6a }), SIM.MAX_BALLS + 64);   // glow balls (Last Call): worth ×2
 glowMesh.frustumCulled = false; glowMesh.count = 0; scene.add(glowMesh);
-const squareMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(SIM.BALL_R * 1.7, SIM.BALL_R * 1.7, SIM.BALL_R * 1.7), lambert(0xffffff), 400);
+const squareMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(SIM.BALL_R * 1.7, SIM.BALL_R * 1.7, SIM.BALL_R * 1.7), lambert(SQUARE_HINT.COLOR), 400);
 squareMesh.frustumCulled = false; squareMesh.count = 0; scene.add(squareMesh);
 const KIND_COLOR = { range: 0xf4f1e8, lead: 0x7d8790, gold: 0xffc928, splitter: 0x8fd3ff, bouncy: 0xb36bff, square: 0xf4f1e8,
   souvenir: 0xff4f9a, hazard: 0x8cff1a, hazwet: 0x3fd8ff };   // round 11: Stadium souvenirs; County hazards (hazwet: sprayed, views/county.js)
@@ -1355,6 +1356,7 @@ function driveCart(dt, px, py, lt, rt) {
   let n = 0;
   for (const b of balls.values()) {
     if (n >= 8 || n >= room) break;
+    if (b.kind === 'square' && !b.hidden && b.y <= 0.4 && underReels(P, b, my.cartReel) && squareHint(b, performance.now() / 1000)) board.floatText(b.x, SQUARE_HINT.FLOAT_Y, b.z, SQUARE_HINT.TEXT, '#ff9a4a');   // the reels roll past it: say why
     if (b.hidden || b.y > 0.4 || b.kind === 'square' || !underReels(P, b, my.cartReel)) continue;   // squares jam the reels (round 6 #8)
     b.hidden = true; pendingCart.add(b.id); n++;
     link.act({ t: 'pickup', ball: b.id, cart: true });
