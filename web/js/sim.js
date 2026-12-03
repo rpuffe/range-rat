@@ -39,7 +39,8 @@ export const SIM = {
   MAX_BALLS: 800,      // when the field is this full, customers wait for a clean mat
   HELPER_WALK: 3.4,    // m/s, hired help is in no hurry
   SHIFT_SECS: 420,     // one day: opening to sunset
-  KNOCK_SECS: 2.2,     // flat on your back after a ball hit
+  KNOCK_SECS: 2.2,
+  HARDHAT_SECS: 1,     // with the Hard hats upgrade (fb-gary: one number, shown in the shop and used for the knockdown)     // flat on your back after a ball hit
   HIT_R: 0.45,         // m, a player's body radius for ball hits
   HIT_H: 1.9,          // m, a player's height for ball hits
   HIT_MIN_SPEED: 5,    // m/s, slower balls just bump your shoes
@@ -302,7 +303,7 @@ export const SHOP = [
   ] },
   { id: 'hardhat', title: 'Hard hats', tiers: [
     { name: 'No hats', desc: `A ball hit floors you for ${SIM.KNOCK_SECS} seconds.` },
-    { name: 'Hard hats for everyone', cost: 35, desc: 'Back up in 1 second. Goes BONK.' },
+    { name: 'Hard hats for everyone', cost: 35, desc: `Hard hats: back up in ${SIM.HARDHAT_SECS} s, not ${SIM.KNOCK_SECS}. Goes CLONK.` },
   ] },
 ];
 export const SHOP_BY_ID = Object.fromEntries(SHOP.map(i => [i.id, i]));
@@ -377,7 +378,7 @@ export function perks(up = {}) {
     build: up.build ?? 0,                          // round 11: Build more bays (bays.js)
     swingGapMult: [1, 0.8, 0.645, 0.5][up.ads ?? 0],
     walk: SIM.WALK * (1 + 0.15 * (up.shoes ?? 0)),
-    knockSecs: up.hardhat ? 1 : SIM.KNOCK_SECS,
+    knockSecs: up.hardhat ? SIM.HARDHAT_SECS : SIM.KNOCK_SECS,
     cart: up.cart ?? 0,
     carts: [0, 1, 1, 2, 2][up.cart ?? 0],               // how many carts the crew owns (tier 3: the fleet)
     cartCap: [0, 150, 300, 300, 300][up.cart ?? 0],   // owner playtest 3 §5.3: half the hopper, a fast unload

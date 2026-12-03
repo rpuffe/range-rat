@@ -899,9 +899,12 @@ function onEvent(e) {
       break;
     }
     case 'knock': {
-      SFX.bonk();
+      const hat = !!crew.up?.hardhat;   // fb-gary: the hard hat saves you: CLONK, a quick get-up (1 s)
+      (hat ? SFX.clonk : SFX.bonk)();
+      if (hat) { const o = e.id === me.id ? me : others.get(e.id)?.g?.position; if (o) board.floatText(o.x, 2.4, o.z, 'CLONK!', '#ffd21f'); }
       const how = e.by === 'cart' ? 'got run over by the cart' : e.by === 'gary' ? 'got run over by Gary from Regional' : 'got knocked flat';
       if (e.id === me.id && e.by === 'mower') { const t = mowedLine(moweMowed, performance.now() / 1000); if (t) toast(t, 2.4); }   // council round 14 #4d (builder 1): the long line once a fight, then "Mowed again!" at most every 20 s
+      else if (e.id === me.id && hat) toast(`CLONK. Hard hat: back up in ${SIM.HARDHAT_SECS} s.`, 1.6);
       else if (e.id === me.id) toast(e.by === 'cart' ? 'You got run over by the cart.' : e.by === 'gary' ? 'Gary ran you over. He did not slow down.' : 'BONK. You got knocked flat.', 2.4);
       else if (nameOf(e.id) === 'Someone' && crew.helpers?.some(h => h.id === e.id)) {   // council round 11 8.10: helper falls aggregate, one feed line a minute
         const line = helperFalls.add(`${crew.helpers.find(h => h.id === e.id).name} ${how}`);
@@ -2151,6 +2154,7 @@ function frame(now) {
     const speed = Math.hypot(o.g.position.x - o.last.x, o.g.position.z - o.last.z) / Math.max(dt, 1e-3);
     o.last.x = o.g.position.x; o.last.z = o.g.position.z;
     const mode = o.down > 0 ? 'knocked' : speed > 0.4 ? (o.gearLevel === 2 ? 'carry' : 'walk') : 'idle';
+    o.person.setHardHat(!!crew.up?.hardhat);   // fb-gary: the Hard hats upgrade shows on every Rat
     animatePerson(o.person, dt, { mode, speed });
   }
   crowd.update(dt, camera);

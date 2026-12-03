@@ -197,6 +197,12 @@ const hatGeo = (style, hat) => cached(`hat|${style}|${hat}`, () => {
   }
   return merge(parts);
 });
+// fb-gary: the crew's hard hat (the shop's Hard hats upgrade): a yellow dome, a brim and a centre ridge, sitting over the cap.
+const hardHatGeo = () => cached('hardhat', () => merge([
+  paint(new THREE.SphereGeometry(0.138, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.92, 1.05).translate(0, 0.162, 0.004), 0xffd21f),
+  cyl(0.17, 0.17, 0.014, 14, 0, 0.158, 0.015, 0xf0b800),
+  paint(new THREE.BoxGeometry(0.03, 0.03, 0.26).translate(0, 0.292, 0.004), 0xf0b800),
+]));
 // The Range Rat vest alone: the torso's orange band and its tape stripe, a shell round the rigged body.
 // In the rigged model's own units (4.82 tall), centred on its Torso bone: the safety vest as a shell round its waist and chest.
 const vestRigGeo = (vest) => cached(`vestR|${vest}`, () => lathe([[0.4, -0.62], [0.42, -0.3], [0.44, 0.05], [0.46, 0.3], [0.44, 0.46]], [-0.4, -0.22], (x, y) => (y > -0.4 && y < -0.22 ? VEST_TAPE : vest), 14));
@@ -288,6 +294,7 @@ export function buildPerson(opts = {}) {
   chest.scale.set(build, 1, bz);
   const head = new THREE.Group(); head.position.set(0, D.sY + 0.06, 0.01); torso.add(head);
   const headMesh = mk(headGeo(skin, hairStyle, hair, hatStyle, hatCol), head);
+  const hardHat = mk(hardHatGeo(), head); hardHat.visible = false;   // classic / procedural people; the rig gets its own on the Head bone (setHardHat)
   const mkArm = s => ({
     up: mk(upperGeo(shirt), torso), fo: mk(foreGeo(skin, sleeve), torso),
     UA: D.UA, FA: D.FA, shoulder: new THREE.Vector3(s * D.sX, D.sY, 0),
@@ -306,6 +313,21 @@ export function buildPerson(opts = {}) {
     height, build, sd: (hashStr(String(seed)) % 1000) / 1000,
     ball: new THREE.Vector3(),         // root-local ground point of the ball in address/swing
     anim: { mode: null, t: 0, time: 0, phase: 0, blend: 1, dur: 0.2, prev: null, from: newPose(), cur: newPose(), tgt: newPose() },
+    // The Hard hats upgrade: a yellow hard hat on this Rat, on the rigged model and on the classic fallback alike.
+    setHardHat(on) {
+      on = !!on;
+      if (this.hard === on) return;
+      this.hard = on;
+      hardHat.visible = on && !this.puppet;
+      if (this.puppet) {
+        if (!this.rigHard) {
+          const pup = this.puppet, K = 1 / pup.scale;
+          const m = pup.attach('Head', new THREE.Mesh(hardHatGeo(), sharedMat()));
+          m.scale.setScalar(1.12 * K); m.position.y = -0.03 * K; this.rigHard = m;
+        }
+        this.rigHard.visible = on;
+      }
+    },
     setCarry(kind) {
       this.carry = ['bucket', 'tube', 'wand', 'clubbag'].includes(kind) ? kind : 'none';
       refresh(this);
@@ -349,6 +371,7 @@ function swapRig(p) {
     hat.scale.setScalar(1.1 * K); hat.position.y = -0.03 * K;   // the rigged head is a little bigger
     p.hatLift = (k = 0) => { hat.position.y = (-0.03 + 0.1 * k) * K; hat.rotation.x = -0.35 * k; };
   }
+  if (p.hard) p.setHardHat(false), p.hard = false, p.setHardHat(true);   // a hat asked for before the rig loaded
   if (s.staff) { const v = pup.attach('Torso', new THREE.Mesh(vestRigGeo(s.vest), sharedMat())); v.scale.set(1.12, 1, 0.86); v.position.z = 0.05; p.parts.vest = v; }
   if (p.anim.mode) applyPose(p, p.anim.cur);
 }

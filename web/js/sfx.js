@@ -178,6 +178,16 @@ export function bonk() {
   burst(c, { dur: 0.02, vol: 0.2, type: 'lowpass', f: 1800 });
 }
 
+// fb-gary: CLONK, a ball off a hard hat: a short metallic ring over the thud.
+export function clonk() {
+  const c = live();
+  if (!c) return;
+  tone(c, { freq: 1180, endFreq: 980, dur: 0.16, vol: 0.2, attack: 0.001 });
+  tone(c, { freq: 1790, type: 'triangle', dur: 0.1, vol: 0.12, attack: 0.001 });
+  tone(c, { freq: 220, endFreq: 110, dur: 0.12, vol: 0.25, attack: 0.002 });
+  burst(c, { dur: 0.015, vol: 0.18, type: 'highpass', f: 3000 });
+}
+
 // Coin blip: two quick rising notes; a third, fuller chord for big sums.
 export function cash(n = 1) {
   const c = live();
