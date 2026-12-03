@@ -889,11 +889,12 @@ test('fleet: the alias is carts[0], in the crew and in the snapshot', () => {
   assert.equal(bare.snapshot().cart, null);
 });
 
-test('fleet: tier 3 is the second cart, from the Stadium, $300k base, parked at (35, 10)', () => {
+test('fleet: tier 3 is the second cart, from the Range Club, $15k base, parked at (35, 10)', () => {
   assert.equal(CART.PARK2.x, 35); assert.equal(CART.PARK2.z, 10);
-  assert.equal(nextPrice('cart', { cart: 2 }, 1, 0, 2), null, 'not before venue 3');
-  assert.equal(nextPrice('cart', { cart: 2 }, 1, 0, 3), 300_000);
-  assert.equal(nextPrice('cart', { cart: 2 }, 4, 0, 3), 660_000);
+  assert.equal(nextPrice('cart', { cart: 2 }, 1, 0, 0), null, 'not at the Muni');
+  assert.equal(nextPrice('cart', { cart: 2 }, 1, 0, 1), 15_000, 'the Range Club (level 2) sells it');
+  assert.equal(nextPrice('cart', { cart: 2 }, 1, 0, 3), 15_000);
+  assert.equal(nextPrice('cart', { cart: 2 }, 4, 0, 3), 33_000);
   assert.equal(perks({ cart: 3 }).carts, 2);
   assert.equal(perks({ cart: 3 }).cartCap, 300);
   const { crew } = fleetCrew({ up: { cart: 2 }, cash: 400_000 });

@@ -229,7 +229,8 @@ export const SHOP = [
     { name: 'No cart', desc: 'Everything on foot.' },
     { name: 'Caged picker cart', cost: 600, desc: 'Drive over balls to scoop them up. Holds 150, unloads itself at the ball return, and the cage keeps the driver safe. Hit it from a crew bay for prizes.' },
     { name: 'Wide gang reels', cost: 1500, desc: 'Scoops a lane almost twice as wide, holds 300, a bit faster.' },
-    { name: 'A second cart', cost: 300000, minVenue: 3, desc: 'Another caged cart with wide reels, parked beside the first. One laps for the crowd, one harvests. Each pings on its own.' },
+    // Owner feedback (carts lane): the second cart opens at the Range Club (level 2), priced for the Club's cash, not the Stadium's.
+    { name: 'A second cart', cost: 15000, minVenue: 1, desc: 'Another caged cart with wide reels, parked beside the first. One laps for the crowd, one harvests. Each pings on its own.' },
     // Council round 10 §D: an undriven cart laps the Ping Track itself (half credit); hold Ⓨ at it to harvest.
     { name: 'Autopilot', cost: 250000, minVenue: 3, desc: 'An empty cart drives the Ping Track by itself. Ping it from a bay. Hold Ⓨ at it to send it harvesting.' },
   ] },
