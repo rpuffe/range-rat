@@ -20,6 +20,7 @@ import { VenueHooks, MODULES } from './venues/index.mjs';
 import { tourneyEve } from './venues/tourney.mjs';   // council round 14 #3b (builder 3's hand-off): the Tournament's eve line
 import { RUSH_EVE } from '../web/js/goldrush.js';      // council round 14 #1 (builder 2's hand-off): the Gold Rush's eve line
 import { endingReadyFrom, ENDING_READY_SECS } from '../web/js/dayend.js';   // council round 14 6.7 (builder 4): the end card's hold
+import { GARAGE, gasOpen, repairOpen, garageOpen, fuelOf, wearOf, burn, cartSpeedMul, gasFlow, perfectFill, addWear, fixAmount, atPump, cartAtPump } from '../web/js/garagerules.js';   // the machine shop (gas, repairs, electric carts)
 import { halfLapPose } from '../web/js/autopilot.js';   // playthrough 5 C6
 import { debrisLeft } from './venues/orbit.mjs';
 import { ORBIT, debrisBalls, skyToClear } from '../web/js/orbit.js';
@@ -95,7 +96,7 @@ export function cleanName(s) {
   return [...s].slice(0, NAME_MAX).join('').trim();
 }
 
-const cartWire = c => ({ i: c.i, x: +c.x.toFixed(2), z: +c.z.toFixed(2), yaw: +c.yaw.toFixed(3), driver: c.driver, load: c.load, boost: +c.boostT.toFixed(1), mud: +c.mud.toFixed(3), ...(c.tipT > 0 ? { tip: +c.tipT.toFixed(2) } : {}) });
+const cartWire = c => ({ i: c.i, x: +c.x.toFixed(2), z: +c.z.toFixed(2), yaw: +c.yaw.toFixed(3), driver: c.driver, load: c.load, boost: +c.boostT.toFixed(1), mud: +c.mud.toFixed(3), ...(c.tipT > 0 ? { tip: +c.tipT.toFixed(2) } : {}), ...(c.fuel != null && c.fuel < 1 ? { fuel: +c.fuel.toFixed(3) } : {}), ...(c.wear > 0 ? { wear: +c.wear.toFixed(3) } : {}) });
 const freshStats = () => ({ picked: 0, deposited: 0, cash: 0, knockdowns: 0, helped: 0, carted: 0, swings: 0, pings: 0, runOver: 0, washed: 0,
   scrubbed: 0, unwashed: 0, lostPremium: 0 });
 const freshShift = () => ({ banked: 0, cash: 0, knockdowns: 0, dived: 0, cooked: 0, scrubbed: 0, hosed: 0, pings: 0, mowed: 0 });
@@ -515,6 +516,8 @@ export class Crew {
       else if (a?.t === 'board') this.board(p);
       else if (a?.t === 'chat') p.chatHeld = !!a.on;   // owner playtest 3 §6.3: Ⓐ held to chat to a parked Gary (stepChat)
       else if (a?.t === 'leave') this.leaveCart(p);
+      else if (a?.t === 'gas') this.gasInput(p, a);   // the machine shop's pump (garagerules.js)
+      else if (a?.t === 'fix') this.fixInput(p, a);   // ...and its wrench (the Club on)
       else if (a?.t === 'swing') this.swing(p, a);
       else if (a?.t === 'wand') this.toggleWand(p);
       else if (a?.t === 'wash') this.wash(p, a.secs, a.target);
@@ -864,7 +867,8 @@ export class Crew {
     const c = this.cartOf(p);
     if (!c || !pose || !Number.isFinite(pose.x) || !Number.isFinite(pose.z)) return;
     const dt = Math.min(1, Math.max(0.05, (now - c.movedAt) / 1000));
-    const vmax = this.perks.cartSpeed * (c.boostT > 0 ? CART.BOOST : 1) * cartSpeedAt(c.x, c.z, this.world()) * (cartAfloat(c.x, c.z, this.world()) ? CART.WATER_MUL : 1);   // x1.3 on the Ping Track; paddling afloat
+    const gw = this.garageWorld(), gmul = cartSpeedMul(c, { gas: gasOpen(gw), repair: repairOpen(gw) });   // a low tank slows it, an empty one limps (never stops); wear rattles it
+    const vmax = this.perks.cartSpeed * gmul * (c.boostT > 0 ? CART.BOOST : 1) * cartSpeedAt(c.x, c.z, this.world()) * (cartAfloat(c.x, c.z, this.world()) ? CART.WATER_MUL : 1);   // x1.3 on the Ping Track; paddling afloat
     const max = vmax * 1.3 * dt + 0.6;
     let dx = pose.x - c.x, dz = pose.z - c.z;
     const d = Math.hypot(dx, dz);
@@ -872,14 +876,16 @@ export class Crew {
     // Sweep the move in half-metre steps: the creek, the pond, the rock and the tractor stop the cart
     // (only the Cart Bridge crosses), and a laggy jump can't hop the creek.
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.5)), w = this.world();
+    let blocked = false;
     for (let i = 0; i < n; i++) {
       const nx = c.x + dx / n, nz = c.z + dz / n;
-      if (cartBlocked(nx, nz, w)) break;
+      if (cartBlocked(nx, nz, w)) { blocked = true; break; }
       c.x = nx; c.z = nz;
     }
     keepInField(c, 6);
     if (Number.isFinite(pose.yaw)) c.yaw = pose.yaw;
     c.v = Math.min(d, max) / dt;
+    this.wearAndFuel(c, dt, blocked, d / dt, now);
     c.mud = Math.min(1, c.mud + Math.min(d, max) * WASH.MUD_PER_M);   // the field is wet
     c.movedAt = now;
     p.x = c.x; p.z = c.z; p.yaw = c.yaw;
@@ -887,9 +893,62 @@ export class Crew {
     if (c.v > CART.RUN_OVER_SPEED) {
       for (const o of [...this.players.values(), ...this.helpers]) {
         if (o === p || o.down > 0 || this.driving(o) || this.aloft(o)) continue;
-        if (Math.hypot(o.x - c.x, o.z - c.z) < 1.3) { this.knockDown(o, 'cart'); this.stats.runOver++; }
+        if (Math.hypot(o.x - c.x, o.z - c.z) < 1.3) { this.knockDown(o, 'cart'); this.stats.runOver++; this.wearCart(c, 'runover'); }
       }
     }
+  }
+
+  // ---- the machine shop (garagerules.js) ----------------------------------------------
+  garageWorld() { return { venue: this.venue, day: this.day, endless: this.endless, electric: !!this.perks.electric }; }
+  // Driving burns gas (steady driving only); a blocked cart at speed is a crash.
+  wearAndFuel(c, dt, blocked, speed, now) {
+    const gw = this.garageWorld();
+    if (gasOpen(gw)) {
+      const f = fuelOf(c), after = burn(f, dt, c.v, this.shiftSecs);
+      if (after !== f) { c.fuel = after; if (Math.floor(f * 20) !== Math.floor(after * 20)) this.dirty = true; }
+    }
+    if (blocked && repairOpen(gw) && (now - (c.crashAt ?? 0)) / 1000 >= GARAGE.CRASH_GAP) {
+      const w = addWear(wearOf(c), 'crash', speed);
+      if (w !== wearOf(c)) { c.wear = w; c.crashAt = now; this.dirty = true; this.events.push({ t: 'crash', cart: c.i, x: c.x, z: c.z }); }
+    }
+  }
+  wearCart(c, kind) {
+    if (!repairOpen(this.garageWorld())) return;
+    const w = addWear(wearOf(c), kind); if (w !== wearOf(c)) { c.wear = w; this.dirty = true; }
+  }
+  // The pump: a Rat reports { cart, secs, sweet } (seconds held, and the part of it in the green). The server caps both
+  // by the time since their last report and by the tank's room. A tank that fills on a perfect pump earns a turbo.
+  gasInput(p, a) {
+    const gw = this.garageWorld(), c = this.carts.find(k => k.i === (a.cart | 0));
+    if (this.phase !== 'shift' || !gasOpen(gw) || !c || p.down > 0 || p.diving || !cartAtPump(c)) return false;
+    if (!(this.cartOf(p) === c || atPump(p))) return false;
+    const now = this.now(), since = (now - (p.gasAt ?? now - 1000)) / 1000;
+    if (since > 4) p.gasTally = null;   // a new fill
+    p.gasAt = now;
+    const f = fuelOf(c); if (f >= 1) return false;
+    const add = Math.min(1 - f, gasFlow(a.secs, a.sweet, since));
+    if (!(add > 0)) return false;
+    const t = p.gasTally ??= { amt: 0, sweet: 0 };
+    const sw = Math.min(1, Math.max(0, Number(a.sweet) || 0) / Math.max(0.001, Number(a.secs) || 0.001));
+    t.amt += add; t.sweet += add * sw;
+    c.fuel = Math.min(1, f + add); this.dirty = true;
+    if (c.fuel >= 1) {
+      const perfect = perfectFill(t); p.gasTally = null;
+      if (perfect) c.boostT = Math.max(c.boostT, GARAGE.PERFECT_BOOST);
+      this.events.push({ t: 'fueled', by: p.id, cart: c.i, perfect });
+    }
+    return true;
+  }
+  // The wrench: a Rat reports { cart, q: 'good' | 'ok' } for one bolt turned.
+  fixInput(p, a) {
+    const gw = this.garageWorld(), c = this.carts.find(k => k.i === (a.cart | 0));
+    if (this.phase !== 'shift' || !repairOpen(gw) || !c || p.down > 0 || p.diving || !cartAtPump(c)) return false;
+    if (!(this.cartOf(p) === c || atPump(p))) return false;
+    const now = this.now(); if (now - (p.fixAt ?? 0) < GARAGE.FIX_GAP * 1000) return false;
+    const amt = fixAmount(a.q), w = wearOf(c); if (!amt || w <= 0) return false;
+    p.fixAt = now; c.wear = Math.max(0, +(w - amt).toFixed(3)); this.dirty = true;
+    if (c.wear < GARAGE.WEAR_MIN) { c.wear = 0; this.events.push({ t: 'fixed', by: p.id, cart: c.i }); }
+    return true;
   }
 
   // A splitter through the cart, the jackpot, a helper or the pond loads as three.
@@ -1248,7 +1307,7 @@ export class Crew {
     this.events.push({ t: 'memo', day: this.day, target: this.quota ? this.quotaPct() : null, text: memoLine1,
       flavor: second.line ?? '', quiet: (this.day === 1 && !!this.todo) || lbAM, ...(storyAM ? { story: true } : {}), ...(second.today ? { today: second.today } : {}), ...(opening.length ? { kinds: opening } : {}) });
     if (isPromotionDay(this)) { const m = this.events.at(-1); m.text = PROMO_DAY.MEMO; m.promoDay = true; }   // round 11: the memo's one line
-    for (const c of this.carts) { c.boostT = 0; if (!c.driver) Object.assign(c, c.i ? CART.PARK2 : CART.PARK, { v: 0 }); }
+    for (const c of this.carts) { c.boostT = 0; c.fuel = 1; if (!c.driver) Object.assign(c, c.i ? CART.PARK2 : CART.PARK, { v: 0 }); }
     // Playthrough 5 C6: with autopilot, the second cart starts on the Ping Track half a lap from the first (no lockstep).
     if (this.perks.autopilot && this.venue >= MAP.TRACK.FROM && this.carts[1] && !this.carts[1].driver) Object.assign(this.carts[1], halfLapPose(CART.PARK));
     this.syncBays(true);   // round 11 (bays.js): only built bays carry mud (the crew size is known now)
@@ -1919,7 +1978,7 @@ export class Crew {
       if (c) {
         c.x += r.shove.dx; c.z += r.shove.dz; keepInField(c, 6); c.mud = Math.min(1, (c.mud ?? 0) + BOSS.SHOVE_MUD);
         const d = c.driver && this.players.get(c.driver); if (d) { d.x = c.x; d.z = c.z; }
-        this.events.push({ t: 'moweShove', cart: c.i, x: c.x, z: c.z }); this.dirty = true;
+        this.events.push({ t: 'moweShove', cart: c.i, x: c.x, z: c.z }); this.wearCart(c, 'shove'); this.dirty = true;
       }
     }
     if (r.honk) this.events.push({ t: 'honk', boss: true });
@@ -2744,6 +2803,7 @@ export class Crew {
       todo: this.todoWire(),
       fixtures: Object.fromEntries(Object.entries(this.fixtures).map(([k, v]) => [k, +v.toFixed(2)])),
       helpers: this.helpers.map(h => ({ id: h.id, name: h.name, x: +h.x.toFixed(2), z: +h.z.toFixed(2), yaw: +h.yaw.toFixed(3), pocket: h.pocket, down: +h.down.toFixed(2) })),
+      garage: { gas: gasOpen(this.garageWorld()), repair: repairOpen(this.garageWorld()), electric: !!this.perks.electric, open: garageOpen(this.garageWorld()) },
       carts: this.carts.map(cartWire),
       cart: this.cart && cartWire(this.cart),   // the legacy alias (one release): the first cart
       up: this.up,

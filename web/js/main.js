@@ -34,6 +34,9 @@ import * as SET from './settings.js';
 import { createSwing, strikeToLaunch } from './swing.js';
 import { createScenery } from './scenery.js';
 import { createKitchen } from './kitchen.js';
+import { createGarage } from './garage.js';   // the machine shop: the pump and the wrench (garagerules.js)
+import { createGarageView } from './garageview.js';
+import { GARAGE, GARAGE_LINES, atPump, cartAtPump, cartToServe, fuelOf, wearOf, fuelState, cartSpeedMul, wearTone } from './garagerules.js';
 import { createMower } from './mower.js';
 import { dressCart } from './cartmodel.js';
 import { dressGaryFigure, tickGaryFigure } from './garyfig.js';   // design/assets-people.md: the rigged Gary in his cart
@@ -867,6 +870,12 @@ function onEvent(e) {
         ? `Gary approves. +${e.gained} commendation${e.gained > 1 ? 's' : ''}.`
         : `Gary found ${e.fails} problems. No commendation.`, { key: 'gary', secs: 4 });
       break;
+    case 'fueled':
+      SFX.cash(1);
+      if (e.perfect && e.by === me.id) toast(GARAGE_LINES.perfect, 2.5, 'garage');
+      break;
+    case 'fixed': SFX.cash(1); break;
+    case 'crash': if (cartViews[e.cart ?? 0]) cartViews[e.cart ?? 0].flash = 0.6; SFX.bonk?.(0.6); break;
     case 'served':
       if (e.item === 'beer' && e.quality !== 'burnt') beersPoured++;
       if (e.by === me.id && e.n) toast(`+${e.n} for Fry Satisfaction`, 1.5);
@@ -1282,6 +1291,19 @@ const kitchen = createKitchen({
     else if (name === 'sizzle-off') SIZZLE.on?.set(0);
   },
 });
+// The machine shop (garage.js): Ⓐ at the pump, on foot or in a parked cart, opens the pump and the wrench for that cart.
+const garageView = createGarageView(scene);
+const garage = createGarage({
+  root: document.body,
+  state: () => crew,
+  onGas: ({ cart, secs, sweet }) => link?.act({ t: 'gas', cart, secs, sweet }),
+  onFix: ({ cart, q }) => link?.act({ t: 'fix', cart, q }),
+  onSound(name) { if (name === 'pour') SFX.scoop(); else if (name === 'clink' || name === 'ding') SFX.cash(1); else if (name === 'chop') SFX.swing(0.15); },
+});
+const garageJobs = c => ({ gas: !!crew.garage?.gas && fuelOf(c) < 0.999, fix: !!crew.garage?.repair && wearOf(c) >= GARAGE.WEAR_MIN });
+const garageCart = () => (driving() ? (cartAtPump(crewCarts()[myCartIdx()]) ? crewCarts()[myCartIdx()] : null) : atPump(me) ? cartToServe(crewCarts().filter(c => !c.driver || c.driver === me.id)) : null);
+const canGarage = () => { if (!playing() || crew.phase !== 'shift' || me.down > 0 || me.diving || me.wand || !crew.garage?.open) return false; const c = garageCart(); if (!c) return false; const j = garageJobs(c); return j.gas || j.fix; };
+function openGarage() { releaseMouse(); keys.clear(); const c = garageCart(), j = garageJobs(c); garage.open({ cart: c.i, gas: j.gas, fix: j.fix }); }
 function openKitchen() { releaseMouse(); keys.clear(); kitchen.open({ menu: menuFor(crew.venue ?? 0) }); }
 // MOW-E, the Club's mower: it rakes a lane of balls into a tidy row and flattens Rats.
 loadRigs();
@@ -1340,6 +1362,7 @@ function pressAct(fromPad = false) {
   if (canFill()) { filling = true; link.act({ t: 'fill', on: true }); return; }
   if (fromPad && r2?.unlatch()) return;                  // a latched crank or pump: this tap lets go
   if (playing() && me.down <= 0 && views?.use(fromPad)) return; // a venue view's own use (grab debris, ...)
+  if (canGarage()) { openGarage(); return; }
   if (playing() && crew.fries?.open && atShed(me) && !me.wand) { openKitchen(); return; }
   if (playing() && dockOpen(me) && !me.diving && crew.players.some(p => p.diving && p.id !== me.id)) { pumping = true; r2?.pumpBegin(fromPad); return; }   // round2.js cranks (mouse or right stick) and sends {t:'pump', turns}
   if (me.wand && playing() && me.down <= 0) {   // §7.1: on a pad, Ⓐ with the wand picks up a ball in reach and sprays otherwise
@@ -1367,7 +1390,7 @@ function driveCart(dt, px, py, lt, rt) {
   const steer = Math.max(-1, Math.min(1, (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + px));
   const i = myCartIdx(), c = crewCarts()[i], P = cartViews[i]?.pose;
   if (!c || !P) return;
-  const vmax = my.cartSpeed * ((c.boost ?? 0) > 0 ? CART.BOOST : 1) * cartSpeedAt(P.x, P.z, world());   // x1.3 on the Ping Track
+  const vmax = my.cartSpeed * cartSpeedMul(c, crew.garage) * ((c.boost ?? 0) > 0 ? CART.BOOST : 1) * cartSpeedAt(P.x, P.z, world());   // a low tank slows it, empty limps, wear rattles (garagerules.js)   // x1.3 on the Ping Track
   stepCart(P, throttle, steer, dt, vmax, world());
   me.x = P.x; me.z = P.z;
   // The gang reels scoop whatever they roll over.
@@ -1562,6 +1585,7 @@ addEventListener('keydown', e => {
   lastInput = 'mouse';   // keyboard and mouse are one device here
   if (typing()) return;
   if (kitchen.isOpen) { if (kitchen.handleKey('down', e)) e.preventDefault(); if (!kitchen.isOpen && crew.phase === 'shift') lockMouse(); return; }
+  if (garage.isOpen) { if (garage.handleKey('down', e)) e.preventDefault(); if (!garage.isOpen && crew.phase === 'shift') lockMouse(); return; }
   if (deckCam.on && !e.repeat) { deckCamEnd(); e.preventDefault(); return; }   // council round 10 #4: any key skips the Deck Cam
   // Round 12: a story card up (and no menu): Space / Enter next, Esc skips the beat. Nothing else sees the key.
   if (storyCard.up && !menuOpen() && ['Space', 'Enter', 'Escape'].includes(e.code)) { if (!e.repeat) (e.code === 'Escape' ? storyCard.skip() : storyCard.press()); e.preventDefault(); return; }
@@ -1574,7 +1598,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Tab' && link) { e.preventDefault(); toggleStore(); }
   if (e.code === 'KeyC' && !e.repeat && link && !r2?.cctvOn) r2?.toggleCCTV();   // Corporate CCTV (from the Club)
 });
-addEventListener('keyup', e => { if (kitchen.isOpen) { kitchen.handleKey('up', e); return; } keys.delete(e.code); if (e.code === 'Space') releaseAct(); if (e.code === 'KeyE') releaseBucket(); if (e.code === 'KeyF') cartRelease(); });
+addEventListener('keyup', e => { if (kitchen.isOpen) { kitchen.handleKey('up', e); return; } if (garage.isOpen) { garage.handleKey('up', e); return; } keys.delete(e.code); if (e.code === 'Space') releaseAct(); if (e.code === 'KeyE') releaseBucket(); if (e.code === 'KeyF') cartRelease(); });
 addEventListener('blur', () => keys.clear());
 addEventListener('pointerdown', () => SFX.unlock());
 // Pointer lock can be refused (embedded views, no user gesture): swallow that
@@ -1588,9 +1612,9 @@ function relockMouse() { if (lastInput === 'mouse') lockMouse(); }
 addEventListener('mousedown', () => { lastInput = 'mouse'; }, true);
 addEventListener('mousemove', e => { if (e.movementX || e.movementY) lastInput = 'mouse'; }, true);
 canvas.addEventListener('pointerdown', e => { if (playing()) swing.pointerDown(e); });
-addEventListener('pointerdown', e => { if (kitchen.isOpen) kitchen.handlePointer('down', e); });
-addEventListener('pointermove', e => { if (kitchen.isOpen) kitchen.handlePointer('move', e); else if (swing.enabled) swing.pointerMove(e); });
-addEventListener('pointerup', e => { if (kitchen.isOpen) kitchen.handlePointer('up', e); else if (swing.enabled) swing.pointerUp(e); });
+addEventListener('pointerdown', e => { if (kitchen.isOpen) kitchen.handlePointer('down', e); else if (garage.isOpen) garage.handlePointer('down', e); });
+addEventListener('pointermove', e => { if (kitchen.isOpen) kitchen.handlePointer('move', e); else if (garage.isOpen) garage.handlePointer('move', e); else if (swing.enabled) swing.pointerMove(e); });
+addEventListener('pointerup', e => { if (kitchen.isOpen) kitchen.handlePointer('up', e); else if (garage.isOpen) garage.handlePointer('up', e); else if (swing.enabled) swing.pointerUp(e); });
 canvas.addEventListener('mousedown', e => {
   if (deckCam.on) { deckCamEnd(); return; }   // council round 10 #4: a click skips the Deck Cam
   if (storyCard.up && e.button === 0) { storyCard.press(); return; }   // round 12: a click moves the story card on
@@ -1656,7 +1680,7 @@ function pause(on) {
 
 // ---------------------------------------------------------------- controller
 // Menus are driven with the D-pad or left stick plus Ⓐ, like a console app.
-const menuOpen = () => kitchen.isOpen || !!$('endcard') || !!recap.el() || ['title', 'lobby', 'report', 'pause', 'settings', 'store'].some(id => !$(id).classList.contains('hidden'));
+const menuOpen = () => kitchen.isOpen || garage.isOpen || !!$('endcard') || !!recap.el() || ['title', 'lobby', 'report', 'pause', 'settings', 'store'].some(id => !$(id).classList.contains('hidden'));
 const menuRoot = () => $('endcard') ?? recap.el() ?? ['settings', 'pause', 'store', 'report', 'lobby', 'title'].map($).find(el => !el.classList.contains('hidden')) ?? null;
 // Owner playtest 3 §7.3: a card's primary button ([data-primary], the shop's first affordable Buy) takes focus.
 const focusPrimary = root => { if (root) primaryOf(navTargets(root), root.id)?.focus(); };
@@ -1687,6 +1711,7 @@ function pollPad(dt) {
   if (!pad) { rtSpray = false; return [0, 0]; }
   if (pad.active) { document.body.classList.add('pad'); lastInput = 'pad'; }
   if (kitchen.isOpen) { rtSpray = false; kitchen.stepPad(pad, dt); return [0, 0]; }
+  if (garage.isOpen) { rtSpray = false; garage.stepPad(pad, dt); return [0, 0]; }
   if (root) {
     rtSpray = false;
     const dx = (pad.down[BTN.RIGHT] ? 1 : 0) - (pad.down[BTN.LEFT] ? 1 : 0) || Math.round(pad.lx);
@@ -1745,6 +1770,17 @@ function pollPad(dt) {
 
 // ---------------------------------------------------------------- HUD
 // Your own feedback: a TOAST in the queue (3 s to live: stale feedback is dropped, never shown late). `key` updates in place.
+// The low-tank and rattle warnings: one centre line each time my cart crosses a line (garagerules.js GARAGE_LINES).
+const fuelSeen = { fuel: 'ok', rough: false };
+function fuelWatch() {
+  const c = driving() ? crewCarts()[myCartIdx()] : null;
+  if (!c || !crew.garage || crew.phase !== 'shift') { fuelSeen.fuel = 'ok'; return; }
+  const fs = crew.garage.gas ? fuelState(fuelOf(c)) : 'ok';
+  if (fs !== fuelSeen.fuel) { if (fs === 'low') toast(GARAGE_LINES.low, 2.5, 'fuel'); else if (fs === 'empty') toast(GARAGE_LINES.empty, 2.5, 'fuel'); fuelSeen.fuel = fs; }
+  const rough = crew.garage.repair && wearTone(wearOf(c)) === 'rough';
+  if (rough && !fuelSeen.rough) toast(GARAGE_LINES.rough, 2.5, 'fuel');
+  fuelSeen.rough = rough;
+}
 function toast(msg, secs = 2.5, key) { say('TOAST', msg, { secs: Math.min(4, secs ?? 2.5), key }); }
 // The checklist and the nudge slot step aside while the PA card, a memo or the stamp holds the centre (owner playtest).
 // Council round 13 #2a: the arbiter decides. textBusy: a memo or anything above it (story, stamp, ALERT, PA) up or waiting.
@@ -1915,8 +1951,10 @@ function hud(dt = 0) {
     : crew.pond?.unlocked && hasTube(crew.up) && atTube(me) && (carrying() > 0 || me.treasure) ? `${ibtn}  Feed the tube${crew.pond.tube ? ` (${crew.pond.tube} in flight)` : ''}`
     : atFieldRet(me) && (carrying() > 0 || me.treasure) ? `${ibtn}  Send them home`   // council round 10 §C (3 words)
     : dockOpen(me) ? 'Walk into the pond to dive for sunk balls'
+    : canGarage() ? `${btn}: ${garageJobs(garageCart()).gas ? 'fill up' : 'repair'} the cart`
     : atShed(me) && crew.fries?.open ? `${btn}: kitchen · fries ${crew.fries.stock}/${crew.fries.max}`
     : atShed(me) && (crew.up?.shed ?? 0) >= 1 ? 'The snack shed is boarded up'   // owner notes: no shed in the world until it opens (stations.js)
+    : driving() && crew.garage?.gas && fuelOf(mc) < GARAGE.LOW ? `Low on gas · ${Math.round(fuelOf(mc) * 100)}% · garage by the shed`
     : driving() ? (load >= my.cartCap ? 'Hopper full: drive to the ball return' : `${pad ? 'RT/LT drive · stick steer' : 'W/S drive · A/D steer'} · ${cbtn} get out`)
     : atStand(me) && n ? `${ibtn}  Drop ${n} in the bucket`
     : me.wand ? pad ? performance.now() - wandAt < 3000 ? `RT spray · ${btn} pick up · ${ibtn} put it back` : 'RT spray'   // §7.1
@@ -2244,6 +2282,10 @@ function frame(now) {
   mowe.tick(dt, sceneT, me);   // playtest round 9: this call had slipped into the comment above (MOW-E froze at the origin)
   kitchen.tick(dt);
   if (kitchen.isOpen && (!atShed(me) || me.down > 0)) kitchen.close();
+  garage.tick(dt);
+  if (garage.isOpen && (!garageCart() || me.down > 0)) garage.close();
+  garageView.show(crew.garage?.open && crew.phase !== 'lobby');
+  fuelWatch();
   scenery.tick(dt, sceneT += dt, crew.phase === 'shift' ? crew.shiftT / crew.shiftSecs : crew.phase === 'report' ? 1 : 0);
   // Ambience: birds by morning, crickets at dusk, distant thwacks, the floodlight hum, muffled underwater.
   if (!ambOn) { const h = SFX.audioHandle(); if (h) { AMB.attach(h.ctx, h.master, h.isMuted); AMB.startAmbience(); ambOn = true; } }
