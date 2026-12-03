@@ -15,7 +15,7 @@ import { SIM, LINE, activeMats, activeUpper, mulberry32, swingGap, launch, spill
   gearPerks, HELPER_POCKET, WASH, ballValue, SPRINT, FIXTURES, FIXTURE_BY_ID, KIND_W, BALLS_OUTSTANDING, payFor,
   upkeepCeiling, quotaQ, LAST_CALL, CLEANUP, MAT_NIGHT_CAP, BUCKETS, GARY, POND, inPond, onDock, pondClarity, leadLaunch, FRIES, atShed, pickKind,
   VENUE_RULES, ONE_YEAR, venueQuotaF, shiftSecsFor, WASHER, WASHER_HANDLES, atHandle, gearGrimeFactor, cartGearOf, BANK } from '../web/js/sim.js';
-import { keepInField, cartBlocked, driftEvent, stepDrift, wadeFactor, cartSpeedAt, MAP, creekProject, creekPoint } from '../web/js/map.js';
+import { keepInField, cartBlocked, cartAfloat, driftEvent, stepDrift, wadeFactor, cartSpeedAt, MAP, creekProject, creekPoint } from '../web/js/map.js';
 import { VenueHooks, MODULES } from './venues/index.mjs';
 import { tourneyEve } from './venues/tourney.mjs';   // council round 14 #3b (builder 3's hand-off): the Tournament's eve line
 import { RUSH_EVE } from '../web/js/goldrush.js';      // council round 14 #1 (builder 2's hand-off): the Gold Rush's eve line
@@ -319,7 +319,7 @@ export class Crew {
     return this.mats.map(m => m.upper ? { ...matWire(m), mug: mugs?.[m.i - UPPER.FROM] ?? 0 } : matWire(m));
   }
   online() { return [...this.players.values()].filter(p => p.online > 0); }
-  world() { return { venue: this.venue, vday: worldVday(this.venue, this.venueDay, this.endless), ret: this.up.returns ?? 0 }; }   // round 11: ret, the tube's posts (map.js)   // what the map's rules depend on (Dimple Creek: dry or running; round 11: the Club day, clubdays.js)
+  world() { return { venue: this.venue, vday: worldVday(this.venue, this.venueDay, this.endless), ret: this.up.returns ?? 0, amph: this.up.amph ?? 0 }; }   // round 11: ret, the tube's posts (map.js)   // what the map's rules depend on (Dimple Creek: dry or running; round 11: the Club day, clubdays.js)
   driving(p) { return !!this.cartOf(p); }
   aloft(p) { return !!this.mods.state('orbit')?.riders?.has(p.id); }   // on the Lift or floating on the EVA: nothing on the ground reaches you
   cartOf(p) { return this.carts.find(c => c.driver === p.id) ?? null; }   // the cart this Rat drives, if any
@@ -863,7 +863,7 @@ export class Crew {
     const c = this.cartOf(p);
     if (!c || !pose || !Number.isFinite(pose.x) || !Number.isFinite(pose.z)) return;
     const dt = Math.min(1, Math.max(0.05, (now - c.movedAt) / 1000));
-    const vmax = this.perks.cartSpeed * (c.boostT > 0 ? CART.BOOST : 1) * cartSpeedAt(c.x, c.z, this.world());   // x1.3 on the Ping Track
+    const vmax = this.perks.cartSpeed * (c.boostT > 0 ? CART.BOOST : 1) * cartSpeedAt(c.x, c.z, this.world()) * (cartAfloat(c.x, c.z, this.world()) ? CART.WATER_MUL : 1);   // x1.3 on the Ping Track; paddling afloat
     const max = vmax * 1.3 * dt + 0.6;
     let dx = pose.x - c.x, dz = pose.z - c.z;
     const d = Math.hypot(dx, dz);
