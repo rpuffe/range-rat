@@ -11,6 +11,7 @@ import { readPad, BTN, GLYPH, navTargets, navPick } from './pad.js';
 import { padBindings, wandA } from './padbind.js';                                     // owner playtest 3 §7.1-7.2: RT sprays, L3 sprints
 import { primaryOf, focusMemo, focusRestore, menuA } from './menufocus.js';            // §7.3: every card works on a pad
 import { goalShopIds, shopSort } from './promopanel.js';   // playthrough 5: the shop's order and ✦ GOAL tags
+import { createEmulationKeeper, focusGuard } from './padmode.js';                      // pad lane: no Xbox Edge mouse mode
 import { createPadlog } from './padlog.js';                                            // §7.3: ?padlog
 import { garyParked, garyPlate, chatBit, CHAT_END, CHAT_FEED, SEAL_LINE } from './garyvisit.js';   // owner playtest 3 §6: Gary
 import { createBayLine } from './bayline.js';                                          // round 11 (owner): Build more bays
@@ -1633,10 +1634,16 @@ function trackMenu(root) {
 
 let pad = null, navHeld = 0, rtSpray = false;
 const padlog = createPadlog(new URLSearchParams(location.search).has('padlog'));
+// Edge on Xbox starts every page in mouse mode (a virtual cursor): say it's a gamepad, and keep saying so (padmode.js).
+const padMode = createEmulationKeeper({ nav: navigator, targets: [window, document] });
 function pollPad(dt) {
+  padMode.tick(dt);
   pad = readPad(navigator.getGamepads?.(), pad);
   const root = menuRoot();
+  const wasRoot = menuWas;
   trackMenu(root);
+  if (root !== wasRoot) padMode.poke();   // every card change: report, end card, shop, next day
+  if (pad && !kitchen.isOpen) focusGuard({ root, active: document.activeElement, doc: document, primary: () => primaryOf(navTargets(root), root.id) })?.focus();   // never leave the pad on a dead control
   padlog.update({ down: pad?.down, root, active: document.activeElement, fullscreen: document.fullscreenElement, lock: document.pointerLockElement });
   if (!pad) { rtSpray = false; return [0, 0]; }
   if (pad.active) { document.body.classList.add('pad'); lastInput = 'pad'; }
