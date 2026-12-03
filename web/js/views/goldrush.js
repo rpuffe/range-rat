@@ -6,7 +6,7 @@
 // per-frame allocations. The gold balls themselves are main.js's gold balls (their beacon ring comes free).
 import * as THREE from 'three';
 import { beamFade } from '../beamfade.js';   // loop 11 (A M4): no beam fills the view
-import { RUSH, RUSH_ALERT, RUSH_MINI_ALERT, rushClaimLine, RUSH_SWEEP_LINE, rushCarryLine } from '../goldrush.js';
+import { LOST_ALERT, LOST_BANK_LINE, RUSH, RUSH_ALERT, RUSH_MINI_ALERT, rushClaimLine, RUSH_SWEEP_LINE, rushCarryLine } from '../goldrush.js';
 
 const MAXB = 6, BACK_SECS = 3, BEAM_H = 10, MERGE_SECS = 3, VAN_SECS = 14;
 const GOLD = 0xffc83a, RED = 0xc8262c, WHITE = 0xf6f4ee;
@@ -72,16 +72,19 @@ export default {
       onEvent(e) {
         if (e.t !== 'rush') return;
         if (e.phase === 'drop') {
-          ctx.say?.('ALERT', e.mini ? RUSH_MINI_ALERT : RUSH_ALERT, { key: 'goldrush' });   // the one centre ALERT (say.js -> centre.js); loop 11: the mini
-          vanT = 0;
-          for (let i = 0; i < 3; i++) setTimeout(() => ctx.SFX?.bell?.(1568), i * 420);   // the van's reversing beep
-          for (let i = 0; i < (e.n | 0); i++) setTimeout(() => ctx.SFX?.scoop?.(), 2400 + i * 260);   // a golf-clap a landing
+          ctx.say?.('ALERT', e.lost ? LOST_ALERT : e.mini ? RUSH_MINI_ALERT : RUSH_ALERT, { key: 'goldrush' });   // the one centre ALERT (say.js -> centre.js); loop 11: the mini
+          if (e.lost) ctx.SFX?.bell?.(1319);                       // a member's lost ball: no van, one chime
+          else {
+            vanT = 0;
+            for (let i = 0; i < 3; i++) setTimeout(() => ctx.SFX?.bell?.(1568), i * 420);   // the van's reversing beep
+            for (let i = 0; i < (e.n | 0); i++) setTimeout(() => ctx.SFX?.scoop?.(), 2400 + i * 260);   // a golf-clap a landing
+          }
         } else if (e.phase === 'claim') {
           ctx.SFX?.trombone?.();
           claims++; if (claimT < 0) claimT = 0;                 // merged: "Site 13 took 2. For research."
           const b = back.find(o => o.t < 0); if (b) { b.x = e.x; b.z = e.z; b.t = 0; }
         } else if (e.phase === 'take') { if (e.by === ctx.me?.id) ctx.SFX?.glint?.(); }
-        else if (e.phase === 'bank') { ctx.feed?.(`${e.by ? who(e.by) : 'Someone'} banked a rush ball! ×10`, '#ffd36b'); ctx.SFX?.jackpot?.(); }
+        else if (e.phase === 'bank') { ctx.feed?.(`${e.by ? who(e.by) : 'Someone'} ${e.lost ? LOST_BANK_LINE : 'banked a rush ball! ×10'}`, '#ffd36b'); ctx.SFX?.jackpot?.(); }
         else if (e.phase === 'dived') ctx.feed?.(`${who(e.by)} dived for the gold!`, '#ffd36b');
         else if (e.phase === 'sweep') { flushClaims(); ctx.feed?.(RUSH_SWEEP_LINE, '#9be88a'); ctx.SFX?.bell?.(1047); }
       },

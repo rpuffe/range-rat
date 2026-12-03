@@ -136,3 +136,49 @@ export function rushRow({ n = 0, got = 0, cash = 0 } = {}) {
   return { text: `Gold Rush: ${got} of ${n} · +$${Math.round(cash).toLocaleString('en-US')}`, cash: Math.round(cash) };
 }
 export const rushCarryLine = n => `Gold ball${n === 1 ? '' : 's'} ×${n} → a return`;   // the HUD prompt, not centre text
+
+// ---- pacing lane: the Club's lost-and-found (design/council-upkeep.md #4) ----------------------------------------------
+// A member loses a ball somewhere on the range and wants it back: one small call (a ball with the rush's beam and clock,
+// banked as a gold ball: a tip), twice a Club shift on the quiet days. No van, no pond, no fee: Site 13's cart is the
+// only thing that takes it. The Club's calls ran about 1.65 a minute with 100-205 s dead stretches (design/fb-pacing.md).
+// It reuses the rush's balls, beams, clocks and carry rule (server/venues/goldrush.mjs), so there is nothing new to learn.
+export const LOST = {
+  VENUE: 1, SKIP_VDAY: 2,        // every Club day but day 2 (the Gold Rush's); bosses, Gary and Promotion Day are skipped by lostDay
+  AT: [60, 195],                 // shiftT on a full shift: after the morning's quiet, between the Tournament's flights (120, 270)
+  SECS: 50, SECS_1P: 60,         // each ball's clock
+  N: [1, 1, 2, 2, 2, 2],         // balls a visit, by crew size 1..6
+  DODGE: 20, MIN_AT: 30,
+};
+export const lostN = n => LOST.N[Math.max(1, Math.min(LOST.N.length, n | 0 || 1)) - 1];
+export const lostSecs = n => ((n | 0) <= 1 ? LOST.SECS_1P : LOST.SECS);
+// Is today a lost-and-found day? The Club, never endless, a boss day, Promotion Day, a Gary day or the Gold Rush's day.
+export const lostDay = ({ venue, venueDay, endless = false, promo = false, boss = false, gary = false } = {}) =>
+  !endless && !promo && !boss && !gary && venue === LOST.VENUE && (venueDay | 0) >= 1 && (venueDay | 0) !== LOST.SKIP_VDAY;
+// The visits' shiftT on a shift of `secs`, kept DODGE s clear of `deals` (earlier first); a visit in the first MIN_AT s or
+// too late for its clock is dropped.
+export function lostTimes(secs = RUSH.FULL, deals = []) {
+  const out = [];
+  for (const at0 of LOST.AT) {
+    let at = secs - (RUSH.FULL - at0);
+    const clash = deals.find(d => Math.abs(at - d) < LOST.DODGE);
+    if (clash != null) at = clash - LOST.DODGE;
+    if (at >= LOST.MIN_AT && at + LOST.SECS_1P < secs) out.push(Math.round(at));
+  }
+  return out;
+}
+// One visit's spots: [{x, z}], from hash32 (no RNG draw). k: which visit (0, 1).
+export function lostSpots(day, vday, n = 4, k = 0) {
+  const out = [];
+  for (let j = 0; j < lostN(n); j++) {
+    const s = rushSpots(day, (vday | 0) * 7 + 31 * (k + 1) + 97 * j, 1, 0)[0];
+    if (s) out.push({ x: s.x, z: s.z });
+  }
+  return out;
+}
+export const LOST_ALERT = 'A member lost a ball! Go find it!';   // the one centre ALERT (7 words)
+export const LOST_BANK_LINE = 'banked a lost ball. A tip! ×10';
+export function lostRow({ n = 0, got = 0, cash = 0 } = {}) {
+  if (!(n > 0)) return null;
+  if (!(got > 0)) return { text: `Lost and found: 0 of ${n}. Sorry, members.` };
+  return { text: `Lost and found: ${got} of ${n} · +$${Math.round(cash).toLocaleString('en-US')}`, cash: Math.round(cash) };
+}

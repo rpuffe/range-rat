@@ -8,9 +8,10 @@ import { KIND_W, POND, LAST_CALL, GARY } from '../../web/js/sim.js';
 import { nearestReturn } from '../../web/js/layout.js';
 import { isPromotionDay } from '../../web/js/promoday.js';
 import { endWindows } from '../../web/js/dayend.js';
-import { RUSH, rushDay, rushTime, rushSpots, rushShot, rushSecs, rushPond, rushRow, miniN } from '../../web/js/goldrush.js';
+import { RUSH, rushDay, rushTime, rushSpots, rushShot, rushSecs, rushPond, rushRow, miniN,
+  lostDay, lostTimes, lostSpots, lostSecs, lostRow } from '../../web/js/goldrush.js';
 
-const fresh = () => ({ which: null, at: null, fired: false, balls: [], held: {}, n: 0, banked: 0, dived: 0, claimed: 0, cash: 0, swept: false });
+const fresh = () => ({ which: null, at: null, fired: false, balls: [], held: {}, n: 0, banked: 0, dived: 0, claimed: 0, cash: 0, swept: false, lost: [], lostN: 0 });
 const r2 = v => Math.round(v * 100) / 100;
 const out = e => e.st === 'out' || e.st === 'air';
 const live = st => st.balls.some(out);
@@ -42,10 +43,24 @@ function drop(crew, st) {
   crew.dirty = true;
 }
 
+// Pacing lane: a lost-and-found visit: the member's ball lies where it fell (no van, no loft), on its own clock.
+function dropLost(crew, st, w) {
+  w.fired = true;
+  const n = crew.onlineCount(), secs = lostSecs(n), spots = lostSpots(crew.day, crew.venueDay, n, w.k);
+  st.fired = true; st.n += spots.length; st.lostN += spots.length;
+  for (const s of spots) {
+    const b = addGold(crew, { x: s.x, y: 0.15, z: s.z, vx: 0, vy: 0, vz: 0, kind: 'gold' });
+    st.balls.push({ id: b.id, st: 'out', left: secs, pond: false, x: s.x, z: s.z, by: null, lost: true });
+  }
+  crew.stats.rushOut = (crew.stats.rushOut ?? 0) + spots.length;
+  crew.events.push({ t: 'rush', phase: 'drop', call: 'lost', n: spots.length, secs, lost: true, spots: spots.map(s => ({ x: s.x, z: s.z })) });
+  crew.dirty = true;
+}
+
 function settled(crew, st) {
   if (st.swept || !st.fired || live(st) || Object.keys(st.held).length) return;
   st.swept = true;
-  if (st.banked + st.dived >= st.n && st.n > 0) crew.events.push({ t: 'rush', phase: 'sweep', n: st.n });
+  if (st.banked + st.dived >= st.n && st.n > 0 && st.which) crew.events.push({ t: 'rush', phase: 'sweep', n: st.n });
 }
 
 function bankGold(crew, st, e, by) {
@@ -55,7 +70,7 @@ function bankGold(crew, st, e, by) {
   const ev = crew.events.at(-1), got = ev?.t === 'cash' ? r2((ev.cash ?? 0) + (ev.credit ?? 0)) : 0;
   st.cash = r2(st.cash + got);
   crew.stats.rushBanked = (crew.stats.rushBanked ?? 0) + 1;
-  crew.events.push({ t: 'rush', phase: 'bank', by: p?.id ?? null, name: p?.name ?? null, cash: got });
+  crew.events.push({ t: 'rush', phase: 'bank', by: p?.id ?? null, name: p?.name ?? null, cash: got, ...(e.lost ? { lost: true } : {}) });
   crew.dirty = true;
 }
 
@@ -72,6 +87,7 @@ function diver(crew, e) {
 
 function step(crew, st, dt) {
   if (st.at != null && !st.fired && crew.shiftT >= st.at) drop(crew, st);
+  for (const w of st.lost) if (!w.fired && crew.shiftT >= w.at) dropLost(crew, st, w);
   for (const e of st.balls) {
     if (!out(e)) continue;
     const b = crew.balls.get(e.id);
@@ -123,11 +139,13 @@ export default {
     st.which = rushDay({ venue: crew.venue, day: crew.day, venueDay: crew.venueDay, endless: crew.endless, promo: isPromotionDay(crew),
       boss: !!crew.bossToday?.(), gary: !!crew.garyToday?.(), reveal: !!crew.pendingReveal });
     const garyAt = st.which === 'club' && crew.garyToday?.() ? crew.shiftSecs * GARY.AT : null;   // Club day 2 is usually Gary's
+    if (!st.which && lostDay({ venue: crew.venue, venueDay: crew.venueDay, endless: crew.endless, promo: isPromotionDay(crew),
+      boss: !!crew.bossToday?.(), gary: !!crew.garyToday?.() })) st.lost = lostTimes(crew.shiftSecs, dealsOf(crew)).map((at, k) => ({ at, k, fired: false }));
     if (st.which) st.at = rushTime(st.which, crew.shiftSecs, dealsOf(crew), garyAt, rushSecs(crew.onlineCount()));
   },
   tick(crew, st, dt) {
     if (!here(crew) || !crew.working()) return;
-    if (st.at == null && !st.balls.length) return;
+    if (st.at == null && !st.balls.length && !st.lost.some(w => !w.fired)) return;
     step(crew, st, dt);
   },
   take(crew, st, p, b) {
@@ -166,7 +184,7 @@ export default {
   },
   reportRows(crew, st) {
     if (!here(crew) || !st.fired) return [];
-    const r = rushRow({ n: st.n, got: st.banked + st.dived, cash: st.cash });
+    const r = (st.which ? rushRow : lostRow)({ n: st.n, got: st.banked + st.dived, cash: st.cash });
     return r ? [r] : [];
   },
   // s.mods.goldrush: the Board's pips and clock, the balls out (the view's beams), who holds one.
