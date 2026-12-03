@@ -1,0 +1,38 @@
+// Pacing lane (fun panel, design/council-upkeep.md #5): "Spruce up", a visible cash sink for the late Muni and the Club.
+// Pure: no THREE, no DOM, DELIBERATELY no sim.js import (sim.js appends SPRUCE_ROW to SHOP: a cycle otherwise).
+//
+// One crew row, five tiers. Each purchase changes the range you can see, is crew-wide, costs once and never again (no
+// upkeep, no decay: design/council-upkeep.md 1.5). It does NOT touch the pay: Curb Appeal is the grime on the
+// fixtures, and a permanent term there would make a rich crew's Upkeep unlosable. It is a toy that looks like money.
+//   1 Fresh paint        white-washed posts and rails along the yard fence                (Muni day 3)
+//   2 Bunting            a string of flags over the yard fence                             (Muni day 3)
+//   3 Flower beds        planters along the fence and by the return                        (Muni day 4)
+//   4 Lamp posts         a lit lamp-lined path from the lot to the gate                    (Club)
+//   5 The fountain       a fountain in the yard, the thing the members photograph          (Club)
+// Prices are base x priceScale (4P x2.2). The Muni tiers sit inside the Muni's 4P last-bell surplus (about $4k); the
+// Club tiers are priced to fit the Club's thin surplus a tier at a time, and stay open at every later venue.
+export const SPRUCE = { PAINT: 1, BUNTING: 2, FLOWERS: 3, LAMPS: 4, FOUNTAIN: 5 };
+
+export const SPRUCE_ROW = {
+  id: 'spruce', title: 'Spruce up', minDay: 3, tiers: [
+    { name: 'As found', desc: 'The range looks like a range. Chipped, mostly.' },
+    { name: 'Fresh paint', cost: 100, minDay: 3, desc: 'White posts and rails all along the yard fence. It smells like a promotion.' },
+    { name: 'Bunting', cost: 350, minDay: 3, desc: 'Flags over the fence. Nobody knows what the occasion is.' },
+    { name: 'Flower beds', cost: 900, minDay: 4, desc: 'Planters along the fence. The members will say something about them.' },
+    { name: 'Lamp posts', cost: 4_000, minVenue: 1, desc: 'A lit path from the lot to the gate. The cars park straighter now.' },
+    { name: 'The fountain', cost: 8_000, minVenue: 1, desc: 'A fountain in the yard. It does nothing but spurt. Members photograph it.' },
+  ],
+};
+export const spruceTier = up => Math.max(0, Math.min(SPRUCE_ROW.tiers.length - 1, (up?.spruce ?? 0) | 0));
+export const hasSpruce = (up, tier) => spruceTier(up) >= tier;
+
+// What the purchase says (a feed line, never a centre text: the arbiter keeps one).
+export const SPRUCE_LINES = ['', 'Fresh paint! Corporate noticed.', 'Bunting! It is a party now.', 'Flower beds! Very Club.', 'Lamp posts! Lit up at night.', 'A fountain! The members are weeping.'];
+export const spruceLine = level => SPRUCE_LINES[Math.max(0, Math.min(SPRUCE_LINES.length - 1, level | 0))];
+
+// The fence the paint and bunting follow (scenery.js: posts every 2.5 m on z 9.5, gaps at the entrance and the cart).
+export const FENCE = { z: 9.5, x0: -65, x1: 65, step: 2.5, gaps: [[-8, 2], [28, 34.5]] };
+export const fenceXs = () => { const out = []; for (let x = FENCE.x0; x <= FENCE.x1 + 0.01; x += FENCE.step) if (!FENCE.gaps.some(([a, b]) => x > a && x < b)) out.push(x); return out; };
+// Lamps line the customers' path (scenery.js ENTRANCE.path runs x -3 from z 31 to the gate at 9.5).
+export const LAMPS = [[-5.2, 13], [-0.8, 13], [-5.2, 18], [-0.8, 18], [-5.2, 27], [-0.8, 27], [-5.2, 31.5], [-0.8, 31.5]].map(([x, z]) => ({ x, z }));
+export const FOUNTAIN = { x: -13, z: 15, r: 2.2 };

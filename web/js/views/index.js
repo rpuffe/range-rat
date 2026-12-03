@@ -53,6 +53,7 @@ import landmarks from './landmarks.js';   // council round 13 #4 (builder 2): th
 import greens from './greens.js';   // council round 10 #6: the landing marker at every venue, ON THE GREEN!   // endless (round 7 #9): crew colours and the statue
 import goldrush from './goldrush.js';   // council round 14 #1 (builder 2): the Gold Rush's van, beams and Site 13's cart
 import happyhour from './happyhour.js';   // council round 14 #2a (builder 2): Happy Hour's neon beams on the greens
+import spruce from './spruce.js';   // pacing lane: Spruce up (spruce.js)
 
 export const VIEWS = [
   tiered,
@@ -78,6 +79,7 @@ export const VIEWS = [
   goldrush,
   //
   happyhour,
+  spruce,
 ];
 
 // main.js: createViews(ctx) runs the list above (views/registry.js has the runner; tests use it directly).
