@@ -26,7 +26,9 @@ import { ORBIT, debrisBalls, skyToClear } from '../web/js/orbit.js';
 import { isStray } from '../web/js/county.js';
 import { shortfall, shortfalls, clubDuskJobs, dealJobs, gaugeOk as gaugeHolds, gaugeMiss, RALLY_LINES, RALLY_MARGIN, RALLY_RECHECK, RALLY_PICK, rallyAt, RALLY_AT, UPKEEP_MARGIN } from '../web/js/rally.js';
 import { GARY_INTRO, introDue, newIntro, stepIntro, garyNext, garyMorning, stepChat, pingStall, commendFor, bossSlip } from '../web/js/garyvisit.js';   // owner playtest 3 §6
-import { GARY_COUNT, huddleCalls, huddleHolds } from '../web/js/huddlerules.js';   // playthrough 3 #2: the Board's count is the last 5 s
+import { GARY_COUNT, huddleCalls } from '../web/js/huddlerules.js';
+import { newGather, stepGather, speechIndex, signIndex, GATHER } from '../web/js/garyhorn.js';   // fb-gary: the horn huddle
+//   // playthrough 3 #2: the Board's count is the last 5 s
 import { maxMult, curveStep, finishCurve, cleanCurve, paceAt, OWNER, yesterdayPace, cleanYesterday, raceYesterday, ownerRecord, cleanOwner,
   rivalTarget, rivalPace, rivalBell, cleanRival, RIVAL, poachPrice } from '../web/js/owner.js';   // round 7 #9: endless; round 8 #3: yesterday; round 13 #4b: the poach
 import { QUOTA_KPI } from '../web/js/sim.js';
@@ -1707,7 +1709,7 @@ export class Crew {
   // count lasts ~5 s at every venue, cart or no cart; null before then, or when he isn't driving.
   garyEta() {
     const g = this.gary;
-    if (!g || g.phase !== 'drive') return null;
+    if (!g || g.phase !== 'drive' || g.talked) return null;   // fb-gary: no count while he honks or speaks
     const stops = this.garyStops();
     let t = Math.max(0, g.pause), x = g.x, z = g.z;
     for (let i = g.stop; i < stops.length; i++) {
@@ -1794,7 +1796,22 @@ export class Crew {
       return;
     }
     // Arrived: inspect. Council round 13 8.6: at the stand he waits up to 10 s more for a Rat still diving.
-    if (stop.id === 'stand' && huddleHolds(this.online(), g.huddleWait ?? 0, SIM.STAND)) { g.huddleWait = (g.huddleWait ?? 0) + dt; return; }
+    // fb-gary: the horn huddle. He parks at the return and blasts his horn until every active Rat is in the ring (or the
+    // timeout), then gives his speech (a pause), then the verdict and the exit.
+    if (stop.id === 'stand') {
+      g.gather ??= newGather(this.onlineCount());
+      if (!g.talked) {
+        if (!g.gather.done) {
+          const r = stepGather(g.gather, this.online(), dt, SIM.STAND, this.now());
+          this.dirty = true;
+          if (r.horn) this.events.push({ t: 'garyHorn', n: r.horn, out: r.out, sign: signIndex(this.day, this.treasureSeed) });
+          if (!g.gather.done) return;
+        }
+        g.talked = true;
+        this.events.push({ t: 'garySpeech', line: speechIndex(this.day, this.treasureSeed), reason: g.gather.reason });
+        g.pause = GATHER.SPEECH; return;
+      }
+    }
     const ok = this.inspect(stop.id);
     if (stop.id !== 'stand' && !ok) g.fails++;
     g.checks.push({ stop: stop.id, ok });
@@ -1804,7 +1821,7 @@ export class Crew {
       const fails = g.fails + (ok ? 0 : 1);
       const online = this.online();
       const now = this.now();
-      const huddle = online.length > 0 && online.every(p => Math.hypot(p.x - SIM.STAND.x, p.z - SIM.STAND.z) < GARY.HUDDLE_R || now - (p.movedAt ?? now) > HUDDLE_IDLE_MS);   // the huddle is at the return
+      const huddle = online.length > 0 && (online.length === 1 || online.every(p => Math.hypot(p.x - SIM.STAND.x, p.z - SIM.STAND.z) < GARY.HUDDLE_R || now - (p.movedAt ?? now) > HUDDLE_IDLE_MS));   // the huddle is at the return
       // Owner playtest 3 §6.2/6.4: a pass with the full huddle earns 3 commendations (1 without) and Gary's Seal:
       // every ball pays ×1.25 until the bell. The next visit is 2 or 3 days on.
       const gained = commendFor({ pass: fails <= 1, huddle, have: this.commendations });
@@ -1821,7 +1838,7 @@ export class Crew {
       g.phase = 'done'; g.chat = null;
       this.dirty = true;
       const moweWon = this.venue === 1 && !!this.moweSt.beat; if (moweWon) this.moweSt.beat = false;   // round 12 (builder 1, for builder 3's GARY_BYE_MOWE): once, at his next Club verdict
-      this.events.push({ t: 'verdict', fails, huddle, gained, commendations: this.commendations, ...(seal ? { seal: GARY.SEAL } : {}), ...(moweWon ? { moweWon } : {}) });
+      this.events.push({ t: 'verdict', fails, huddle, nIn: g.gather?.nIn, of: g.gather?.of, gained, commendations: this.commendations, ...(seal ? { seal: GARY.SEAL } : {}), ...(moweWon ? { moweWon } : {}) });
       if (gained && huddle) this.pa('huddle', { chance: 1 / 3 });
     }
   }
@@ -2693,6 +2710,7 @@ export class Crew {
         pause: +Math.max(0, this.gary.pause ?? 0).toFixed(2), stalled: +(this.gary.stalled ?? 0).toFixed(2),
         chat: this.gary.chat?.by ?? null, chatT: +(this.gary.chat?.t ?? 0).toFixed(2), first: this.venue === GARY_INTRO.VENUE && this.day === GARY_INTRO.DAY,
         // build what's missing #4: the mats he'll check (solo: his two; else every mat in play), for the clipboard markers
+        gather: this.gary.gather && !this.gary.gather.done ? { n: this.gary.gather.n, nIn: this.gary.gather.nIn, of: this.gary.gather.of } : null,
         mats: this.gary.mats ?? null, nAct: activeMats(this.onlineCount(), this.up) },
       garyIntro: this.garyIntro && !this.garyIntro.done ? { x: +this.garyIntro.x.toFixed(2), z: +this.garyIntro.z.toFixed(2), yaw: +this.garyIntro.yaw.toFixed(3), first: true }
         : this.garyRide ? { x: +this.garyRide.x.toFixed(2), z: +this.garyRide.z.toFixed(2), yaw: +this.garyRide.yaw.toFixed(3), first: true, ride: true } : null,   // round 11: Promotion Day's ride-along   // round 6 #5: the Board's GARY 3 · 2 · 1

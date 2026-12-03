@@ -58,6 +58,28 @@ export function createHuddleRing(scene, stand) {
   return { show, hide, mesh };
 }
 
+// fb-gary: the gold column over the ball return while Gary honks (one open cylinder, one draw call, only while he honks).
+// It swells on each blast and decays, so the horn and the light land together. pulse() on a blast; show(on) per frame.
+export function createGatherBeacon(scene, stand) {
+  const geo = new THREE.CylinderGeometry(1.1, 1.1, 22, 20, 1, true);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffc34d, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'gather-beacon'; mesh.visible = false; mesh.frustumCulled = false; mesh.position.set(stand.x, 11, stand.z);
+  scene.add(mesh);
+  let kick = 0;
+  return {
+    mesh,
+    pulse() { kick = 1; },
+    show(on, dt = 0.016) {
+      mesh.visible = !!on;
+      if (!on) return;
+      kick = Math.max(0, kick - dt * 2.5);
+      const k = 1 + kick * 1.2;
+      mesh.scale.set(k, 1, k); mat.opacity = 0.3 + 0.35 * kick;
+    },
+  };
+}
+
 // The crowd roar: a bright noise burst, then a broad cheering bed held at full for ~4 s and let go.
 export function roar(audio) {
   const c = audio?.ctx, out = audio?.master;

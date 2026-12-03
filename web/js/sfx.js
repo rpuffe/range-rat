@@ -377,6 +377,17 @@ export function horn(who = 'gary') {
   }
 }
 
+// Gary's air horn for the huddle (fb-gary): a blaring detuned stack, longer and a touch sharper on every blast (n = 1, 2, 3...).
+export function airhorn(n = 1) {
+  const c = live();
+  if (!c) return;
+  const d = hornDest(c), k = Math.min(5, Math.max(1, n)), dur = 0.45 + 0.08 * k, f = 330 * (1 + 0.04 * (k - 1));
+  for (const [r, type, vol] of [[1, 'sawtooth', 0.13], [1.005, 'sawtooth', 0.11], [1.5, 'square', 0.05], [2, 'sawtooth', 0.04]]) {
+    tone(c, { freq: f * r, type, dur, vol, dest: d });
+    if (k >= 3) tone(c, { freq: f * r, type, t: dur + 0.08, dur: 0.3, vol: vol * 0.9, dest: d });   // a stabbing second honk once he's cross
+  }
+}
+
 // The Closing Bell (council round 6, #3): a struck bronze bell. Inharmonic partials (hum, prime, tierce, quint,
 // nominal...) with long, staggered decays, struck twice like a shop's closing bell. Synthesised like horn().
 export const BELL_PARTIALS = [[0.5, 0.10, 2.6], [1, 0.16, 2.2], [1.19, 0.07, 1.6], [1.5, 0.05, 1.3], [2, 0.08, 1.1], [2.52, 0.04, 0.8], [3.01, 0.03, 0.6]];

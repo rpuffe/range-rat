@@ -1715,8 +1715,10 @@ test('round 6 #5: the Gary huddle flag is unchanged by the ring (no hold needed,
     crew.garyStops = () => [{ id: 'stand', x: 26, z: 10 }];
     crew.flush();
     assert.equal(crew.snapshot().gary.to, 'stand', 'the snapshot says where he is headed (the Board countdown)');
-    crew.stepGary(0.1);
-    return events(crew).find(e => e.t === 'verdict');
+    // fb-gary: he honks until the crew is in (or the timeout), speaks, then gives the verdict
+    let v = null;
+    for (let i = 0; i < 700 && !v; i++) { crew.stepGary(0.1); v = events(crew).find(e => e.t === 'verdict'); }
+    return v;
   };
   assert.equal(verdictWith(() => {}, false).huddle, true, 'all within 8 m: a huddle, nobody held anything');
   assert.equal(verdictWith((a, b) => { b.x = STAND.x + 20; }, true).huddle, false, 'holding Use away from the stand does not count');

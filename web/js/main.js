@@ -43,6 +43,7 @@ import { moweBoard, laneName, BOSS_LINES, BOSS, inRing as moweRing, behind as mo
 import { nearestReturn as moweReturn } from './layout.js';   // council round 13 #5a (builder 1): the whistle blows 20 m or more from the nearest return
 import { menuFor, GARY_LINE } from './menu.js';
 import { setupRound2 } from './round2.js';
+import { gatherBoard, hornShout, gatherSign, signSecs, speechLine } from './garyhorn.js';   // fb-gary: the horn huddle
 import { garyCountdown, oneBeam, oneBeamScale, ONE_BEAM, huddleLine, HUDDLE_CALL } from './huddlerules.js';   // round 6 #5: the Board's GARY 3 · 2 · 1; council round 12 #3a: Ball No. 1's beam
 import { createScuba } from './scuba.js';
 import { diveTiers, eyeY, bedAt, TREASURE_BY_ID, atTube, hasTube, PUMP, CREEK_DIVE, waterLook } from './dive.js';
@@ -824,8 +825,19 @@ function onEvent(e) {
       feed(huddleLine(e.calls, nameOf));
       if (e.calls?.some(c => c.id === me.id)) edgeChev.show(SIM.STAND.x, SIM.STAND.z, HUDDLE_CALL.CHEVRON);
       break;
+    case 'garyHorn':   // fb-gary: his air horn at the return; the bubble gets crosser, the Rats still away get the chevron
+      SFX.airhorn(e.n);
+      garySays = { text: hornShout(e.n), t: 2.6, near: true, pop: 0.5, keep: true };
+      say('ALERT', gatherSign(e.sign), { key: 'gary', secs: signSecs(e.n) });   // the one sign, up the whole time he honks
+      if (e.out?.includes(me.id)) edgeChev.show(SIM.STAND.x, SIM.STAND.z, 2);
+      break;
+    case 'garySpeech':   // fb-gary: the motivational line, then the verdict and he leaves
+      garySays = { text: speechLine(e.line), t: 3.4, near: true, pop: 0.5, keep: true };
+      say('ALERT', speechLine(e.line), { key: 'gary', secs: 3 });
+      break;
     case 'verdict':
       if (e.gained) SFX.jackpot();
+      feed(`Huddle: ${e.nIn ?? '?'}/${e.of ?? '?'} at the ball return${e.huddle ? '. Gary saw you.' : '. Gary noticed.'}`);
       garySays = null; { const won = !!(e.moweWon ?? crew.moweBeat); setTimeout(() => feed('Gary: “' + garyBye(crew.venue, won) + '”'), 4200); }   // round 12: "Saw the mower" once after a Club win (builder 1's moweBeat)   // round 12: his sign-off (the feed: edge text), after his verdict line
       if (e.huddle && garyView) garyView.salute = 1;   // round 6 #5: hat up, arm up (round2.js adds the confetti puff)
       say('ALERT', e.seal ? SEAL_LINE   // owner playtest 3 §6.4: a sealed huddle (replaces the verdict line, never stacks)
@@ -997,7 +1009,7 @@ function applySnapshot(s) {
     goals: s.goals?.strip ?? null, fed: v.fed ?? 1, fedLeft: s.fedRing ?? 0,
     today: s.phase === 'shift' ? s.today?.chip ?? null : null, stars: s.endless ? s.stars ?? 0 : null,   // round 11 (builder "today"): the Board's TODAY chip, endless stars
     contract: s.endless && s.phase === 'shift' ? contractLineOf(s.contract, goalText, starText) : null, rival: s.endless ? rivalLineOf(s.rival) : null,   // council round 12 (builder 4): 6c, 8
-    gary: s.gary?.phase === 'warn' ? `GARY FROM REGIONAL · 0:${String(Math.ceil(s.gary.t)).padStart(2, '0')}` : s.gary?.phase === 'drive' ? garyCountdown(s.gary) ?? 'GARY IS INSPECTING' : moweBoard(s.mower) });   // council round 11 #1: the boss, the tame pet
+    gary: s.gary?.phase === 'warn' ? `GARY FROM REGIONAL · 0:${String(Math.ceil(s.gary.t)).padStart(2, '0')}` : s.gary?.phase === 'drive' ? gatherBoard(s.gary) ?? garyCountdown(s.gary) ?? 'GARY IS INSPECTING' : moweBoard(s.mower) });   // council round 11 #1: the boss, the tame pet
   // Owner playtest 3 §6: he's on show through his warning too (parked at the gate, where you can chat to him), and
   // on the once-ever drive-by (s.garyIntro).
   // Round 11: on Promotion Day he rides along again once his verdict is in (s.garyIntro.ride).
@@ -2231,7 +2243,7 @@ function frame(now) {
     garyView.bubbleEnd = Math.max(0, garyView.bubbleEnd - dt);
     if (ch) { garyView.chatT = (garyView.chatT ?? garyView.to.chatT ?? 0) + dt; garyView.bubble.set(chatBit(garyView.chatT)); }
     else { garyView.chatT = null; if (garyView.bubbleEnd > 0) garyView.bubble.set(CHAT_END); else if (garySays?.t > 0) garyView.bubble.set(garySays.text); }
-    if (garySays) { garySays.t -= dt; if (garySays.t <= 0 || garyView.to.phase !== 'warn') garySays = null; }   // round 12: his hello, only while he waits at the gate
+    if (garySays) { garySays.t -= dt; if (garySays.t <= 0 || (garyView.to.phase !== 'warn' && !garySays.keep)) garySays = null; }   // round 12: his hello, only while he waits at the gate
     // Council round 11 8.9 (A #7): easy to miss. It stays up for his whole wait, and says it again (a 0.5 s pop) once,
     // when a Rat first comes within 8 m.
     if (garySays && !garySays.near && Math.hypot(garyPose.x - me.x, garyPose.z - me.z) < 8) { garySays.near = true; garySays.pop = 0.5; }

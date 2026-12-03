@@ -16,7 +16,7 @@ import { siloFill } from './basket.js';   // round 11: the silo's fill (the wash
 import { createVenues, paintSign } from './venues.js';
 import { createEnding } from './ending.js';
 import { createCCTV } from './cctv.js';
-import { createHuddleRing, roar } from './huddle.js';                          // round 6 #5: the huddle beat
+import { createHuddleRing, createGatherBeacon, roar } from './huddle.js';                          // round 6 #5: the huddle beat
 import { HUDDLE, ringSlots, garyRingSlots, sweepNow, lastBucketLine } from './huddlerules.js';
 import { sharedConfetti, confettiCount } from './confetti.js';
 import { BANK_SEQ } from './story.js';                                         // council round 11 #4: the note at the huddle
@@ -46,6 +46,8 @@ export function setupRound2(ctx) {
   const cctv = createCCTV({ camera, root: $('hud'), onFlag: ({ x, z }) => link()?.act({ t: 'mark', x, z }) });
   // The huddle beat (council round 6 #5): the ring round the stand, the shared confetti pool, Use held at the stand.
   const ring = createHuddleRing(scene, SIM.STAND);
+  const beacon = createGatherBeacon(scene, SIM.STAND);   // fb-gary: gold column while Gary honks
+  let beaconN = 0;
   const confetti = sharedConfetti(scene);
   const low = () => !!ctx.perfLow?.();
   let holdingUse = false, lbAt = 0;
@@ -436,6 +438,10 @@ export function setupRound2(ctx) {
     if (c?.phase === 'shift' && lb?.phase === 'huddle') ring.show(ringSlots(lb, c.players), sweepNow(lb, (performance.now() - lbAt) / 1000));
     else if (c?.phase === 'shift' && (g?.phase === 'warn' || g?.phase === 'drive')) ring.show(garyRingSlots(c.players, SIM.STAND));
     else ring.hide();
+    const gt = c?.phase === 'shift' ? g?.gather : null;   // fb-gary: honking now
+    if (gt && gt.n !== beaconN) beacon.pulse();
+    beaconN = gt ? gt.n : 0;
+    beacon.show(!!gt, 1 / 60);
   }
 
   let hopperEmptyFor = 0;   // round 13 #2b: shift seconds the washer hopper has sat empty

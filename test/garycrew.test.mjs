@@ -22,7 +22,7 @@ function toWarn(m) {
 function toVerdict(m, huddle) {
   const g = m.crew.gary; g.t = 0; m.tick();
   m.p.x = huddle ? SIM.STAND.x : -30; m.p.z = huddle ? SIM.STAND.z : 40; m.p.movedAt = m.clock.t;
-  for (let i = 0; i < 4000 && m.crew.gary.phase !== 'done'; i++) { quiet(m.crew); m.p.movedAt = m.clock.t; m.tick(0.1); }
+  for (let i = 0; i < 4000 && m.crew.gary.phase !== 'done'; i++) { quiet(m.crew); for (const q of m.crew.players.values()) q.movedAt = m.clock.t; m.tick(0.1); }
   return m.crew.events;
 }
 
@@ -114,6 +114,7 @@ test('a pass with the full huddle: the Seal (×1.25 a ball, Upkeep unchanged) an
   m.crew.startShift();
   assert.equal(m.crew.seal, 1, 'the Seal resets each morning');
   const n = make(); toWarn(n);
+  const away = n.crew.join('Bo'); n.crew.connect(away); away.x = -30; away.z = 40;   // fb-gary: solo is always a huddle; a crew needs everyone (or the timeout says no)
   const e2 = toVerdict(n, false).find(e => e.t === 'verdict');
   assert.equal(e2.huddle, false); assert.equal(e2.gained, 1); assert.equal(e2.seal, undefined); assert.equal(n.crew.seal, 1);
 });
