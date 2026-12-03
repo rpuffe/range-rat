@@ -777,6 +777,11 @@ function onEvent(e) {
     case 'custwait': if (playing()) feed(`A customer is waiting for a clean mat (Mat ${e.mat + 1}).`); break;
     case 'refuse': if (playing() && !fightMute.refuse(crew.mower)) feed(e.why === 'nobucket' ? 'No buckets. A customer left.' : `A customer gave up on Mat ${e.mat + 1} and left. Hose the mats!`); break;
     case 'bucket': ballReturn.bucketIn(e.by); if (e.by === me.id) SFX.scoop(); break;   // owner playtest 3 §3.3: a bucket you filled dropped in
+    case 'accuracy': {   // fb-golf: a free range ball landed near a flag (golfrules.js)
+      board.floatText(e.x, 1.6, e.z, `+${money(e.cash)} ${e.label}`, '#ffd54a');
+      if (e.by === me.id) { SFX.cash(); if (!accTold) { accTold = true; toast('Close to a flag pays a little', 3); } }   // the one tip, once
+      break;
+    }
     case 'gone':
       if (pendingCart.delete(e.id)) SFX.scoop();
       removeBall(e.id);
@@ -1144,7 +1149,8 @@ const playing = () => link && crew.phase !== 'lobby' && !paused && !menuOpen();
 
 // A free cart within reach (the server boards the nearest one).
 const nearCart = () => crewCarts().some((c, i) => !c.driver && cartViews[i] && Math.hypot(cartViews[i].pose.x - me.x, cartViews[i].pose.z - me.z) < CART.BOARD_REACH);
-const canSwing = () => crew.phase === 'shift' && atBay(me) && me.pocket > 0 && !driving() && !me.wand;
+let accTold = false;
+const canSwing = () => crew.phase === 'shift' && atBay(me) && !driving() && !me.wand;   // fb-golf: empty-handed you hit free range balls
 // Council round 10 §D: Ⓨ / F held. At an undriven cart with Autopilot owned, a tap still climbs in and a 0.6 s hold
 // switches it lap <-> harvest. On foot at the County with drones and no cart near, a 0.6 s hold is "Drones, here!".
 let yHold = null;   // { kind: 'auto' | 'dispatch' | 'clockout', t, sent? }
@@ -1907,7 +1913,7 @@ function hud(dt = 0) {
     : n < cap && !gp.scoop && nearestBall() ? `${btn}  Pick up${nearCart() ? `   ·   ${cbtn}  Drive the cart` : ''}`
     : nearCart() && autoOwned() ? `${cbtn}  Drive · hold ${cbtn}: ${nearAutoMode() === 'harvest' ? 'lap the Track' : 'harvest'}`   // council round 10 §D
     : nearCart() ? `${cbtn}  Drive the cart`
-    : atBay(me) && crew.phase === 'shift' ? (me.pocket > 0 ? `${pad ? 'Pull back, push through' : 'Flick'} to swing · ${(crew.venue ?? 0) >= 2 ? 'land it in a green' : 'hit the cart'} (${me.pocket})` : 'Bring balls to hit them')
+    : atBay(me) && crew.phase === 'shift' ? (me.pocket > 0 ? `${pad ? 'Pull back, push through' : 'Flick'} to swing · ${(crew.venue ?? 0) >= 2 ? 'land it in a green' : 'hit the cart'} (${me.pocket})` : `${pad ? 'Pull back, push through' : 'Flick'} to swing · land close to a flag`)
     : n < cap && !gp.scoop && nearestBall() ? `${btn}  Pick up`
     : n >= cap ? 'Full: head to the ball return' : '';
   { // playthrough 5: the clock-out button (the server offers it once the card is done)

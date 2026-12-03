@@ -524,9 +524,10 @@ test('both crew bays work, and being off a bay or out of balls does not', () => 
   act(crew, a, SWING);
   assert.equal(crew.balls.size, 1, 'beside the bay is not on it');
 
-  a.x = BAYS[0].x; a.pocket = 0;
+  a.x = BAYS[0].x; a.pocket = 0; a.swungAt = 0;
   act(crew, a, SWING);
-  assert.equal(crew.balls.size, 1, 'empty pockets cannot swing');
+  assert.equal(crew.balls.size, 2, 'fb-golf: empty pockets swing a free range ball (it is gone where it lands)');
+  assert.equal([...crew.balls.values()].filter(b => b.free).length, 1);
   assert.equal(a.pocket, 0);
 });
 

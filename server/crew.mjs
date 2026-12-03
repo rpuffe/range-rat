@@ -37,6 +37,7 @@ import { newMat, openShift as openMats, stepMat, matReady, shoot, matWire, UPPER
 const UPPER_VENUE = 2;   // council round 10 #3: the Upper Deck's bays seat customers from Tiered on
 import { targetPct, memoLine, spotlessGain, reviewPcts, upkeepMet, bootsMud } from '../web/js/bvtext.js';   // owner playtest 3 §1: Ball Value in one look
 import { basketMax } from '../web/js/basket.js';   // round 11 (builder "today"): Ball Shortage
+import { shotPay, nearestFlag, label as accLabel } from '../web/js/golfrules.js';   // fb-golf: free range swings + accuracy pay
 import { newBasket, takeBucket, holdFill, stepBasket, machineProgress } from '../web/js/basket.js';   // owner playtest 3 §3.3
 import { machineSecs } from '../web/js/sim.js';   // round 11: the filler row's seconds a bucket
 import { mowerDue, newMower, stepMower, BOSS, bossDay, bossDue, newBoss, stepBoss, hoseBoss, bossPayout, bossLive, bossSettled, BOSS_LINES, tameDue, newTame, stepTame, moweSnap, cleanMowe, updateSnap, atPost, whistleOpen,
@@ -1032,20 +1033,41 @@ export class Crew {
 
   swing(p, a) {
     const now = this.now();
-    if (this.phase !== 'shift' || p.down > 0 || this.driving(p) || p.pocket <= 0) return false;
+    if (this.phase !== 'shift' || p.down > 0 || this.driving(p)) return false;
     if (now - p.swungAt < SIM.SWING_COOLDOWN * 1000) return false;
     const bay = BAYS.find(b => Math.hypot(p.x - b.x, p.z - b.z) < BAY_REACH);
     if (!bay || ![a.yaw, a.pitch, a.power].every(Number.isFinite)) return false;
-    p.pocket--; p.pocketW = Math.max(0, (p.pocketW ?? 1) - 1); p.swungAt = now;
+    // fb-golf: carrying balls, you hit those (Hit the Cart, TARGETs). Empty-handed you just swing: a free range ball
+    // (b.free) that is gone where it lands and can only pay the small accuracy bonus (rangeShot).
+    const free = p.pocket <= 0;
+    if (free && this.balls.size >= SIM.MAX_BALLS) return false;
+    if (!free) { p.pocket--; p.pocketW = Math.max(0, (p.pocketW ?? 1) - 1); }
+    p.swungAt = now;
     this.stats.swings++;
     const curve = Number.isFinite(a.curve) ? Math.max(-1, Math.min(1, a.curve)) : 0;
     const b = this.addBall({ ...swingLaunch(bay, a.yaw, a.pitch, a.power), curve });
-    if (b) b.by = p.id;
+    if (b) { b.by = p.id; if (free) b.free = true; }
     return true;
+  }
+
+  // fb-golf: a free range ball came to rest (or floated off): score how close it is to a flag, then it is gone.
+  rangeShot(b) {
+    this.balls.delete(b.id);
+    this.events.push({ t: 'gone', id: b.id });
+    const p = this.players.get(b.by);
+    if (!p || this.phase !== 'shift' || b.sunk) return;
+    const f = nearestFlag(b.x, b.z);
+    const other = this.stats.cash - (this.stats.accuracy ?? 0);
+    const pay = shotPay({ close: f.close, venue: this.venue, other, earned: this.stats.accuracy ?? 0 });
+    if (pay <= 0) return;
+    this.stats.accuracy = cents((this.stats.accuracy ?? 0) + pay);
+    this.payCash(pay, p.id);
+    this.events.push({ t: 'accuracy', by: p.id, x: b.x, z: b.z, cash: pay, label: accLabel(f.close), bowl: f.bowl.id });
   }
 
   ping(b, c = this.cart) {
     b.pinged = true;
+    if (b.free) { this.events.push({ t: 'ping', by: b.by ?? null, cart: c.i }); return; }   // a range ball only rattles the cage
     b.vx *= -0.3; b.vz *= -0.3; b.vy = Math.abs(b.vy) * 0.4;    // it rattles off the cage
     // Council round 10 §D: an autopilot cart (c.auto, stadium.mjs) pays like a driven one.
     if (!b.by || (!c.driver && !c.auto) || this.phase !== 'shift') {   // a customer's ball, or nobody driving: just noise
@@ -2379,6 +2401,7 @@ export class Crew {
       if (b.rest) continue;
       const x0 = b.x, y0 = b.y, z0 = b.z;
       const stopped = advanceBall(b, dt, this.world());
+      if (b.free && (stopped || (this.pondOpen() && b.y <= SIM.BALL_R + 0.05 && inPond(b)))) { this.rangeShot(b); continue; }   // fb-golf: stops here, or into the creek: either way it is gone
       if (stopped === 'drift') { this.events.push(driftEvent(b)); continue; }   // into the running creek
       const hit = b.kind !== 'one' && !b.pinged ? this.carts.find(c => ballHitsCart(x0, y0, z0, b, c)) : null;
       if (hit) { this.ping(b, hit); continue; }
