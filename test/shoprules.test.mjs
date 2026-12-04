@@ -58,3 +58,8 @@ test('badges, the start page, paging and keeping your page after a buy', () => {
   assert.equal(after[keepSheet({ tab: 'crew', page: 3 }, after)].tab, 'crew', 'a page that is gone: that tab\'s last page');
   assert.equal(keepSheet(null, after), 0);
 });
+
+test('final sweep: the three armours (hard hat, mattress, suit) share the Crew tab', async () => {
+  const { tabOf } = await import('../web/js/shoprules.js');
+  for (const id of ['hardhat', 'mattress', 'suit']) assert.equal(tabOf(id), 'crew', id);
+});
