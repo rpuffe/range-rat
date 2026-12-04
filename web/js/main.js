@@ -2010,7 +2010,7 @@ function hud(dt = 0) {
     : views?.prompt(btn, ibtn) ? views.prompt(btn, ibtn)
     : r2?.prompt(btn) ? r2.prompt(btn)
     : me.diving && chestNear() ? `${btn}  Open the chest`
-    : me.diving ? `${crew.pond?.treasure && !me.treasure && Math.hypot(crew.pond.treasure.x - me.x, crew.pond.treasure.z - me.z) <= POND.REACH + 0.5 ? `${btn}  Take the ${TREASURE_BY_ID[crew.pond.treasure.id]?.name ?? 'treasure'}`   : nearestBall(POND.REACH) && !afloatNow ? `${btn}  Grab` : afloatNow ? 'Catching your breath' : `Hold ${btn}  Float up`}${me.bag > 0 ? `  ·  ${ibtn}  Send up ${me.bag}/${diveTiers(me.dive).bag}` : ''}`   // air is the bar
+    : me.diving ? `${crew.pond?.treasure && !me.treasure && Math.hypot(crew.pond.treasure.x - me.x, crew.pond.treasure.z - me.z) <= POND.REACH + 0.5 ? `${btn}  Take the ${TREASURE_BY_ID[crew.pond.treasure.id]?.name ?? 'treasure'}`   : nearestBall(POND.REACH) && !afloatNow ? `${btn}  Grab`   : afloatNow ? 'Catching your breath' : `Hold ${pad ? GLYPH.A : 'Space'}  Float up`}${me.bag > 0 ? `  ·  ${ibtn}  Send up ${me.bag}/${diveTiers(me.dive).bag}` : ''}`   // air is the bar
     : dockOpen(me) && (crew.pond?.line ?? 0) > 0 ? `Hold ${ibtn}  Haul up the bag (${crew.pond.line})`
     : crew.pond?.unlocked && hasTube(crew.up) && atTube(me) && (carrying() > 0 || me.treasure) ? `${ibtn}  Feed the tube${crew.pond.tube ? ` (${crew.pond.tube} in flight)` : ''}`
     : atFieldRet(me) && (carrying() > 0 || me.treasure) ? `${ibtn}  Send them home`   // council round 10 §C (3 words)

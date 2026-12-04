@@ -185,7 +185,7 @@ export class Crew {
     this.careerByName = cleanCareer(save?.careerByName);   // loop 11 (A M5): the end card's per-Rat rows
     this.lostFound = cleanLostFound(save?.lostFound);      // save v3: the treasure ids in the glass case
     this.caveChests = Math.max(0, Math.min(9999, (save?.caveChests | 0) || 0));   // fb2-dive: chests opened in Gary's Grotto, ever (the first has the photograph)
-    this.cave = { chest: false };    // the chest still holds this shift's pay
+    this.cave = { chest: false, stocked: false };    // the chest still holds this shift's pay; the stash is laid on first entry
     this.treasure = null;            // the one lying in the Deep End now: { id, x, z }
     this.treasureSeed = (seed ?? 1) | 0;
     this.line = newLine();           // the bag line: sent by divers, hauled up from the dock
@@ -1394,7 +1394,7 @@ export class Crew {
       openMats(this.upperMats(), { now: this.custT, rng: this.rng, venue: this.venue, isOpen: i => open.has(i), nextCust: () => ++this.nextCust });
     }
     this.rollTreasureToday();
-    this.stockCave();
+    this.cave.chest = this.pondOpen(); this.cave.stocked = false;   // fb2-dive: the chest is full again; the stash is laid when a diver first swims in
     this.revealT = 0;
     const revealMorning = !!this.pendingReveal || !!this.endlessFresh;   // round 12: no mid-venue beat on a reveal morning
     if (this.pendingReveal) {        // a promotion: the next morning plays the reveal
@@ -1702,6 +1702,7 @@ export class Crew {
         }
         this.events.push({ t: 'dive', id: p.id, on: wet, bag: wet ? 0 : up, ...(wet && p.creekDiving ? { creek: true } : {}) });
       }
+      if (p.diving && !this.cave.stocked && inCaveOnly(p.x, p.z)) this.stockCave();
       const tier = diveTiers(p.dive);
       if (p.treasure && p.down > 0) this.dropTreasure(p);      // a knockdown drops it at your feet
       const breath = breathMul(p, dt);   // round 11: after a creek dive, walking to the next snag refills air ×3
@@ -1783,9 +1784,10 @@ export class Crew {
   }
 
   // ---- Gary's Grotto (fb2-dive): a stash of lost balls and a chest, restocked every shift ----
-  // A seeded rng of its own, so the crew's rng (and every seeded golden) is untouched.
+  // Laid lazily, the first time a diver swims into the cave each shift, so a crew that never goes in (and every seeded bot run) is untouched.
+  // A seeded rng of its own, so the crew's rng is untouched too.
   stockCave() {
-    this.cave.chest = this.pondOpen();
+    this.cave.stocked = true;
     if (!this.pondOpen()) return;
     let have = 0;
     for (const b of this.balls.values()) if (b.cave) have++;

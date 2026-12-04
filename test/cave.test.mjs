@@ -102,20 +102,29 @@ function addPlayer(crew, name, x, z) { const p = crew.join(name); crew.connect(p
 const act = (crew, p, ...a) => crew.input(p, { a });
 const cave = crew => [...crew.balls.values()].filter(b => b.cave);
 
-test('each shift stocks the cave with lost balls: more with a bigger crew, topped up not doubled, and not counted as pond clutter', () => {
-  const { crew } = makeCrew();
-  addPlayer(crew, 'A', 0, 0); addPlayer(crew, 'B', 0, 0);
+// A diver swims in: the pond, then the tunnel (the stash is laid the first time, each shift).
+function swimIn(crew, step, p) { p.x = POND.x; p.z = POND.z; step(); step(); p.x = -2; p.z = POND.z; step(); step(); }
+
+test('each shift the first diver in lays the cave stash: more with a bigger crew, topped up not doubled, and not counted as pond clutter', () => {
+  const { crew, step } = makeCrew();
+  const a = addPlayer(crew, 'A', 0, 0); addPlayer(crew, 'B', 0, 0);
   openShift(crew);
+  assert.equal(cave(crew).length, 0, 'nothing until someone swims in (a crew that never does pays nothing for it)');
+  assert.equal(crew.cave.chest, true, 'the chest is full');
+  swimIn(crew, step, a);
   assert.equal(cave(crew).length, stashSize(2));
   for (const b of cave(crew)) { assert.ok(b.sunk && b.rest && inCave(b.x, b.z)); assert.equal(b.y, CAVE.FLOOR); }
   assert.equal(crew.sunkCount(), 0, 'the pond is not any murkier');
-  assert.equal(crew.snapshot?.().pond?.cave?.chest ?? crew.cave.chest, true, 'the chest is full');
-  const first = cave(crew).length; crew.endShift(); crew.phase = 'report'; crew.startShift();
-  assert.equal(cave(crew).length, first, 'unpicked balls stay; nothing doubles');
-  const one = makeCrew().crew; addPlayer(one, 'S', 0, 0); openShift(one);
-  assert.equal(cave(one).length, stashSize(1));
-  const four = makeCrew().crew; for (const n of 'ABCD') addPlayer(four, n, 0, 0); openShift(four);
-  assert.equal(cave(four).length, stashSize(4));
+  assert.equal(crew.snapshot?.().pond?.cave?.chest ?? crew.cave.chest, true);
+  step(); step(); assert.equal(cave(crew).length, stashSize(2), 'laid once');
+  const first = cave(crew).length; a.diving = false; crew.endShift(); crew.phase = 'report'; crew.startShift();
+  assert.equal(cave(crew).length, first, 'unpicked balls stay');
+  a.x = 0; a.z = 0; swimIn(crew, step, a);
+  assert.equal(cave(crew).length, first, 'and a new shift tops up; nothing doubles');
+  const one = makeCrew(); const s1 = addPlayer(one.crew, 'S', 0, 0); openShift(one.crew); swimIn(one.crew, one.step, s1);
+  assert.equal(cave(one.crew).length, stashSize(1));
+  const four = makeCrew(); const f = ['A', 'B', 'C', 'D'].map(n => addPlayer(four.crew, n, 0, 0)); openShift(four.crew); swimIn(four.crew, four.step, f[0]);
+  assert.equal(cave(four.crew).length, stashSize(4));
 });
 
 test('no cave before the pond fills (Muni)', () => {
@@ -124,7 +133,7 @@ test('no cave before the pond fills (Muni)', () => {
 });
 
 test('a diver picks up a cave ball into the bag, like any sunk ball', () => {
-  const { crew, step } = makeCrew(); const d = addPlayer(crew, 'D', POND.x, POND.z); openShift(crew); step(); step();
+  const { crew, step } = makeCrew(); const d = addPlayer(crew, 'D', POND.x, POND.z); openShift(crew); swimIn(crew, step, d);
   const b = cave(crew)[0]; d.x = b.x; d.z = b.z; d.diving = true; d.afloat = false;
   assert.equal(crew.pondPickup(d, b.id), true); assert.equal(d.bag, 1);
   d.afloat = true; const c = cave(crew)[0];

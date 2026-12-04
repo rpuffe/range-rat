@@ -45,7 +45,6 @@ Jump is off while driving. Use is off (nothing to use).
 | **Float up** | **A** (hold) | **Space** (hold) |
 | Grab a ball or treasure | RT | Left click |
 | Send the bag up / haul it (hold) | X | E |
-| Pump air (on the dock, to a diver) | tap RT, then circle either stick | hold click, circle the mouse |
 
 No jumping while swimming: A floats you up. The dive lane reads `inputHooks.floatUp` (`web/js/inputhooks.js`),
 which main.js sets true each frame while in water and A / Space is held. The input lane owns the binding only.

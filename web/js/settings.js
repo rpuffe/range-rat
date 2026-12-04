@@ -73,7 +73,7 @@ export const HINTS = Object.freeze({
   bank: { kb: 'Full. The ball return pays per ball: E there.', pad: 'Full. The ball return pays per ball: Ⓧ there.' },
   // Owner notes (2026-11-24): one tip per new thing, 8 words or fewer; crank and dive fold in "it just appeared".
   crank: { kb: 'Ball washer: hold Click at handle, circle mouse.', pad: 'Ball washer: tap Ⓐ at handle, circle stick.' },
-  dive: { kb: 'Walk in to dive. Hold Space to float up.', pad: 'Walk in to dive. Hold Ⓐ to float up.' },
+  dive: { kb: 'Dive in. Hold Space to float up.', pad: 'Dive in. Hold Ⓐ to float up.' },
   mud: { kb: 'Muddy mat? E: pressure washer. Hold Click: spray.', pad: 'Muddy mat? Ⓧ: pressure washer. Hold Ⓐ: spray.' },
   shed: { kb: 'Snack shed open! Click at the counter: kitchen.', pad: 'Snack shed open! Ⓐ at the counter: kitchen.' },
   cart: { kb: 'New cart! F gets in. W/S drives.', pad: 'New cart! Ⓨ gets in. RT/LT drives.' },
