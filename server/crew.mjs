@@ -44,8 +44,8 @@ import { basketMax } from '../web/js/basket.js';   // round 11 (builder "today")
 import { shotPay, nearestFlag, label as accLabel } from '../web/js/golfrules.js';   // fb-golf: free range swings + accuracy pay
 import { newBasket, takeBucket, holdFill, stepBasket, machineProgress } from '../web/js/basket.js';   // owner playtest 3 §3.3
 import { machineSecs } from '../web/js/sim.js';   // round 11: the filler row's seconds a bucket
-import { mowerDue, newMower, stepMower, BOSS, bossDay, bossDue, newBoss, stepBoss, washGunk, bossFighting, powerDown, bossPayout, bossLive, bossSettled, BOSS_LINES, tameDue, newTame, stepTame, moweSnap, cleanMowe, updateSnap, atPost, whistleOpen,
-  bossAt, rematchNext, lostLine, moweEve, newWhistlePass, canBlow } from '../web/js/mowe.js';   // council round 11 #1: the boss, the tame pet; round 12: the update bar, the whistle; round 13: the loss path, the crash, the aimed whistle
+import { BOSS, bossDay, bossDue, newBoss, stepBoss, washGunk, bossFighting, powerDown, bossPayout, bossLive, bossSettled, BOSS_LINES, tameDue, newTame, stepTame, moweSnap, cleanMowe, updateSnap, atPost, whistleOpen,
+  bossAt, moweEve, newWhistlePass, canBlow } from '../web/js/mowe.js';   // council round 11 #1: the boss, the tame pet; round 12: the update bar, the whistle; round 13: the crash, the aimed whistle
 import { nearestReturn } from '../web/js/layout.js';
 import { KNIFE, nextHand, cleanHand, knifeVictim } from '../web/js/hand.js';   // fb2-washer: the hand item (Y), the knife
 import { createWashables } from '../web/js/washables.js';   // fb2-washer: the registry of things the backpack washer can clean
@@ -2058,12 +2058,11 @@ export class Crew {
   }
 
   // ---- MOW-E (council round 3 §3.5; council round 11 #1, builder 1: the boss, the tame pet, MOW-E 2.0) ------------
-  // Rules live in web/js/mowe.js (pure). this.moweSt is the save's { tame, lost, encore }; this.mower is today's state:
-  // a boss ({ kind: 'boss' }), a tame pass ({ kind: 'tame' }), or (BOSS.ON = 0) the legacy daily pass.
-  // Today's boss, if any: 'club' (the fight, or its rematch), 'encore' (the Stadium's MOW-E 2.0) or null.
+  // Rules live in web/js/mowe.js (pure). this.moweSt is the save's { tame, encore, pack }; this.mower is today's state:
+  // a boss ({ kind: 'boss' }) or a tame pass ({ kind: 'tame' }). There is no losing (recs #6 deleted the dormant loss path).
+  // Today's boss, if any: 'club' (the fight), 'encore' (the Stadium's MOW-E 2.0) or null.
   bossToday() { return bossDay({ venue: this.venue, venueDay: this.venueDay, endless: this.endless, promo: isPromotionDay(this), st: this.moweSt }); }
   stepMowe(dt) {
-    if (!BOSS.ON) return this.stepMoweLegacy(dt);
     if (this.phase !== 'shift') { if (bossLive(this.mower)) this.moweEnd(); this.whistleQ = null; return; }   // the bell (or a clock-out) mid-fight is a win (it powers down): never stuck, never lost
     if (this.endless || this.paused()) return;
     const st = this.moweSt;
@@ -2090,7 +2089,7 @@ export class Crew {
   moweWeigh(b) { return (KIND_W[b.kind] ?? 1) * ballMul(b); }
   moweStart() {
     const encore = this.bossToday() === 'encore', crash = encore && isPromotionDay(this);   // council round 13 #3c: MOW-E 2.0 crashes Promotion Day
-    const m = this.mower = newBoss({ n: this.onlineCount(), encore, lost: encore ? 0 : this.moweSt.lost, crash });
+    const m = this.mower = newBoss({ n: this.onlineCount(), encore, crash });
     m.cap = Math.min(m.cap, Math.max(30, this.shiftSecs - bossAt(this.shiftSecs, crash, this.bossToday()) - BOSS.WARN - 20));   // a short (dev) shift still ends the fight before the bell
     this.events.push({ t: 'mower', phase: 'warn', boss: true, encore, crash, secs: Math.round(m.cap) });
     this.pa(crash ? 'crash' : encore ? 'rogue2' : 'rogue', { big: true });   // the build-up's one centre text (its caption)
@@ -2122,7 +2121,6 @@ export class Crew {
     const m = this.mower;
     this.dirty = true;
     if (ph === 'tamed') return this.moweWin();
-    if (ph === 'fled') return this.moweLose();
     this.events.push({ t: 'mower', phase: ph, boss: true, encore: m.encore, secs: Math.round(m.cap), ...(reboot ? { reboot: true } : {}) });
   }
   // The bell (or a clock-out) came before the wash was done: MOW-E shakes the last of the gunk off by itself (there is no losing).
@@ -2189,22 +2187,6 @@ export class Crew {
     this.events.push({ t: 'moweWhistle', by: p.id, blow: true, x: at.x, z: at.z });
     return true;
   }
-  // The loss: the eaten balls are gone (never "left out"); the rematch comes on the next Club day, a second loss tames him anyway.
-  moweLose() {
-    const m = this.mower, st = this.moweSt;
-    if (m.phase !== 'fled') { m.phase = 'fled'; m.out = 'gone'; m.t = 0; m.goneT = 0; m.target = null; m.ring = null; }   // the bell beat it: straight home
-    if (m.encore) st.encore = true;
-    else {
-      st.lost = Math.min(2, st.lost + 1);
-      if (st.lost >= 2) { st.tame = true; m.final = true; this.moweMemo = BOSS_LINES.warranty; } else this.moweMemo = BOSS_LINES.eotm;
-      m.lostN = st.lost;   // round 13 #3a: the Board's scoreline
-    }
-    // Council round 13 #3a: the loss is told: a red stamp, then one line ("Rematch tomorrow" only when tomorrow is one).
-    const rematch = rematchNext({ encore: m.encore, final: !!m.final, rows: this.goalRows() });
-    this.moweReport = { day: this.day, won: false, encore: m.encore, kept: m.eaten, rematch, final: !!m.final };
-    this.dirty = true;
-    this.events.push({ t: 'mower', phase: 'fled', boss: true, encore: m.encore, crash: !!m.crash, kept: m.eaten, final: !!m.final, rematch, line: lostLine({ encore: m.encore, crash: !!m.crash, rematch }) });
-  }
   // The tame pet's pass: it never knocks anyone down, it banks what it gathers at the nearest owned return.
   stepTamePass(dt) {
     const m = this.mower, people = [];
@@ -2216,38 +2198,6 @@ export class Crew {
     for (const id of r.members ?? []) this.mods.signal('member', { id });   // round 13 #5a: the aimed strip fetches a member's ball (builder 2's tourney.mjs banks it ×25)
     if (r.bank) { this.bank(r.bank.n, null, 'helper', r.bank.w, 1, { mowe: true }); this.events.push({ t: 'moweBank', n: r.bank.n, ...(m.whistle ? { whistle: true } : {}) }); }   // round 13 #5c: "MOW-E brought 28 home."
     if (r.beep) this.events.push({ t: 'honk', tame: true });
-  }
-  // The legacy daily rogue pass (council round 3 §3.5), kept for BOSS.ON = 0.
-  stepMoweLegacy(dt) {
-    if (this.phase !== 'shift' || this.endless || this.paused()) return;
-    if (!this.mower) {
-      if (mowerDue({ venue: this.venue, venueDay: this.venueDay, shiftT: this.shiftT, shiftSecs: this.shiftSecs, mower: this.mower, endless: this.endless })) {
-        this.mower = newMower(this.balls, this.rng);
-        this.events.push({ t: 'mower', phase: 'warn', lane: this.mower.lane });
-        this.pa('mower', { once: true });
-        this.dirty = true;
-      }
-      return;
-    }
-    if (this.mower.phase === 'done') return;
-    const people = [...this.players.values(), ...this.helpers].filter(o => !this.aloft(o)).map(o => ({ id: o.id, x: o.x, z: o.z, down: o.down, driving: this.driving(o) }));
-    const r = stepMower(this.mower, dt, { balls: this.balls, players: people, carts: this.carts, rng: this.rng });
-    const ids = [];
-    for (const m of r.raked) {
-      const b = this.balls.get(m.id);
-      if (!b || b.sunk || b.kind === 'one') continue;
-      b.x = m.x; b.z = m.z; b.rest = true; b.vx = b.vy = b.vz = 0;
-      ids.push(m.id);
-    }
-    if (ids.length) this.events.push({ t: 'rake', ids, moves: r.raked.filter(m => ids.includes(m.id)) });
-    for (const id of r.knocked) {
-      const o = this.players.get(id) ?? this.helpers.find(h => h.id === id);
-      if (!o || o.down > 0) continue;
-      this.knockDown(o, 'mower'); this.stats.runOver++;
-      if (o.shift) o.shift.mowed = (o.shift.mowed ?? 0) + 1;
-    }
-    if (r.honk) this.events.push({ t: 'honk' });
-    if (r.phaseChange) this.events.push({ t: 'mower', phase: r.phaseChange, lane: this.mower.lane });
   }
 
   // A stop passes on its own rule, unless a venue module vetoes it (the Upper Deck incident fails the kitchen).
@@ -2736,7 +2686,7 @@ export class Crew {
       this.cash = cents(this.cash + payHalf); this.stats.cash = cents(this.stats.cash + payHalf);
       this.hopper = { n: 0, credit: 0, frac: 0 };
     }
-    if (BOSS.ON && bossLive(this.mower)) this.moweEnd();   // fb-mowe: a fight the bell beat is won (no fail state) before the report reads it
+    if (bossLive(this.mower)) this.moweEnd();   // fb-mowe: a fight the bell beat is won (no fail state) before the report reads it
     this.moweBell();   // council round 12 #5b (builder 1): MOW-E balls left out bank ×1
     this.mods.call('endShift', ending);   // venue modules settle up before the review reads the gauges
     // The performance review: Upkeep at the bell against Corporate's target (council round 2, §1.2).
@@ -2801,7 +2751,7 @@ export class Crew {
       tomorrow: this.lastBucket?.phase === 'sky' && !this.endless ? 'Tomorrow: clear the sky. Ball No. 1 waits.'
         : tomorrowText(this.day + 1, this.venue, this.endless, !!this.promoInfo()?.ready, !this.endless && this.venue !== 5 && garyMorning(this.garyDay, this.day + 1) === this.day + 1,
           this.endless ? null : tomorrowLine(this.goalRows(), this.venue), this.garyBack,
-          this.endless ? null : moweEve(bossDay({ venue: this.venue, venueDay: this.venueDay + 1, st: this.moweSt }), this.moweSt),   // round 13 #3b (builder 1)
+          this.endless ? null : moweEve(bossDay({ venue: this.venue, venueDay: this.venueDay + 1, st: this.moweSt })),   // round 13 #3b (builder 1)
           this.endless ? null : tourneyEve(this)) };   // round 14 #3b: after MOW-E's eve, before Gary's
     this.endingHold = ending ? endingReadyFrom(this.now()) : 0;   // round 14 6.7: the ending report's Ready waits for the end card
     if (ending) this.report.ending = { days: this.day, banked: this.totals.deposited, commendations: this.commendations, quotas: (this.totals.reviews ?? 0) + this.reviews,
@@ -2920,7 +2870,7 @@ export class Crew {
         ...(this.lastBucket.phase === 'huddle' ? { sweep: +this.lastBucket.sweep.toFixed(2), slots: this.lastBucket.slots ?? [], in: this.lastBucket.in ?? [], held: this.lastBucket.held ?? [] } : {}) },
       washer: this.perks.washer ? { n: this.hopper.n, credit: this.hopper.credit, auto: this.perks.washAuto,
         L: cr.L && now - cr.L.at < 400 ? cr.L.id : null, R: cr.R && now - cr.R.at < 400 ? cr.R.id : null, rateL: rateOf('L'), rateR: rateOf('R') } : null,
-      mower: moweSnap(this.mower) ?? (this.phase === 'shift' && BOSS.ON ? updateSnap(this.bossToday(), this.shiftT, this.shiftSecs, isPromotionDay(this)) : null),   // council round 11 #1: the boss, the tame pass or the legacy pass; round 12 #5a: the update bar
+      mower: moweSnap(this.mower) ?? (this.phase === 'shift' ? updateSnap(this.bossToday(), this.shiftT, this.shiftSecs, isPromotionDay(this)) : null),   // council round 11 #1: the boss, the tame pass or the legacy pass; round 12 #5a: the update bar
       ...(this.pack ? { pack: true } : {}),   // fb2-washer: the backpack washer is owned (crew-wide)
       moweWhistle: this.whistleState(), moweWhistleBy: this.whistleCarrier(), moweBeat: !!this.moweSt.beat,   // round 12 #5d: 0 no pet today, 1 the whistle's on its post, 2 used; round 13 #5a: 3 carried (by moweWhistleBy)
       ct: +this.custT.toFixed(2), mats: this.wireMats(),

@@ -114,10 +114,10 @@ test('GOLDEN: cartBlocked, fieldFor, clampToField and BV are unchanged at venues
 // (Club). The bays, Today, range and late work leave them unchanged. The venue-2+ module still changes nothing.
 test('GOLDEN: a whole seeded crew plays out identically at the Muni and the Club (no modules)', () => {
   // Council round 11: the Club pair re-recorded (Muni unchanged). Causes, each checked by its builder: the MOW-E boss on
-  // Club day 3 (BOSS.ON = 0 restores the old pair) and the bouncy ball's debut moving from Club day 3 to day 4.
+  // Club day 3 (the old pair needed BOSS.ON = 0, deleted in recs #6) and the bouncy ball's debut moving from Club day 3 to day 4.
   assert.equal(fnv(crewRun(null)), '39024192');   // layout lane: one cause, LINE_Z = -2 (0 restores 23527c9f)
   // fb-mowe (owner-directed): the Club pair re-recorded again. One cause: the MOW-E fight is now a timed survival with a laser
-  // and a vent (no spray fight, no loss), so an idle seeded crew's Club day 3 plays out differently (BOSS.ON = 0 is unchanged).
+  // and a vent (no spray fight, no loss), so an idle seeded crew's Club day 3 plays out differently.
   assert.equal(fnv(crewRun(CLUB_SAVE)), '60acf977');   // layout lane LINE_Z = -2, then fb2-washer: the backpack starts the gunk fight 6 s into Club day 3 (one cause each)
 });
 

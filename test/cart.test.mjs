@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Crew, PING_PRIZES } from '../server/crew.mjs';
 import { SIM, CART, BAYS, perks, underReels, nextPrice, GARY, WASH } from '../web/js/sim.js';
-import { MOWER, newMower, stepMower } from '../web/js/mowe.js';
 import { MAP } from '../web/js/map.js';
 import stadium from '../server/venues/stadium.mjs';
 
@@ -1031,13 +1030,6 @@ test('fleet: Gary checks the muddier cart', () => {
   assert.equal(crew.inspectBase('cart'), false);
   crew.carts[1].mud = 0;
   assert.equal(crew.inspectBase('cart'), true);
-});
-
-test('fleet: MOW-E honks at any cart', () => {
-  const s = newMower([], () => 0.5); s.lane = -132; s.phase = 'drive'; s.x = 0; s.z = -132;
-  const r = stepMower(s, 0.05, { balls: [], players: [], carts: [{ x: 0, z: -20 }, { x: 2, z: -132 }] });
-  assert.equal(r.honk, true);
-  assert.ok(s.blocked && MOWER.CART_STOP > 2);
 });
 
 test('fleet: the Stadium counts laps off every driven cart', () => {

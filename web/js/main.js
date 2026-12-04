@@ -57,7 +57,7 @@ import { dressGaryFigure, tickGaryFigure } from './garyfig.js';   // design/asse
 import { loadRigs } from './rigmodel.js';   // design/assets-people.md: the rigged Rats and Gary (loaded in the background; procedural until then)
 import { SQUARE_HINT, createSquareHint } from './squarehint.js';
 import { createGaryMarks } from './garymarks.js';   // build what's missing #4: Gary's mats, named on the mats   // the models pilot, asset 1: the carts
-import { moweBoard, laneName, BOSS_LINES, BOSS, bossFighting, atPost as moweAtPost, canBlow as moweCanBlow, stampText as moweStampText, moweRow, mowedLine } from './mowe.js';   // council round 11 #1: the boss; round 13: the loss path, the aimed whistle
+import { moweBoard, BOSS_LINES, BOSS, bossFighting, atPost as moweAtPost, canBlow as moweCanBlow, stampText as moweStampText, moweRow, mowedLine } from './mowe.js';   // council round 11 #1: the boss; round 13: the aimed whistle
 import { nearestReturn as moweReturn } from './layout.js';   // council round 13 #5a (builder 1): the whistle blows 20 m or more from the nearest return
 import { menuFor, GARY_LINE } from './menu.js';
 import { setupRound2 } from './round2.js';
@@ -810,7 +810,6 @@ function onEvent(e) {
       break;
     }
     case 'mower':
-      if (!e.boss && e.phase === 'warn' && e.lane != null) { SFX.horn('mower'); say('ALERT', `MOW-E mows ${laneName(e.lane)} in 12 s. Move!`); }   // the legacy pass (BOSS.ON = 0)
       mowe.event(e); moweEvent(e);   // council round 11 #1 (builder 1): the boss's phases (one centre line each, once a fight)
       break;
     case 'moweHit': case 'moweShove': case 'moweTarget': case 'moweYank': mowe.event(e); break;
@@ -1440,20 +1439,15 @@ function moweEvent(e) {
   if (e.t === 'moweHalf') { once('half', BOSS_LINES.half); return; }
   if (!e.boss) return;
   if (e.phase === 'warn') { moweSaid = new Set(); moweMowed.n = 0; }
-  if (e.phase === 'tamed' || e.phase === 'fled') sayer.forget('mowe');   // the stamp never shares the screen with a phase line
+  if (e.phase === 'tamed') sayer.forget('mowe');   // the stamp never shares the screen with a phase line
   if (e.phase === 'hunt') once('start', BOSS_LINES.wash);   // the one start line: what to do
   else if (e.phase === 'tamed') {
     if (e.tidy) feed(BOSS_LINES.tidy);
-    const text = moweStampText({ won: true, encore: !!e.crash });
+    const text = moweStampText({ encore: !!e.crash });
     say('STAMP', text, { secs: 3, data: { show: () => { mowe.stamp(true, text); SFX.jackpot(); }, hide: () => mowe.stamp(false) } });
     for (const dx of [-2.5, 2.5]) confetti.burst(SIM.STAND.x + dx, 1.2, SIM.STAND.z, { n: confettiCount(140, perf.low, 70), secs: 2.5, speed: 5, up: 11 });
     feed(e.shook ? BOSS_LINES.shook : BOSS_LINES.thanks);
     if (e.n) feed(BOSS_LINES.coughed(e.n));   // they're on the grass behind it
-  } else if (e.phase === 'fled') {   // round 13 #3a: the loss is a beat: the red twin stamp (~2 s), then one line
-    const text = moweStampText({ won: false, encore: !!e.encore });
-    say('STAMP', text, { secs: 2, data: { show: () => { mowe.stamp(true, text, true); SFX.trombone?.(); }, hide: () => mowe.stamp(false) } });
-    if (e.line) say('ALERT', e.line, { key: 'moweLost', secs: 3.5 });
-    feed(BOSS_LINES.kept(e.kept ?? 0));
   }
 }
 // Owner playtest 3 §6.3: hold Ⓐ / Click / Space within GARY.CHAT_R of a parked Gary to keep him talking (it comes
@@ -1651,7 +1645,7 @@ function showPhase() {
       ${report.runOver ? `<p>Run over <b>${report.runOver}</b></p>` : ''}
       ${report.unwashed > 0 ? `<p>Unwashed at the bell: ${report.unwashed} <b>(missed washer bonus ${money(report.lostPremium ?? 0)})</b></p>` : ''}
       <p>In the bank <b id="report-bank">${money(crew.promotedTo ? crew.cash : report.bank)}</b></p>
-      ${report.mowe ? `<p class="stamp ${report.mowe.won ? 'hit' : 'miss'}"><b>${moweRow(report.mowe)}</b></p>` : ''}
+      ${report.mowe ? `<p class="stamp hit"><b>${moweRow(report.mowe)}</b></p>` : ''}
       ${reportRowsHtml(report.rows)}
       ${report.quota ?`<p class="stamp ${report.quota.hit ? 'hit' : 'miss'}">${targetStamp(report.quota)} <b${!report.quota.hit && (report.quota.need != null ? report.quota.clean >= report.quota.need : report.quota.bv >= report.quota.target) ? ' class="pass"' : ''}>${report.quota.need != null ? reportRow(report.quota) : `BV ${money(report.quota.bv >= 100 ? Math.round(report.quota.bv) : report.quota.bv)} / ${money(report.quota.target >= 100 ? Math.round(report.quota.target) : report.quota.target)}`}${report.quota.hit ? ` · bonus ${money(report.quota.bonus)}` : ''}</b></p>` : ''}
       ${report.quota?.gauge != null ? `<p${report.quota.gaugeOk ? '' : ' class="stamp miss"'}>${crew.venue === 3 ? 'Crowd (last 2 min)' : crew.venue === 4 ? 'Zoning at the bell' : 'Venue gauge at the bell'} <b>${Math.round(report.quota.gauge * 100)}% · ${report.quota.gaugeOk ? 'held' : report.quota.out ?? report.quota.why ?? 'under 50%'}</b></p>` : ''}

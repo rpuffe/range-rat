@@ -9,7 +9,6 @@ export const PA_LINES = {
   gary: { line: 'Gary from Regional is on site. Look busy. Then be busy.', caption: 'Gary from Regional is on site.' },
   poach: { line: 'Site 13 has lost a regular. To you. Corporate calls this market share.', caption: 'Site 13 lost a regular. To you.' },   // council round 14 #5b (builder 3): the poach morning's card
   garyIntro: { line: 'This is Gary. Gary is the Regional Manager. Gary has a clipboard, and Gary is not afraid to use it.', caption: 'Gary. Regional Manager. He has a clipboard.' },   // owner playtest 3 §6.1: the drive-by, once ever
-  mower: { line: 'Corporate has deployed an autonomous mower. It has been trained on your movements.', caption: 'A robot mower. Trained on your movements.' },   // the legacy pass (BOSS.ON = 0) only
   // fb2-washer: the gunked-up MOW-E fight (the Club day 3 backpack), MOW-E 2.0 at the Stadium, and the win's thank-you.
   rogue: { line: 'Attention. MOW-E is caked in gunk and panicking. Corporate has issued backpack pressure washers. Please wash it clean, and do not get hit.', caption: 'MOW-E is gunked up. Wash it clean!' },   // fb2-washer: the Club day 3 fight
   rogue2: { line: 'MOW-E two point oh has come back from the stadium covered in gunk. Please wash it clean.', caption: 'MOW-E 2.0 is gunked up. Wash it!' },

@@ -7,7 +7,7 @@
 // Rats walk at real speed (sprint on stamina), hose with crew.wash(p, secs, 'mower'), drive with crew.input (the
 // server's own clamps and run-over), hold the plug with p.holding. Before and after the fight every Rat picks up and
 // banks balls, so the payout's share of the shift's income is honest.
-// usage: node scripts/bots/boss.mjs POLICY [seed] [club|stadium] [days]    (POLICY 'all': the §2.8 table at seeds 7/11/23)
+// usage: node scripts/bots/pt7a-boss.mjs POLICY [seed] [club|stadium] [days]    (POLICY 'all': the §2.8 table at seeds 7/11/23)
 //        env V=1 verbose (a line per fight event).  START_FILE: a save to start from instead (snap.mjs).
 const REPO = new URL('../../', import.meta.url).href;
 import { readFileSync } from 'node:fs';

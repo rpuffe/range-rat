@@ -14,7 +14,7 @@ import { BREATH, breathMul, creekOpen } from '../web/js/creekdive.js';
 import { CLUB_DAY, clubOpen, clubOpenAt, worldVday, clubDayLabel } from '../web/js/clubdays.js';
 import { pickKind, nextPrice, tierLock, SHOP_BY_ID, FED, FRIES, SIM } from '../web/js/sim.js';
 import { surfaceAt } from '../web/js/map.js';
-import { mowerDue } from '../web/js/mowe.js';
+import { bossDay } from '../web/js/mowe.js';   // recs #6: the old daily pass (mowerDue) is gone; the boss keeps Club day 3
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) <= e, `${a} vs ${b}`);
 function crewOf(save, { names = ['A'], shiftSecs = 600, modules } = {}) {
@@ -226,8 +226,7 @@ test('club days: the pond and gold day 2; the creek dive, the Back return, MOW-E
   assert.ok(!creekOpen({ venue: 1, vday: 2 })); assert.ok(creekOpen({ venue: 1, vday: 3 })); assert.ok(creekOpen({ venue: 1 }));
   assert.equal(surfaceAt(-12, -78, { venue: 1, vday: 1 }), 'mud', 'Club day 1: the pond is still a mud flat');
   assert.equal(surfaceAt(-12, -78, { venue: 1, vday: 2 }), 'pond');
-  assert.ok(!mowerDue({ venue: 1, venueDay: 2, shiftT: 300, shiftSecs: 420, mower: null }));
-  assert.ok(mowerDue({ venue: 1, venueDay: 3, shiftT: 300, shiftSecs: 420, mower: null }));
+  assert.equal(bossDay({ venue: 1, venueDay: 2 }), null); assert.equal(bossDay({ venue: 1, venueDay: 3 }), 'club');
 });
 
 test('club days: kinds stagger (square day 1, gold day 2, bouncy day 4) with one rng draw', () => {

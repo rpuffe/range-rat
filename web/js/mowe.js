@@ -1,133 +1,26 @@
-// MOW-E, the Club's autonomous mower (council round 3, 3.5). Pure shared rules, no DOM.
-// Gary's pattern: a scheduled mover with a telegraph. The twist: it helps (it rakes a lane
-// of balls into a windrow) and it flattens anyone standing in the lane.
+// MOW-E, the Club's mower (council round 3, 3.5; council round 11 #1, rebuilt by fb2-washer). Pure shared rules, no DOM.
+// Recs #6 (owner: "go for it"): the dormant code is gone: the old daily lane pass (BOSS.ON = 0, "MOW-E mows the Tractor in
+// 12 s"), the loss path ('fled', the red MOW-E WINS stamp, the rematch, the scoreline) and their lines. There is no fail state.
 //
-// State (plain JSON, safe to snapshot as-is except `hit`, use mowerSnap()):
-//   { phase: 'warn'|'drive'|'done', t, lane, x, z, yaw, blocked, hit: [ids], raked: n }
-// Space: the mower crosses +x at z = lane. Windrow goes to lane + RAKE_OFFSET (toward the mats).
-import { clubOpen } from './clubdays.js';   // round 11: MOW-E from Club day 3
-
-export const MOWER = {
-  FROM_VENUE: 1,            // the Range Club
-  FROM_DAY: 2,              // day 2 at the venue (venueDay)
-  AT: 0.25,                 // of the shift
-  WARN_SECS: 12,
-  SPEED: 4,                 // m/s
-  LANES: [-24, -36, -120, -156, -166, -178],   // clear Dimples Rock (>= 3.8 m), the tractor and the Tiered bowls
-  LANE_NAMES: ['the Short Grass', 'Short of Red', 'the Tractor', 'the Rock', 'the Long Grass', 'the Back Net'],   // after the landmarks, so a crew can call it
-  RAKE_OFFSET: 2.4,         // windrow lands at lane + this, keeping x
-  RAKE_HALF: 2,             // balls within +-2 m of the lane get raked
-  JITTER: 0.3,              // +- m on the windrow's z
-  KNOCK_R: 1.3,             // Rats and helpers this close are knocked flat
-  CART_STOP: 3,             // stop and honk while the cart is within this of the mower
-  SHED: { x: -58, z: 4 },
-  X0: -64, X1: 64,
-};
-export const MOWER_DRIVE_SECS = (MOWER.X1 - MOWER.X0) / MOWER.SPEED;   // 32
-
-const rake = b => b && !b.sunk && !b.creek && !b.drift && !b.drifting && !b.treasure && b.kind !== 'one' && b.kind !== 'treasure';
-const balls_ = balls => (balls instanceof Map ? [...balls.values()] : balls ? [...balls] : []);
-
-// Should MOW-E start now? venueDay is 1-based days spent at this venue. Once a shift.
-export function mowerDue({ venue, venueDay, shiftT, shiftSecs, mower, endless = false }) {
-  return !mower && !endless && venue >= MOWER.FROM_VENUE && venueDay >= MOWER.FROM_DAY && clubOpen('mower', venue, venueDay) && shiftT >= shiftSecs * MOWER.AT;   // round 11: Club day 3
-}
-
-// The lane is the candidate with the most resting, rakeable balls within +-RAKE_HALF.
-// Ties (including all-zero) go to rng. rng: () => [0,1).
-export function pickLane(balls, rng = Math.random) {
-  const bs = balls_(balls).filter(b => b.rest && rake(b));
-  let best = [], most = -1;
-  for (const z of MOWER.LANES) {
-    const n = bs.reduce((s, b) => s + (Math.abs(b.z - z) <= MOWER.RAKE_HALF ? 1 : 0), 0);
-    if (n > most) { most = n; best = [z]; } else if (n === most) best.push(z);
-  }
-  return best[Math.min(best.length - 1, Math.floor(rng() * best.length))];
-}
-
-export function newMower(balls, rng = Math.random) {
-  const lane = pickLane(balls, rng);
-  return { phase: 'warn', t: MOWER.WARN_SECS, lane, x: MOWER.SHED.x, z: MOWER.SHED.z, yaw: -Math.PI / 2, blocked: false, hit: [], raked: 0 };
-}
-
-// Where is it? With no t: the state's own position (warn: rolling out of the shed to the
-// lane's start over the warning; drive/done: the integrated x). With t (seconds since the drive
-// began): the ideal unobstructed position, handy for tests and client smoothing.
-export function mowerPos(s, t) {
-  if (t != null) {
-    const d = Math.max(0, Math.min(1, t / MOWER_DRIVE_SECS));
-    return { x: MOWER.X0 + (MOWER.X1 - MOWER.X0) * d, z: s.lane };
-  }
-  if (s.phase === 'warn') {
-    const k = 1 - Math.max(0, s.t) / MOWER.WARN_SECS;
-    return { x: MOWER.SHED.x + (MOWER.X0 - MOWER.SHED.x) * k, z: MOWER.SHED.z + (s.lane - MOWER.SHED.z) * k };
-  }
-  return { x: s.x, z: s.z };
-}
-
-// Advance one tick. Mutates the mower state only; the caller applies the results:
-//   raked:   [{id, x, z}] balls to move (set rest, zero velocity); emit {t:'rake', ids, z: lane+RAKE_OFFSET}
-//   knocked: [ids] -> knockDown(p, 'mower'), stats.runOver++
-//   honk:    true on the tick a cart first blocks it -> events.push({t:'honk'})
-//   phaseChange: 'drive' | 'done' | null (events.push({t:'mower', phase}))
-// players: iterable of {id, x, z, down?, driving?} (Rats and helpers). carts: [{x, z}] (the fleet: any of them
-// blocks it), or the legacy cart: {x, z} or null.
-export function stepMower(s, dt, { balls, players, cart, carts = cart ? [cart] : [], rng = Math.random } = {}) {
-  const out = { raked: [], knocked: [], honk: false, phaseChange: null };
-  if (!s || s.phase === 'done') return out;
-  if (s.phase === 'warn') {
-    s.t -= dt;
-    const p = mowerPos(s); s.x = p.x; s.z = p.z;
-    if (s.t <= 0) { s.phase = 'drive'; s.t = 0; s.x = MOWER.X0; s.z = s.lane; s.yaw = -Math.PI / 2; out.phaseChange = 'drive'; }
-    return out;
-  }
-  // drive
-  s.t += dt;
-  const was = s.blocked;
-  s.blocked = carts.some(c => c && Math.hypot(c.x - s.x, c.z - s.z) < MOWER.CART_STOP && c.x >= s.x - 0.5);
-  if (s.blocked) { if (!was) out.honk = true; return out; }
-  s.x = Math.min(MOWER.X1, s.x + MOWER.SPEED * dt);
-  const rz = s.lane + MOWER.RAKE_OFFSET;
-  for (const b of balls_(balls)) {
-    if (!b.rest || !rake(b)) continue;
-    if (Math.abs(b.z - s.lane) > MOWER.RAKE_HALF) continue;
-    if (b.x > s.x) continue;       // not reached yet
-    out.raked.push({ id: b.id, x: b.x, z: rz + (rng() - 0.5) * 2 * MOWER.JITTER });
-  }
-  s.raked += out.raked.length;
-  for (const p of players || []) {
-    if (!p || p.down > 0 || p.driving || s.hit.includes(p.id)) continue;
-    if (Math.hypot(p.x - s.x, p.z - s.z) < MOWER.KNOCK_R) { s.hit.push(p.id); out.knocked.push(p.id); }
-  }
-  if (s.x >= MOWER.X1) { s.phase = 'done'; out.phaseChange = 'done'; }
-  return out;
-}
-
-// What the clients see.
-export const mowerSnap = s => s ? { phase: s.phase, t: s.t, lane: s.lane, x: s.x, z: s.z, yaw: s.yaw, blocked: s.blocked } : null;
-// The lane's landmark name, "the Tractor"; falls back to the coordinate for a lane that is not in LANES.
-export const laneName = lane => { const i = MOWER.LANES.indexOf(lane); return i >= 0 ? MOWER.LANE_NAMES[i] : `z ${lane}`; };
-export const mowerBoard = s => s && s.phase === 'warn' ? `MOW-E · BY ${laneName(s.lane).toUpperCase()} · 0:${String(Math.max(0, Math.ceil(s.t))).padStart(2, '0')}` : null;
+// The field's run (x) that the tame pet's passes may cover when no richer spot is in reach.
+export const MOWER = { X0: -64, X1: 64, LANES: [-24, -36, -120, -156, -166, -178] };   // LANES: the tame pass's fallback lanes (tameRun)
 
 // =====================================================================================================================
 // MOW-E the boss (council round 11 #1, rebuilt by fb2-washer), the tame pet after it, and "MOW-E 2.0", the Stadium encore.
-// A pure phase machine (no DOM, no RNG): server/crew.mjs stepMowe runs it, mower.js draws bossSnap / tameSnap. The legacy daily
-// pass above stays for its tests and for BOSS.ON = 0 (the seam golden).
+// A pure phase machine (no DOM, no RNG): server/crew.mjs stepMowe runs it, mower.js draws bossSnap / tameSnap.
 //
 // THE STORY: Corporate hands the crew a backpack pressure washer (the hand item, Ⓨ) and MOW-E, caked in gunk, goes wild. It
 // is not evil, it is stuck and panicking. The crew dodges its attacks and washes it clean; clean, it is happy and grateful (it
 // coughs up what it swallowed, then drives home a friendly mower and works for you from then on). The crew was there to help.
 //
-// Boss state (plain JSON): { kind: 'boss', phase: 'warn'|'hunt'|'tamed'|'fled', t, ph, ft, cap, gunk, ... }
+// Boss state (plain JSON): { kind: 'boss', phase: 'warn'|'hunt'|'tamed', t, ph, ft, cap, gunk, ... }
 //   warn     15 s build-up in the shed (the PA, the Board countdown, the striped near lanes, speeding beeps)
 //   hunt     the fight: gunk 1 -> 0. Each cycle is charge, laser volley, then a cough (a safe breather). Spray it to clean it.
 //   tamed    the win ("clean"): s.out 'happy' (it spins and honks) -> 'home' (it drives to its shed) -> 'gone'
-//   fled     DORMANT: nothing reaches it (you cannot fail); the loss code stays for the old tests and saves
 // Yaw: as the legacy mower and the Rats (atan2(-dx, -dz)): forward is (-sin yaw, -cos yaw).
 // =====================================================================================================================
 const D2R = Math.PI / 180;
 export const BOSS = {
-  ON: 1,                    // 0: no boss and no tame pass, the legacy daily pass (the seam goldens' "boss off" run)
   CLUB: 1, STADIUM: 3,      // venue indices
   CLUB_DAY: 3,              // Club venue day 3: the backpack washer arrives and MOW-E goes wild (CLUB_DAY.mower)
   STADIUM_DAY: 2,           // the encore: the first Stadium day >= 2 that isn't Promotion Day
@@ -154,7 +47,6 @@ export const BOSS = {
   PROMO_AT: 60 / 420,       // MOW-E 2.0 crashes Promotion Day at T-6:00 (right after the morning), so the day runs crash -> Gary -> Stretch
   SETTLE: 11,               // Gary's warn waits this long after the fight ends (bossSettled)
   MOWED_GAP: 20,            // "Flattened again!" at most once per this many seconds
-  STANDS_EXIT: { x: -78, z: -70 },   // the dormant loss: it drives off through the left stands
   HOME: 5, AFTER: 30,       // the outro's drive home (m/s); how long the Board keeps its banner
   ENCORE_SPEED: 1.1,
   // The fight (fb2-washer). GUNK_BY_N is the spray-seconds the crew needs together (x the nozzle's washRate), by crew size
@@ -208,15 +100,8 @@ export const BOSS_LINES = {
   shook: 'MOW-E shook the rest off. Thanks!',                     // the safety cap, or the bell, came first
   stamp: 'MOW-E CLEAN',
   stamp2: 'MOW-E 2.0 CLEAN',                     // the Promotion Day crash, won
-  lostStamp: 'MOW-E WINS',                       // DORMANT (no fail state): the stamp's red twin
-  lost: 'MOW-E got away. Rematch tomorrow.',     // DORMANT
-  lostLater: 'MOW-E got away. For now.',         // DORMANT
   crash: 'MOW-E heard about the ceremony.',      // the crash's PA caption (pa.js 'crash')
-  crashLeft: 'MOW-E 2.0 left. It took the bunting.',   // DORMANT
-  eotm: 'MOW-E is Employee of the Month.',       // DORMANT
   regards: 'MOW-E says thanks. Whistle at his post.',   // the memo after the win
-  warranty: "MOW-E's warranty expired. He's yours now.",       // DORMANT
-  kept: n => `MOW-E kept ${n} balls.`,           // DORMANT
   whistle: (btn = 'Ⓐ') => `${btn}: take MOW-E's whistle`,   // at the post
   blow: (btn = 'Ⓐ') => `${btn}: whistle MOW-E here`,         // out in the field, carrying it
   // the feed (edge text)
@@ -226,21 +111,19 @@ export const BOSS_LINES = {
   coughed: n => `MOW-E coughed up ${n} ball${n === 1 ? '' : 's'}: ×${BOSS.PAYX} each.`,
   // the report's Tomorrow line: the day the backpack arrives
   eve: 'Tomorrow: Corporate ships a backpack washer.',
-  rematchEve: 'Tomorrow: MOW-E, again.',     // DORMANT
   // the knockdown line, once a fight, then the short repeat (the flash and the sound carry the rest)
   mowed: "Knocked flat. MOW-E can't see through the gunk.",
   mowedAgain: 'Flattened again!',
 };
 
 const clampN = n => Math.max(1, Math.min(6, Math.floor(Number(n) || 1)));
-// Is today a boss day? 'club' (the fight or its rematch), 'encore' (MOW-E 2.0) or null. st: the save's
-// { tame, lost, encore }. Never in endless, never on Promotion Day (the boss moves to the next eligible day).
+// Is today a boss day? 'club' (the fight), 'encore' (MOW-E 2.0) or null. st: the save's { tame, encore }. Never in endless, never on Promotion Day (the boss moves to the next eligible day).
 // Council round 13 #3c: a Stadium Promotion Day with the encore unplayed is MOW-E 2.0's crash.
 export function bossDay({ venue, venueDay, endless = false, promo = false, st = null } = {}) {
-  if (!BOSS.ON || endless) return null;
+  if (endless) return null;
   const s = st ?? {};
   if (promo) return venue === BOSS.STADIUM && venueDay >= BOSS.STADIUM_DAY && !s.encore ? 'encore' : null;   // as the encore: no tame needed (a crew promoted past the Club untamed still meets it)
-  if (venue === BOSS.CLUB && venueDay >= BOSS.CLUB_DAY && !s.tame && (s.lost ?? 0) < 2) return 'club';
+  if (venue === BOSS.CLUB && venueDay >= BOSS.CLUB_DAY && !s.tame) return 'club';
   if (venue === BOSS.STADIUM && venueDay >= BOSS.STADIUM_DAY && !s.encore) return 'encore';
   return null;
 }
@@ -253,8 +136,8 @@ export const bossDue = ({ shiftT, shiftSecs, mower = null, ...day }) => !mower &
 export const isCrash = day => !!day.promo && bossDay(day) === 'encore';
 // Council round 13 #3f: the boss owns the screen from the warn to the stamp (builder 3's centre.js mutes the nags).
 export const bossOwnsScreen = s => bossLive(s);
-// Council round 14 #4b: the fight is over and has been for `secs` (since it fled or was tamed). No boss today: settled.
-// stepBoss counts s.t up from 0 in the outros (setPhase and moweLose both zero it).
+// Council round 14 #4b: the fight is over and has been for `secs` (since it was tamed). No boss today: settled.
+// stepBoss counts s.t up from 0 in the outro (setPhase zeroes it).
 export const bossSettled = (s, secs = BOSS.SETTLE) => !s || s.kind !== 'boss' || (!bossLive(s) && (s.t ?? 0) >= secs);
 // Council round 14 #4d: the mowed line. st: { n, at } per fight (reset() on the warn); t: seconds (any clock). The first
 // knockdown in a fight gets the long line, a later one "Mowed again!" at most once per MOWED_GAP, else null.
@@ -270,11 +153,11 @@ export function mowedLine(st, t) {
 const WP = (() => { const [a, b, c] = BOSS.LANES, { X0, X1 } = BOSS; return [[X0, a], [X1, a], [X1, b], [X0, b], [X0, c], [X1, c], [X1, b], [X0, b]].map(([x, z]) => ({ x, z })); })();
 export const BOSS_PATH = WP;
 
-export function newBoss({ n = 4, encore = false, lost = 0, crash = false } = {}) {
+export function newBoss({ n = 4, encore = false, crash = false } = {}) {
   n = clampN(n);
   const k = encore ? BOSS.ENCORE_SPEED : 1;
   return {
-    kind: 'boss', encore: !!encore, crash: !!(encore && crash), lostN: encore ? 0 : lost | 0, n, phase: 'warn', t: BOSS.WARN, ph: 0, ft: 0, cap: fightSecs(n), clock: 0,
+    kind: 'boss', encore: !!encore, crash: !!(encore && crash), n, phase: 'warn', t: BOSS.WARN, ph: 0, ft: 0, cap: fightSecs(n), clock: 0,
     gunk: 1, washed: 0, shook: false,   // the meter (1 caked .. 0 clean) and the spray-seconds that went on it
     catcher: n >= 3 ? BOSS.CATCHER_3P : BOSS.CATCHER,
     k, tele: encore ? 0.9 : n <= 2 ? 1.2 : 1, knockR: n === 1 ? BOSS.KNOCK_R_SOLO : BOSS.KNOCK_R,   // the encore is 10 % faster and tells 10 % less; a crew of 1–2 gets a longer tell
@@ -301,7 +184,6 @@ function setPhase(s, ph, out) {
     s.burstAt = ringOf(s);   // where the catcher coughs up what it swallowed and the gold lands
     s.gunk = 0; s.out = 'happy'; s.t = 0; s.target = null; s.mode = null; s.laser = null;
   }
-  if (ph === 'fled') { s.out = 'home'; s.t = 0; s.target = null; s.mode = null; s.laser = null; }   // DORMANT: nothing calls it
 }
 // The fight is over without the crew finishing the wash (the bell, or a clock-out): MOW-E shakes the last of the gunk off by itself. Never a loss.
 export function powerDown(s) { const out = { phase: null }; if (s?.kind === 'boss' && bossLive(s)) { s.shook = true; setPhase(s, 'tamed', out); } return out; }
@@ -418,10 +300,10 @@ export function stepBoss(s, dt, ctx = {}) {
     if (s.t <= 0) { s.t = 0; setPhase(s, 'hunt', out); }
     return out;
   }
-  if (s.phase === 'tamed' || s.phase === 'fled') {
+  if (s.phase === 'tamed') {
     s.t += dt;
     if (s.out === 'happy') { s.moving = false; if (s.t >= BOSS.HAPPY) { s.out = 'home'; out.joyEnd = true; } }   // it spins and honks (the client), then heads for the shed
-    else if (s.out === 'home' && driveTo(s, s.crash && s.phase === 'fled' ? BOSS.STANDS_EXIT : BOSS.SHED, BOSS.HOME, dt, 0.8)) { s.out = 'gone'; s.goneT = s.t; out.home = true; }
+    else if (s.out === 'home' && driveTo(s, BOSS.SHED, BOSS.HOME, dt, 0.8)) { s.out = 'gone'; s.goneT = s.t; out.home = true; }
     return out;
   }
   // the fight: the safety clock runs, and when it runs out MOW-E shakes the last of the gunk off itself
@@ -510,7 +392,7 @@ export function bossSnap(s) {
     laser: fight && s.laser ? { st: s.laser.st, lock: s.laser.lock, yaws: s.laser.yaws.map(r2) } : null,   // the beams' world yaws (forward is (-sin, -cos))
     cough: fight && s.mode === 'cough', wet: s.flash > 0,   // the breather; a Rat's spray is landing on it
     rage: fight && (s.mode === 'rev' || s.mode === 'aim'), rev: fight && s.mode === 'rev' && s.mt > (s.revT ?? 0) - 0.5,
-    crash: !!s.crash, lostN: s.lostN ?? 0 };
+    crash: !!s.crash };
 }
 // The boss morning before the warn. Only the Promotion Day crash has one now: the Board's arrival bar and the near lanes'
 // stripes, from the bell to the warn (the Club's day 3 starts with the backpack, not a bar).
@@ -533,52 +415,42 @@ export function bossBoard(s) {
     case 'warn': return `${name} · GUNKED UP · ${mmss(s.t)}`;
     case 'hunt': return `${name} · GUNK ${gunkPct(s.gunk)} %${(s.cough ?? s.mode === 'cough') ? ' · COUGHING' : ''}`;
     case 'tamed': return after ? `${name} CLEAN` : null;
-    case 'fled': return after ? (s.encore ? 'MOW-E 2.0 WINS' : s.final ? 'MOW-E WINS · WARRANTY EXPIRED' : 'MOW-E WINS · REMATCH NEXT CLUB DAY') : s.encore || s.final ? null : scoreBoard(s.lostN ?? 1);   // DORMANT: nothing reaches 'fled'
     default: return null;
   }
 }
-// Council round 13 #3a: the Board's scoreline after a loss ("MOW-E 1 · CREW 0").
-export const scoreBoard = lost => `MOW-E ${Math.max(1, lost | 0)} · CREW 0`;
-
-// ---- council round 13 #3a/#3b: the loss path, told -----------------------------------------------------------------
-// Will tomorrow be the rematch? A loss that isn't the second (final), not the encore, and a card that can't be signed or
-// turn into Promotion Day by tomorrow (rows: goals.js rowsOf; "near": every goal but the reviews and the live fee done,
-// and the reviews row at most 2 short; then the line hedges with "For now", which is never false).
-export function promoNear(rows) {
-  if (!rows?.length) return false;
-  const r = rows.find(x => x.kind === 'reviews');
-  if (r && !r.done && r.need - r.have > 2) return false;
-  return rows.every(x => x.done || x === r || (x.kind === 'fee' && !(x.need > 0 && x.have < x.need * 0.6)));
-}
-export const rematchNext = ({ encore = false, final = false, rows = null } = {}) => !encore && !final && !promoNear(rows);
-// The one centre line after the loss stamp.
-export const lostLine = ({ encore = false, crash = false, rematch = false } = {}) => encore && crash ? BOSS_LINES.crashLeft : rematch ? BOSS_LINES.lost : BOSS_LINES.lostLater;
-// The stamp: won or lost, the Club fight or MOW-E 2.0.
-export const stampText = ({ won = true, encore = false } = {}) => won ? (encore ? BOSS_LINES.stamp2 : BOSS_LINES.stamp) : encore ? 'MOW-E 2.0 WINS' : BOSS_LINES.lostStamp;
-// The report's MOW-E row (above the goals), from endShift's report.mowe: { won, n, gold } or { won: false, kept, rematch }.
+// The stamp: the Club fight or MOW-E 2.0, clean (there is no losing).
+export const stampText = ({ encore = false } = {}) => encore ? BOSS_LINES.stamp2 : BOSS_LINES.stamp;
+// The report's MOW-E row (above the goals), from endShift's report.mowe: { won, n, gold }.
 export function moweRow(r) {
   if (!r) return null;
-  const name = r.encore ? 'MOW-E 2.0' : 'MOW-E';
-  if (r.won) return `${name}: washed clean · ${r.n ?? 0} balls coughed up · ${r.gold ?? 0} gold`;
-  return `${name}: got away · kept ${r.kept ?? 0} balls · ${r.encore ? 'took the bunting' : r.rematch ? 'rematch tomorrow' : r.final ? 'warranty expired' : 'for now'}`;
+  return `${r.encore ? 'MOW-E 2.0' : 'MOW-E'}: washed clean · ${r.n ?? 0} balls coughed up · ${r.gold ?? 0} gold`;
 }
-// #3b: the report's Tomorrow line for MOW-E, ahead of Gary's: the boss eve and the rematch eve. next: bossDay() for
-// tomorrow (its venueDay + 1, promo false: a Promotion Day's line replaces this one at the bell); st: the save's mowe.
-export const moweEve = (next, st) => next === 'club' ? ((st?.lost ?? 0) > 0 ? BOSS_LINES.rematchEve : BOSS_LINES.eve) : null;
+// #3b: the report's Tomorrow line for MOW-E, ahead of Gary's: the boss eve. next: bossDay() for tomorrow (its venueDay + 1,
+// promo false: a Promotion Day's line replaces this one at the bell).
+export const moweEve = next => next === 'club' ? BOSS_LINES.eve : null;
 
 // ---- the tame pet ---------------------------------------------------------------------------------------------------
 // Which tame pass is due now (0 or 1), or -1. k: the passes already made this shift.
 export function tameDue({ venue, endless = false, tame = false, shiftT, shiftSecs, k = 0 } = {}) {
-  if (!BOSS.ON || !tame || endless || !(venue >= 1) || k >= TAME.AT.length) return -1;
+  if (!tame || endless || !(venue >= 1) || k >= TAME.AT.length) return -1;
   return shiftT >= shiftSecs * TAME.AT[k] ? k : -1;
 }
 // Round 12 #5d: the pass seeks the field's richest spot (richest(), inside TAME.BOX; no RNG) and mows a RUN m drive
 // either side of it along x, clipped to the box and kept out of the pond. No spot: the richest of the six old lanes.
 // bonus: the whistle's pass (it doesn't use up a scheduled one).
 const inTameBox = b => { const B = TAME.BOX, P = BOSS.POND; return b.x >= B.x0 && b.x <= B.x1 && b.z >= B.z0 && b.z <= B.z1 && Math.hypot(b.x - P.x, b.z - P.z) > P.r + 1; };
+// The fallback when no ball is in the box: of the old pass's six lanes (MOWER.LANES: clear of Dimples Rock, the tractor
+// and the Tiered bowls) the one with the most resting, rakeable balls within +-2 m, ties to the first.
+const rakeable = b => b && b.rest && !b.sunk && !b.creek && !b.drift && !b.drifting && !b.treasure && b.kind !== 'one' && b.kind !== 'treasure';
+function fallbackLane(balls) {
+  const bs = (balls instanceof Map ? [...balls.values()] : balls ? [...balls] : []).filter(rakeable);
+  let best = MOWER.LANES[0], most = -1;
+  for (const z of MOWER.LANES) { const n = bs.filter(b => Math.abs(b.z - z) <= 2).length; if (n > most) { most = n; best = z; } }
+  return best;
+}
 export function tameRun(balls) {
   const spot = richest({ x: 0, z: -40 }, balls, inTameBox);
-  const z = spot ? spot.z : pickLane(balls, () => 0);
+  const z = spot ? spot.z : fallbackLane(balls);
   let x0 = spot ? spot.x - TAME.RUN : MOWER.X0, x1 = spot ? spot.x + TAME.RUN : MOWER.X1;
   x0 = Math.max(TAME.BOX.x0, x0); x1 = Math.min(TAME.BOX.x1, x1);
   const P = BOSS.POND, w = Math.abs(z - P.z) < P.r + 2 ? Math.sqrt(Math.max(0, (P.r + 2) ** 2 - (z - P.z) ** 2)) : 0;
@@ -668,18 +540,18 @@ export const tameBoard = s => s && s.kind === 'tame' && (s.phase === 'mow' || s.
 
 // Round 12 #5d, the whistle: once a shift, at the MOW-E post, on a day the pet works (tamed, not endless, no boss today).
 export const atPost = p => !!p && Math.hypot(p.x - WHISTLE.POST.x, p.z - WHISTLE.POST.z) <= WHISTLE.R;
-export const whistleOpen = ({ tame = false, endless = false, venue = 0, boss = false } = {}) => !!BOSS.ON && tame && !endless && venue >= 1 && !boss;
+export const whistleOpen = ({ tame = false, endless = false, venue = 0, boss = false } = {}) => tame && !endless && venue >= 1 && !boss;
 
-// Any mower state (the boss, the tame pass, the legacy pass, or the boss morning's update) to its snapshot and Board banner.
-export const moweSnap = s => !s ? null : s.kind === 'boss' ? bossSnap(s) : s.kind === 'tame' ? tameSnap(s) : s.kind === 'update' ? s : mowerSnap(s);
-export const moweBoard = s => !s ? null : s.kind === 'boss' ? bossBoard(s) : s.kind === 'tame' ? tameBoard(s) : s.kind === 'update' ? updateBoard(s) : mowerBoard(s);
+// Any mower state (the boss, the tame pass, or the boss morning's update) to its snapshot and Board banner.
+export const moweSnap = s => !s ? null : s.kind === 'boss' ? bossSnap(s) : s.kind === 'tame' ? tameSnap(s) : s.kind === 'update' ? s : null;
+export const moweBoard = s => !s ? null : s.kind === 'boss' ? bossBoard(s) : s.kind === 'tame' ? tameBoard(s) : s.kind === 'update' ? updateBoard(s) : null;
 
-// The save's `mowe`: { tame, lost (0–2), encore, memo? } (an old save: untamed, no losses, no encore).
-const MEMOS = [BOSS_LINES.eotm, BOSS_LINES.regards, BOSS_LINES.warranty];   // the old regards line is dropped on load: a save's memo is just a one-time greeting
+// The save's `mowe`: { tame, encore, memo? } (an old save: untamed, no encore). An old save's `lost` count is dropped (there
+// is no losing now); its second loss had tamed MOW-E, so lost >= 2 still reads as tame.
+const MEMOS = [BOSS_LINES.regards];   // a save's memo is just a one-time greeting (an old loss memo is dropped on load)
 export function cleanMowe(o) {
-  const lost = Math.max(0, Math.min(2, Math.floor(Number(o?.lost) || 0)));
   const memo = MEMOS.includes(o?.memo) ? o.memo : null;
-  const tame = o?.tame === true || lost >= 2, encore = o?.encore === true;
-  return { tame, lost, encore, ...(o?.pack === true || tame || encore ? { pack: true } : {}),   // pack: the crew owns the backpack washer (a crew past MOW-E always does)
+  const tame = o?.tame === true || (Number(o?.lost) || 0) >= 2, encore = o?.encore === true;
+  return { tame, encore, ...(o?.pack === true || tame || encore ? { pack: true } : {}),   // pack: the crew owns the backpack washer (a crew past MOW-E always does)
     ...(o?.beat === true ? { beat: true } : {}), ...(memo ? { memo } : {}) };   // beat: won since Gary's last Club verdict
 }

@@ -128,8 +128,9 @@ test('council round 12 builder 3: the gold-beam banner, the contract goals, Site
 test('round 13 builder 1: the new MOW-E lines are 8 words or fewer', async () => {
   const { BOSS_LINES: L } = await import('../web/js/mowe.js');
   const { PA_LINES } = await import('../web/js/pa.js');
-  assert.deepEqual(over([['lost', L.lost], ['lostLater', L.lostLater], ['crash', L.crash], ['crashLeft', L.crashLeft], ['huntSolo', L.huntSolo],
-    ['regards', L.regards], ['take', L.whistle('Ⓐ')], ['blow', L.blow('Ⓐ')], ['eve', L.eve], ['rematchEve', L.rematchEve], ['pa.crash', PA_LINES.crash.caption]]), []);
+  // recs #6: the loss path's lines (lost, lostLater, crashLeft, huntSolo, rematchEve) were deleted with it
+  assert.deepEqual(over([['crash', L.crash], ['regards', L.regards], ['take', L.whistle('Ⓐ')], ['blow', L.blow('Ⓐ')], ['eve', L.eve], ['pa.crash', PA_LINES.crash.caption]]), []);
+  for (const k of ['lost', 'lostLater', 'crashLeft', 'huntSolo', 'rematchEve']) assert.equal(L[k], undefined, k);
 });
 
 // ---- council round 13, builder 2 (Club and economy): the Tournament, the landmarks, the inspector's place, the poach
@@ -175,5 +176,5 @@ test('round 14 builder 3: the star card, the poach card, the eve line and the re
 // ---- council round 14, builder 1 (MOW-E): the mowed line once a fight, the rematch eve
 test('round 14 builder 1: the mowed lines and the rematch eve are 8 words or fewer', async () => {
   const { BOSS_LINES: L } = await import('../web/js/mowe.js');
-  assert.deepEqual(over([['mowed', L.mowed], ['mowedAgain', L.mowedAgain], ['rematchEve', L.rematchEve]]), []);
+  assert.deepEqual(over([['mowed', L.mowed], ['mowedAgain', L.mowedAgain]]), []);   // recs #6: rematchEve went with the loss path
 });

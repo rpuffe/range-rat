@@ -110,7 +110,7 @@ test('timing: Club day 3 the backpack arrives, MOW-E starts PACK_LEAD s in; the 
 });
 
 test('saves: pack is kept, and a crew that is past MOW-E always has the backpack', () => {
-  assert.deepEqual(cleanMowe({}), { tame: false, lost: 0, encore: false });
+  assert.deepEqual(cleanMowe({}), { tame: false, encore: false });   // recs #6: no loss count
   assert.equal(cleanMowe({ pack: true }).pack, true); assert.equal(cleanMowe({ tame: true }).pack, true); assert.equal(cleanMowe({ encore: true }).pack, true);
   assert.equal(cleanMowe({ pack: 'yes' }).pack, undefined);
 });

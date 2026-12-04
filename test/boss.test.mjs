@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fightSecs, powerDown, nextTarget, beamCount, beamOffsets, laserYaws, inBeam, tidy } from '../web/js/mowe.js';
 import { BOSS, TAME, BOSS_LINES, bossDay, bossDue, newBoss, stepBoss, ringOf,
-  bossPayout, bossBoard, bossSnap, bossLive, richest, tameDue, newTame, stepTame, tameBoard, moweSnap, moweBoard, cleanMowe, eatable, MOWER,
+  bossPayout, bossBoard, bossSnap, bossLive, richest, tameDue, newTame, stepTame, tameBoard, moweSnap, moweBoard, cleanMowe, eatable,
   updateSnap, updateBoard, WHISTLE, atPost, whistleOpen, tameRun,
-  whistleStrip, inStrip, canBlow, newWhistlePass, bossAt, isCrash, bossOwnsScreen, bossSettled, mowedLine, rematchNext, promoNear, lostLine, stampText, moweRow, moweEve, scoreBoard, BURST_MULT } from '../web/js/mowe.js';
+  whistleStrip, inStrip, canBlow, newWhistlePass, bossAt, isCrash, bossOwnsScreen, bossSettled, mowedLine, stampText, moweRow, moweEve, BURST_MULT } from '../web/js/mowe.js';
 import { MAP } from '../web/js/map.js';
 import { WASH } from '../web/js/sim.js';
 import { PA_LINES } from '../web/js/pa.js';
@@ -23,12 +23,11 @@ const fight = (n = 4, o = {}) => { const s = newBoss({ n, ...o }); step(s, BOSS.
 const rear = (s, d = 4, id = 'r') => ({ id, x: s.x + Math.sin(s.yaw) * d, z: s.z + Math.cos(s.yaw) * d });
 const front = (s, d = 4, id = 'f') => ({ id, x: s.x - Math.sin(s.yaw) * d, z: s.z - Math.cos(s.yaw) * d });
 
-test('when: Club day 3 at 30 %, the rematch, the encore on Stadium day >= 2; never endless or Promotion Day', () => {
-  const st = { tame: false, lost: 0, encore: false };
+test('when: Club day 3 at 30 %, the encore on Stadium day >= 2; never endless or Promotion Day', () => {
+  const st = { tame: false, encore: false };
   assert.equal(bossDay({ venue: 1, venueDay: 3, st }), 'club');
   assert.equal(bossDay({ venue: 1, venueDay: 2, st }), null, 'Club day 2: not yet');
-  assert.equal(bossDay({ venue: 1, venueDay: 4, st: { ...st, lost: 1 } }), 'club', 'the rematch');
-  assert.equal(bossDay({ venue: 1, venueDay: 5, st: { ...st, lost: 2 } }), null, 'two losses: tamed anyway');
+  assert.equal(bossDay({ venue: 1, venueDay: 4, st }), 'club', 'a crew that missed Club day 3 (a late join) meets it the next day');
   assert.equal(bossDay({ venue: 1, venueDay: 4, st: { ...st, tame: true } }), null);
   assert.equal(bossDay({ venue: 1, venueDay: 3, st, promo: true }), null, 'Promotion Day moves it');
   assert.equal(bossDay({ venue: 1, venueDay: 3, st, endless: true }), null);
@@ -95,7 +94,7 @@ test('round 12 #5b: the catcher bursts at the ring (MOW-E balls ×2 within 8 m, 
   assert.ok(crew.cash > cash); assert.equal([...crew.balls.values()].filter(b => b.mowe).length, 0);
 });
 
-test('a win pays the bounty and a commendation; the (dormant) loss path still loses the catcher; two losses tame him', () => {
+test('a win pays the bounty and a commendation', () => {
   assert.deepEqual(bossPayout({ eaten: 30, eatenW: 33, n: 4, knocks: 0 }), { n: 45, w: 49.5, gold: 4, bounty: BOSS.BOUNTY * BOSS.TIDY, tidy: true }, 'round 13 #3d: ×1.5; a tidy crew earns the bounty ×1.5');
   assert.deepEqual(bossPayout({ eaten: 30, eatenW: 33, n: 4, knocks: 9 }), { n: 45, w: 49.5, gold: 4, bounty: BOSS.BOUNTY, tidy: false }, 'a crew that was flattened a lot still wins, just without the tidy bonus');
   assert.equal(bossPayout({ eaten: 0, eatenW: 0, n: 9 }).gold, BOSS.GOLD);
@@ -116,21 +115,10 @@ test('a win pays the bounty and a commendation; the (dormant) loss path still lo
   assert.ok(crew.cash > cash, 'the bounty'); assert.equal(crew.commendations, Math.min(10, comm + 1));
   assert.equal([...crew.balls.values()].filter(b => b.kind === 'gold').length >= 1, true, 'a gold ball for the Rat');
   assert.ok(crew.balls.size >= n0 + 1);
-  assert.deepEqual(crew.toSave().mowe, { tame: true, lost: 0, encore: false, pack: true, beat: true, memo: BOSS_LINES.regards });
-  assert.deepEqual(cleanMowe({ tame: true, beat: true }), { tame: true, lost: 0, encore: false, pack: true, beat: true }, 'the beat flag survives a save');
-  // the losses
-  const lose = new Crew('BOSS', { venue: 1, day: 7, venueDay: 2 }, { shiftSecs: 420, seed: 3, now: () => clock.t });
-  const q = lose.join('B'); lose.connect(q);
-  lose.startShift(); lose.shiftT = 126; lose.tick(0.05);
-  const cash2 = lose.cash; lose.mower.eaten = 20;
-  lose.moweLose();
-  assert.equal(lose.cash, cash2, 'the eaten balls are gone');
-  assert.deepEqual(lose.moweSt, { tame: false, lost: 1, encore: false, pack: true }); assert.equal(lose.moweMemo, BOSS_LINES.eotm);
-  assert.ok(lose.events.some(e => e.t === 'mower' && e.phase === 'fled' && e.kept === 20));
-  lose.mower = null; lose.moweStart(); assert.equal(lose.mower.cap, fightSecs(1));
-  lose.moweLose();
-  assert.deepEqual(lose.moweSt, { tame: true, lost: 2, encore: false, pack: true }); assert.equal(lose.moweMemo, BOSS_LINES.warranty);
-  assert.equal(lose.mower.final, true);
+  assert.deepEqual(crew.toSave().mowe, { tame: true, encore: false, pack: true, beat: true, memo: BOSS_LINES.regards });
+  assert.deepEqual(cleanMowe({ tame: true, beat: true }), { tame: true, encore: false, pack: true, beat: true }, 'the beat flag survives a save');
+  // recs #6: there is no loss path (no moweLose, no 'fled'): a second fight on the same crew is just the fight again
+  assert.equal(typeof crew.moweLose, 'undefined');
 });
 
 test('the bell mid-fight is a WIN (it powers down: never stuck, never lost), and a fight on a short shift ends before the bell', () => {
@@ -140,7 +128,7 @@ test('the bell mid-fight is a WIN (it powers down: never stuck, never lost), and
   crew.startShift();
   for (let i = 0; i < 125 * 20 && crew.phase === 'shift'; i++) { clock.t += 50; crew.tick(0.05); }
   assert.equal(crew.phase, 'report');
-  assert.equal(crew.moweSt.lost, 0, 'no loss, ever'); assert.equal(crew.moweSt.tame, true);
+  assert.equal(crew.moweSt.lost, undefined, 'no loss, ever'); assert.equal(crew.moweSt.tame, true);
   assert.ok(crew.mower.phase === 'tamed');
 });
 
@@ -246,7 +234,7 @@ test('in a crew: a tamed MOW-E makes its passes and banks helper balls; no boss 
   const p = crew.join('A'); crew.connect(p); p.x = 30; p.z = 8;
   crew.startShift();
   for (const m of crew.mats) m.next = 1e9;
-  for (let i = 0; i < 20; i++) { const b = crew.addBall({ x: -10 + i * 1.5, y: 0.02, z: MOWER.LANES[0] + 0.5, vx: 0, vy: 0, vz: 0, kind: 'range' }); b.rest = true; }
+  for (let i = 0; i < 20; i++) { const b = crew.addBall({ x: -10 + i * 1.5, y: 0.02, z: -23.5, vx: 0, vy: 0, vz: 0, kind: 'range' }); b.rest = true; }
   crew.shiftT = 84;
   let banked = 0;
   for (let i = 0; i < 120 * 20; i++) { clock.t += 50; crew.tick(0.05); for (const e of crew.events) if (e.t === 'moweBank') banked += e.n; crew.events = []; }
@@ -258,12 +246,12 @@ test('in a crew: a tamed MOW-E makes its passes and banks helper balls; no boss 
   assert.equal(later.mower, null, 'an old save past the Club: untamed, no pet (the encore can still tame him)');
 });
 
-test('an old save loads untamed; the save round-trips; junk is cleaned', () => {
-  assert.deepEqual(cleanMowe(undefined), { tame: false, lost: 0, encore: false });
-  assert.deepEqual(cleanMowe({ tame: 'yes', lost: 9, encore: 1, memo: 'hello' }), { tame: true, lost: 2, encore: false, pack: true });
-  assert.deepEqual(cleanMowe({ lost: 1, memo: BOSS_LINES.eotm }), { tame: false, lost: 1, encore: false, memo: BOSS_LINES.eotm });
+test('an old save loads untamed; the save round-trips; junk is cleaned (recs #6: an old loss count and its memo are dropped)', () => {
+  assert.deepEqual(cleanMowe(undefined), { tame: false, encore: false });
+  assert.deepEqual(cleanMowe({ tame: 'yes', lost: 9, encore: 1, memo: 'hello' }), { tame: true, encore: false, pack: true }, 'two old losses had tamed him');
+  assert.deepEqual(cleanMowe({ lost: 1, memo: 'MOW-E is Employee of the Month.' }), { tame: false, encore: false }, 'one old loss: the fight is still ahead');
   const crew = new Crew('OLD', { venue: 1, day: 6, venueDay: 2 }, { seed: 1 });
-  assert.deepEqual(crew.moweSt, { tame: false, lost: 0, encore: false });
+  assert.deepEqual(crew.moweSt, { tame: false, encore: false });
   const again = new Crew('OLD', crew.toSave(), { seed: 1 });
   assert.deepEqual(again.moweSt, crew.moweSt);
 });
@@ -290,8 +278,8 @@ test('the snapshot and the Board: the boss, the gunk meter', () => {
 });
 
 test('every new centre line is 8 words or fewer; the award and the sound helpers', () => {
-  const lines = [BOSS_LINES.wash, BOSS_LINES.cough, BOSS_LINES.half, BOSS_LINES.needWasher('Ⓨ'), BOSS_LINES.closer, BOSS_LINES.thanks, BOSS_LINES.shook, BOSS_LINES.stamp, BOSS_LINES.stamp2, BOSS_LINES.eve, BOSS_LINES.mowed, BOSS_LINES.mowedAgain, BOSS_LINES.coughed(12), BOSS_LINES.eotm, BOSS_LINES.regards,
-    BOSS_LINES.warranty, BOSS_LINES.kept(37), BOSS_LINES.whistle('Ⓐ'), BOSS_LINES.whistle('Space'), PA_LINES.rogue.caption, PA_LINES.rogue2.caption, PA_LINES.clean.caption];
+  const lines = [BOSS_LINES.wash, BOSS_LINES.cough, BOSS_LINES.half, BOSS_LINES.needWasher('Ⓨ'), BOSS_LINES.closer, BOSS_LINES.thanks, BOSS_LINES.shook, BOSS_LINES.stamp, BOSS_LINES.stamp2, BOSS_LINES.eve, BOSS_LINES.mowed, BOSS_LINES.mowedAgain, BOSS_LINES.coughed(12), BOSS_LINES.regards,
+    BOSS_LINES.whistle('Ⓐ'), BOSS_LINES.whistle('Space'), PA_LINES.rogue.caption, PA_LINES.rogue2.caption, PA_LINES.clean.caption];
   for (const l of lines) assert.ok(wordCount(l) <= SAY.MAX_WORDS, `${wordCount(l)}: ${l}`);
   assert.equal(PA_LINES.rogue.caption, 'MOW-E is gunked up. Wash it clean!');
   assert.ok(NIGHT_KEYS.includes('moweWash')); assert.equal(AWARDS[0][0], 'MOW-E Detailer');
@@ -341,50 +329,22 @@ test('9.12: MOW-E smoke is a soft round puff (its own pool), confetti stays pape
   SFX.organ(); SFX.chant();   // no audio context in node: a silent no-op
 });
 
-// ---- council round 13, builder 1: the loss path and report, MOW-E 2.0 crashes Promotion Day, the payout trim, the sidestep
-test('round 13 #3a: a loss fires the red stamp, then one line; "Rematch tomorrow" is true for tomorrow\'s bossDay', () => {
-  const clock = { t: 1e6 };
-  const crew = new Crew('LOSS', { venue: 1, day: 7, venueDay: 2 }, { shiftSecs: 420, seed: 3, now: () => clock.t });
-  const p = crew.join('A'); crew.connect(p);
-  crew.startShift(); crew.shiftT = 126; crew.tick(0.05);
-  crew.mower.eaten = 26; crew.events = [];
-  crew.moweLose();
-  const e = crew.events.find(x => x.t === 'mower' && x.phase === 'fled');
-  assert.ok(e.rematch, 'the card is far from done: the rematch is tomorrow');
-  assert.equal(e.line, BOSS_LINES.lost);
-  assert.equal(stampText({ won: false }), 'MOW-E WINS'); assert.equal(stampText({ won: true, encore: true }), 'MOW-E 2.0 CLEAN');
-  assert.equal(bossDay({ venue: 1, venueDay: crew.venueDay + 1, st: crew.moweSt }), 'club', 'tomorrow really is the rematch');
-  // the Board: the scoreline once the stamp's banner has had its 30 s
-  const m = crew.mower; m.goneT = 0; m.t = BOSS.AFTER + 1;
-  assert.equal(bossBoard(m), 'MOW-E 1 · CREW 0'); assert.equal(scoreBoard(1), 'MOW-E 1 · CREW 0');
-  // the report's row and the Tomorrow line
-  crew.endShift();
-  const r = crew.report;
-  assert.deepEqual({ won: r.mowe.won, kept: r.mowe.kept, rematch: r.mowe.rematch }, { won: false, kept: 26, rematch: true });
-  assert.equal(moweRow(r.mowe), 'MOW-E: got away · kept 26 balls · rematch tomorrow');
-  if (!crew.promoDay) assert.equal(r.tomorrow, BOSS_LINES.rematchEve);
-  assert.equal(moweRow({ won: true, n: 18, gold: 4 }), 'MOW-E: washed clean · 18 balls coughed up · 4 gold');
-  // the hedge: a card that could be signed by tomorrow, or the second loss, says "For now"
-  assert.equal(rematchNext({ final: true }), false); assert.equal(rematchNext({ encore: true }), false);
-  const near = [{ kind: 'reviews', need: 3, have: 2, done: false }, { kind: 'fee', need: 100, have: 80, done: false }, { kind: 'count', done: true }];
-  assert.ok(promoNear(near)); assert.equal(rematchNext({ rows: near }), false);
-  assert.ok(!promoNear([{ kind: 'reviews', need: 3, have: 0, done: false }, { kind: 'fee', need: 100, have: 10 }]));
-  assert.equal(lostLine({ rematch: false }), BOSS_LINES.lostLater); assert.equal(lostLine({ encore: true, crash: true }), BOSS_LINES.crashLeft);
-});
-
+// ---- council round 13, builder 1: the report, MOW-E 2.0 crashes Promotion Day, the payout trim, the sidestep (recs #6: the loss path is gone)
 test('round 13 #3a (fb-mowe): the bell beating the fight still writes the report row, now a win', () => {
   const clock = { t: 1e6 };
   const crew = new Crew('BELL', { venue: 1, day: 7, venueDay: 2 }, { shiftSecs: 420, seed: 3, now: () => clock.t });
   crew.join('A'); crew.startShift(); crew.shiftT = 126; crew.tick(0.05);
   assert.equal(crew.mower?.kind, 'boss');
   crew.endShift();
-  assert.equal(crew.report.mowe?.won, true); assert.equal(crew.moweSt.lost, 0);   // fb-mowe: no fail state
+  assert.equal(crew.report.mowe?.won, true); assert.equal(crew.moweSt.lost, undefined);   // fb-mowe: no fail state (recs #6: no loss count)
+  assert.equal(moweRow(crew.report.mowe), `MOW-E: washed clean · ${crew.report.mowe.n} balls coughed up · ${crew.report.mowe.gold} gold`);
+  assert.equal(moweRow({ won: true, n: 18, gold: 4 }), 'MOW-E: washed clean · 18 balls coughed up · 4 gold');
+  assert.equal(stampText(), 'MOW-E CLEAN'); assert.equal(stampText({ encore: true }), 'MOW-E 2.0 CLEAN');
 });
 
-test('round 13 #3b: tomorrowText says MOW-E on the boss eve and the rematch eve', () => {
-  assert.equal(moweEve(bossDay({ venue: 1, venueDay: 3, st: { tame: false, lost: 0 } }), { lost: 0 }), BOSS_LINES.eve);
-  assert.equal(moweEve(bossDay({ venue: 1, venueDay: 4, st: { tame: false, lost: 1 } }), { lost: 1 }), BOSS_LINES.rematchEve);
-  assert.equal(moweEve(bossDay({ venue: 1, venueDay: 4, st: { tame: true } }), { tame: true }), null);
+test('round 13 #3b: tomorrowText says MOW-E on the boss eve', () => {
+  assert.equal(moweEve(bossDay({ venue: 1, venueDay: 3, st: { tame: false } })), BOSS_LINES.eve);
+  assert.equal(moweEve(bossDay({ venue: 1, venueDay: 4, st: { tame: true } })), null);
   // in a crew: the Club day-2 bell
   const clock = { t: 1e6 };
   const crew = new Crew('EVE', { venue: 1, day: 6, venueDay: 1 }, { shiftSecs: 420, seed: 3, now: () => clock.t });
@@ -428,8 +388,8 @@ test('round 13 #3c: the crash morning plays Gary\'s Stadium mid beat', () => {
 });
 
 test('round 13: every new MOW-E line is 8 words or fewer', () => {
-  const lines = [BOSS_LINES.lost, BOSS_LINES.lostLater, BOSS_LINES.crash, BOSS_LINES.crashLeft, BOSS_LINES.huntSolo, BOSS_LINES.regards, BOSS_LINES.lostStamp, BOSS_LINES.stamp2,
-    BOSS_LINES.whistle('Ⓐ'), BOSS_LINES.blow('Ⓐ'), BOSS_LINES.blow('Space'), BOSS_LINES.eve, BOSS_LINES.rematchEve, PA_LINES.crash.caption,
+  const lines = [BOSS_LINES.crash, BOSS_LINES.regards, BOSS_LINES.stamp2,
+    BOSS_LINES.whistle('Ⓐ'), BOSS_LINES.blow('Ⓐ'), BOSS_LINES.blow('Space'), BOSS_LINES.eve, PA_LINES.crash.caption,
     BOSS_LINES.took('Pip'), BOSS_LINES.blew('Pip'), BOSS_LINES.brought(28)];
   for (const l of lines) assert.ok(wordCount(l) <= SAY.MAX_WORDS, l);
 });
@@ -458,7 +418,7 @@ test('round 13, the lead\'s calls: the solo strip holds 14, the whistle pass set
     clock.t += 50; crew.tick(0.05);
     for (const e of crew.events) {
       if (e.t === 'gary' && e.phase === 'warn' && warnAt == null) { warnAt = crew.shiftT; assert.ok(!bossLive(crew.mower), 'never during the fight'); }
-      if (e.t === 'mower' && e.boss && (e.phase === 'fled' || e.phase === 'tamed')) fightEnd = crew.shiftT;
+      if (e.t === 'mower' && e.boss && e.phase === 'tamed') fightEnd = crew.shiftT;
       if (e.t === 'verdict') verdict = true;
     }
     crew.events = [];
@@ -468,7 +428,7 @@ test('round 13, the lead\'s calls: the solo strip holds 14, the whistle pass set
 });
 
 // ---- council round 14 #4 (builder 1): the crash day untangled (crash → Gary → Stretch), the punchline's beat, the
-// crowd held through the fight, the mowed line once a fight, Employee needs > 0, the rematch eve
+// crowd held through the fight, the mowed line once a fight, Employee needs > 0
 // Run a whole idle Promotion Day crash (4 seats, nobody fights), logging when each beat lands.
 function crashDay(seed = 3, n = 4) {
   const clock = { t: 1e6 };
@@ -482,7 +442,7 @@ function crashDay(seed = 3, n = 4) {
     if (bossLive(crew.mower) && crew.mower.phase !== 'warn') log.crowd.push(st.s);
     for (const e of crew.events) {
       if (e.t === 'mower' && e.boss && e.phase === 'warn') log.warn ??= crew.shiftT;
-      if (e.t === 'mower' && e.boss && (e.phase === 'fled' || e.phase === 'tamed')) log.end ??= crew.shiftT;
+      if (e.t === 'mower' && e.boss && e.phase === 'tamed') log.end ??= crew.shiftT;
       if (e.t === 'gary' && e.phase === 'warn') log.gary ??= crew.shiftT;
       if (e.t === 'crowd' && e.kind === 'stretch') log.stretch ??= crew.shiftT;
     }
@@ -547,7 +507,7 @@ test('round 14 #4d: the mowed line once a fight, then "Mowed again!" at most onc
   assert.equal(wordCount(BOSS_LINES.mowed), 8); assert.equal(wordCount(BOSS_LINES.mowedAgain), 2);
 });
 
-test('round 14 #4e: Employee of the Shift needs > 0 banked; the rematch eve line', () => {
+test('round 14 #4e: Employee of the Shift needs > 0 banked', () => {
   const clock = { t: 1e6 };
   const crew = new Crew('C14EMP', { venue: 1, day: 9, venueDay: 1 }, { shiftSecs: 420, seed: 3, now: () => clock.t });
   const a = crew.join('A'), b = crew.join('B'); crew.connect(a); crew.connect(b);
@@ -556,8 +516,6 @@ test('round 14 #4e: Employee of the Shift needs > 0 banked; the rematch eve line
   assert.ok(!crew.ledger().some(e => e.award === 'Employee of the Shift'), 'a $0 shift skips it');
   a.shift.banked = 3;
   assert.equal(crew.ledger().find(e => e.id === a.id).award, 'Employee of the Shift');
-  assert.equal(BOSS_LINES.rematchEve, 'Tomorrow: MOW-E, again.');
-  assert.ok(wordCount(BOSS_LINES.rematchEve) <= 8);
 });
 
 // =====================================================================================================================

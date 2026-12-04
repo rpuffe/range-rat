@@ -1,6 +1,6 @@
-// MOW-E, client view: a ride-on mower (white body, a small FHI flag, a spinning blade deck) and the striped lane decal
-// shown during the legacy pass's warning. Low-poly primitives, no assets. Rules live in mowe.js; this only draws the
-// snapshot the server sends (mowe.js moweSnap: the legacy pass, the boss or the tame pet).
+// MOW-E, client view: a ride-on mower (white body, a small FHI flag, a spinning blade deck). Low-poly primitives, no assets.
+// Rules live in mowe.js; this only draws the snapshot the server sends (mowe.js moweSnap: the boss or the tame pet).
+// Recs #6: the old daily lane pass's striped decal and cones, and the loss's red stamp and slamming door, are gone.
 //
 // The boss ("MOW-E is gunked up", fb2-washer) adds, all built once and hidden: the catcher bag at its back (0.4 -> 1.2 with what it
 // swallowed), the emissive grille (red while it rages, dull while it coughs), the beacon, headlights, the three near lanes' hazard
@@ -10,7 +10,7 @@
 // (sfx.js moweEngine, bossLoop, the beeps, the cough, the zap, the splat of a chunk coming off, the clean jingle), the red
 // screen-edge pulse when it hunts you, and the MOW-E CLEAN stamp (a say.js STAMP item's show / hide).
 import * as THREE from 'three';
-import { MOWER, BOSS, BOSS_LINES, WHISTLE, gunkPct } from './mowe.js';
+import { BOSS, BOSS_LINES, WHISTLE, gunkPct } from './mowe.js';
 import * as SFX from './sfx.js';
 import { MODEL_FILES, loadModel, fitBox, flatten, robotTint, swapIn } from './models.js';
 
@@ -96,15 +96,6 @@ export function createMower({ scene, confetti = null, camera = null }) {
     const core = new THREE.Mesh(new THREE.CircleGeometry(0.055, 10).rotateY(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffe2c8 }));
     core.position.z = -0.01; eye.add(core);
   });
-
-  // The legacy lane decal: a striped band 4 m wide across the field at the lane, with arrows.
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 32;
-  const c = cv.getContext('2d');
-  for (let i = 0; i < 32; i++) { c.fillStyle = i % 2 ? '#f2c21b' : '#2b2b33'; c.fillRect(i * 16, 0, 16, 32); }
-  const tex = new THREE.CanvasTexture(cv); tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(8, 1);
-  const decalMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false });
-  const decal = new THREE.Mesh(new THREE.PlaneGeometry(MOWER.X1 - MOWER.X0, 4).rotateX(-Math.PI / 2), decalMat);
-  decal.position.y = 0.04; decal.visible = false; decal.renderOrder = 2; scene.add(decal);
 
   // The boss's three near lanes: red-and-white hazard stripes, one InstancedMesh (one draw call), the build-up only.
   const hcv = document.createElement('canvas'); hcv.width = 512; hcv.height = 32;
@@ -192,16 +183,6 @@ function beamsTick(t) {
   const door = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.2), mat(0x8a8f98, { side: THREE.DoubleSide }));
   door.position.set(BOSS.SHED.x + 2.2, 1.1, BOSS.SHED.z); door.rotation.y = Math.PI / 2; door.visible = false; scene.add(door);
 
-  // Two 4 m orange-and-white cones at x +-64 on the lane, so the lane reads from the yard (the decal alone is a few pixels).
-  const coneCv = document.createElement('canvas'); coneCv.width = 8; coneCv.height = 64;
-  const cc = coneCv.getContext('2d');
-  for (let i = 0; i < 8; i++) { cc.fillStyle = i % 2 ? '#f4f1ea' : '#f26a1b'; cc.fillRect(0, i * 8, 8, 8); }
-  const coneTex = new THREE.CanvasTexture(coneCv); coneTex.wrapS = THREE.RepeatWrapping;
-  const coneGeo = new THREE.ConeGeometry(0.9, 4, 12, 1, true), coneMat = new THREE.MeshLambertMaterial({ map: coneTex, side: THREE.DoubleSide });
-  const cones = [MOWER.X0, MOWER.X1].map(x => {
-    const c = new THREE.Mesh(coneGeo, coneMat); c.position.set(x, 2, 0); c.visible = false; scene.add(c); return c;
-  });
-
   // The screen edge: a red inset glow when it hunts you (DOM, no draw call).
   let edge = null;
   const EDGE_ALL = 'inset 0 0 0 6px rgba(230,30,30,.9),inset 0 0 90px 30px rgba(230,30,30,.55)';
@@ -212,7 +193,7 @@ function beamsTick(t) {
     document.body.appendChild(edge);
     return edge;
   };
-  let lastRev = false, slamT = -1;
+  let lastRev = false;
 
   // Round 12 #5a: the warn's amber edge, on the side of the screen facing the shed (DOM, no draw call).
   let amber = null, amberSide = '';
@@ -254,17 +235,16 @@ function beamsTick(t) {
   }
 
   return {
-    root, decal,
+    root,
     get model() { return model; },   // the loaded .glb scene, or null while (or if) the procedural shell shows
     // The server's mower snapshot (mowe.js moweSnap) or null/undefined; me: your player id (the hunt's edge pulse).
     update(s, me = null) {
       const was = snap; snap = s || null; meId = me;
       const upd = snap?.kind === 'update';   // round 12 #5a: the boss morning before the warn: only the near lanes' stripes
       if (!snap || upd) {
-        root.visible = false; decal.visible = false; hazLanes.visible = upd; scan.visible = false; door.visible = false;
+        root.visible = false; hazLanes.visible = upd; scan.visible = false; door.visible = false;
         for (const b of beams) b.visible = false;
         gunkBarTick(false, 0, false);
-        for (const c of cones) c.visible = false;
         if (edge) edge.style.opacity = '0';
         if (amber) amber.style.opacity = '0';
         hunted = false;
@@ -273,16 +253,12 @@ function beamsTick(t) {
       }
       const boss = isBoss(), tame = snap.kind === 'tame';
       root.visible = !(boss && snap.out === 'gone') && !(tame && snap.phase === 'done') && !(!boss && !tame && snap.phase === 'done');
-      // legacy decal + cones
-      decal.visible = !boss && !tame && (snap.phase === 'warn' || snap.phase === 'drive');
-      for (const c of cones) { c.visible = decal.visible; c.position.z = snap.lane ?? 0; }
-      if (decal.visible) decal.position.set((MOWER.X0 + MOWER.X1) / 2, 0.04, snap.lane);
       // the boss's parts
       bag.visible = grille.visible = boss;
       for (const l of lamps) l.visible = boss;
       hazLanes.visible = boss && snap.phase === 'warn';
       if (amber && !(boss && snap.phase === 'warn')) amber.style.opacity = '0';
-      door.visible = boss && (snap.phase === 'warn' || (snap.phase === 'fled' && !snap.crash));   // round 13 #3a: up while it drives home, then it slams
+      door.visible = boss && snap.phase === 'warn';   // the shed's roller door is up for the build-up
       scan.visible = boss && snap.phase === 'hunt' && snap.target != null && (snap.mode === 'rev' || snap.mode === 'charge');   // the charge's lock-on (the laser draws its own strips)
       gunkBarTick(boss && snap.phase === 'hunt', snap.gunk ?? 0, !!snap.cough);
       if (boss && snap.phase === 'hunt') { if (snap.gunk < lastGunk - 0.019 && (splatT = performance.now()) && was?.kind === 'boss') SFX.gunkSplat?.(); lastGunk = snap.gunk; } else lastGunk = 1;   // a chunk came off: a wet slap
@@ -310,8 +286,7 @@ function beamsTick(t) {
       else if (e.t === 'moweWhistle') SFX.whistle?.();
     },
     // The MOW-E CLEAN stamp (say.js STAMP): the bell's stamp's look, its own element (board.js is another builder's).
-    // Council round 13 #3a: lost: its twin, solid red ("MOW-E WINS"), tilted the other way.
-    stamp(on, text = BOSS_LINES.stamp, lost = false) {
+    stamp(on, text = BOSS_LINES.stamp) {
       if (typeof document === 'undefined') return;
       let el = document.getElementById('mowe-stamp');
       if (!el) {
@@ -321,15 +296,12 @@ function beamsTick(t) {
           + 'border-radius:.08em;padding:.06em .3em;background:rgba(255,250,235,.85);box-shadow:0 .05em .3em rgba(0,0,0,.35);white-space:nowrap';
         document.body.appendChild(el);
       }
-      if (on) {
-        el.textContent = text;
-        el.style.color = lost ? '#fff6e6' : '#d0202a'; el.style.background = lost ? 'rgba(196,22,32,.94)' : 'rgba(255,250,235,.85)'; el.style.borderColor = lost ? '#fff6e6' : '#d0202a';
-      }
-      // Council round 14 #4b: off in one step (no 0.2 s fade), so the line queued after it ("It took the bunting.")
+      if (on) el.textContent = text;
+      // Council round 14 #4b: off in one step (no 0.2 s fade), so the line queued after it (the thanks)
       // never draws over a fading stamp (pt9-C: toast 0.32 + mowe-stamp 1.00).
       if (!on) { el.style.transition = 'none'; el.style.opacity = '0'; if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = 'opacity .2s'; })); }
       else el.style.opacity = '1';
-      const r = lost ? 8 : -8;
+      const r = -8;
       if (on) el.animate?.([{ transform: `translate(-50%,-50%) rotate(${r * 1.5}deg) scale(2.4)`, opacity: 0 }, { transform: `translate(-50%,-50%) rotate(${r}deg) scale(0.94)`, opacity: 1, offset: 0.55 },
         { transform: `translate(-50%,-50%) rotate(${r}deg) scale(1)`, opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)' });
       if (on) el.style.transform = `translate(-50%,-50%) rotate(${r}deg)`;
@@ -375,7 +347,6 @@ function beamsTick(t) {
         for (const r of robotWheels) r.w.rotation.x = r.x0 + roll;
       }
       body.position.y = moving ? Math.sin(t * 40) * 0.01 : boss && snap.rage ? Math.sin(t * 60) * 0.02 : 0;
-      if (decal.visible) decalMat.opacity = snap.phase === 'warn' ? 0.35 + 0.25 * (0.5 + 0.5 * Math.sin(t * 8)) : 0.3;
       if (boss) {
         const s = 0.4 + 0.8 * Math.min(1, (snap.eaten ?? 0) / BOSS.CATCHER);
         bag.scale.set(0.8 + 0.2 * s, s, s);
@@ -400,14 +371,6 @@ function beamsTick(t) {
         if (edge && hunted) edge.style.opacity = String(0.55 + 0.45 * Math.abs(Math.sin(t * 6)));
         // The tell: a rev puff (two smoke sprites) just before each charge.
         if (!!snap.rev !== lastRev) { lastRev = !!snap.rev; if (lastRev) { smoke(2, BLACK, 4); engine?.cough?.(); } }
-        // Round 13 #3a: lost, it drives home with the catcher rattling; the roller door is up, then slams down behind it.
-        if (snap.phase === 'fled') {
-          bag.rotation.z = snap.moving ? Math.sin(t * 45) * 0.12 : 0;
-          if (door.visible) {
-            if (snap.out !== 'gone') { door.scale.y = 0.08; door.position.y = 2.2 - 0.09; slamT = -1; }
-            else { if (slamT < 0) slamT = 0; slamT += dt; const k = Math.min(1, slamT / 0.14); door.scale.y = 0.08 + 0.92 * k; door.position.y = 2.2 - 1.1 * door.scale.y; door.rotation.x = k >= 1 ? Math.sin(t * 60) * 0.04 * Math.max(0, 1 - (slamT - 0.14) / 0.5) : 0; }
-          }
-        } else if (door.scale.y !== 1) { door.scale.y = 1; door.position.y = 1.1; bag.rotation.z = 0; }
         // the build-up's beeps: every 2.0 s at 15 s left, every 0.4 s at the end
         if (snap.phase === 'warn') {
           const u = 1 - Math.max(0, snap.t ?? 0) / BOSS.WARN, gap = 2.0 - 1.6 * u;
@@ -417,7 +380,7 @@ function beamsTick(t) {
       // the engine: louder near the listener (ear: { x, z }), pitch with how hard it's working
       if (engine) {
         const d = ear ? Math.hypot(ear.x - cur.x, ear.z - cur.z) : 30;
-        const speed01 = !moving ? 0 : boss ? (snap.phase === 'hunt' ? 1 : snap.phase === 'tamed' || snap.phase === 'fled' ? 0.45 : 0.7) : 0.55;
+        const speed01 = !moving ? 0 : boss ? (snap.phase === 'hunt' ? 1 : snap.phase === 'tamed' ? 0.45 : 0.7) : 0.55;
         engine.set(speed01, d, boss && (!!snap.stall || !!snap.rage), !boss);
       }
     },
