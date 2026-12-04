@@ -15,7 +15,7 @@ import { createEmulationKeeper, focusGuard } from './padmode.js';               
 import { createPadlog } from './padlog.js';                                            // §7.3: ?padlog
 import { garyParked, garyPlate, chatBit, CHAT_END, CHAT_FEED, SEAL_LINE } from './garyvisit.js';   // owner playtest 3 §6: Gary
 import { createBayLine } from './bayline.js';                                          // round 11 (owner): Build more bays
-import { fixtureBuilt } from './bays.js';
+import { fixtureBuilt, LINE_Z } from './bays.js';
 import { SIM, MATS, LINE, advanceBall, atStand, clampToField, SHOP, nextPrice, shopShows, tierLock, shopDay, shopVday as SHOP_VDAY, priceScale, perks,
   CART, BAYS, atBay, underReels, stepCart, gearPerks, WASH, money, SPRINT, sprintSecs, FIXTURES, FIXTURE_BY_ID, POND, inPond, onDock, FRIES, atShed, KIND_NAMES, KIND_BLURB, debutFloat, lobbyTagline,
   VENUE_RULES, GARY, BANK, BUCKETS } from './sim.js';
@@ -186,7 +186,7 @@ const shopVday = () => worldVday(crew?.venue, SHOP_VDAY(crew?.phase, crew?.venue
 const bayMeshes = [];
 for (const m of LINE) {
   const mat = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.04, 1.6), TEX.textured(lambert(0x2f6b2a), 'turf'));   // own material: props.js gives each its mud
-  mat.position.set(m.x, 0.02, 0); mat.receiveShadow = true; scene.add(mat);
+  mat.position.set(m.x, 0.02, LINE_Z); mat.receiveShadow = true; scene.add(mat);
   // The mat's number (1-10) on its back edge, so "Mat 4" is a callout (a waiting customer names it).
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
   const g = cv.getContext('2d');
@@ -194,7 +194,7 @@ for (const m of LINE) {
   g.fillText(String(m.i + 1), 32, 34);
   const num = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
-  num.position.set(m.x, 0.045, 0.62); num.renderOrder = 1; scene.add(tagSign(num, `mat.${m.i + 1}`, { x: 0, y: 1, z: 0 }));
+  num.position.set(m.x, 0.045, LINE_Z + 0.62); num.renderOrder = 1; scene.add(tagSign(num, `mat.${m.i + 1}`, { x: 0, y: 1, z: 0 }));
   bayMeshes.push({ mat, num });
 }
 const bayLine = createBayLine({ meshes: bayMeshes });
@@ -2429,6 +2429,7 @@ function frameBody(now) {
   ballReturn.update(stationsShown(crew).washer); ballReturn.basket(crew.basket ?? 0, crew.filling?.length ?? 0, crew.basketMax ?? BUCKETS.BASKET); ballReturn.machine(crew.up?.filler ?? 0, crew.machT ?? null); ballReturn.bays(crew.phase === 'shift' ? crew.mats : null, crew.venue); ballReturn.silo(siloFill(crew.silo, crew.filled)); ballReturn.tick(dt); fieldReturns.update(crew.up?.returns ?? 0); fieldReturns.tick(dt, camera.position); dispatchRing.sync(crew.mods?.county?.zone);   // §3.3: the basket's heap   // the pipe runs through the washer once it's in the world
   props.tick(dt, sceneT, crew.phase === 'shift' ? crew.shiftT / crew.shiftSecs : crew.phase === 'report' ? 1 : 0);   // station details (props.js)
   perf.tick(now);
+  window.rr?.shotCam?.(camera);   // ?debug only: overview shots place the camera here (nothing sets it in play)
   renderer.render(scene, camera);
 }
 // The perf lane (glguard.js): the next frame is asked for first, so one throw can never freeze the picture for good.

@@ -11,6 +11,7 @@
 // tagSign(mesh, id). `?signs` (signsdebug.js) then compares every tagged mesh's world normal with the table.
 import { SIM, MATS, LINE, WASHER, FRIES, FIXTURE_BY_ID, POND, BANK } from './sim.js';
 import { MAP } from './map.js';
+import { LINE_Z } from './bays.js';   // the mat line's z (bays.js)
 
 export const yawOf = n => Math.atan2(n.x, n.z);
 export const facing = yaw => ({ x: Math.sin(yaw), y: 0, z: Math.cos(yaw) });
@@ -24,8 +25,8 @@ const flip = n => ({ x: -n.x, y: -n.y, z: -n.z });
 export const VIEWERS = {
   spawn: at(SIM.SPAWN.x, SIM.SPAWN.z),             // where a Rat drops in (main.js `me`)
   standFront: at(SIM.STAND.x, SIM.STAND.z - 1),    // in front of the ball return (owner layout), where everyone banks
-  teeCentre: at(0, 0.5),                          // the middle of the mat line
-  mat1: at(MATS[0].x, 0.5), mat10: at(MATS[9].x, 0.5),
+  teeCentre: at(0, LINE_Z + 0.5),                          // the middle of the mat line
+  mat1: at(MATS[0].x, LINE_Z + 0.5), mat10: at(MATS[9].x, LINE_Z + 0.5),
   walkway: at(-3, 4),                             // just inside the gate
   path: at(12, 5.5),                              // the customers' path along the yard (scenery.js ENTRANCE.path)
   lotPath: at(-3, 28),                            // outside: the path from the lot to the gate
@@ -75,10 +76,12 @@ export const SIGNS = [
     viewers: [at(FRIES.SHED.x, FRIES.SHED.z), at(FRIES.SHED.x - 4, 0)] },
   { id: 'kitchen', file: 'venues.js', from: 1, pos: { x: FRIES.SHED.x, y: 2.65, z: SHED_Z - 1.75 }, normal: SOUTH,
     viewers: [at(FRIES.SHED.x, FRIES.SHED.z - 2), at(FRIES.SHED.x - 4, 0)] },
+  // RAT CORNER's arch (views/cabin.js, once a toy or the fountain is owned): east of the snack shed, facing west down the yard.
+  { id: 'corner.sign', file: 'views/cabin.js', pos: { x: 49.54, y: 3.1, z: 4.6 }, normal: { x: -1, y: 0, z: 0 }, viewers: [at(44, 4.6), at(46, 3)] },
   // Mat numbers, flat on each mat's back edge: read from behind the mat, top of the digit toward the range.
   // Round 11: the new wing's 11-16 too (bays.js LINE).
-  ...LINE.map(m => ({ id: `mat.${m.i + 1}`, file: 'main.js', pos: { x: m.x, y: 0.045, z: 0.62 }, normal: { x: 0, y: 1, z: 0 },
-    up: SOUTH, viewers: [at(m.x, 2)] })),
+  ...LINE.map(m => ({ id: `mat.${m.i + 1}`, file: 'main.js', pos: { x: m.x, y: 0.045, z: LINE_Z + 0.62 }, normal: { x: 0, y: 1, z: 0 },
+    up: SOUTH, viewers: [at(m.x, LINE_Z + 2)] })),
   // Yardage boards on the left net, turned to the mat line.
   ...YARDAGE.map(([yd, z]) => {
     const pos = { x: MAP.NETS.side * -1 + 1, y: 2.3, z };

@@ -4,7 +4,8 @@
 //   1 white post sleeves + rails along the yard fence   2 bunting on a wire over the fence   3 planters and flowers
 //   4 lamps along the lot path (bulbs are MeshBasic: no real light)   5 the fountain in the yard
 import * as THREE from 'three';
-import { SPRUCE, spruceTier, spruceLine, FENCE, fenceXs, LAMPS, FOUNTAIN } from '../spruce.js';
+import { mergeKit } from '../returnkit.js';   // layout lane: the fountain's stone and water are one mesh
+import { SPRUCE, spruceTier, spruceLine, FENCE, fenceXs, LAMPS, FOUNTAIN, BEDS } from '../spruce.js';
 
 const FLAGS = [0xe0463a, 0xf2c230, 0x3a8fd9, 0x57b560, 0xffffff, 0xd96bb0];
 
@@ -60,7 +61,7 @@ export default {
       },
       [SPRUCE.FLOWERS]() {
         const g = new THREE.Group();
-        const beds = [-52, -40, -28, -16, 12, 22, 40, 54].map(x => ({ x, z: FENCE.z - 1.1 }));
+        const beds = BEDS.map(x => ({ x, z: FENCE.z - 1.1 }));
         const box = new THREE.InstancedMesh(new THREE.BoxGeometry(3.6, 0.35, 0.9), lam(0x6b4a2e), beds.length);
         const m = new THREE.Matrix4(); beds.forEach((b, i) => { m.makeTranslation(b.x, 0.18, b.z); box.setMatrixAt(i, m); });
         box.frustumCulled = false; g.add(box);
@@ -84,11 +85,13 @@ export default {
       },
       [SPRUCE.FOUNTAIN]() {
         const g = new THREE.Group(); g.position.set(FOUNTAIN.x, 0, FOUNTAIN.z);
-        const stone = lam(0xb9b4a8);
-        const basin = new THREE.Mesh(new THREE.CylinderGeometry(FOUNTAIN.r, FOUNTAIN.r + 0.15, 0.6, 20), stone); basin.position.y = 0.3; g.add(basin);
-        const water = new THREE.Mesh(new THREE.CylinderGeometry(FOUNTAIN.r - 0.2, FOUNTAIN.r - 0.2, 0.05, 20), new THREE.MeshLambertMaterial({ color: 0x4fb3e8, emissive: 0x0b2a3c })); water.position.y = 0.6; g.add(water);
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 1.5, 10), stone); col.position.y = 1.2; g.add(col);
-        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.3, 0.3, 14), stone); bowl.position.y = 1.9; g.add(bowl);
+        const at = y => new THREE.Matrix4().makeTranslation(0, y, 0);
+        g.add(new THREE.Mesh(mergeKit([   // basin, water, column and bowl: one vertex-coloured mesh (was four draw calls)
+          [new THREE.CylinderGeometry(FOUNTAIN.r, FOUNTAIN.r + 0.15, 0.6, 20), 0xb9b4a8, at(0.3)],
+          [new THREE.CylinderGeometry(FOUNTAIN.r - 0.2, FOUNTAIN.r - 0.2, 0.05, 20), 0x4fb3e8, at(0.6)],
+          [new THREE.CylinderGeometry(0.18, 0.3, 1.5, 10), 0xb9b4a8, at(1.2)],
+          [new THREE.CylinderGeometry(0.9, 0.3, 0.3, 14), 0xb9b4a8, at(1.9)],
+        ]), new THREE.MeshLambertMaterial({ vertexColors: true })));
         const N = 24, sp = new Float32Array(N * 3);
         const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
         const spray = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xcfeeff, size: 0.14, transparent: true, opacity: 0.9, depthWrite: false })); spray.frustumCulled = false; g.add(spray);

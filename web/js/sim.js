@@ -19,7 +19,7 @@ import { SPRUCE_ROW } from './spruce.js';   // pacing lane: Spruce up, a visible
 import { CABIN_ROW } from './cabin.js';   // pacing lane: the Rat Cabin's silly toys
 import { clubOpen, clubDayLabel } from './clubdays.js';   // round 11 (builder "feel"): stagger the Club, one idea a day   // endless (round 7 #9): the Owner's projects
 import { ARMOUR, HARDHAT_ROW, MATTRESS_ROW, armourOf } from './armourrules.js';   // fb2-armour: hats and mattresses, one knockdown rule
-import { BUILD_ROW, WING_X, builtMats, builtUpper } from './bays.js';   // round 11 (owner): Build more bays
+import { BUILD_ROW, WING_X, builtMats, builtUpper, LINE_Z, TEE_Z } from './bays.js';   // round 11 (owner): Build more bays
 
 export const SIM = {
   G: 9.81,
@@ -73,7 +73,7 @@ export const CART = {
 
 // Crew bays: two mats of the crew's own, either side of the customers.
 // You hit the balls you're carrying, so swinging never makes money from nothing.
-export const BAYS = [{ x: 23, z: 0 }, { x: -23, z: 0 }];
+export const BAYS = [{ x: 23, z: LINE_Z }, { x: -23, z: LINE_Z }];
 export const BAY_REACH = 1.4;
 export const atBay = p => BAYS.some(b => Math.hypot(p.x - b.x, p.z - b.z) < BAY_REACH);
 
@@ -151,7 +151,7 @@ export const shiftSecsFor = day => (day <= 1 ? 240 : day === 2 ? 360 : 420);
 export function launch(mat, rng, { beginner = false } = {}) {
   const speed = (16 + rng() * 22) * (beginner ? 0.7 : 1), loft = 0.25 + rng() * 0.35, aim = (rng() - 0.5) * 0.35;
   const h = speed * Math.cos(loft);
-  return { x: mat.x, y: 0.1, z: -0.4, vx: Math.sin(aim) * h, vy: speed * Math.sin(loft), vz: -Math.cos(aim) * h };
+  return { x: mat.x, y: 0.1, z: TEE_Z, vx: Math.sin(aim) * h, vy: speed * Math.sin(loft), vz: -Math.cos(aim) * h };
 }
 
 // Balls knocked out of a player's hands: a little pop up and outward.
@@ -590,7 +590,7 @@ export const upkeepCeiling = ({ pond = null, fries = null, kpi = null }) => 1 + 
 export const FIXTURES = [
   { id: 'sign', x: 14, z: 11, r: 1.8 },
   { id: 'stand', x: SIM.STAND.x, z: SIM.STAND.z, r: 1.6 },   // the ball return (customers see it from the mats)
-  ...LINE.map(m => ({ id: `mat${m.i}`, x: m.x, z: 0, r: 1.1 })),   // round 11: the wing too (only BUILT mats hold mud, bays.js)
+  ...LINE.map(m => ({ id: `mat${m.i}`, x: m.x, z: LINE_Z, r: 1.1 })),   // round 11: the wing too (only BUILT mats hold mud, bays.js)
 ];
 export const FIXTURE_BY_ID = Object.fromEntries(FIXTURES.map(f => [f.id, f]));
 
@@ -696,10 +696,10 @@ export const pondClarity = sunk => Math.max(0, 1 - sunk / POND.CLEAR_AT);
 // A lead ball: lofted to land in the pond, from the customer's mat.
 export function leadLaunch(mat, rng) {
   const tx = POND.x + (rng() - 0.5) * POND.r, tz = POND.z + (rng() - 0.5) * POND.r;
-  const dx = tx - mat.x, dz = tz - (-0.4), d = Math.hypot(dx, dz), loft = 0.6;
+  const dx = tx - mat.x, dz = tz - TEE_Z, d = Math.hypot(dx, dz), loft = 0.6;
   const speed = Math.sqrt(d * SIM.G / Math.sin(2 * loft));
   const h = speed * Math.cos(loft);
-  return { x: mat.x, y: 0.1, z: -0.4, vx: dx / d * h, vy: speed * Math.sin(loft), vz: dz / d * h };
+  return { x: mat.x, y: 0.1, z: TEE_Z, vx: dx / d * h, vy: speed * Math.sin(loft), vz: dz / d * h };
 }
 
 // Gary from Regional's Walkthrough (council round 1, #2). From day 3: a warning

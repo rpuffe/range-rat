@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { SIM, WASH, FRIES, LINE, BAYS, BANK } from './sim.js';   // round 11: LINE, the whole line (bays.js)
 import { BASKET } from './layout.js';
+import { LINE_Z, WALK_Z } from './bays.js';
 import { siloFill } from './basket.js';   // round 11: the dispenser window reads the silo supply
 import { MAP, cartAfloat } from './map.js';
 import { createAmphKit } from './cartamph.js';   // carts lane: the ATV / duck kit
@@ -222,8 +223,8 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
   {
     const blobs = [
       [SIM.STAND.x, SIM.STAND.z, 2.8, 2.0], [WASHER_POS.x, WASHER_POS.z, 1.4, 1.4], [WASH.STATION.x, WASH.STATION.z, 1.6, 1.3],
-      [FRIES.SHED.x, FRIES.SHED.z + 2.25, 4.0, 3.4], [23.5, 8.5, 1.4, 1.2], [18, 8.7, 2.2, 0.9], [-14, 8.7, 2.2, 0.9], [48, 6.5, 2.2, 0.9],
-      [20.5, 8.8, 0.9, 0.9], [-9, 8.7, 0.9, 0.9], [45.5, 6.5, 0.9, 0.9], [-16.5, 8.7, 0.9, 0.9], [BANK.x, BANK.z + 1.2, 1.4, 1.4], [BASKET.x, BASKET.z, 0.9, 0.9],
+      [FRIES.SHED.x, FRIES.SHED.z + 2.25, 4.0, 3.4], [23.5, 8.5, 1.4, 1.2], [-40, 8.7, 2.2, 0.9], [-24, 8.7, 2.2, 0.9], [47, 8.4, 2.2, 0.9],
+      [-37.6, 8.8, 0.9, 0.9], [-22.5, 8.7, 0.9, 0.9], [50.5, 8.7, 0.9, 0.9], [14, 8.8, 0.9, 0.9], [BANK.x, BANK.z + 1.2, 1.4, 1.4], [BASKET.x, BASKET.z, 0.9, 0.9],
     ];
     const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ map: softDot, color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), blobs.length);
@@ -232,7 +233,7 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
     marks.blob = im; marks.of.washer.blob.push(1); marks.of.shed.blob.push(3);
 
     const dirt = [];
-    for (let x = -20; x <= 20; x += 2.6) dirt.push([x + R(-0.6, 0.6), 2.4 + R(-0.4, 0.4), R(2.2, 3.2), R(0.9, 1.4), R(-0.3, 0.3)]);   // the walkway behind the mats
+    for (let x = -20; x <= 20; x += 2.6) dirt.push([x + R(-0.6, 0.6), WALK_Z + 0.2 + R(-0.4, 0.4), R(2.2, 3.2), R(0.9, 1.4), R(-0.3, 0.3)]);   // the walkway behind the mats
     dirt.push([SIM.STAND.x, SIM.STAND.z - 1.0, 3.4, 1.8, 0], [SIM.STAND.x - 2.6, SIM.STAND.z - 0.6, 2.4, 1.3, 0.4], [BASKET.x, BASKET.z - 0.7, 1.8, 1.2, 0]);   // the return's apron; the customers' spot at the basket
     marks.of.washer.dirt.push(dirt.length, dirt.length + 1);
     dirt.push([WASHER_POS.x - 1.4, WASHER_POS.z, 1.1, 1.1, 0], [WASHER_POS.x + 1.4, WASHER_POS.z, 1.1, 1.1, 0]);   // where the crankers stand
@@ -242,7 +243,7 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
     // Round 11 (bays.js): the scuffs in front of each mat go LAST, in build order, so the drawn count follows the bays
     // built (tickMats: an unbuilt bay leaves no worn patch).
     marks.matDirtFrom = dirt.length;
-    for (const m of LINE) dirt.push([m.x, 1.25, 1.5, 1.0, R(0, 3)]);
+    for (const m of LINE) dirt.push([m.x, LINE_Z + 1.25, 1.5, 1.0, R(0, 3)]);
     const dm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ map: dirtTex, color: 0x7a5a36, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), dirt.length);
     dirt.forEach(([x, z, sx, sz, ry], i) => { dm.setMatrixAt(i, mtx(x, 0.012, z, 0, ry, 0, sx, 1, sz)); dm.setColorAt(i, new THREE.Color().setHSL(0.08 + R(-0.01, 0.01), R(0.3, 0.42), R(0.3, 0.42))); });

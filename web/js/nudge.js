@@ -3,6 +3,7 @@
 // depends on what the crew owns; it goes once you've done it, or after 45 s. No roles: nothing rewards it.
 // Pure (no THREE, no DOM): server/venues/nudge.mjs deals and clears it, main.js shows it in the checklist's slot.
 import { MAP } from './map.js';
+import { LINE_Z } from './bays.js';
 import { SIM, WASHER_HANDLES, WASH, LINE, FIXTURE_BY_ID, FRIES } from './sim.js';
 import { morningLine, morningTarget } from './morning.js';   // owner playtest 3 §3.4: the morning deal ('am:*', builder 2)
 
@@ -66,7 +67,7 @@ export function nudgeTarget(id, wand = false, at = { x: 0, z: 0 }, { cart = null
   if (id === 'gary:cart') return wand && cart ? { x: cart.x, z: cart.z, y: 2.2, s: 1 } : { x: WASH.STATION.x, z: WASH.STATION.z, y: 2.2, s: 1 };
   if (id === 'order') return { x: FRIES.SHED.x, z: FRIES.SHED.z, y: 2.6, s: 1 };   // the beer comes from the kitchen
   if (id === 'gary:kitchen') return { x: FRIES.SHED.x, z: FRIES.SHED.z, y: 2.6, s: 1 };
-  if (id === 'hose') return wand ? { x: LINE.slice(0, Math.max(1, Math.min(LINE.length, nMats))).reduce((b, m) => Math.abs(m.x - at.x) < Math.abs(b.x - at.x) ? m : b).x, z: 0, y: 2.2, s: 1 } : { x: WASH.STATION.x, z: WASH.STATION.z, y: 2.2, s: 1 };
+  if (id === 'hose') return wand ? { x: LINE.slice(0, Math.max(1, Math.min(LINE.length, nMats))).reduce((b, m) => Math.abs(m.x - at.x) < Math.abs(b.x - at.x) ? m : b).x, z: LINE_Z, y: 2.2, s: 1 } : { x: WASH.STATION.x, z: WASH.STATION.z, y: 2.2, s: 1 };
   if (id === 'far') { const f = MAP.FLAGS.find(g => g.id === 'yellow'); return { x: f.x, z: f.z, y: 3, s: 1 }; }
   if (id === 'stand') return { x: SIM.STAND.x, z: SIM.STAND.z, y: 2.6, s: 1 };
   if (id === 'washer') return { x: (WASHER_HANDLES.L.x + WASHER_HANDLES.R.x) / 2, z: WASHER_HANDLES.L.z, y: 2.4, s: 1 };
