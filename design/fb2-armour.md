@@ -46,3 +46,4 @@ washer lane's knife hits should too, e.g. `this.knockDown(victim, 'knife')`). It
 
 ## Left / notes
 - Only the Rat model look of the rigged mattress is untuned (sized from the vest's shell); the classic fallback is exact.
+- Presets regenerated (bots do not buy the mattress; the chain's saves come out without it, so a tester buys it at the Club for 5000).

@@ -1,30 +1,30 @@
 {
  "id": "muni4",
  "label": "Muni · day 4 (Gary)",
- "made": "2026-12-03",
+ "made": "2026-12-04",
  "bot": "4P seed 7, morning snap",
  "players": 4,
  "save": {
   "v": 5,
   "day": 4,
-  "cash": 2951.93,
+  "cash": 3075.76,
   "totals": {
-   "picked": 1928,
-   "deposited": 1452,
-   "cash": 6655.68,
-   "knockdowns": 45,
+   "picked": 1843,
+   "deposited": 1513,
+   "cash": 6763.36,
+   "knockdowns": 60,
    "helped": 221,
-   "carted": 76,
+   "carted": 136,
    "swings": 0,
    "pings": 0,
-   "runOver": 11,
+   "runOver": 23,
    "washed": 6.8999999999999995,
-   "scrubbed": 1092,
-   "unwashed": 84,
-   "lostPremium": 471.18,
+   "scrubbed": 1046,
+   "unwashed": 137,
+   "lostPremium": 826.24,
    "reviews": 0,
-   "launched": 1744,
-   "filled": 83,
+   "launched": 1746,
+   "filled": 82,
    "rushOut": 6,
    "rushClaimed": 6,
    "spotless": 64.68
@@ -44,27 +44,27 @@
   "diveByName": {},
   "careerByName": {
    "Rat0": {
-    "banked": 291,
-    "cash": 557.74,
-    "knockdowns": 16,
+    "banked": 352,
+    "cash": 655,
+    "knockdowns": 6,
     "days": 3
    },
    "Rat1": {
     "banked": 85,
-    "cash": 1948.88,
-    "knockdowns": 2,
+    "cash": 1758.59,
+    "knockdowns": 1,
     "days": 3
    },
    "Rat2": {
     "banked": 231,
-    "cash": 437.29,
-    "knockdowns": 4,
+    "cash": 444.13,
+    "knockdowns": 7,
     "days": 3
    },
    "Rat3": {
-    "banked": 548,
-    "cash": 1024.78,
-    "knockdowns": 10,
+    "banked": 488,
+    "cash": 916.46,
+    "knockdowns": 29,
     "days": 3
    }
   },
@@ -82,7 +82,7 @@
     "reviews": 2
    },
    "n": {
-    "bank": 1453,
+    "bank": 1514,
     "reviews": 2
    },
    "done": [
@@ -93,47 +93,47 @@
   },
   "venue": 0,
   "venueDay": 3,
-  "outstanding": 4213375566,
+  "outstanding": 4213375505,
   "pendingReveal": 0,
   "endless": false,
   "garyDay": 4,
   "fixtures": {
-   "sign": 0.164,
-   "stand": 0.083,
+   "sign": 0,
+   "stand": 0.087,
    "mat0": 0.108,
-   "mat1": 0.066,
-   "mat2": 0.09,
-   "mat3": 0.09,
-   "mat4": 0.084,
-   "mat5": 0.078,
-   "mat6": 0.084,
-   "mat7": 0.096,
-   "mat8": 0.078,
-   "mat9": 0.078,
-   "mat10": 0.144,
-   "mat11": 0.126,
+   "mat1": 0.108,
+   "mat2": 0.06,
+   "mat3": 0.072,
+   "mat4": 0.096,
+   "mat5": 0.09,
+   "mat6": 0.066,
+   "mat7": 0.072,
+   "mat8": 0.06,
+   "mat9": 0.072,
+   "mat10": 0.138,
+   "mat11": 0.132,
    "mat12": 0.066,
-   "mat13": 0.072
+   "mat13": 0.084
   },
   "records": {
-   "cash": 4488.64,
-   "banked": 851,
+   "cash": 4596.32,
+   "banked": 912,
    "day": 3,
    "curve": [
     396.88,
     555.5,
-    610.24,
-    1079.27,
-    1585.45,
-    1698.48,
-    1977.84,
-    2229.52,
-    2500.81,
-    2876.63,
-    3290.7,
-    3670.27,
-    3916.51,
-    4488.64
+    640.1,
+    1145.09,
+    1565.02,
+    1839.54,
+    2045.93,
+    2341.31,
+    2609.11,
+    2866.92,
+    3234.8,
+    3561.89,
+    3688.97,
+    4596.32
    ]
   },
   "voiced": [
@@ -166,9 +166,9 @@
    "shifts": 3,
    "venue": 0,
    "title": "Range Rat",
-   "balls": 1452,
-   "cash": 6655.68,
-   "knockdowns": 45,
+   "balls": 1513,
+   "cash": 6763.36,
+   "knockdowns": 60,
    "falls": 0,
    "treasures": 0,
    "rats": [
@@ -176,25 +176,25 @@
      "name": "Rat3",
      "color": "#6fcf7c",
      "award": "Sweep King",
-     "line": "731 balls picked"
+     "line": "574 balls picked"
     },
     {
      "name": "Rat0",
      "color": "#e8604c",
      "award": "Most Sprayed",
-     "line": "67 things hosed clean"
+     "line": "68 things hosed clean"
     },
     {
      "name": "Rat2",
      "color": "#f2c94c",
      "award": "Most Horizontal",
-     "line": "4 times flat"
+     "line": "7 times flat"
     },
     {
      "name": "Rat1",
      "color": "#4c9be8",
      "award": "Crank Champion",
-     "line": "572 balls scrubbed"
+     "line": "524 balls scrubbed"
     }
    ]
   },
