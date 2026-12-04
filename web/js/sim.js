@@ -247,7 +247,7 @@ export const SHOP = [
   ] },
   // The machine shop (garagerules.js): a crew-wide switch from gas to electric. No gas, no fill-up minigame; the shop keeps its wrench.
   { id: 'electric', title: 'Electric carts', minVenue: 1, tiers: [
-    { name: 'Gas carts', desc: 'Fill up at the repair shed, about once a day. A dry cart stops until someone brings a gas can.' },
+    { name: 'Gas carts', desc: 'A tank lasts about half a day. Fill up at the repair shed; a dry cart stops until someone brings a gas can.' },
     { name: 'Electric carts', cost: 3000, desc: 'Every cart plugs in overnight. No gas, no pump, no gas can. The repair shed still fixes dents.' },
   ] },
   // The breakdown event (breakdownrules.js, design/council-upkeep.md): a crew-wide opt-out. One purchase, nothing breaks.

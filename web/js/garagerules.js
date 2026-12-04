@@ -2,8 +2,10 @@
 // sim.js import (server/crew.mjs, main.js and garage.js's overlay all read these numbers; test/garage.test.mjs pins them).
 //
 //   Level 1 (the Muni), late: from GAS_FROM_DAY the carts burn gas and the repair shed opens behind the cart park, with a
-//     pump out front. A full tank is a shift of steady driving, which is about a day of normal driving: one fill a day. The
-//     tank carries over the night but never starts a morning under MORNING_MIN. A low tank slows the cart; an EMPTY one
+//     pump out front. A full tank is BURN_SHIFT (a third) of a shift of steady driving, which is about half a day of normal
+//     driving (the cart moves about 55 % of the time): a busy driver fills up once or twice a day, and one who ignores the
+//     low-gas line runs dry about once (recs #2, owner: "go for it"). The tank carries over the night but never starts a
+//     morning under MORNING_MIN. A low tank slows the cart; an EMPTY one
 //     STOPS. Then a Rat fills a gas can at the pump (a short hold-A minigame), carries it over and pours it in (one press,
 //     POUR of a tank: enough to drive to the pump). It is never a softlock: the can is free and the pump is always in reach.
 //   Level 2 (the Club on): carts take wear from crashes and from running over people; the same shop repairs it.
@@ -20,11 +22,11 @@ export const GARAGE = {
   CAN_R: 3.2,                // m, a Rat holding the gas can pours it into a cart this close
   CAN_FILL: 0.4,             // a can holds this much of a tank (the Rat fills it in about 2.4 s of pumping)
   POUR: 0.4,                 // what a pour adds: plenty to get to the pump
-  MORNING_MIN: 0.6,          // the tank never starts a day under this
+  MORNING_MIN: 0.6,          // the tank never starts a day under this: about a third of a day of normal driving, so the first fill comes mid-morning
   GAS_FROM_DAY: 6,           // the Muni's day the pump opens ("late in level 1")
   REPAIR_FROM_VENUE: 1,      // the Club: carts wear, the shop repairs
   // gas
-  BURN_SHIFT: 1.0,           // a full tank is this share of the shift of steady driving: about a day of normal driving, so one fill a day
+  BURN_SHIFT: 0.33,          // a full tank is this share of the shift of steady driving: about half a day of normal driving (recs #2; was 1.0, a whole day)
   LOW: 0.25,                 // under this the cart slows (and the gauge goes amber)
   LIMP: 0.4,                 // the speed factor just before the tank runs dry (it sputters); at empty the cart stops
   MOVING: 0.5,               // m/s, slower than this and the engine just idles (no burn)

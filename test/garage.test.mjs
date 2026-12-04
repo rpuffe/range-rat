@@ -19,13 +19,17 @@ test('gas opens late at the Muni, always from the Club, and never for an electri
   assert.equal(G.garageOpen({ venue: 0, day: 3, electric: true }), false);
 });
 
-test('a full tank lasts most of a shift of steady driving; a stopped cart burns nothing', () => {
+test('recs #2: a full tank lasts about half a shift of normal driving (a third of one of steady driving); a stopped cart burns nothing', () => {
   const shift = 420;
   let f = 1;
-  for (let t = 0; t < shift * 0.7; t += 0.25) f = G.burn(f, 0.25, 9, shift);
-  assert.ok(f > 0.1, 'still gas after 70% of a shift of steady driving');
-  for (let t = 0; t < shift * 0.4; t += 0.25) f = G.burn(f, 0.25, 9, shift);
-  assert.equal(f, 0);
+  for (let t = 0; t < shift * 0.25; t += 0.25) f = G.burn(f, 0.25, 9, shift);
+  assert.ok(f > 0.1, 'still gas after a quarter of a shift of steady driving');
+  for (let t = 0; t < shift * 0.1; t += 0.25) f = G.burn(f, 0.25, 9, shift);
+  assert.equal(f, 0, 'dry after 35 % of a shift of steady driving');
+  // normal driving: the cart moves about 55 % of the time (fb2-carts). A full tank is gone at about half the shift.
+  let g = 1, t = 0;
+  for (; g > 0 && t < shift; t += 0.25) g = G.burn(g, 0.25, (t % 20) < 11 ? 9 : 0, shift);
+  assert.ok(t > shift * 0.45 && t < shift * 0.65, `normal driving runs a full tank dry at ${(t / shift).toFixed(2)} of the shift`);
   assert.equal(G.burn(0.5, 10, 0.1, shift), 0.5);
 });
 
@@ -198,8 +202,9 @@ test('a new shift tops the tank up to the morning minimum, no further', () => {
 });
 
 // ---- fb2 carts: the gas can, once-a-day gas, the on-cart buckets ---------------------------------
-test('one fill a day: a full tank is about a shift of steady driving, and the buckets are coarse', () => {
-  assert.ok(GARAGE.BURN_SHIFT >= 0.9 && GARAGE.BURN_SHIFT <= 1.3);
+test('recs #2: a full tank is about a third of a shift of steady driving (half a day of normal driving), and the buckets are coarse', () => {
+  assert.ok(GARAGE.BURN_SHIFT >= 0.25 && GARAGE.BURN_SHIFT <= 0.35, 'owner: the pump and the gas can come into play');
+  assert.ok(GARAGE.MORNING_MIN >= 0.5 && GARAGE.MORNING_MIN < 1, 'a morning never starts on fumes, nor always full');
   assert.equal(G.morningFuel(0.1), GARAGE.MORNING_MIN); assert.equal(G.morningFuel(0.95), 0.95); assert.equal(G.morningFuel(undefined), 1);
   assert.deepEqual([0, 0.1, 0.4, 0.7, 1].map(G.fuelBucket), [0, 1, 2, 3, 4]);
   assert.deepEqual([0, 0.1, 0.3, 0.5, 0.9].map(G.wearBucket), [0, 1, 2, 3, 4]);
