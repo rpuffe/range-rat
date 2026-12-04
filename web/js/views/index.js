@@ -13,7 +13,7 @@
 //         onSnapshot(s, mine),              // every server tick; mine = s.mods?.[id]
 //         onEvent(e),                       // every server event (before main.js's own handling)
 //         tick(dt, t),                      // every frame, after the camera is placed (t: scene seconds)
-//         prompt(btn, ibtn) -> string|null  // the HUD prompt, ahead of the generic ones (btn: use, ibtn: E/Ⓧ)
+//         prompt(btn, ibtn, hbtn) -> string|null  // the HUD prompt, ahead of the generic ones (btn: use, ibtn: E/Ⓧ, hbtn: Q/Ⓨ)
 //         use() -> true                     // the use button (click / Space / Ⓐ) was pressed; true = consumed
 //         interact() -> true                // the bucket button (E / Ⓧ); true = consumed
 //         clamp(me) -> true                 // you placed my walker this frame (else clampToField runs)

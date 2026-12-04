@@ -11,7 +11,7 @@
 //   onFix({ cart, q: 'good'|'ok' })   one bolt turned
 // state(): the live snapshot ({ carts, garage }); the overlay reads the cart's fuel and wear from it.
 // No top-level DOM access: built lazily on first open().
-import { GARAGE, GARAGE_JOKES, fuelOf, wearOf, wearTone } from './garagerules.js';
+import { GARAGE, GARAGE_JOKES, fuelOf, wearOf, wearTone, jobTone } from './garagerules.js';
 
 const W = 640, H = 420;
 const INK = '#fff8ec', DIM = '#e8d6bd', ACCENT = '#ffb347', GREEN = '#6fcf7c', BAD = '#ff8a7a';
@@ -201,7 +201,8 @@ export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound
       c.strokeStyle = hot ? ACCENT : 'rgba(255,248,236,0.3)'; c.lineWidth = hot ? 5 : 2; rrect(c, x, y, CARD.w, CARD.h, 18); c.stroke();
       text(c, S.jobs.mach ? (i === 0 ? '🔧' : '💵') : i === 0 ? '⛽' : '🔧', x + CARD.w / 2, y + 80, 70);
       text(c, name, x + CARD.w / 2, y + 150, 34, on ? INK : DIM);
-      text(c, on ? sub : S.jobs.mach ? sub || 'NOT ENOUGH' : 'ALL GOOD', x + CARD.w / 2, y + 190, 20, on ? GREEN : DIM);
+      const tone = !on ? DIM : S.jobs.mach ? GREEN : jobTone(i === 0 ? 'gas' : 'fix', cart) === 'bad' ? BAD : ACCENT;   // recs #7: DENTED is a warning (amber), not green
+      text(c, on ? sub : S.jobs.mach ? sub || 'NOT ENOUGH' : 'ALL GOOD', x + CARD.w / 2, y + 190, 20, tone);
     });
   }
   function drawCan(x, y) {

@@ -7,7 +7,7 @@
 //     while you look down).
 // Xbox: built lazily; Low builds coarser models and half the prints. No lights, no per-frame work except your boots.
 import * as THREE from 'three';
-import { WEIRD, venueKey, weirdAt, weirdPrompt, WEIRD_NEAR, BOOTS, bootHex, leavesPrint, BOOT_LINES } from '../washrules.js';
+import { WEIRD, venueKey, weirdAt, weirdPrompt, WEIRD_NEAR, weirdKnifePrompt, WEIRD_KNIFE_NEAR, BOOTS, bootHex, leavesPrint, BOOT_LINES } from '../washrules.js';
 import { buildItem, bootGeo } from '../washmodel.js';
 import { WASH_TARGETS } from '../washtargets.js';
 
@@ -148,16 +148,18 @@ export default {
         }
       },
       // The prompt within reach of a filthy thing with the washer out. (A pad hint names the button by its binding: `btn`.)
-      prompt(btn) {
-        const me = ctx.me;
-        if (!me.wand) return null;
-        let best = null, bd = WEIRD_NEAR * WEIRD_NEAR;
+      // Recs #7: with the knife out (the backpack, no washer in hand), nearer, how to get the washer out (hbtn: the hand button).
+      prompt(btn, ibtn, hbtn) {
+        const me = ctx.me, knife = !me.wand && !!me.pack && !!hbtn;
+        if (!me.wand && !knife) return null;
+        const r = knife ? WEIRD_KNIFE_NEAR : WEIRD_NEAR;
+        let best = null, bd = r * r;
         for (const it of items) {
           if (it.tgt.dirt <= 0) continue;
           const dx = it.w.x - me.x, dz = it.w.z - me.z, d2 = dx * dx + dz * dz;
           if (d2 < bd) { bd = d2; best = it; }
         }
-        return best ? weirdPrompt(best.w, btn) : null;
+        return !best ? null : knife ? weirdKnifePrompt(best.w, hbtn) : weirdPrompt(best.w, btn);
       },
       tick() {
         const me = ctx.me, on = me.pitch < BOOTS.SHOW_DOWN && ctx.playing() && !ctx.driving() && me.down <= 0 && !me.diving;

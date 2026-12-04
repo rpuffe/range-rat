@@ -171,6 +171,10 @@
   .sheet p.stamp b { color: inherit; } .sheet p.stamp.hit { color: #6fcf7c; } .sheet p.stamp.miss { color: #ff8a7a; }
   .sheet p.stamp b.pass { color: #6fcf7c; }   /* playthrough 4 B8: on a gauge miss the BV figure that passed reads green; the gauge row carries the miss */
   .sheet p.dim { color: var(--dim); font-weight: 500; display: block; }
+  /* Recs #7 (fb2-qa UX 5): a report row never breaks mid-phrase. When the label and the value don't fit side by side, the
+     whole value drops to the next line, right-aligned (it wraps inside only if it alone is wider than the card). */
+  #report-body p { flex-wrap: wrap; row-gap: 0; }
+  #report-body p > b { margin-left: auto; text-align: right; }
   /* council round 10 #1: the goal card (report, pause menu): a tick or a count per row, the reward, today's new ones lit */
   .goal-card { list-style: none; margin: 0.3em 0 0.6em; padding: 0; }
   .goal-card li { display: flex; gap: 0.5em; align-items: baseline; margin: 0.25em 0; color: var(--ink); }

@@ -106,6 +106,9 @@ export const addWear = (wear, kind, v = 0) => r3(clamp(wear + wearFor(kind, v), 
 export const fixAmount = q => (q === 'good' ? GARAGE.FIX_GOOD : q === 'ok' ? GARAGE.FIX_OK : 0);
 export const fixWear = (wear, q) => r3(clamp(wear - fixAmount(q), 0, 1));
 export const wearTone = wear => (wear < GARAGE.WEAR_MIN ? 'ok' : wear < 0.5 ? 'worn' : 'rough');
+// Recs #7 (fb2-qa UX 6): the garage card's state line for a job that needs doing is a warning, never green (green means
+// good or owned): 'warn' (amber, ui-style --accent: DENTED, a part tank) or 'bad' (--bad: BEAT UP, a tank under LOW).
+export const jobTone = (job, c) => job === 'fix' ? (wearTone(wearOf(c)) === 'rough' ? 'bad' : 'warn') : fuelOf(c) < GARAGE.LOW ? 'bad' : 'warn';
 
 // The jobs a cart needs at the shop right now: { gas, fix } (what the overlay offers).
 export function jobsFor(c, w) {

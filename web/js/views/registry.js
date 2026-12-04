@@ -24,7 +24,7 @@ export function createViews(ctx, views = []) {
     onEvent(e) { for (const x of live()) x.inst.onEvent?.(e); },
     tick(dt, t) { for (const e of live()) e.inst.tick?.(dt, t); },
     aim(input) { for (const e of live()) e.inst.aim?.(input); },   // round 6 #4: the swing's aim at a crew bay, or null
-    prompt: (btn, ibtn) => first('prompt', btn, ibtn),
+    prompt: (btn, ibtn, hbtn) => first('prompt', btn, ibtn, hbtn),   // hbtn: the hand button (recs #7, the washables' knife hint)
     use: fromPad => first('use', fromPad) === true,
     unlatch: () => first('unlatch') === true,
     lockLook: () => first('lockLook') === true,

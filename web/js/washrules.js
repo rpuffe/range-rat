@@ -120,3 +120,8 @@ export const inKeepOut = (x, z, pad = 0) => KEEP_OUT.find(k => x >= k.x0 - pad &
 // The prompt within range of a dirty one: it names the thing and the button (btn: the use button's name).
 export const weirdPrompt = (item, btn) => `Hold ${btn}: wash the ${item.name}`;
 export const WEIRD_NEAR = 12;   // m: the prompt shows within this of a filthy one
+// Recs #7 (fb2-qa UX 3): with the knife out (the backpack owned, the washer not in hand), closer than this to a filthy one,
+// the prompt says how to get the washer out (hbtn: the hand button's name, bindings.js 'hand'). Tighter than WEIRD_NEAR, so
+// it doesn't sit over "Pick up" from across the yard.
+export const WEIRD_KNIFE_NEAR = 6;
+export const weirdKnifePrompt = (item, hbtn) => `${hbtn} washer · wash the ${item.name}`;

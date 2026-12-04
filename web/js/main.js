@@ -1643,11 +1643,11 @@ function showPhase() {
       ${report.swings ? `<p>Hit the Cart <b>${report.pings ?? 0} pings from ${report.swings} swings</b></p>` : ''}
       ${report.knockdowns ? `<p>Knockdowns <b>${report.knockdowns}</b></p>` : ''}
       ${report.runOver ? `<p>Run over <b>${report.runOver}</b></p>` : ''}
-      ${report.unwashed > 0 ? `<p>Unwashed at the bell: ${report.unwashed} <b>(missed washer bonus ${money(report.lostPremium ?? 0)})</b></p>` : ''}
+      ${report.unwashed > 0 ? `<p>Unwashed at the bell <b>${report.unwashed} · missed ${money(report.lostPremium ?? 0)}</b></p>` : ''}
       <p>In the bank <b id="report-bank">${money(crew.promotedTo ? crew.cash : report.bank)}</b></p>
       ${report.mowe ? `<p class="stamp hit"><b>${moweRow(report.mowe)}</b></p>` : ''}
       ${reportRowsHtml(report.rows)}
-      ${report.quota ?`<p class="stamp ${report.quota.hit ? 'hit' : 'miss'}">${targetStamp(report.quota)} <b${!report.quota.hit && (report.quota.need != null ? report.quota.clean >= report.quota.need : report.quota.bv >= report.quota.target) ? ' class="pass"' : ''}>${report.quota.need != null ? reportRow(report.quota) : `BV ${money(report.quota.bv >= 100 ? Math.round(report.quota.bv) : report.quota.bv)} / ${money(report.quota.target >= 100 ? Math.round(report.quota.target) : report.quota.target)}`}${report.quota.hit ? ` · bonus ${money(report.quota.bonus)}` : ''}</b></p>` : ''}
+      ${report.quota ?`<p class="stamp ${report.quota.hit ? 'hit' : 'miss'}">${targetStamp(report.quota)} <b${!report.quota.hit && (report.quota.need != null ? report.quota.clean >= report.quota.need : report.quota.bv >= report.quota.target) ? ' class="pass"' : ''}>${report.quota.need != null ? reportRow(report.quota) : `BV ${money(report.quota.bv >= 100 ? Math.round(report.quota.bv) : report.quota.bv)} / ${money(report.quota.target >= 100 ? Math.round(report.quota.target) : report.quota.target)}`}${report.quota.hit ? ` · +${money(report.quota.bonus)}` : ''}</b></p>` : ''}
       ${report.quota?.gauge != null ? `<p${report.quota.gaugeOk ? '' : ' class="stamp miss"'}>${crew.venue === 3 ? 'Crowd (last 2 min)' : crew.venue === 4 ? 'Zoning at the bell' : 'Venue gauge at the bell'} <b>${Math.round(report.quota.gauge * 100)}% · ${report.quota.gaugeOk ? 'held' : report.quota.out ?? report.quota.why ?? 'under 50%'}</b></p>` : ''}
       ${report.sealCash > 0 ? `<p>${sealRow(report.sealCash).replace(': ', ': <b>')}</b></p>` : ''}
       ${report.spotless ? `<p class="stamp hit"><b>${spotlessRow(report.spotless, money)}</b></p>` : ''}
@@ -2123,7 +2123,9 @@ function hud(dt = 0) {
   const left = Math.max(0, crew.shiftSecs - crew.shiftT);
   H.text($('clock'), crew.phase === 'shift' ? `Day ${crew.day} · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : `Day ${crew.day}`);
   const load = (mc?.load ?? 0) + pendingCart.size;
-  if ((promptT -= dt) <= 0) { promptT = 0.1; H.text($('prompt'), !playing() || r2?.cctvOn || storyCard.up || promptBlocked() || crew.phase !== 'shift' || dusk.active ? ''   // ambient: it hides under a full centre card or a stamp, or an item whose box meets it (recs #1; was any centre item, round 7 #3), and in the walk-off (playthrough 5 A9: a stale "Full")
+  if ((promptT -= dt) <= 0) { promptT = 0.1;
+    const kbtn = me.wand || !me.pack || nearestBall() ? null : hbtn;   // recs #7: the knife is out and RT would swing it
+    H.text($('prompt'), !playing() || r2?.cctvOn || storyCard.up || promptBlocked() || crew.phase !== 'shift' || dusk.active ? ''   // ambient: it hides under a full centre card or a stamp, or an item whose box meets it (recs #1; was any centre item, round 7 #3), and in the walk-off (playthrough 5 A9: a stale "Full")
     : me.down > 0 ? 'Seeing stars…'
     : canWhistle() ? BOSS_LINES.whistle(btn)   // council round 12 #5d; round 13 #5a: take it
     : canBlowWhistle() ? BOSS_LINES.blow(btn)   // round 13 #5a: blow it here
@@ -2135,7 +2137,7 @@ function hud(dt = 0) {
     : chatting ? ''   // §6.3: his bubble is the exchange
     : canChat() ? `Hold ${btn}: chat to Gary`
     : canFill() ? (crew.filling?.includes(me.id) ? `Basket ${crew.basket ?? 0}/${crew.basketMax ?? BUCKETS.BASKET}` : (crew.basket ?? 0) >= (crew.basketMax ?? BUCKETS.BASKET) ? 'Basket full' : (crew.filling?.length ?? 0) >= 2 ? 'Both chutes busy' : `Hold ${btn}: fill a bucket`)
-    : views?.prompt(btn, ibtn) ? views.prompt(btn, ibtn)
+    : views?.prompt(btn, ibtn, kbtn) ? views.prompt(btn, ibtn, kbtn)   // kbtn: the hand button for the knife's washer hint (recs #7), none with a ball in reach
     : r2?.prompt(btn) ? r2.prompt(btn)
     : me.diving && chestNear() ? `${btn}  Open the chest`
     : me.diving ? `${crew.pond?.treasure && !me.treasure && Math.hypot(crew.pond.treasure.x - me.x, crew.pond.treasure.z - me.z) <= POND.REACH + 0.5 ? `${btn}  Take the ${TREASURE_BY_ID[crew.pond.treasure.id]?.name ?? 'treasure'}`   : nearestBall(POND.REACH) && !afloatNow ? `${btn}  Grab`   : afloatNow ? 'Catching your breath' : creekDiving(me) ? 'Walk out of the creek sideways to surface' : `Hold ${pad ? GLYPH.A : 'Space'}  Float up`}${me.bag > 0 ? `  ·  ${ibtn}  Send up ${me.bag}/${diveTiers(me.dive).bag}` : ''}`   // air is the bar
@@ -2153,6 +2155,7 @@ function hud(dt = 0) {
     : driving() ? (load >= my.cartCap ? 'Hopper full: drive to the ball return' : `${pad ? 'RT/LT drive · stick steer' : 'W/S drive · A/D steer'} · ${cbtn} get out`)
     : atStand(me) && n ? `${ibtn}  Drop ${n} in the bucket`
     : me.wand && (me.grime ?? 0) > 0 && performance.now() - wandAt < 3000 ? bootsPrompt(btn)   // fb2-washables: the first seconds with the washer out and muddy boots: say how to rinse them (look down)
+    : me.wand && (spraying || rtSpray) ? ''   // recs #7 (fb2-qa UX 4): already spraying, no "Hold RT to spray"
     : me.wand && me.pack ? performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · ${hbtn} knife` : `Hold ${btn} to spray`   // fb2-washer: the backpack
     : me.wand ? pad ? performance.now() - wandAt < 3000 ? `Hold ${btn} to spray (near a ball: pick up) · ${hbtn} put it back` : `Hold ${btn} to spray`   // §7.1
       : performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · ${hbtn} put it back` : `Hold ${btn} to spray`   // fb2-washables: boots are said above, only when they are muddy

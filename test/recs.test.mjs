@@ -42,3 +42,35 @@ test('recs #4: no knife before the backpack: no swing, no speed, no hint, no bla
   assert.ok(/const canSlash = \(\) => [^\n]*knifeOut\(me\.hand, me\.pack\)/.test(m), 'the swing needs the pack');
   assert.ok(/p\.gear \?\? 0\) === 0 && s\.pack && p\.hand === 'knife'/.test(m), "a mate's blade needs the pack");
 });
+
+test('recs #7: the small UX fixes from fb2-qa (the knife hint, no spray line mid-spray, DENTED is a warning, report rows)', async () => {
+  const { weirdKnifePrompt, weirdPrompt, WEIRD, WEIRD_KNIFE_NEAR, WEIRD_NEAR } = await import('../web/js/washrules.js');
+  const { wordCount } = await import('../web/js/say.js');
+  const { btn } = await import('../web/js/bindings.js');
+  const { jobTone, GARAGE } = await import('../web/js/garagerules.js');
+  // UX 3: with the knife out near a dirty washable, the hand button (bindings.js 'hand') and the thing
+  for (const w of WEIRD) {
+    const t = weirdKnifePrompt(w, btn('hand', 'pad'));
+    assert.ok(t.startsWith('Ⓨ washer') && t.includes(w.name) && wordCount(t) <= 8, t);
+    assert.ok(weirdKnifePrompt(w, btn('hand', 'key')).startsWith('Q washer'));
+  }
+  assert.ok(WEIRD_KNIFE_NEAR < WEIRD_NEAR);
+  const view = src('web/js/views/washables.js');
+  assert.ok(/knife = !me\.wand && !!me\.pack && !!hbtn/.test(view), 'only with the backpack and the knife out');
+  const m = src('web/js/main.js');
+  assert.ok(m.includes("const kbtn = me.wand || !me.pack || nearestBall() ? null : hbtn;"), 'no knife hint over a ball in reach');
+  assert.ok(m.includes('views?.prompt(btn, ibtn, kbtn)'));
+  // UX 4: no "Hold RT to spray" while spraying (the line comes before every spray line)
+  const spray = m.indexOf("me.wand && (spraying || rtSpray) ? ''"), hold = m.indexOf('`Hold ${btn} to spray`');
+  assert.ok(spray > 0 && spray < hold);
+  // UX 6: a job that needs doing is a warning (amber) or bad, never green
+  assert.equal(jobTone('fix', { wear: 0.2 }), 'warn', 'DENTED');
+  assert.equal(jobTone('fix', { wear: 0.8 }), 'bad', 'BEAT UP');
+  assert.equal(jobTone('gas', { fuel: 0.6 }), 'warn'); assert.equal(jobTone('gas', { fuel: GARAGE.LOW / 2 }), 'bad');
+  assert.ok(!/on \? GREEN : DIM\);/.test(src('web/js/garage.js')), 'the state line is no longer green for every job');
+  // UX 5: the report's long rows are shorter, and a row drops its whole value to the next line instead of breaking mid-phrase
+  assert.ok(!m.includes('missed washer bonus'));
+  assert.ok(m.includes('<p>Unwashed at the bell <b>'));
+  const html = src('web/index.html');
+  assert.ok(html.includes('#report-body p { flex-wrap: wrap; row-gap: 0; }') && html.includes('#report-body p > b { margin-left: auto; text-align: right; }'));
+});
