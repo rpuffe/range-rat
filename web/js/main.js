@@ -95,6 +95,7 @@ import { createStoryCard } from './storycard.js';         // round 12: the story
 import { garyHello, garyBye } from './story.js';           // round 12: Gary's lines change with the venue
 import { createSay, SAY } from './say.js';                     // council round 7 #3: the one centre-text queue
 import { PRI } from './centre.js';                             // council round 13 #2 (builder 3): the one arbiter's ladder
+import { promptGate, PROMPT_BOX, boxesMeet, promptBand } from './promptgate.js';   // recs #1: which centre items hide the bottom prompt
 import { createCentreWatch } from './centrewatch.js';          // council round 13 #2e: ?debug counts real on-screen overlaps
 import { createFightMute, fightMuted, plateFade, worldTextHidden, garyBubbleShown } from './centrehooks.js';   // council round 13 #2b/#2c
 import { SPAWN_PITCH } from './spawnlook.js';                  // council round 13 #6: the spawn pitch ease
@@ -2080,6 +2081,20 @@ const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // The perf lane: the prompt line is worked out at 10 Hz (it scans the balls several times) and written only on change.
 let promptT = 0;
+// Recs #1 (fb2-qa UX 1): the prompt hides for a full centre card or a stamp, and for a memo, PA card, toast or tip only
+// when its box meets the prompt's band. Measured once per item, text change and window size (a layout read), not per tick.
+let promptKey = null, promptKeyV = -1, promptKeyW = 0, promptKeyH = 0, promptMeets = false;
+function promptBlocked() {
+  const item = sayer.centre.up(), g = promptGate(item);
+  if (g !== 'check') return g === 'hide';
+  if (item === promptKey && item.v === promptKeyV && innerWidth === promptKeyW && innerHeight === promptKeyH) return promptMeets;
+  const el = $(PROMPT_BOX[item.kind]), pr = $('prompt');
+  const a = el?.getBoundingClientRect(), fs = parseFloat(getComputedStyle(pr).fontSize) || 16;
+  if (!a || !(a.height > 0)) return false;   // not laid out yet: show it, and measure again next tick
+  promptMeets = boxesMeet(a, promptBand(pr.getBoundingClientRect(), fs), fs * 0.4);
+  promptKey = item; promptKeyV = item.v; promptKeyW = innerWidth; promptKeyH = innerHeight;
+  return promptMeets;
+}
 let hudGaugeKey = null;   // council round 12, 7e (builder 4): the HUD gauge's last text (DOM only on change)
 const H = createHudSet();   // wave 2 (ui lane): every per-frame HUD write below goes through H (write on change only)
 function hud(dt = 0) {
@@ -2114,7 +2129,7 @@ function hud(dt = 0) {
   const left = Math.max(0, crew.shiftSecs - crew.shiftT);
   H.text($('clock'), crew.phase === 'shift' ? `Day ${crew.day} · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : `Day ${crew.day}`);
   const load = (mc?.load ?? 0) + pendingCart.size;
-  if ((promptT -= dt) <= 0) { promptT = 0.1; H.text($('prompt'), !playing() || r2?.cctvOn || sayer.busy() || storyCard.up || crew.phase !== 'shift' || dusk.active ? ''   // ambient: it hides while any centre item shows (round 7 #3), and in the walk-off (playthrough 5 A9: a stale "Full")
+  if ((promptT -= dt) <= 0) { promptT = 0.1; H.text($('prompt'), !playing() || r2?.cctvOn || storyCard.up || promptBlocked() || crew.phase !== 'shift' || dusk.active ? ''   // ambient: it hides under a full centre card or a stamp, or an item whose box meets it (recs #1; was any centre item, round 7 #3), and in the walk-off (playthrough 5 A9: a stale "Full")
     : me.down > 0 ? 'Seeing stars…'
     : canWhistle() ? BOSS_LINES.whistle(btn)   // council round 12 #5d; round 13 #5a: take it
     : canBlowWhistle() ? BOSS_LINES.blow(btn)   // round 13 #5a: blow it here
