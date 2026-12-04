@@ -283,7 +283,7 @@ export default {
     ...(st.zone ? { zone: { x: r2(st.zone.x), z: r2(st.zone.z), r: st.zone.r, left: r2(st.zone.until - (st.t ?? 0)) } } : {}),
     drones: st.drones.map(d => ({ id: d.id, x: r2(d.x), y: r2(d.y), z: r2(d.z), yaw: r2(d.yaw), n: d.pocket })),
     ...(crew.venue === 4 ? { label: zoningLabel(st.kpi, st.haz) } : {}),   // council round 11 #2: the Board's Zoning line (board.js, builder 4)
-    ...(st.ins ? { inspect: { x: r2(st.ins.x), z: r2(st.ins.z), r: st.ins.r, t: r2(st.ins.left), secs: st.ins.secs, n: st.ins.n, where: inspectWhere(st.ins.x, st.ins.z), ...(st.ins.site13 ? { who: INSPECTOR_LABEL } : {}) } } : {}),   // council round 13 #7a: where he is; #4: the retainer's label   // council round 12 #7a (bvtext.js kpiNoteOf)
+    ...(st.ins ? { inspect: { x: r2(st.ins.x), z: r2(st.ins.z), r: st.ins.r, t: r2(st.ins.left), secs: st.ins.secs, n: st.ins.n, where: inspectWhere(st.ins.x, st.ins.z), ...(st.ins.site13 ? { who: 'INSPECTOR (EX-SITE 13)' } : {}) } } : {}),   // council round 13 #7a: where he is; #4: the retainer's label   // council round 12 #7a (bvtext.js kpiNoteOf)
     ...(st.retained ? { site13: 1 } : {}),   // council round 13 #4: the inspector's on retainer (the view: his jacket)
     ...(st.hz ? { hz: 1, haz: st.haz, wet: wetIds(crew) } : {}), ...(st.van ? { van: r2(VAN.SECS - st.van.left) } : {}), ...(st.vans ? { vans: st.vans, towed: st.towed } : {}),
   }),
