@@ -235,7 +235,9 @@ export function createEnding({ scene, root, camera }) {
     </div>
     <div class="row"><button type="button" id="clock-in">Clock in tomorrow</button></div>`;
     // round 14 6.6: a PA card still up (the bank's last line): the end card shows once it's gone (capped)
-    if (upNow('pa-card')) { cardEl.style.visibility = 'hidden'; whenClear(['pa-card']).then(() => { if (cardEl) cardEl.style.visibility = ''; }); }
+    // fb2 qa: a hidden card can't take focus, so the pad had nothing focused (Ⓐ did nothing): focus it once it shows
+    const btn0 = () => cardEl?.querySelector('#clock-in');
+    if (upNow('pa-card')) { cardEl.style.visibility = 'hidden'; whenClear(['pa-card']).then(() => { if (cardEl) { cardEl.style.visibility = ''; btn0()?.focus(); } }); }
     document.body.appendChild(cardEl);
     const btn = cardEl.querySelector('#clock-in');
     btn.addEventListener('click', () => { if (typeof onClockIn === 'function') onClockIn(); });
