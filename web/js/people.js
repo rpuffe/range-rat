@@ -115,12 +115,41 @@ function ell(r, sx, sy, sz, x, y, z, col, w = 10, h = 7) {
 }
 const cyl = (rt, rb, h, seg, x, y, z, col, hs = 1) => paint(new THREE.CylinderGeometry(rt, rb, h, seg, hs).translate(x, y, z), col);
 
-const _cache = new Map();
+// Recs #8: the part-geometry cache, capped. A 10-minute cart run grew it ~17 geometries a minute as new customer looks
+// arrived. Each entry counts the live people built with it (buildPerson collects the keys it used; releasePerson gives
+// them back). Over GEO_CACHE.CAP entries, the least recently used ones that no live person holds are disposed. A key
+// taken outside a build (a club swap, a rigged Rat's hat) is pinned: never evicted. Nothing here runs per frame.
+export const GEO_CACHE = { CAP: 256 };
+const _cache = new Map();   // key -> { g, refs, pin }; Map order is the LRU order (oldest first)
+let _collect = null;        // the person being built: the entries it took
 function cached(key, make) {
-  let g = _cache.get(key);
-  if (!g) { g = make(); _cache.set(key, g); }
-  return g;
+  let e = _cache.get(key);
+  if (!e) e = { g: make(), refs: 0, pin: false };
+  else _cache.delete(key);
+  _cache.set(key, e);       // most recently used last
+  if (_collect) { e.refs++; _collect.push(e); } else e.pin = true;
+  return e.g;
 }
+function trimCache() {
+  if (_cache.size <= GEO_CACHE.CAP) return 0;
+  let n = 0;
+  for (const [k, e] of _cache) {
+    if (_cache.size <= GEO_CACHE.CAP) break;
+    if (e.refs > 0 || e.pin) continue;
+    e.g.dispose(); _cache.delete(k); n++;
+  }
+  return n;
+}
+// A person that is gone for good (crowd.js drops a customer): its cache entries are free to evict once nobody else holds them.
+export function releasePerson(p) {
+  if (!p || p.released) return 0;
+  p.released = true;
+  for (const e of p.geoRefs ?? []) e.refs = Math.max(0, e.refs - 1);
+  p.geoRefs = null;
+  p.bootMat?.dispose();
+  return trimCache();
+}
+export const geoCacheStats = () => { let held = 0, pinned = 0; for (const e of _cache.values()) { if (e.pin) pinned++; else if (e.refs > 0) held++; } return { size: _cache.size, held, pinned }; };
 let _mat = null;
 const sharedMat = () => _mat || (_mat = new THREE.MeshLambertMaterial({ vertexColors: true }));
 
@@ -298,6 +327,14 @@ const HAT_STYLES = new Set(['none', 'cap', 'visor', 'bucket', 'straw']);
 //       -> that style; false -> bare head (hair); undefined/true -> seeded
 //  staff: orange Range Rat vest + a cap in the shirt's colour
 export function buildPerson(opts = {}) {
+  const was = _collect, refs = _collect = [];   // recs #8: the cache entries this person takes
+  try {
+    const p = buildPersonNow(opts);
+    p.geoRefs = refs;
+    return p;
+  } finally { _collect = was; }
+}
+function buildPersonNow(opts) {
   const { seed = 0, staff = false } = opts;
   const r = rng(seed);
   // draw in a fixed order so an override never shifts the other picks
@@ -455,6 +492,7 @@ export function buildPerson(opts = {}) {
     },
   };
   root.userData.person = p;
+  p.bootMat = bootMat;   // recs #8: releasePerson disposes it
   root.userData.height = 1.75 * height + (hatStyle === 'straw' || hatStyle === 'bucket' ? 0.03 : 0);   // for name tags
   p.ball.set(SWG[p.clubKind].z * height, 0, 0);
   // The rigged people (design/assets-people.md): only the ones that ask (opts.rig: a Rat, Gary), never customers or crowds.

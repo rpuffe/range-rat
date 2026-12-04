@@ -69,7 +69,7 @@ import { CAVE, WALL_ARC, inCaveOnly, floorEye, topEye, buoyStep, canOpenChest } 
 import { diveTiers, eyeY, bedAt, TREASURE_BY_ID, atTube, hasTube, CREEK_DIVE, waterLook } from './dive.js';
 let r2 = null;           // round-2 features, set up at the end of this file
 let views = null;        // round-4 venue views (views/index.js), set up at the end of this file
-import { buildPerson, animatePerson, personAddress, SWING_IMPACT, SWING_SECS } from './people.js';
+import { buildPerson, animatePerson, personAddress, SWING_IMPACT, SWING_SECS, releasePerson, geoCacheStats } from './people.js';
 import { createCrowd } from './crowd.js';
 import { createTerrain } from './terrain.js';
 import { wadeFactor, stepDrift, cartSpeedAt, MAP } from './map.js';
@@ -214,7 +214,7 @@ for (const m of LINE) {
 }
 const bayLine = createBayLine({ meshes: bayMeshes });
 import { matOfShot } from './customers.js';   // round 10 #3 (builder 2): the swing cue for the upper bays
-const crowd = createCrowd({ scene, people: { buildPerson, animatePerson, SWING_IMPACT, SWING_SECS } });
+const crowd = createCrowd({ scene, people: { buildPerson, animatePerson, releasePerson, SWING_IMPACT, SWING_SECS } });   // recs #8: a dropped customer gives its looks back
 // A ball leaving a mat: that mat's golfer swings (catch the swing just before impact).
 // Council round 10 #3: the upper bays too (customers.js matOfShot reads the spawn point).
 function customerSwing(x, y, z) {
@@ -2619,7 +2619,7 @@ if (!/[?&]noprewarm/.test(location.search)) TEX.ready.then(() => prewarm({ rende
 else TEX.ready.then(() => loadBar(1));
 
 // Dev hook: /?debug exposes live state for poking at from the console.
-if (new URLSearchParams(location.search).has('debug')) window.rr = { cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
+if (new URLSearchParams(location.search).has('debug')) window.rr = { geoCacheStats /* recs #8 */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
   scene, mowe, renderer, perf };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
 // ?signs: draw each sign's facing and log any mesh whose world normal disagrees with signs.js (loaded only then).
 if (new URLSearchParams(location.search).has('signs')) import('./signsdebug.js').then(m => m.installSignDebug({ scene, venue: () => crew ? (crew.endless ? 6 : crew.venue ?? 0) : 0 }));

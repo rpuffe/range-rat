@@ -24,6 +24,7 @@ const CHASE = 3;         // m/s a figure may close on its deterministic spot (ab
 export function createCrowd({ scene, people, maxFull: maxFull0 = 14, nearM: nearM0 = 50, farM = 180 }) {
   let maxFull = maxFull0, nearM = nearM0;               // setBudget() lowers them live (perf.js: Xbox / Graphics Low / Auto)
   const { buildPerson, animatePerson, SWING_IMPACT, SWING_SECS } = people;
+  const release = p => { root.remove(p.root); people.releasePerson?.(p); };   // recs #8: its looks' geometry may be evicted once nobody holds it
   const root = new THREE.Group(); root.name = 'crowd'; scene.add(root);
   const figs = new Map();                              // cust id -> figure
   let t = 0, synced = false, frame = 0, rankT = 0;
@@ -53,7 +54,7 @@ export function createCrowd({ scene, people, maxFull: maxFull0 = 14, nearM: near
   }
   function drop(f) {
     f.lite = null;
-    if (f.person) { root.remove(f.person.root); f.person = null; }
+    if (f.person) { release(f.person); f.person = null; }
     figs.delete(f.cust);
   }
 
@@ -89,7 +90,7 @@ export function createCrowd({ scene, people, maxFull: maxFull0 = 14, nearM: near
     list.forEach((f, n) => {
       const full = n < maxFull;
       if (full && !f.person) { f.person = makeFull(f); f.placed = false; if (f.lite) f.lite.visible = false; }
-      else if (!full && f.person) { root.remove(f.person.root); f.person = null; }
+      else if (!full && f.person) { release(f.person); f.person = null; }
       if (!full && !f.lite) f.lite = makeLite(f);
     });
   }
