@@ -186,7 +186,7 @@ async function beatPage(cdpPort, preset, tweak = s => s) {
 }
 // Ready (re-pressed every 2 s until the shift is on: a press during the page's first seconds can be lost); throws if not
 const startDay = async b => { for (let i = 0; i < 20; i++) { await b.ev('rr.startShift(), true'); if (await b.waitFor("rr.crew.phase === 'shift'", 2)) return true; } throw new Error('the shift never started (Ready pressed for 40 s)'); };
-const where = b => b.ev("JSON.stringify({ phase: rr.crew.phase, day: rr.crew.day, venue: rr.crew.venue, vd: rr.crew.venueDay, shiftT: Math.round(rr.crew.shiftT), mods: Object.keys(rr.crew.mods ?? {}) })").catch(e => e.message);
+const where = b => b.ev("JSON.stringify({ phase: rr.crew.phase, day: rr.crew.day, venue: rr.crew.venue, vd: rr.crew.venueDay, shiftT: Math.round(rr.crew.shiftT), mods: Object.keys(rr.crew.mods ?? {}), mower: rr.crew.mower ? { kind: rr.crew.mower.kind, phase: rr.crew.mower.phase, out: rr.crew.mower.out } : null, pack: !!rr.crew.pack, hidden: document.hidden })").catch(e => e.message);
 const fpsCheck = async (beat, b, when = '') => { const fps = await b.ev('__smoke.fps(2000)', 10000); check(beat, fps >= MIN_FPS, `${when}frame rate ${fps.toFixed(1)} fps (≥ ${MIN_FPS}; front the window)`); return fps; };
 
 const BEAT = {
@@ -194,7 +194,10 @@ const BEAT = {
   async boss(port) {
     const b = await beatPage(port, 'club2', s => ({ ...s, day: s.day + 1, venueDay: s.venueDay + 1 }));
     try {
-      await startDay(b); await fpsCheck('boss', b);
+      // wave 2: Edge can still hide this page mid-beat (document.hidden: no frames, so the mower root never shows). Keep it in front.
+      const front = setInterval(() => b.page.send('Page.bringToFront').catch(() => {}), 2000);
+      try {
+        await startDay(b); await fpsCheck('boss', b);
       // wave 2 perf lane: the mower root is looked up on EVERY poll (it may be built or rebuilt after the shift starts:
       // a root found once at the start was a stale object). NOTE: the washer lane moves MOW-E's trigger (buying the backpack
       // washer on day 3); this beat waits on the server's own boss state, so it keeps working whatever starts the fight,
@@ -209,6 +212,7 @@ const BEAT = {
         const iv = setInterval(() => { best = Math.max(best, Math.hypot(m.position.x - x0, m.position.z - z0)); }, 100);
         setTimeout(() => { clearInterval(iv); res(best); }, 20000); })`, 30000);
       check('boss', moved >= 10, `the mower root moved ${moved.toFixed(1)} m in 20 s (≥ 10)`);
+      } finally { clearInterval(front); }
     } finally { await b.close(); }
   },
   // 2. Muni day 3's Gold Rush: beams up, and the ALERT is the only centre item.
@@ -244,7 +248,7 @@ const BEAT = {
     try {
       await startDay(b); await fpsCheck('crash', b);
       const res = await b.ev(`new Promise(res => { const t0 = performance.now(); let since = null, best = 0, shared = 0;
-        const iv = setInterval(() => { const u = __smoke.up(), on = u.some(x => /Survive \d+ s|MOW-E 2\.0 TAMED/.test(x.text));   // fb-mowe: no loss line any more; the start line and the win stamp are the centre text
+        const iv = setInterval(() => { const u = __smoke.up(), on = u.some(x => /Spray the gunk off MOW-E|MOW-E (2\.0 )?CLEAN/.test(x.text));   // fb2-washer: the wash fight's start line (BOSS_LINES.wash) and its win stamp (stamp / stamp2) are the centre text
           if (on) { since ??= performance.now(); best = Math.max(best, (performance.now() - since) / 1000); if (u.length > 1) shared++; } else since = null;
           if ((!on && best > 0) || performance.now() - t0 > 330000) { clearInterval(iv); res({ best, shared }); } }, 100); })`, 340000);
       check('crash', res.best >= 2.5, `the start line / win stamp was shown ${res.best.toFixed(1)} s (≥ 2.5)`);
@@ -307,6 +311,9 @@ try {
   await startServer();
   const port = await startBrowser();
   log(`server ${base}, beats ${ONLY.join(' ')}`);
+  // wave 2: a freshly launched Edge hides its FIRST game page ~7 s in (document.hidden: no rAF at all, so the first beat read
+  // 0 fps and a mower that never moved). Load one throwaway page and keep it until that happens (12 s at most), as xbox-stress does.
+  try { const w = await beatPage(port, 'muni3'); await w.waitFor('document.hidden', 12, 500); await w.close(); } catch (e) { log('warm-up page failed', e.message); }
   for (const beat of ONLY) {
     log(`beat ${beat}`);
     try { await BEAT[beat](port); } catch (e) { check(beat, false, `crashed: ${e.message}`); }
