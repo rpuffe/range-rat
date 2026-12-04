@@ -11,6 +11,7 @@ import { streakLine, rivalLine, rivalWeekLine } from './owner.js';              
 import { showPromo, promoPanelHtml, cardHeadline, nextGate } from './promopanel.js';   // council round 10 #1: the goal card (round 7 #10.1: the headline)
 import { cardHtml, doneToast } from './goals.js';
 import { createWasher, createCrank } from './washer.js';
+import { btn as btnOf } from './bindings.js';   // fb2 input
 import { washerPrompt } from './hoppertext.js';   // round 11: the hopper counts in plain words
 import { siloFill } from './basket.js';   // round 11: the silo's fill (the washer's chute drops to it)
 import { createVenues, paintSign } from './venues.js';
@@ -151,9 +152,6 @@ export function setupRound2(ctx) {
     const c = crew();
     switch (e.t) {
       case 'pa': if (e.id === 'last' && finaleUp) lastWaits = true; else pa.say(e.id); break;   // playthrough 4 C3: the last line waits for the $∞ digits
-      case 'kit':
-        if (e.id === me.id) toast(e.level >= 2 ? 'New Hire Kit: a bucket. Not your name.' : 'New Hire Kit: a sticky hand-me-down tube.', 3.5);
-        break;
       case 'washed':
         washer.washed(Math.min(10, e.n));
         if (e.by === me.id) SFX.cash(e.n);
@@ -296,7 +294,8 @@ export function setupRound2(ctx) {
     LIFT_POS: new THREE.Vector3(MAP.LIFT.x + 12, 4, MAP.LIFT.z + 9), LIFT_RISE: 0.6, CASE_OFF: new THREE.Vector3(-5.5, 2.0, -0.6),
     // 4d: the Board (BANK 26, 7.2 at 35°) from the field side, 7 m off at its −x end. A grid search over poses (projected
     // at fov 70, 800 × 600) found this the widest Board (≈ 285 px) with the Stadium jumbotron's three posts (x 20.6,
-    // 26, 31.4 at z 14) all outside the middle band (x 250–550); the old pose (20, 6, 22) put its left post at x ≈ 500.
+    // 26, 31.4 at z 14) all outside the middle band (x 250–550); the old pose (20, 6, 22) put its left post at x ≈ 500. Map
+    // review R4 moved the jumbotron back to z 16.2 (signs.js JUMBO): its posts project further out still.
     BOARD_POS: new THREE.Vector3(19, 5.5, 6), BOARD_LOOK: new THREE.Vector3(26, 5.2, 7.2) };
   const shotPos = new THREE.Vector3(), shotLook = new THREE.Vector3(), shotQ = new THREE.Quaternion(), revealPos = new THREE.Vector3();
   function shotPose(r) {
@@ -416,7 +415,7 @@ export function setupRound2(ctx) {
   // The Last Bucket: one persistent line that says where Ball No. 1 is and who the stand is waiting for.
   let lbKey = '';
   function lastBucketBanner() {
-    const glyph = document.body.classList.contains('pad') ? 'Ⓐ' : 'SPACE';
+    const glyph = btnOf('use', document.body.classList.contains('pad') ? 'pad' : 'key').toUpperCase();   // fb2 input: RT / CLICK
     const html = lastBucketLine(crew(), me.id, glyph, SIM.STAND);   // huddlerules.js: "HOLD Ⓐ TOGETHER · 3 / 4" once at the stand
     if (html === lbKey) return;
     lbKey = html;

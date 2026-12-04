@@ -51,6 +51,8 @@ function walkTo(p, g, dt, speedMul = 1) {
       const cx = p.x + dx * t0, cz = p.z + dz * t0;
       if (Math.hypot(cx - S.POND.x, cz - S.POND.z) < S.POND.r + 1.5 && t0 > 0 && t0 < 1) {
         const sgn = p.x < S.POND.x ? -1 : 1; tx = S.POND.x + sgn * (S.POND.r + 3); tz = S.POND.z;
+        // already at that side point (the line from it still clips the pond): go round the near end instead, or a walker parks here for good
+        if (Math.hypot(tx - p.x, tz - p.z) < 1) { tx = p.x; tz = S.POND.z + (g.z >= S.POND.z ? 1 : -1) * (S.POND.r + 3); }
       }
     }
   }

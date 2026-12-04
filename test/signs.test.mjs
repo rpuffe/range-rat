@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SIGNS, SIGN_BY_ID, VIEWERS, readable, signsAt, signActive, viewerPoint, facing, yawOf } from '../web/js/signs.js';
 import { MAP } from '../web/js/map.js';
+import { LINE_Z } from '../web/js/bays.js';
 
 const VENUES = [0, 1, 2, 3, 4, 5, 6];   // 6 = endless
 
@@ -56,7 +57,7 @@ test('readable() catches the faults it exists for', () => {
   // A road sign with only its field face: the promotion reveal (from the road) saw it mirrored.
   assert.equal(readable(SIGN_BY_ID['road.field'], 'reveal').why, 'back');
   // A flat mat number read from in front of the mat is upside down.
-  assert.equal(readable(SIGN_BY_ID['mat.4'], { x: SIGN_BY_ID['mat.4'].pos.x, y: 1.6, z: -0.8 }).why, 'upside-down');
+  assert.equal(readable(SIGN_BY_ID['mat.4'], { x: SIGN_BY_ID['mat.4'].pos.x, y: 1.6, z: LINE_Z - 0.8 }).why, 'upside-down');
   assert.ok(Math.abs(yawOf(facing(2.1)) - 2.1) < 1e-12);
 });
 

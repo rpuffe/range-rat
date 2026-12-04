@@ -64,17 +64,20 @@ The modal scrim is a flat `rgba(14,12,24,.88)`: no blur, no gradient over the ca
 - Show both, let CSS pick: `<span class="gp">Ⓐ</span><span class="kb">Enter</span>` (`body.pad` hides `.kb`, otherwise
   `.gp` is hidden).
 - Glyphs: Ⓐ Ⓑ Ⓧ Ⓨ, `LB` `RB` `LT` `RT`, ☰ (Menu), ⧉ (View), D-pad as `D-pad ↑`. They come from `pad.js` `GLYPH`.
-- A menu's hint bar sits at the bottom of its panel, in `--dim` at 0.85em: `Ⓐ Buy · Ⓑ Close · LB/RB Page`.
+- A menu's hint bar sits at the bottom of its panel, in `--dim` at 0.85em: `Ⓐ buy · Ⓑ close · LB / RB page`
+  (keyboard: `Enter buy · Esc close · Q / E page · arrows move`).
   The button map itself belongs to `design/controls.md` (the input lane); a hint bar only repeats it.
 
 ## Menu behaviour
 
 - **Ⓐ** confirms, **Ⓑ** backs out (closes a modal, folds a panel), **LB/RB** page tabs (keyboard **Q/E**),
-  D-pad / left stick move focus spatially (`pad.js` `navPick`). Keyboard: arrow keys move focus, Enter confirms,
-  Esc backs out.
+  D-pad / left stick move focus spatially (`pad.js` `navPick`). Keyboard: Enter confirms, Esc backs out, Tab / mouse
+  move focus; in the shop the arrow keys move focus too (`shopview.js` `handleKey`, reusable for a new modal).
 - A sub-menu opens as a **modal over the card** (like the shop over the day-end report): it takes all input until Ⓑ,
   and Ⓑ hands focus back to the button that opened it.
-- No wall of ticks: a done thing collapses (an *Owned* tab, a count), it does not stay in the list with a green ✓.
+- No wall of ticks: a done thing collapses (the shop's *Owned* tab, a count), it does not stay in the list with a green ✓.
+- A card that can outgrow the screen is paged (the shop, `shoprules.js`) or fitted: `fitcard.js` steps its text
+  down (`--fit`, to 0.6) when its content changes, as the day-end report does. Never `overflow: auto`.
 
 ## HUD
 

@@ -210,6 +210,34 @@ const mattressGeo = (rig) => cached(rig ? 'mattressR' : 'mattress', () => {
   const slab = z => [paint(new THREE.BoxGeometry(W, H, T).translate(0, Y, z), 0xeae6da), paint(new THREE.BoxGeometry(W * 0.2, H + 0.002, T + 0.004).translate(-W * 0.3, Y, z), 0x4a6fa5), paint(new THREE.BoxGeometry(W * 0.2, H + 0.002, T + 0.004).translate(W * 0.3, Y, z), 0x4a6fa5)];
   return merge([...slab(Z), ...slab(-Z), paint(new THREE.BoxGeometry(W + 0.01, 0.05 * k, 2 * Z + T + 0.01).translate(0, Y + 0.05 * k, 0), 0x9a9da3)]);
 });
+// fb2-knight: the crew's suit of armour (the Suits of armour upgrade), which replaces the mattress look: a chest plate and back plate,
+// two pauldrons and a belt of tassets, merged into ONE torso mesh; and a helmet with a visor slit and a plume in the Rat's shirt colour,
+// ONE head mesh. Shared geometry (the helmet is cached per plume colour), the shared vertex-colour material, nothing per frame.
+// 'rig' is the rigged model's own units (the same sizing as the mattress).
+const STEEL = 0xaeb6c2, STEEL_D = 0x7d8794, GOLD = 0xd9b44a;
+const suitGeo = (rig, low) => cached((rig ? 'suitR' : 'suit') + (low ? 'L' : ''), () => {
+  const k = rig ? 1.9 : 1, Z = (rig ? 0.5 : 0.2), Y = (rig ? 0.05 : 0.22), S = low ? 6 : 8;
+  const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w * k, h * k, d * k).translate(x * k, Y + y * k, z), c);
+  const parts = [
+    box(0.36, 0.4, 0.06, 0, 0.02, Z, STEEL), box(0.36, 0.4, 0.06, 0, 0.02, -Z, STEEL),   // chest and back plate
+    box(0.1, 0.04, 0.065, 0, 0.12, Z + 0.004 * k, GOLD),                                  // a gold crest across the chest
+    box(0.4, 0.07, 0.4 * (Z / 0.2) * 0.9, 0, -0.2, 0, STEEL_D),                          // the belt
+  ];
+  for (const sx of [-1, 1]) {
+    parts.push(ell(0.085 * k, 1, 0.7, 1, sx * 0.23 * k, Y + 0.3 * k, 0, STEEL, S, 5));  // pauldrons
+    parts.push(box(0.12, 0.13, 0.05, sx * 0.1, -0.31, Z * 0.85, STEEL_D));               // tassets, front
+  }
+  return merge(parts);
+});
+const helmetGeo = (plume, low) => cached(`helmet|${plume}|${low ? 1 : 0}`, () => {
+  const S = low ? 7 : 10;
+  return merge([
+    ell(0.15, 1, 1.02, 1.04, 0, 0.16, 0.005, STEEL, S, low ? 5 : 7),
+    paint(new THREE.BoxGeometry(0.2, 0.024, 0.04).translate(0, 0.165, 0.14), 0x14161b),          // the visor slit
+    paint(new THREE.BoxGeometry(0.03, 0.02, 0.3).translate(0, 0.31, 0.005), STEEL_D),           // the crest ridge
+    paint(new THREE.BoxGeometry(0.05, 0.12, 0.2).translate(0, 0.37, -0.03), plume),              // the plume, in the Rat's colour
+  ]);
+});
 // The Range Rat vest alone: the torso's orange band and its tape stripe, a shell round the rigged body.
 // In the rigged model's own units (4.82 tall), centred on its Torso bone: the safety vest as a shell round its waist and chest.
 const vestRigGeo = (vest) => cached(`vestR|${vest}`, () => lathe([[0.4, -0.62], [0.42, -0.3], [0.44, 0.05], [0.46, 0.3], [0.44, 0.46]], [-0.4, -0.22], (x, y) => (y > -0.4 && y < -0.22 ? VEST_TAPE : vest), 14));
@@ -315,6 +343,8 @@ export function buildPerson(opts = {}) {
   const headMesh = mk(headGeo(skin, hairStyle, hair, hatStyle, hatCol), head);
   const hardHat = mk(hardHatGeo(), head); hardHat.visible = false;   // classic / procedural people; the rig gets its own on the Head bone (setHardHat)
   const mattress = mk(mattressGeo(false), torso); mattress.visible = false;   // fb2-armour
+  const suitBody = mk(suitGeo(false, !!opts.low), torso); suitBody.visible = false;   // fb2-knight
+  const helmet = mk(helmetGeo(shirt, !!opts.low), head); helmet.visible = false;   // fb2-knight
   const mkArm = s => ({
     up: mk(upperGeo(shirt), torso), fo: mk(foreGeo(skin, sleeve), torso),
     UA: D.UA, FA: D.FA, shoulder: new THREE.Vector3(s * D.sX, D.sY, 0),
@@ -340,14 +370,14 @@ export function buildPerson(opts = {}) {
       on = !!on;
       if (this.hard === on) return;
       this.hard = on;
-      hardHat.visible = on && !this.puppet;
+      hardHat.visible = on && !this.puppet && !this.suit;
       if (this.puppet) {
         if (!this.rigHard) {
           const pup = this.puppet, K = 1 / pup.scale;
           const m = pup.attach('Head', new THREE.Mesh(hardHatGeo(), sharedMat()));
           m.scale.setScalar(1.12 * K); m.position.y = -0.03 * K; this.rigHard = m;
         }
-        this.rigHard.visible = on;
+        this.rigHard.visible = on && !this.suit;
       }
     },
     // fb2-armour: the Mattresses upgrade, taped front and back (the rig carries its own on the Torso bone).
@@ -355,14 +385,35 @@ export function buildPerson(opts = {}) {
       on = !!on;
       if (this.mat === on) return;
       this.mat = on;
-      mattress.visible = on && !this.puppet;
+      mattress.visible = on && !this.puppet && !this.suit;
       if (this.puppet) {
         if (!this.rigMat) {
           const pup = this.puppet;
           const m = pup.attach('Torso', new THREE.Mesh(mattressGeo(true), sharedMat()));
           this.rigMat = m;
         }
-        this.rigMat.visible = on;
+        this.rigMat.visible = on && !this.suit;
+      }
+    },
+    // fb2-knight: the Suits of armour upgrade. The suit replaces the mattress and the hard hat on the Rat (the helmet is the hat now).
+    setSuit(on) {
+      on = !!on;
+      if (this.suit === on) return;
+      this.suit = on;
+      suitBody.visible = on && !this.puppet;
+      helmet.visible = on && !this.puppet;
+      hardHat.visible = !!this.hard && !on && !this.puppet;
+      mattress.visible = !!this.mat && !on && !this.puppet;
+      if (this.puppet) {
+        if (!this.rigSuit) {
+          const pup = this.puppet, K = 1 / pup.scale;
+          this.rigSuit = pup.attach('Torso', new THREE.Mesh(suitGeo(true, !!opts.low), sharedMat()));
+          this.rigHelm = pup.attach('Head', new THREE.Mesh(helmetGeo(shirt, !!opts.low), sharedMat()));
+          this.rigHelm.scale.setScalar(1.15 * K); this.rigHelm.position.y = -0.03 * K;
+        }
+        this.rigSuit.visible = this.rigHelm.visible = on;
+        if (this.rigHard) this.rigHard.visible = !!this.hard && !on;
+        if (this.rigMat) this.rigMat.visible = !!this.mat && !on;
       }
     },
     setCarry(kind) {
@@ -410,6 +461,7 @@ function swapRig(p) {
     hat.scale.setScalar(1.1 * K); hat.position.y = -0.03 * K;   // the rigged head is a little bigger
     p.hatLift = (k = 0) => { hat.position.y = (-0.03 + 0.1 * k) * K; hat.rotation.x = -0.35 * k; };
   }
+  if (p.suit) p.setSuit(false), p.suit = false, p.setSuit(true);   // fb2-knight: asked for before the rig loaded
   if (p.mat) p.setMattress(false), p.mat = false, p.setMattress(true);   // fb2-armour: asked for before the rig loaded
   if (p.hard) p.setHardHat(false), p.hard = false, p.setHardHat(true);   // a hat asked for before the rig loaded
   if (s.staff) { const v = pup.attach('Torso', new THREE.Mesh(vestRigGeo(s.vest), sharedMat())); v.scale.set(1.12, 1, 0.86); v.position.z = 0.05; p.parts.vest = v; }

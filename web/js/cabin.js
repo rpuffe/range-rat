@@ -12,21 +12,34 @@ export const CABIN = { HATS: 1, RADIO: 2, MASCOT: 3, FLAG: 4 };
 export const CABIN_ROW = {
   id: 'cabin', title: 'Rat Cabin', minDay: 3, tiers: [
     { name: 'No cabin', desc: 'The break room is a bucket.' },
-    { name: 'Hat stand', cost: 120, minDay: 3, desc: 'A stand of silly hats by the gate. Ⓐ tosses one. Nobody has ever caught one.' },
-    { name: 'Radio', cost: 300, minDay: 3, desc: 'A tinny radio on a crate. Ⓐ plays a tune. Not the same one.' },
+    { name: 'Hat stand', cost: 120, minDay: 3, desc: 'A stand of silly hats by the gate. Click or RT tosses one. Nobody has ever caught one.' },
+    { name: 'Radio', cost: 300, minDay: 3, desc: 'A tinny radio on a crate. Click or RT plays a tune. Not the same one.' },
     { name: 'Mascot', cost: 800, minDay: 4, desc: 'Dimples the foam gopher. High-five him. He has been waiting.' },
-    { name: 'Flag pole', cost: 2_500, minVenue: 1, desc: 'A flag pole in the yard. Ⓐ runs the pennant up. Pride, mostly.' },
+    { name: 'Flag pole', cost: 2_500, minVenue: 1, desc: 'A flag pole in the yard. Click or RT runs the pennant up. Pride, mostly.' },
   ],
 };
 export const cabinTier = up => Math.max(0, Math.min(CABIN_ROW.tiers.length - 1, (up?.cabin ?? 0) | 0));
 export const hasCabin = (up, tier) => cabinTier(up) >= tier;
 
-// The toys sit in the yard between the customers' path (z 5.5) and the fence (z 9.5), right of the gate (-3, 9.5).
+// Owner wave 2 (layout lane): "put the fun stuff on the right side of the map, on the far side of the kitchen, easy to find,
+// oriented so it makes sense". RAT CORNER is a paved plaza east of the snack shed (x 42, z 8.25), inside the fence. You walk
+// up to it from the west (the yard path along the shed) or down from the field, through a signed arch at its west edge.
+// The toys stand on an arc round the middle (the fountain's spot, once Spruce up buys one), and each FACES THE ARCH: the mascot's face, the radio's dial and the hat stand's front all meet you as you walk in. A toy's trigger
+// (toyAt, TOY_R) is its own spot, so the trigger moved with the prop.
+export const CORNER = {
+  x: 57.5, z: 4.6,                              // the plaza's heart (the fountain, if owned)
+  ARCH: { x: 49.6, z: 4.6, W: 4.0, H: 3.2 },    // the sign across the way in (faces west)
+  PLAZA: { x0: 50.6, x1: 63, z0: 0.2, z1: 9 },  // the paving, and a path from the shed's yard (x 44..)
+  PATH: { x0: 44, z0: 3.5, z1: 5.7 },
+  R: 4.4,                                       // the toys' arc radius
+};
+const arc = deg => { const a = deg * Math.PI / 180, x = CORNER.x - CORNER.R * Math.cos(a), z = CORNER.z + CORNER.R * Math.sin(a);
+  return { x: +x.toFixed(2), z: +z.toFixed(2), yaw: +Math.atan2(CORNER.ARCH.x - x, CORNER.ARCH.z - z).toFixed(3) }; };   // yaw: local +z (its front) points at the arch, where you walk in
 export const TOYS = {
-  [CABIN.HATS]:   { x: 1.0, z: 7.6 },
-  [CABIN.RADIO]:  { x: 3.8, z: 7.6 },
-  [CABIN.MASCOT]: { x: 6.6, z: 7.6 },
-  [CABIN.FLAG]:   { x: 9.2, z: 7.6 },
+  [CABIN.HATS]:   arc(-55),
+  [CABIN.RADIO]:  arc(-18),
+  [CABIN.MASCOT]: arc(18),
+  [CABIN.FLAG]:   arc(55),
 };
 export const TOY_R = 1.9;
 export const atToy = (p, kind) => !!p && !!TOYS[kind] && Math.hypot(p.x - TOYS[kind].x, p.z - TOYS[kind].z) <= TOY_R;

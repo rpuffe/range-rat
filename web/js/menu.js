@@ -3,9 +3,7 @@ import { FED, money } from './sim.js';
 import { friesServeValue } from './food.js';
 
 export const FRIES_MENU = [['fries'], ['fries', 'hotdog'], ['fries', 'hotdog', 'beer']];   // by venue index: Muni, Club, Tiered
-export const MENU_ALL = ['fries', 'hotdog', 'beer'];
 export const MENU_UNLOCK = { fries: 'Muni Range', hotdog: 'Range Club', beer: 'Tiered Entertainment Range' };
-export const MENU_VENUE = { fries: 0, hotdog: 1, beer: 2 };
 export const menuFor = venue => FRIES_MENU[Math.max(0, Math.min(FRIES_MENU.length - 1, venue | 0))];
 
 export const FRIES_YIELD = {

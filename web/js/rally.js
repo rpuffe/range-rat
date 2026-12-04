@@ -55,9 +55,8 @@ export function gaugeMiss(venue, st) {
   return { why: missLine(venue, st), ...(c ? { cause: c.cause, out: c.cause === 'haz' ? plural(c.n, 'hazard', 'hazards') + ' out' : plural(c.n, 'stray', 'strays') + ' out' } : {}) };
 }
 
-// Kept for reference; shortfall() now compares every term by its real Upkeep cost (playtest round 2 #1).
+// The fryer counts as low under half (the Club's dusk job; shortfall() compares every term by its real Upkeep cost).
 export const FRIES_LOW = 0.5;
-export const POND_MURKY = 0.6;
 
 // Is the gauge holding? No gauge (the Muni, the Club) always is.
 export const gaugeOk = kpi => kpi == null || kpi + 1e-9 >= QUOTA_KPI;

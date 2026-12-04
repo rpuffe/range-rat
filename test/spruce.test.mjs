@@ -50,3 +50,19 @@ test('the fence, the lamps and the fountain sit inside the yard, clear of the ga
   assert.ok(Math.hypot(FOUNTAIN.x + 3, FOUNTAIN.z - 15) > FOUNTAIN.r + 2);
   assert.ok(spruceLine(5).split(' ').length <= 8 && spruceLine(0) === '');
 });
+
+test('map review R9: both carts park in the fence gap, not on a post, and the rails stop at the gaps', async () => {
+  const { CART } = await import('../web/js/sim.js');
+  const { FENCE, FENCE_RUNS } = await import('../web/js/spruce.js');
+  const xs = fenceXs(), CART_HALF = 1.2;   // a parked cart lies along x (yaw pi/2): 2.4 m long
+  for (const p of [CART.PARK, CART.PARK2]) {
+    assert.ok(FENCE.gaps.some(([a, b]) => p.x - CART_HALF >= a && p.x + CART_HALF <= b), `cart at x ${p.x} inside a gap`);
+    assert.ok(xs.every(x => Math.abs(x - p.x) > CART_HALF), `no post under the cart at x ${p.x}`);
+  }
+  let sum = 0;
+  for (const [x, len] of FENCE_RUNS) {
+    sum += len;
+    assert.ok(!FENCE.gaps.some(([a, b]) => x - len / 2 < b - 1e-9 && x + len / 2 > a + 1e-9), `run at ${x} crosses a gap`);
+  }
+  assert.equal(sum + FENCE.gaps.reduce((s, [a, b]) => s + b - a, 0), FENCE.x1 - FENCE.x0, 'runs + gaps = the whole fence');
+});

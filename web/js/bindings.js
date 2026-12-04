@@ -1,0 +1,95 @@
+// The one button map. Every on-screen hint and the Controls screen are generated from this table, so a hint can't
+// drift from the real binding (design/controls.md is the prose version). Pure: no DOM, no three (test/bindings.test.mjs).
+//
+// An action has: id, ctx (where it applies), pad (a PAD key below), key (the keyboard label), label (short, for the
+// Controls screen). Hints: btn('use', 'pad') -> 'RT'; btn('use', 'key') -> 'Click'.
+
+export const PAD = {
+  A: 'Ⓐ', B: 'Ⓑ', X: 'Ⓧ', Y: 'Ⓨ', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT',
+  LS: 'L stick', RS: 'R stick', L3: 'L-click', DU: 'D-pad ↑', DD: 'D-pad ↓', DPAD: 'D-pad', MENU: '☰', VIEW: '⧉', PAGE: 'LB / RB',
+};
+
+export const CONTEXTS = [
+  { id: 'foot', name: 'On foot' },
+  { id: 'cart', name: 'Driving' },
+  { id: 'swim', name: 'Swimming' },
+  { id: 'menu', name: 'Menus and shop' },
+];
+
+// control: which physical control (for the pad diagram); several actions may share one in different contexts.
+export const ACTIONS = [
+  // on foot
+  { id: 'move', ctx: ['foot', 'swim'], pad: 'LS', key: 'WASD', label: 'Move' },
+  { id: 'look', ctx: ['foot', 'swim'], pad: 'RS', key: 'Mouse', label: 'Look' },
+  { id: 'sprint', ctx: ['foot'], pad: 'L3', key: 'Shift', label: 'Sprint (hold)' },
+  { id: 'jump', ctx: ['foot'], pad: 'A', key: 'Space', label: 'Jump' },
+  { id: 'use', ctx: ['foot'], pad: 'RT', key: 'Click', label: 'Use: pick up, spray' },
+  { id: 'interact', ctx: ['foot'], pad: 'X', key: 'E', label: 'Bank, feed, haul' },
+  { id: 'hand', ctx: ['foot'], pad: 'Y', key: 'Q', label: 'Swap hand item' },
+  { id: 'cart', ctx: ['foot'], pad: 'LB', key: 'F', label: 'Cart: get in (hold: more)' },
+  { id: 'cancel', ctx: ['foot'], pad: 'B', key: null, label: 'Let go, cancel swing' },   // pad only: the pad latches cranks and swings; a mouse holds them
+  { id: 'swing', ctx: ['foot'], pad: 'RS', key: 'Drag, flick', label: 'Swing at a bay', diagram: false },
+  { id: 'shop', ctx: ['foot', 'cart'], pad: 'DU', key: 'Tab', label: 'Shop' },
+  { id: 'cctv', ctx: ['foot'], pad: 'DD', key: 'C', label: 'CCTV' },
+  { id: 'controls', ctx: ['foot', 'cart', 'swim'], pad: 'VIEW', key: 'H', label: 'Controls' },
+  { id: 'pause', ctx: ['foot', 'cart', 'swim'], pad: 'MENU', key: 'Esc', label: 'Pause' },
+  // driving
+  { id: 'gas', ctx: ['cart'], pad: 'RT', key: 'W', label: 'Gas' },
+  { id: 'brake', ctx: ['cart'], pad: 'LT', key: 'S', label: 'Brake, reverse' },
+  { id: 'steer', ctx: ['cart'], pad: 'LS', key: 'A / D', label: 'Steer' },
+  { id: 'leave', ctx: ['cart'], pad: 'LB', key: 'F', label: 'Get out' },
+  // swimming
+  { id: 'float', ctx: ['swim'], pad: 'A', key: 'Space', label: 'Float up (hold)' },
+  { id: 'grab', ctx: ['swim'], pad: 'RT', key: 'Click', label: 'Grab' },
+  { id: 'send', ctx: ['swim'], pad: 'X', key: 'E', label: 'Send the bag up' },
+  // menus
+  { id: 'nav', ctx: ['menu'], pad: 'DPAD', key: 'Arrows, Tab', label: 'Move focus' },
+  { id: 'confirm', ctx: ['menu'], pad: 'A', key: 'Enter', label: 'Choose' },
+  { id: 'back', ctx: ['menu'], pad: 'B', key: 'Esc', label: 'Back, close' },
+  { id: 'page', ctx: ['menu'], pad: 'PAGE', key: 'Q / E', label: 'Page tabs', diagram: false },
+  { id: 'pageL', ctx: ['menu'], pad: 'LB', key: 'Q', label: 'Previous tab' },
+  { id: 'pageR', ctx: ['menu'], pad: 'RB', key: 'E', label: 'Next tab' },
+  { id: 'ready', ctx: ['menu'], pad: 'Y', key: 'Enter', label: 'Ready (report)' },
+  { id: 'closeMenu', ctx: ['menu'], pad: 'MENU', key: 'Esc', label: 'Close pause' },
+];
+
+const BY_ID = new Map(ACTIONS.map(a => [a.id, a]));
+export const action = id => BY_ID.get(id);
+
+// The text for a button: btn('jump', 'pad') -> 'Ⓐ'; btn('jump', 'key') -> 'Space'. Unknown ids throw (a typo is a bug).
+export function btn(id, dev) {
+  const a = BY_ID.get(id);
+  if (!a) throw new Error('bindings: unknown action ' + id);
+  return dev === 'pad' ? PAD[a.pad] : a.key ?? '';
+}
+
+// 'pad' or 'key' from a body class list (main.js keeps `pad` on the body while the pad was the last device).
+export const deviceOf = padOn => (padOn ? 'pad' : 'key');
+
+// Static HTML: both spellings, CSS (.pad .kb / body:not(.pad) .gp) shows the one in use.
+export const hintHtml = id => `<span class="kb">${esc(btn(id, 'key'))}</span><span class="gp">${esc(PAD[BY_ID.get(id).pad])}</span>`;
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+
+// The title card's one-line reminder.
+export const titleHint = dev => dev === 'pad'
+  ? `Left stick move · Right stick look · ${btn('jump', 'pad')} jump · ${btn('use', 'pad')} pick up · ${btn('interact', 'pad')} bank · ${PAD.MENU} pause`
+  : `WASD move · Mouse look · ${btn('jump', 'key')} jump · ${btn('use', 'key')} pick up · ${btn('interact', 'key')} bank · ${btn('pause', 'key')} pause`;
+export const storeHint = dev => dev === 'pad'
+  ? `${btn('shop', 'pad')} store · ${PAD.L3} sprint` : `${btn('shop', 'key')} store · ${btn('sprint', 'key')} sprint`;
+
+// What each physical pad control does in a context: { RT: 'Use: pick up, spray', ... } (the diagram's labels).
+export function padMap(ctx) {
+  const out = {};
+  for (const a of ACTIONS) if (a.ctx.includes(ctx) && a.diagram !== false && !(a.pad in out)) out[a.pad] = a.label;
+  return out;
+}
+// Keyboard rows for a context: [[keys, label], ...].
+export const keyRows = ctx => ACTIONS.filter(a => a.ctx.includes(ctx) && a.id !== 'page' && a.key).map(a => [a.key, a.label]);
+
+// LB / RB (or Q / E) as a page step: -1, 0, +1. src is a pad snapshot (pressed[]) or a keydown event.
+export function pageStep(src) {
+  if (!src) return 0;
+  if (Array.isArray(src.pressed)) return src.pressed[5] ? 1 : src.pressed[4] ? -1 : 0;   // RB 5, LB 4
+  const c = src.code;
+  return c === 'KeyE' ? 1 : c === 'KeyQ' ? -1 : 0;
+}

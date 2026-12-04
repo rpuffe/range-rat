@@ -8,16 +8,24 @@
 import * as THREE from 'three';
 import { createSky } from './sky.js';
 import { readPad, BTN, GLYPH, navTargets, navPick } from './pad.js';
+import { btn as bind, pageStep, titleHint, storeHint } from './bindings.js';                                 // fb2 input: the one button map (every hint is generated from it)
+import { newJump, stepJump } from './jump.js';                                         // fb2 input: the hop
+import { inputHooks } from './inputhooks.js';                                          // fb2 input: hooks for the washer and dive lanes
+import { createControls } from './controlsui.js';                                      // fb2 input: the Controls screen
 import { padBindings, wandA } from './padbind.js';                                     // owner playtest 3 §7.1-7.2: RT sprays, L3 sprints
-import { primaryOf, focusMemo, focusRestore, menuA } from './menufocus.js';            // §7.3: every card works on a pad
+import { primaryOf, menuA } from './menufocus.js';            // §7.3: every card works on a pad
 import { goalShopIds, shopSort } from './promopanel.js';   // playthrough 5: the shop's order and ✦ GOAL tags
+import { rowState } from './shoprules.js';               // wave 2 (ui lane): the shop is a paged modal, never scrolled
+import { createShopView } from './shopview.js';
+import { createHudSet } from './hudset.js';               // wave 2 (ui lane): HUD writes only on change (Xbox Edge's DOM is slow)
+import { createFit } from './fitcard.js';                 // wave 2 (ui lane): the day-end report fits the screen, never scrolls
 import { createEmulationKeeper, focusGuard } from './padmode.js';                      // pad lane: no Xbox Edge mouse mode
 import { createPadlog } from './padlog.js';                                            // §7.3: ?padlog
 import { garyParked, garyPlate, chatBit, CHAT_END, CHAT_FEED, SEAL_LINE } from './garyvisit.js';   // owner playtest 3 §6: Gary
 import { KNIFE, nextHand, knifeOut, handSpeedMul, HAND_LINES } from './hand.js';   // fb2-washer: the hand item (Y), the knife
 import { createKnifeView } from './knife.js';
 import { createBayLine } from './bayline.js';                                          // round 11 (owner): Build more bays
-import { fixtureBuilt } from './bays.js';
+import { fixtureBuilt, LINE_Z } from './bays.js';
 import { SIM, MATS, LINE, advanceBall, atStand, clampToField, SHOP, nextPrice, shopShows, tierLock, shopDay, shopVday as SHOP_VDAY, priceScale, perks,
   CART, BAYS, atBay, underReels, stepCart, gearPerks, WASH, money, SPRINT, sprintSecs, FIXTURES, FIXTURE_BY_ID, POND, inPond, onDock, FRIES, atShed, KIND_NAMES, KIND_BLURB, debutFloat, lobbyTagline,
   VENUE_RULES, GARY, BANK, BUCKETS } from './sim.js';
@@ -120,7 +128,8 @@ if (new URLSearchParams(location.search).has('debug')) window.__centre = createC
 const say = sayer.say;
 const garyGate = createGaryLineGate();   // council round 14 6.4 (builder 4): one Gary line at a time (nudge.js)
 // Round 12: the story card takes its turn from the same queue (nothing else draws centre text while it's up).
-const storyCard = createStoryCard({ sayer, cueReady: cue => r2?.cueReady?.(cue) ?? true /* round 13 #7b */, keys: () => (document.body.classList.contains('pad') ? { next: GLYPH.A, skip: GLYPH.B } : { next: 'Space', skip: 'Esc' }) });
+const B = id => bind(id, document.body.classList.contains('pad') ? 'pad' : 'key');   // fb2 input: the button text for the device last used (bindings.js)
+const storyCard = createStoryCard({ sayer, cueReady: cue => r2?.cueReady?.(cue) ?? true /* round 13 #7b */, keys: () => (document.body.classList.contains('pad') ? { next: GLYPH.A, skip: GLYPH.B } : { next: 'Space', skip: 'Esc' }) });   // the story card is its own modal: A / Space / click
 let garySays = null;   // round 12: { text, t } his venue's hello in the bubble while he waits at the gate
 const bubbleV = new THREE.Vector3(), bubbleAt = { x: 0, z: 0, half: 0 };   // council round 12, 9.5: his bubble's top ≤ 70 % up the screen (bubbleclamp.js)
 const sweep = createSweep({ root: document.getElementById('crosshair')?.parentElement ?? document.body, sfx: SFX });   // round 11: the sweep
@@ -189,7 +198,7 @@ const shopVday = () => worldVday(crew?.venue, SHOP_VDAY(crew?.phase, crew?.venue
 const bayMeshes = [];
 for (const m of LINE) {
   const mat = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.04, 1.6), TEX.textured(lambert(0x2f6b2a), 'turf'));   // own material: props.js gives each its mud
-  mat.position.set(m.x, 0.02, 0); mat.receiveShadow = true; scene.add(mat);
+  mat.position.set(m.x, 0.02, LINE_Z); mat.receiveShadow = true; scene.add(mat);
   // The mat's number (1-10) on its back edge, so "Mat 4" is a callout (a waiting customer names it).
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
   const g = cv.getContext('2d');
@@ -197,7 +206,7 @@ for (const m of LINE) {
   g.fillText(String(m.i + 1), 32, 34);
   const num = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
-  num.position.set(m.x, 0.045, 0.62); num.renderOrder = 1; scene.add(tagSign(num, `mat.${m.i + 1}`, { x: 0, y: 1, z: 0 }));
+  num.position.set(m.x, 0.045, LINE_Z + 0.62); num.renderOrder = 1; scene.add(tagSign(num, `mat.${m.i + 1}`, { x: 0, y: 1, z: 0 }));
   bayMeshes.push({ mat, num });
 }
 const bayLine = createBayLine({ meshes: bayMeshes });
@@ -331,7 +340,7 @@ const scuba = createScuba(scene, camera, POND, { onPing: ({ pan }) => SFX.glint?
 const cave = createCave(scene, { low: perf.low });   // static meshes, drawn only while you are under
 const swimS = { y: 0, vy: 0 };   // the diver's eye: rises while Ⓐ / Space / Click is held, sinks when it is let go (cave.js buoyStep)
 let swimHeld = false, swimT = 0, swimGrabbed = false, afloatNow = false;
-const floatHeld = () => swimHeld && (!swimGrabbed || swimT > 0.3);
+const floatHeld = () => inputHooks.floatUp || (swimHeld && (!swimGrabbed || swimT > 0.3));   // fb2: A / Space (inputHooks.floatUp) floats; a held Use still does too
 pondMeshes.push(scuba.group); scuba.group.visible = false;
 let treasureShown = null, lostFoundKey = '';   // what scuba.js is showing: the sunk treasure and the glass case
 
@@ -675,7 +684,7 @@ function nameTag(text, color) {
 function addMate(p) {
   const g = new THREE.Group();
   const seed = [...p.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
-  const person = buildPerson({ seed, staff: true, shirt: parseInt(p.color.slice(1), 16), hat: lookHex(p.look?.hat) ?? undefined, vest: lookHex(p.look?.vest) ?? undefined, rig: 'rat' });   // round 11: the stars' cosmetics; design/assets-people.md: the rigged Rat
+  const person = buildPerson({ seed, staff: true, shirt: parseInt(p.color.slice(1), 16), hat: lookHex(p.look?.hat) ?? undefined, vest: lookHex(p.look?.vest) ?? undefined, rig: 'rat', low: perf.low });   // round 11: the stars' cosmetics; design/assets-people.md: the rigged Rat
   const body = person.root;
   g.add(body);
   const tag = nameTag(p.name, p.color); tag.position.y = (body.userData.height ?? 1.8) + 0.35; g.add(tag);
@@ -741,7 +750,7 @@ function onEvent(e) {
   if (e.t === 'deckFall') onDeckFall(e);   // council round 10 #4: the Deck Cam (views/deck.js plays the fall)
   if (e.t === 'tube' && e.at) { fieldReturns.thunk(); fieldReturns.whoosh(e.at, e.n ?? 8, camera.position); }   // round 11: the batch whooshes home   // council round 10 §C: a pocket went in a field return
   if (e.t === 'auto') { if (e.by === me.id) toast(e.mode === 'harvest' ? 'Autopilot: harvesting.' : 'Autopilot: lapping the Track.', 2); else feed(`${nameOf(e.by)} set the cart to ${e.mode}`); }
-  if (e.t === 'clockout' && e.on && e.by !== me.id && e.of > 1) feed(`${nameOf(e.by)} wants to clock out (${e.n} / ${e.of}). Hold ${document.body.classList.contains('pad') ? GLYPH.Y : 'F'} to agree.`);
+  if (e.t === 'clockout' && e.on && e.by !== me.id && e.of > 1) feed(`${nameOf(e.by)} wants to clock out (${e.n} / ${e.of}). Hold ${B('cart')} to agree.`);
   if (e.t === 'poach') board.rivalTick('−5 %', 3);   // round 14 #5b (builder 3's hand-off): SITE 13's red tick, 3 s
   if (e.t === 'dispatch') { if (e.by === me.id) { toast('Drones, here!', 2); } else feed(`${nameOf(e.by)}: "Drones, here!"`); dispatchRing.show(e); }
   switch (e.t) {
@@ -904,11 +913,11 @@ function onEvent(e) {
     case 'crash': if (cartViews[e.cart ?? 0]) cartViews[e.cart ?? 0].flash = 0.6; SFX.bonk?.(0.6); break;
     case 'served':
       if (e.item === 'beer' && e.quality !== 'burnt') beersPoured++;
-      if (e.by === me.id && e.n) toast(`+${e.n} for Fry Satisfaction`, 1.5);
+      if (e.by === me.id && e.n) toast(`+${e.n} in the fryer`, 1.5);
       if (e.by === me.id && e.float) kitchen.payoff(e.float);   // playthrough 5 B12: the SERVED card shows the payoff
       break;
     case 'fries':
-      if (e.by === me.id) { SFX.scoop(); toast(`A basket of fries (${e.stock}/${FRIES.MAX})`, 1.2, 'fries'); }
+      if (e.by === me.id) { SFX.scoop(); toast(`Fryer: ${e.stock}/${FRIES.MAX}`, 1.2, 'fries'); }
       break;
     case 'debut':   // council round 11 #3: the morning memo said it; the first ball only floats "NEW ×1.5" (no memo)
       SFX.jackpot();
@@ -936,15 +945,15 @@ function onEvent(e) {
       SFX.bell?.();
       sayer.bell();   // the bell lock: queued toasts drop, PA cards and memos wait for the report to close
       setTimeout(() => {
-        const st = { ...e, why: e.why ?? (e.idle ? 'Missed: nothing was banked today.' : 'Missed: Upkeep under the target.') };
+        const st = { ...e, why: e.why ?? (e.idle ? 'Missed: nothing was banked today.' : 'Missed: not clean enough.') };
         say('STAMP', e.hit ? 'APPROVED' : `DENIED. ${st.why}`, { data: { show: () => { board.stamp(st, { low: perf.low }); (e.hit ? SFX.jackpot : SFX.trombone)?.(); } } });
       }, 450);
       break;
     case 'spotless':
       SFX.jackpot();
       toast(e.target && !/^cart\d?$/.test(e.target)
-        ? `Spotless ${e.target.startsWith('mat') ? 'mat' : e.target}! Curb Appeal is up`
-        : 'Spotless! The cart pays full price again.', 3);   // owner playtest 3 §1.4: the one price
+        ? `Spotless ${e.target.startsWith('mat') ? 'mat' : e.target}! The range is cleaner.`
+        : 'Spotless cart! The range is cleaner.', 3);   // owner playtest 3 §1.4: the one price
       // §1.3: "+$0.05 a ball" over the fixture, green, for the hoser only (world text; the others see its pip turn green).
       if (e.gain && e.by === me.id && FIXTURE_BY_ID[e.target]) board.floatText(FIXTURE_BY_ID[e.target].x, 2.2, FIXTURE_BY_ID[e.target].z, gainText(e.gain), '#6fd36f');
       break;
@@ -968,8 +977,20 @@ function onEvent(e) {
     case 'knock': {
       // fb2-armour: e.armour says what the server's armourHit decided: 'boing' (a mattress: nothing happened), 'mattress' or
       // 'hat' (floored, but only e.lost balls spilled), or 'bare'. One float over the Rat, one short toast to the Rat hit.
-      const armour = e.armour ?? 'bare', hat = armour === 'hat' || armour === 'mattress';
+      const armour = e.armour ?? 'bare', hat = armour === 'hat' || armour === 'mattress' || armour === 'suit';
       const o = e.id === me.id ? me : others.get(e.id)?.g?.position;
+      if (armour === 'clang') {   // fb2-knight: the suit's free save
+        SFX.clang();
+        if (o) board.floatText(o.x, 2.4, o.z, 'CLANG!', '#cfd8e6');
+        if (e.id === me.id) toast('CLANG. The armour takes it.', 1.6);
+        break;
+      }
+      if (armour === 'suit') {   // a hit inside the window: a tenth lost, still on your feet
+        SFX.clang();
+        if (o) board.floatText(o.x, 2.4, o.z, 'CLANG!', '#cfd8e6');
+        if (e.id === me.id) toast(e.lost ? `CLANG. Dropped ${e.lost}, still standing.` : 'CLANG. Still standing.', 1.8);
+        break;
+      }
       if (armour === 'boing') {
         SFX.boing();
         if (o) board.floatText(o.x, 2.4, o.z, 'BOING!', '#ff9ad5');
@@ -1052,7 +1073,7 @@ let my = perks();                   // what the crew's upgrades add up to
 let gp = gearPerks(0);              // what my own carrying gear adds up to
 function applySnapshot(s) {
   crew = s;
-  { const el = $('cash'); if (el) el.textContent = money(s.cash ?? 0); }   // playthrough 5 B9: a rejoin's first snapshot shows the real cash (not $0 until it changes)
+  H.text($('cash'), money(s.cash ?? 0));   // playthrough 5 B9: a rejoin's first snapshot shows the real cash (not $0 until it changes)
   if (paused) pauseGoals();   // council round 10 #1: the Goals panel stays live while paused
   my = perks(s.up);
   if (s.mats) crowd.sync(s.mats, s.ct);
@@ -1111,7 +1132,7 @@ function applySnapshot(s) {
     if (others.has(p.id) && others.get(p.id).lookKey !== lookKeyOf(p)) removeMate(p.id);   // round 11: they changed hats overnight
     if (!others.has(p.id)) addMate(p);
     const o = others.get(p.id);
-    o.to = { x: p.x, z: p.z, yaw: p.yaw }; o.down = p.down;
+    o.to = { x: p.x, z: p.z, yaw: p.yaw, jy: p.jy ?? 0 }; o.down = p.down;
     o.g.visible = (p.online || p.down > 0) && !p.diving && !(s.carts ?? [s.cart]).some(c => c?.driver === p.id);   // drivers are drawn in their cart; divers are the boil
     setMateGear(o, p.helper ? 1 : p.wand ? 'wand' : (p.gear ?? 0) === 0 && s.pack && p.hand === 'knife' ? 'knife' : p.gear ?? 0);
     if (p.can && !o.canMesh) { o.canMesh = new THREE.Mesh(canGeo ??= new THREE.BoxGeometry(0.22, 0.3, 0.12), canMat ??= lambert(0xd8352a)); o.canMesh.position.set(0.42, 0.55, 0.1); o.body.add(o.canMesh); }   // a mate's gas can, in hand
@@ -1158,53 +1179,40 @@ function applyCarts(list) {
 }
 
 // ---------------------------------------------------------------- the shop
-// Rendered into the lobby and the overnight report. Only re-rendered when
-// something it shows changes, so controller focus survives the 10 Hz ticks.
+// Wave 2 (ui lane): one modal (#store) over the report, the lobby or the range, paged by tabs (shopview.js). Only
+// rendered while it is open, and only when something it shows changes, so focus survives the 10 Hz ticks.
 let shopKey = '';
+const shopView = createShopView({ root: $('store'), esc: s => esc(s) });
+createFit(document.querySelector('#report > .split'), { watch: $('report') });
 function renderShop() {
+  if (!storeOpen) return;
   const size = Math.max(1, crew.players.filter(p => p.online).length);   // the server prices by Rats online
   const day = shopDay(crew.phase, crew.day ?? 1), vday = shopVday();
   const goalIds = goalShopIds(crew.goals?.rows);   // playthrough 5: a row the card asks for wears ✦ GOAL
   const key = JSON.stringify([crew.cash, crew.up, size, crew.phase, me.gear, me.dive, crew.venue, day, vday, [...goalIds], crew.mods?.poach?.price, crew.mods?.poach?.dbl]);
   if (key === shopKey) return;
   shopKey = key;
-  const root0 = menuRoot(), memo = focusMemo(document.activeElement, root0);   // §7.3: focus survives the re-render
-  const order = root0 ? [...root0.querySelectorAll('[data-buy]')].map(el => el.dataset.buy) : [];
   const scale = priceScale(size);
-  const html = `<h3>${crew.phase === 'report' ? 'Overnight shop' : 'Shop'} <span>${money(crew.cash)} to spend</span></h3>
-    ${size > 1 ? `<p class="note">Prices are ×${scale.toFixed(1)} for a crew of ${size}.</p>` : ''}
-    <ul>${shopSort(SHOP.filter(item => shopShows(item, crew.venue ?? 0, day, crew.endless, size, vday, crew.up)),   // playthrough 3: the Owner's projects first in endless
+  const rows = shopSort(SHOP.filter(item => shopShows(item, crew.venue ?? 0, day, crew.endless, size, vday, crew.up)),   // playthrough 3: the Owner's projects first in endless
       { endless: !!crew.endless, maxed: item => !item.tiers[(item.personal ? (item.id === 'dive' ? me.dive ?? 0 : me.gear ?? 0) : crew.up?.[item.id] ?? 0) + 1] })   // playthrough 5: maxed rows last
       .map(item => {
       const mineLvl = item.id === 'dive' ? me.dive ?? 0 : me.gear ?? 0;
       const lvl = item.personal ? mineLvl : crew.up?.[item.id] ?? 0, now = item.tiers[lvl], next = item.tiers[lvl + 1];
       const price = item.repeat === 'day' ? crew.mods?.poach?.price ?? null : nextPrice(item.id, crew.up, size, mineLvl, crew.venue ?? 0, day, crew.endless, vday);   // council round 13 #4b (builder 2): the poach is priced off yesterday (s.mods.poach)
-      return `<li>
-        <div><b>${item.title}</b>${next && goalIds.has(item.id) ? ' <span class="goal-tag">✦ GOAL</span>' : ''}: ${now.name}${next ? `<small>Next: <i>${next.name}</i><span class="desc">. ${next.desc}</span></small>` : `<small>${now.desc} (maxed out)</small>`}</div>
-        ${!next ? '<span class="max">✓</span>' : price == null ? `<span class="max">🔒 ${item.repeat === 'day' ? 'Tomorrow' : tierLock(item, lvl, crew.venue ?? 0, day, vday) ?? VENUE_RULES[next.minVenue ?? item.minVenue ?? 0]?.name ?? 'later'}</span>` : `${item.repeat === 'day' && poachShopTag(crew.mods?.poach) ? `<span class="goal-tag">${poachShopTag(crew.mods?.poach)}</span> ` : ''}<button data-buy="${item.id}" ${price > crew.cash ? 'disabled' : ''}>${money(price)}</button>`}
-      </li>`;
-    }).join('')}</ul>`;
-  for (const el of document.querySelectorAll('.shop')) el.innerHTML = html;
-  // A Buy you can no longer afford hands focus to the next Buy along, never to Next shift (menufocus.js).
-  if (memo?.buy && root0 && !root0.contains(document.activeElement)) focusRestore(memo, navTargets(root0), root0.id, order)?.focus();
+      const state = rowState({ next, price, cash: crew.cash });
+      return { id: item.id, title: item.title, now: now.name, next: next ? next.name : now.name, desc: next ? next.desc : now.desc, lvl, n: item.tiers.length - 1, state,
+        priceText: price == null ? '' : money(price), goal: !!next && goalIds.has(item.id),
+        tag: item.repeat === 'day' && price != null ? poachShopTag(crew.mods?.poach) ?? '' : '',
+        lock: state === 'locked' ? (item.repeat === 'day' ? 'Tomorrow' : tierLock(item, lvl, crew.venue ?? 0, day, vday) ?? VENUE_RULES[next.minVenue ?? item.minVenue ?? 0]?.name ?? 'later') : '' };
+    });
+  shopView.render({ title: crew.phase === 'report' ? 'Overnight shop' : 'Shop', cash: money(crew.cash), rows,
+    note: size > 1 ? `Prices are ×${scale.toFixed(1)} for a crew of ${size}.` : '' });
 }
-// Owner playtest 3: the report's and the lobby's shop sit collapsed behind a Shop button beside Next / Open the
-// range (the in-shift store is unchanged). Ⓐ on it opens the shop, again (or Ⓑ) folds it; a new card opens folded.
-function setShopOpen(card, on) {
-  const shop = card?.querySelector('.shop'), btn = card?.querySelector('.shop-toggle');
-  if (!shop || !btn) return;
-  shop.classList.toggle('collapsed', !on);
-  btn.setAttribute('aria-expanded', String(!!on));
-  btn.textContent = on ? 'Hide shop' : 'Shop';
-}
-const shopOpenIn = card => !!card?.querySelector('.shop') && !card.querySelector('.shop').classList.contains('collapsed');
+// The report's and the lobby's Shop button opens the modal over the card; Ⓑ (or Back) closes it again.
+document.addEventListener('click', e => { if (e.target.closest?.('.shop-toggle')) toggleStore(true); });
 document.addEventListener('click', e => {
-  const tg = e.target.closest?.('.shop-toggle');
-  if (tg) { const card = tg.closest('.card'); setShopOpen(card, !shopOpenIn(card)); }
-});
-document.addEventListener('click', e => {
-  const id = e.target.closest?.('[data-buy]')?.dataset.buy;
-  if (id && link) link.act({ t: 'buy', id });
+  const b = e.target.closest?.('[data-buy]'), id = b?.dataset.buy;
+  if (id && link && b.getAttribute('aria-disabled') !== 'true') link.act({ t: 'buy', id });   // a tile you can't afford (or locked) only shows
 });
 
 // ---------------------------------------------------------------- actions
@@ -1261,11 +1269,10 @@ function knifeSlash() {
 }
 function cartPress() {
   if (!playing() || me.down > 0) return;
-  const hand = !!me.pack && !driving() && !me.diving;
+  const hand = false;   // fb2: the hand item has its own button (Y / Q, cycleHand), so the cart button (LB / F) never swaps it
   if (canClockOut()) { yHold = { kind: 'clockout', t: 0, hand }; return; }
   if (!driving() && nearCart() && autoOwned()) { yHold = { kind: 'auto', t: 0 }; return; }
   if (!driving() && !nearCart() && dronesOwned() && !me.diving) { yHold = { kind: 'dispatch', t: 0, hand }; return; }
-  if (hand && !nearCart()) { swapHand(); return; }
   interact('cart');
 }
 function cartRelease() {
@@ -1288,9 +1295,11 @@ function cartHoldTick(dt) {
 }   // owner playtest 3 §7.1: no swinging a pressure washer
 
 // Separate buttons, so no action ever has to guess:
-//   use    (left click / Space / Ⓐ): pick up a ball, or hold at a crew bay to swing
-//   bucket (E / Ⓧ): drop balls in the bucket stand, grab or stow the washer wand
-//   cart   (F / Ⓨ): get in or out of the cart (it parks right by the washer)
+//   use    (left click / RT): pick up a ball, or hold at a crew bay to swing
+//   bucket (E / Ⓧ): drop balls in the bucket stand, feed the tube, haul the bag
+//   hand   (Q / Ⓨ): cycle the hand item (grab or stow the washer wand)
+//   cart   (F / LB): get in or out of the cart (it parks right by the washer)
+//   jump   (Space / Ⓐ): a hop (jump.js); float up while swimming
 function interact(only = null) {
   if (!playing() || me.down > 0) return;
   if (only !== 'cart' && views?.interact()) return;      // a venue view's own action (ride the Lift, ...)
@@ -1304,7 +1313,14 @@ function interact(only = null) {
   if (crew.pond?.unlocked && hasTube(crew.up) && atTube(me) && (carrying() > 0 || me.treasure)) { link.act({ t: 'feed' }); return; }
   if (atFieldRet(me) && (carrying() > 0 || me.treasure)) { link.act({ t: 'feed' }); return; }   // council round 10 §C: send them home
   if (atStand(me) && (carrying() > 0 || me.one || me.treasure)) { link.act({ t: 'deposit' }); return; }   // Ball No. 1 rides outside the pocket
-  if (!me.pack && (me.wand || nearStation())) link.act({ t: 'wand' });   // fb2-washer: with the backpack the washer is a hand item (Y), not the station's
+}
+// fb2 input: Y / Q cycles the hand item. The washer lane sets inputHooks.cycleHand (knife / washer / empty); until then
+// this is the old grab-or-stow of the washer wand at its station.
+function cycleHand() {
+  if (!playing() || me.down > 0 || driving() || me.diving) return;
+  if (inputHooks.cycleHand) { inputHooks.cycleHand(); return; }
+  if (swapHand()) return;   // fb2-washer: knife <-> washer once the crew owns the backpack
+  if (!me.pack && (me.wand || nearStation())) link.act({ t: 'wand' });   // fb2-washer: with the backpack the washer is a hand item (swapHand)
 }
 // The pond is drained (and its dock closed) until the Club turns the water on.
 const wetPond = p => !!crew.pond?.unlocked && (inPond(p) || (!!p.diving && inCaveOnly(p.x, p.z))), dockOpen = p => !!crew.pond?.unlocked && onDock(p);
@@ -1321,7 +1337,7 @@ function act() {
     if (chestNear()) { link.act({ t: 'chest' }); return; }
     const tr = crew.pond?.treasure;
     if (tr && !me.treasure && Math.hypot(tr.x - me.x, tr.z - me.z) <= POND.REACH + 0.5) { link.act({ t: 'treasure' }); return; }
-    if (me.bag + pending.size >= diveTiers(me.dive).bag) { toast(`Bag full: send it up (${document.body.classList.contains('pad') ? GLYPH.X : 'E'}) or surface`); return; }
+    if (me.bag + pending.size >= diveTiers(me.dive).bag) { toast(`Bag full: send it up (${B('send')}) or surface`); return; }
     const b = nearestBall(POND.REACH);
     if (b) grab(b);
     return;
@@ -1461,7 +1477,7 @@ function pressAct(fromPad = false) {
   if (canCan()) { releaseMouse(); keys.clear(); garage.open({ can: true }); return; }
   if (playing() && crew.fries?.open && atShed(me) && !me.wand) { openKitchen(); return; }
   if (me.wand && playing() && me.down <= 0) {   // §7.1: on a pad, Ⓐ with the wand picks up a ball in reach and sprays otherwise
-    if (fromPad && wandA({ ballNear: !!nearestBall(), room: carrying() < gp.pocket }) === 'pick') { act(); return; }
+    if (fromPad && wandA({ ballNear: !!nearestBall(), room: carrying() < gp.pocket }) === 'pick') { act(); return 'pick'; }
     spraying = true; return;
   }
   if (playing() && r2?.press(fromPad)) return;           // the ball washer crank (the pad latches it)
@@ -1587,17 +1603,16 @@ function rejoin() {
 let joinToastFor = null;
 function renderLobby() {
   const code = $('code').textContent;
-  document.querySelectorAll('.crew-code-text').forEach(el => { el.textContent = code; });
+  document.querySelectorAll('.crew-code-text').forEach(el => H.text(el, code));   // wave 2: the writes here only on change
   if (crew.phase !== 'lobby') return;
-  $('lobby-code').textContent = code;
+  H.text($('lobby-code'), code);
   $('lobby-link').textContent = NET.joinLink(code).replace(/^https?:\/\//, '');
-  $('lobby-roster').innerHTML = crew.players.map(p => `<li style="--c:${p.color}" class="${p.online ? '' : 'off'}"><span class="dot"></span>${esc(p.name)}${p.id === me.id ? ' <i>(you)</i>' : ''}</li>`).join('');
+  H.html($('lobby-roster'), JSON.stringify(crew.players.map(p => [p.color, p.online, p.name, p.id === me.id])), () => crew.players.map(p => `<li style="--c:${p.color}" class="${p.online ? '' : 'off'}"><span class="dot"></span>${esc(p.name)}${p.id === me.id ? ' <i>(you)</i>' : ''}</li>`).join(''));
   const n = crew.players.filter(p => p.online).length || crew.players.length;
-  $('start').textContent = `Open the range (${n} Rat${n === 1 ? '' : 's'} here)`;
-  $('lobby').querySelector('.shop')?.classList.toggle('hidden', (crew.day ?? 1) <= 1 && (crew.venue ?? 0) === 0);   // no shop before there is money
+  H.text($('start'), `Open the range (${n} Rat${n === 1 ? '' : 's'} here)`);
   $('lobby').querySelector('.shop-toggle')?.classList.toggle('hidden', (crew.day ?? 1) <= 1 && (crew.venue ?? 0) === 0);
   const goal = $('lobby').querySelector('.goal-line');   // playtest round 2 #15: day 1 has no target
-  if (goal) goal.textContent = lobbyTagline(crew.venue ?? 0, !!crew.endless, crew.day ?? 1);   // council round 11 8.13: one per venue
+  if (goal) H.text(goal, lobbyTagline(crew.venue ?? 0, !!crew.endless, crew.day ?? 1));   // council round 11 8.13: one per venue
 }
 function copyJoinLink() {
   const url = NET.joinLink($('code').textContent);
@@ -1665,6 +1680,8 @@ $('clockout').addEventListener('pointerdown', e => { e.preventDefault(); if (can
 for (const ev of ['pointerup', 'pointerleave']) $('clockout').addEventListener(ev, () => { if (yHold?.kind === 'clockout') { clockOutRelease(); yHold = null; } });
 $('resume').addEventListener('click', () => pause(false));
 $('settings-open').addEventListener('click', () => openSettings(true));
+$('controls-open').addEventListener('click', () => openControls(true));
+$('controls-open-title')?.addEventListener('click', () => openControls(true));
 $('store-close').addEventListener('click', () => toggleStore(false));
 $('leave').addEventListener('click', () => { link?.close(); link = null; try { sessionStorage.clear(); } catch {} location.reload(); });
 {
@@ -1678,27 +1695,33 @@ $('leave').addEventListener('click', () => { link?.close(); link = null; try { s
 }
 
 // ---------------------------------------------------------------- input
+// The static hint lines are written from bindings.js once (the CSS shows the pad or keyboard one).
+$('title-kb').textContent = titleHint('key'); $('title-gp').textContent = titleHint('pad');
+$('storehint-kb').textContent = storeHint('key'); $('storehint-gp').textContent = storeHint('pad');
 const keys = new Set();
 const typing = () => ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
 addEventListener('keydown', e => {
   lastInput = 'mouse';   // keyboard and mouse are one device here
+  document.body.classList.remove('pad');   // fb2 input: the hints follow the device last used
   if (typing()) return;
   if (kitchen.isOpen) { if (kitchen.handleKey('down', e)) e.preventDefault(); if (!kitchen.isOpen && crew.phase === 'shift') lockMouse(); return; }
   if (garage.isOpen) { if (garage.handleKey('down', e)) e.preventDefault(); if (!garage.isOpen && crew.phase === 'shift') lockMouse(); return; }
   if (deckCam.on && !e.repeat) { deckCamEnd(); e.preventDefault(); return; }   // council round 10 #4: any key skips the Deck Cam
   // Round 12: a story card up (and no menu): Space / Enter next, Esc skips the beat. Nothing else sees the key.
   if (storyCard.up && !menuOpen() && ['Space', 'Enter', 'Escape'].includes(e.code)) { if (!e.repeat) (e.code === 'Escape' ? storyCard.skip() : storyCard.press()); e.preventDefault(); return; }
+  if (storeOpen && shopView.handleKey(e)) { e.preventDefault(); return; }   // wave 2: Q / E page the shop, the arrows move focus
   SFX.unlock();
   keys.add(e.code);
-  if (e.code === 'Space' && !e.repeat) pressAct();
-  if (e.code === 'KeyE' && !e.repeat) interact('bucket');
-  if (e.code === 'KeyF' && !e.repeat) cartPress();
-  if (e.code === 'KeyQ' && !e.repeat) swapHand();   // fb2-washer: the hand item (the pad's Ⓨ)   // council round 10 §D: a tap boards, a hold drives the automation
+  if (e.code === 'Space' && !e.repeat) jumpPress = true;   // fb2 input: Space jumps (click is Use); in water it floats you up (inputHooks.floatUp)
+  if (e.code === 'KeyE' && !e.repeat && !r2?.cctvOn) interact('bucket');
+  if (e.code === 'KeyQ' && !e.repeat && !r2?.cctvOn) cycleHand();   // the hand item
+  if (e.code === 'KeyH' && !e.repeat && link && !r2?.cctvOn) openControls(true);   // the Controls screen
+  if (e.code === 'KeyF' && !e.repeat) cartPress();   // council round 10 §D: a tap boards, a hold drives the automation
   if (e.code === 'Escape' && link) { if (storeOpen) toggleStore(false); else pause(!paused); }
   if (e.code === 'Tab' && link) { e.preventDefault(); toggleStore(); }
   if (e.code === 'KeyC' && !e.repeat && link && !r2?.cctvOn) r2?.toggleCCTV();   // Corporate CCTV (from the Club)
 });
-addEventListener('keyup', e => { if (kitchen.isOpen) { kitchen.handleKey('up', e); return; } if (garage.isOpen) { garage.handleKey('up', e); return; } keys.delete(e.code); if (e.code === 'Space') releaseAct(); if (e.code === 'KeyE') releaseBucket(); if (e.code === 'KeyF') cartRelease(); });
+addEventListener('keyup', e => { if (kitchen.isOpen) { kitchen.handleKey('up', e); return; } if (garage.isOpen) { garage.handleKey('up', e); return; } keys.delete(e.code); if (e.code === 'KeyE') releaseBucket(); if (e.code === 'KeyF') cartRelease(); });
 addEventListener('blur', () => keys.clear());
 addEventListener('pointerdown', () => SFX.unlock());
 // Pointer lock can be refused (embedded views, no user gesture): swallow that
@@ -1707,10 +1730,11 @@ function lockMouse() { try { canvas.requestPointerLock?.()?.catch?.(() => {}); }
 // Owner playtest 3 §7.3: on a pad the pointer lock is never touched. Releasing it on Xbox Edge shows the system
 // cursor ("it releases the mouse"), and a pad press is no user gesture to get it back. The game never leaves full screen (test/pad.test.mjs).
 let lastInput = 'mouse';   // 'pad' | 'mouse': the device that moved last
+let jumpPress = false;     // A / Space went down since the last frame (jump.js)
 function releaseMouse() { if (lastInput === 'mouse' && document.pointerLockElement === canvas) document.exitPointerLock?.(); }
 function relockMouse() { if (lastInput === 'mouse') lockMouse(); }
-addEventListener('mousedown', () => { lastInput = 'mouse'; }, true);
-addEventListener('mousemove', e => { if (e.movementX || e.movementY) lastInput = 'mouse'; }, true);
+addEventListener('mousedown', () => { lastInput = 'mouse'; document.body.classList.remove('pad'); }, true);
+addEventListener('mousemove', e => { if (e.movementX || e.movementY) { lastInput = 'mouse'; document.body.classList.remove('pad'); } }, true);
 canvas.addEventListener('pointerdown', e => { if (playing()) swing.pointerDown(e); });
 addEventListener('pointerdown', e => { if (kitchen.isOpen) kitchen.handlePointer('down', e); else if (garage.isOpen) garage.handlePointer('down', e); });
 addEventListener('pointermove', e => { if (kitchen.isOpen) kitchen.handlePointer('move', e); else if (garage.isOpen) garage.handlePointer('move', e); else if (swing.enabled) swing.pointerMove(e); });
@@ -1732,15 +1756,23 @@ addEventListener('mousemove', e => {
   me.yaw -= e.movementX * 0.0025 * SET.get().look;
   me.pitch = Math.max(-1.4, Math.min(1.2, me.pitch - e.movementY * 0.0025 * SET.get().look * (SET.get().invertY ? -1 : 1)));
 });
-// The store: open any time with Tab / D-pad up. The range keeps going while you shop.
+// The store: open any time with Tab / D-pad up. The range keeps going while you shop. Wave 2 (ui lane): the same modal
+// opens over the report and the lobby (their Shop button, or Tab); closing it hands focus back to that Shop button.
 let storeOpen = false;
+const shopHost = () => ['report', 'lobby'].map($).find(el => !el.classList.contains('hidden') && !el.querySelector('.shop-toggle')?.classList.contains('hidden')) ?? null;
 function toggleStore(on = !storeOpen) {
-  if (!link || (on && (menuOpen() || crew.phase === 'lobby'))) return;
+  if (!link || on === storeOpen) return;
+  const host = shopHost();
+  if (on && menuOpen() && !host) return;
+  if (on && !host && crew.phase === 'lobby') return;
   storeOpen = on;
   $('store').classList.toggle('hidden', !on);
+  $('store').classList.toggle('in-shift', on && !host);
   shopKey = '';
-  renderShop();
-  if (on) { releaseMouse(); keys.clear(); focusFirst($('store')); } else if (crew.phase === 'shift') relockMouse();
+  if (on) { renderShop(); shopView.open(); releaseMouse(); keys.clear(); return; }
+  shopView.close();
+  if (host) host.querySelector('.shop-toggle')?.focus();
+  else if (crew.phase === 'shift' && !menuOpen()) relockMouse();
 }
 // Settings (web/js/settings.js): a card of its own, reached from the pause menu.
 function openSettings(on) {
@@ -1748,6 +1780,31 @@ function openSettings(on) {
   $('pause').classList.toggle('hidden', on || !paused);
   if (on) { SET.render($('settings'), { onBack: () => openSettings(false) }); focusFirst($('settings')); }
   else focusFirst($('pause'));
+}
+// The Controls screen (controlsui.js, from bindings.js): from the title card, the pause menu, View or H.
+// It opens over whatever card is up (or over play, which it pauses) and gives that back on close.
+let controlsUI = null, controlsBack = null;
+function openControls(on) {
+  const el = $('controls');
+  if (!el) return;
+  if (!on) {
+    if (el.classList.contains('hidden')) return;
+    el.classList.add('hidden');
+    const back = controlsBack; controlsBack = null;
+    if (back === 'pause') { $('pause').classList.remove('hidden'); focusFirst($('pause')); }
+    else if (back === 'title') { $('title').classList.remove('hidden'); focusFirst($('title')); }
+    else if (back === 'play') pause(false);
+    return;
+  }
+  if (!el.classList.contains('hidden')) return;
+  const from = !$('pause').classList.contains('hidden') ? 'pause' : !$('title').classList.contains('hidden') ? 'title' : playing() ? 'play' : null;
+  if (!from && menuOpen()) return;   // a report, shop or card of its own: leave it alone
+  if (from === 'play') pause(true);
+  controlsBack = from === 'play' ? 'play' : from;
+  $('pause').classList.add('hidden'); $('title').classList.add('hidden');
+  controlsUI = createControls(el, { onBack: () => openControls(false), startDev: document.body.classList.contains('pad') ? 'pad' : 'key' });
+  el.classList.remove('hidden');
+  focusFirst(el);
 }
 SET.onChange(s => {
   SFX.setVolumes({ master: s.master, sfx: s.sfx }); AMB.setVolume(s.ambience);
@@ -1771,7 +1828,7 @@ function pauseGoals() {
 }
 function pause(on) {
   if (!link) return;
-  if (!on) $('settings').classList.add('hidden');
+  if (!on) { $('settings').classList.add('hidden'); $('controls').classList.add('hidden'); controlsBack = null; }
   paused = on;
   if (on) pauseGoals();
   $('pause').classList.toggle('hidden', !on);
@@ -1780,8 +1837,8 @@ function pause(on) {
 
 // ---------------------------------------------------------------- controller
 // Menus are driven with the D-pad or left stick plus Ⓐ, like a console app.
-const menuOpen = () => kitchen.isOpen || garage.isOpen || !!$('endcard') || !!recap.el() || ['title', 'lobby', 'report', 'pause', 'settings', 'store'].some(id => !$(id).classList.contains('hidden'));
-const menuRoot = () => $('endcard') ?? recap.el() ?? ['settings', 'pause', 'store', 'report', 'lobby', 'title'].map($).find(el => !el.classList.contains('hidden')) ?? null;
+const menuOpen = () => kitchen.isOpen || garage.isOpen || !!$('endcard') || !!recap.el() || ['title', 'lobby', 'report', 'pause', 'settings', 'controls', 'store'].some(id => !$(id).classList.contains('hidden'));
+const menuRoot = () => $('endcard') ?? recap.el() ?? ['controls', 'settings', 'pause', 'store', 'report', 'lobby', 'title'].map($).find(el => !el.classList.contains('hidden')) ?? null;
 // Owner playtest 3 §7.3: a card's primary button ([data-primary], the shop's first affordable Buy) takes focus.
 const focusPrimary = root => { if (root) primaryOf(navTargets(root), root.id)?.focus(); };
 function focusFirst(root) { if (root && !root.contains(document.activeElement)) focusPrimary(root); }
@@ -1791,11 +1848,11 @@ let menuWas = null, menuAt = 0;
 function trackMenu(root) {
   if (root === menuWas) return;
   menuWas = root; menuAt = performance.now(); navHeld = 0.28;
-  if (root?.id === 'report' || root?.id === 'lobby') setShopOpen(root, false);   // the report opens on Ready / Next, the shop folded
   if (root && root.id !== 'title') focusFirst(root);
 }
 
-let pad = null, navHeld = 0, rtSpray = false, rtKnifeWas = false;
+const jmp = newJump();   // my hop: jmp.y is the height above the ground (cosmetic; the ground rules never change)
+let pad = null, navHeld = 0, rtSpray = false, rtPick = false, rtKnifeWas = false;   // rtPick: this RT press picked a ball up with the wand (so it doesn't also spray)
 const padlog = createPadlog(new URLSearchParams(location.search).has('padlog'));
 // Edge on Xbox starts every page in mouse mode (a virtual cursor): say it's a gamepad, and keep saying so (padmode.js).
 const padMode = createEmulationKeeper({ nav: navigator, targets: [window, document] });
@@ -1821,7 +1878,7 @@ function pollPad(dt) {
         const targets = navTargets(root), cur = root.contains(document.activeElement) ? document.activeElement : null;
         const to = dx && !dy && SET.padAdjust(cur, dx) ? cur : navPick(cur, targets, dx, dy);   // a focused slider eats left/right
         if (to && to !== cur) to.focus();
-        else if (!to && root.id === 'store' && pad.pressed[BTN.UP]) { toggleStore(false); return [0, 0]; }   // D-pad ↑ at the top closes the shop
+        else if (!to && root.id === 'store' && pad.pressed[BTN.UP] && !shopHost()) { toggleStore(false); return [0, 0]; }   // D-pad ↑ at the top closes the in-shift shop
         navHeld = navHeld < -1 ? 0.12 : 0.28;   // first step slow, then repeat
       }
     } else navHeld = 0;
@@ -1833,7 +1890,8 @@ function pollPad(dt) {
       else if (what === 'input') focused.focus();   // on Xbox, a focused input opens the keyboard
     }
     if (pad.pressed[BTN.Y] && root.id === 'report' && crew.players.filter(p => p.online).length > 1) $('next').click();   // Ⓨ: Ready
-    if (pad.pressed[BTN.B] && (root.id === 'report' || root.id === 'lobby') && shopOpenIn(root)) { setShopOpen(root, false); root.querySelector('.shop-toggle')?.focus(); }   // Ⓑ folds the shop
+    if (root.id === 'controls') { controlsUI?.step(pageStep(pad)); if (pad.pressed[BTN.B] || pad.pressed[BTN.MENU] || pad.pressed[BTN.VIEW]) openControls(false); }   // LB / RB turn the page
+    if (root.id === 'store') { const d = pageStep(pad); if (d) shopView.page(d); }   // wave 2 (ui lane): LB / RB page the shop
     if (pad.pressed[BTN.B] && root.id === 'pause') pause(false);
     if (pad.pressed[BTN.B] && root.id === 'recapcard') recap.close();   // round 11: the night card
     if ((pad.pressed[BTN.B] || pad.pressed[BTN.MENU]) && root.id === 'settings') openSettings(false);
@@ -1847,19 +1905,24 @@ function pollPad(dt) {
     if (pad.pressed[BTN.B]) { storyCard.skip(); pad.pressed[BTN.B] = false; }
   }
   if (deckCamPad(pad)) { rtSpray = false; return [0, 0]; }   // council round 10 #4: the cut eats the pad (and a press skips it)
-  if (pad.pressed[BTN.A]) pressAct(true);
+  // fb2 input (design/controls.md): A jumps (floats up in water), RT is Use, X interacts, Y is the hand item, LB the cart.
+  if (pad.pressed[BTN.A]) jumpPress = true;
+  if (pad.pressed[BTN.RT] && !driving() && !r2?.cctvOn) { rtPick = pressAct(true) === 'pick'; }
   if (pad.pressed[BTN.B]) { r2?.unlatch(); views?.unlatch(); }
-  if (pad.released[BTN.A]) releaseAct(true);
+  if (pad.released[BTN.RT] && !driving()) releaseAct(true);
+  if (!pad.down[BTN.RT]) rtPick = false;
   if (pad.released[BTN.X]) releaseBucket();
   if (pad.pressed[BTN.X]) interact('bucket');
-  if (pad.pressed[BTN.Y]) cartPress();
-  if (pad.released[BTN.Y]) cartRelease();
+  if (pad.pressed[BTN.Y] && !r2?.cctvOn) cycleHand();
+  if (pad.pressed[BTN.LB] && !r2?.cctvOn) cartPress();
+  if (pad.released[BTN.LB]) cartRelease();
+  if (pad.pressed[BTN.VIEW] && !r2?.cctvOn) openControls(true);
   if (pad.pressed[BTN.MENU]) pause(true);
   if (pad.pressed[BTN.UP]) toggleStore(true);
   if (pad.pressed[BTN.DOWN] && !r2?.cctvOn) r2?.toggleCCTV();
-  const pb = padBindings(pad, { wand: me.wand, driving: driving(), cctv: !!r2?.cctvOn, rtSpray });   // §7.1-7.2 (padbind.js)
+  const pb = padBindings(pad, { wand: me.wand, driving: driving(), cctv: !!r2?.cctvOn, rtSpray, hold: rtPick });   // §7.1-7.2 (padbind.js)
   rtSpray = pb.rtSpray;
-  { const rtKnife = (pad.rt ?? 0) > 0.5; if (rtKnife && !rtKnifeWas) knifeSlash(); rtKnifeWas = rtKnife; }   // fb2-washer: RT swings the knife when it is out
+  { const rtKnife = (pad.rt ?? 0) > 0.5; if (rtKnife && !rtKnifeWas && !rtPick) knifeSlash(); rtKnifeWas = rtKnife; }   // fb2-washer: RT swings the knife when it is out
   if (pb.sprint) padSprint = true;
   if (swing.enabled) swing.stepPad(pad, dt, performance.now());
   else if (!driving() && !r2?.capturing() && !views?.lockLook()) {
@@ -1920,7 +1983,7 @@ function feed(msg, color) {
 const TODO_TEXT = {
   pick: (t, k) => `Pick up a ball · ${k.btn}`,
   bank: (t, k) => `Bank them at the return · ${k.ibtn}  ${t.n}/${t.of}`,
-  sign: (t, k) => me.wand ? `Spray the sign · hold ${k.btn === GLYPH.A ? 'RT' : k.btn}` : `Grab the pressure washer · ${k.ibtn}`,
+  sign: (t, k) => me.wand ? `Spray the sign · hold ${k.btn}` : `Grab the pressure washer · ${k.hbtn}`,
   buy: (t, k) => { const p = cheapest(); return crew.cash >= p ? `Buy something · ${k.shop}` : `Bank ${money(p)}, then shop · ${money(crew.cash)}`; },
 };
 // The cheapest thing in the shop right now (prices scale with the Rats online).
@@ -1983,11 +2046,11 @@ function renderTodo(dt) {
     tg.s *= far; tg.y *= Math.sqrt(far);
     todoArrow.g.position.set(tg.x, tg.y + bob * far, tg.z); todoArrow.g.scale.setScalar(tg.s);
     const dir = document.getElementById('todo-dir');
-    if (dir) { let rel = Math.atan2(-(tg.x - me.x), -(tg.z - me.z)) - me.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); dir.style.transform = `rotate(${-rel}rad)`; }
+    if (dir) { let rel = Math.atan2(-(tg.x - me.x), -(tg.z - me.z)) - me.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); H.turn(dir, -rel); }   // wave 2: 5° steps, on change
     todoArrow.ring.position.set(tg.x, 0.05, tg.z); todoArrow.ring.scale.setScalar(tg.s * (1 + 0.15 * Math.sin(todoT * 4)));
   }
   if (doneNow && show && doneNow !== 'buy') toast(TODO_DONE[doneNow], 1.4);   // playthrough 4 A19: a purchase's one toast is "You bought: X"
-  const k = { btn: pad ? GLYPH.A : 'Click', ibtn: pad ? GLYPH.X : 'E', shop: pad ? 'D-pad ↑' : 'Tab' };
+  const k = { btn: B('use'), ibtn: B('interact'), hbtn: B('hand'), shop: B('shop') };
   const key = show ? JSON.stringify([nudge, cur?.id, cur?.n, pad, me.wand, crew.cash >= cheapest(), cur?.id === 'buy' ? crew.cash : 0, todoDoneT > 0, !!tg]) : '';
   if (key === todoKey) return;
   todoKey = key;
@@ -1998,51 +2061,55 @@ function renderTodo(dt) {
 
 function renderRoster() {
   renderLobby();   // the lobby's roster is live too
-  $('roster').innerHTML = crew.players.map(p => `<li style="--c:${p.color}" class="${p.online ? '' : 'off'}">
+  const rk = JSON.stringify([crew.players.map(p => [p.id, p.name, p.color, p.online, p.down > 0, p.pocket]), (crew.helpers ?? []).map(h => [h.name, h.down > 0]), me.id]);
+  H.html($('roster'), rk, () => crew.players.map(p => `<li style="--c:${p.color}" class="${p.online ? '' : 'off'}">
     <span class="dot"></span>${esc(p.name)}${p.id === me.id ? ' <i>(you)</i>' : ''}
     <span class="pk">${p.down > 0 ? '💫' : p.pocket > 3 ? p.pocket : '●'.repeat(p.pocket)}</span></li>`).join('')
-    + (crew.helpers?.length ? `<li class="help">${crew.helpers.map(h => esc(h.name) + (h.down > 0 ? ' 💫' : '')).join(', ')} <i>(hired)</i></li>` : '');
+    + (crew.helpers?.length ? `<li class="help">${crew.helpers.map(h => esc(h.name) + (h.down > 0 ? ' 💫' : '')).join(', ')} <i>(hired)</i></li>` : ''));   // wave 2: only when it changes
 }
 const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // The perf lane: the prompt line is worked out at 10 Hz (it scans the balls several times) and written only on change.
 let promptT = 0;
 let hudGaugeKey = null;   // council round 12, 7e (builder 4): the HUD gauge's last text (DOM only on change)
+const H = createHudSet();   // wave 2 (ui lane): every per-frame HUD write below goes through H (write on change only)
 function hud(dt = 0) {
   renderTodo(dt);
-  $('cash').textContent = money(crew.cash);
+  H.text($('cash'), money(crew.cash));
   const v = crew.value;
   // One line: BV · target · gear (the KPIs live on the Board, council round 3).
-  $('value').classList.toggle('hidden', !!crew.todo);
-  $('storehint').classList.toggle('hidden', !!crew.todo && crew.todo.find(t => !t.done)?.id !== 'buy');
+  H.cls($('value'), 'hidden', !!crew.todo);
+  // Wave 2: the "Tab store · Shift sprint" crib is for new crews: gone after the Muni's day 3 (the shop nudge still says how).
+  H.cls($('storehint'), 'hidden', (!!crew.todo && crew.todo.find(t => !t.done)?.id !== 'buy') || (crew.venue ?? 0) > 0 || (crew.day ?? 1) > 3);
   // Owner playtest 3 §1.2 (builder 1): "$2.62 a ball · 62% clean · need 60%" (bvtext.js bvLine), then CARD DONE (round 10) / LAST CALL.
   const r2line = r2 ? r2.hudLine() : '';
   { // council round 12, 7e (builder 4): the venue gauge after the line ("· crowd 82%"), red under 50 %; DOM only on change
     const gc = v ? gaugeChip(crew.venue ?? 0, v.kpi, !!crew.endless) : null, gk = gc ? gc.text + (gc.red ? '!' : '') : '';
     if (gk !== hudGaugeKey) { hudGaugeKey = gk; const el = $('value-gauge'); el.textContent = gc ? gc.text : ''; el.classList.toggle('red', !!gc?.red); }
   }
-  $('value-main').textContent = v ? `${bvLine({ value: v, quota: crew.quota, venue: crew.venue ?? 0, endless: !!crew.endless, pace: crew.pace, seal: crew.seal ?? v.seal ?? 1 })}${r2line ? ' · ' + r2line : ''}${crew.lastCall ? ' · LAST CALL' : ''}` : '';
+  H.text($('value-main'), v ? `${bvLine({ value: v, quota: crew.quota, venue: crew.venue ?? 0, endless: !!crew.endless, pace: crew.pace, seal: crew.seal ?? v.seal ?? 1 })}${r2line ? ' · ' + r2line : ''}${crew.lastCall ? ' · LAST CALL' : ''}` : '');
   const n = carrying(), cap = gp.pocket, pad = document.body.classList.contains('pad');
-  const btn = pad ? GLYPH.A : 'Click';          // use: pick up, swing
-  const ibtn = pad ? GLYPH.X : 'E';             // the bucket stand
-  const cbtn = pad ? GLYPH.Y : 'F';             // the cart
+  const btn = B('use');          // use: pick up, spray, hold at a crank (RT / click)
+  const ibtn = B('interact');    // the bucket stand (X / E)
+  const cbtn = B('cart');        // the cart (LB / F)
+  const hbtn = B('hand');        // the hand item (Y / Q)
   const mc = crewCarts()[myCartIdx()];          // the cart I drive, if any
   if (mc) {
     const load = (mc.load ?? 0) + pendingCart.size;
-    $('pocket').textContent = `Cart ${load} / ${my.cartCap}${(mc.boost ?? 0) > 0 ? `  TURBO ${Math.ceil(mc.boost)}s` : ''}`;
+    H.text($('pocket'), `Cart ${load} / ${my.cartCap}${(mc.boost ?? 0) > 0 ? `  TURBO ${Math.ceil(mc.boost)}s` : ''}`);
   } else {   // council round 11 8.12 (C #11): the pocket is the server's pocket (a souvenir or hazard in hand is not in it)
     let pn = me.pocket; for (const id of pending) { const k = balls.get(id)?.kind; if (k !== 'souvenir' && k !== 'hazard' && k !== 'hazwet') pn++; }
     const sv = Math.abs(crew.mods?.stadium?.hands?.[me.id] ?? 0);   // souvenirs in hand: their own ×2 chip by the pocket
-    $('pocket').textContent = (cap <= 8 ? '●'.repeat(Math.min(pn, cap)) + '○'.repeat(Math.max(0, cap - pn)) : `${pn} / ${cap}`) + (sv ? `  ★${sv} ×2` : '');
+    H.text($('pocket'), (cap <= 8 ? '●'.repeat(Math.min(pn, cap)) + '○'.repeat(Math.max(0, cap - pn)) : `${pn} / ${cap}`) + (sv ? `  ★${sv} ×2` : ''));
   }
   const left = Math.max(0, crew.shiftSecs - crew.shiftT);
-  $('clock').textContent = crew.phase === 'shift' ? `Day ${crew.day} · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : `Day ${crew.day}`;
+  H.text($('clock'), crew.phase === 'shift' ? `Day ${crew.day} · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : `Day ${crew.day}`);
   const load = (mc?.load ?? 0) + pendingCart.size;
-  if ((promptT -= dt) <= 0) { promptT = 0.1; const pr = !playing() || r2?.cctvOn || sayer.busy() || storyCard.up || crew.phase !== 'shift' || dusk.active ? ''   // ambient: it hides while any centre item shows (round 7 #3), and in the walk-off (playthrough 5 A9: a stale "Full")
+  if ((promptT -= dt) <= 0) { promptT = 0.1; H.text($('prompt'), !playing() || r2?.cctvOn || sayer.busy() || storyCard.up || crew.phase !== 'shift' || dusk.active ? ''   // ambient: it hides while any centre item shows (round 7 #3), and in the walk-off (playthrough 5 A9: a stale "Full")
     : me.down > 0 ? 'Seeing stars…'
-    : canWhistle() ? BOSS_LINES.whistle(pad ? GLYPH.A : 'Space')   // council round 12 #5d; round 13 #5a: take it
-    : canBlowWhistle() ? BOSS_LINES.blow(pad ? GLYPH.A : 'Space')   // round 13 #5a: blow it here
-    : bossFighting(crew.mower) && me.pack && !me.wand ? BOSS_LINES.needWasher(pad ? GLYPH.Y : 'Q')   // fb2-washer: how to start washing
+    : canWhistle() ? BOSS_LINES.whistle(btn)   // council round 12 #5d; round 13 #5a: take it
+    : canBlowWhistle() ? BOSS_LINES.blow(btn)   // round 13 #5a: blow it here
+    : bossFighting(crew.mower) && me.pack && !me.wand ? BOSS_LINES.needWasher(hbtn)   // fb2-washer: how to start washing
     : bossFighting(crew.mower) && me.wand && Math.hypot(crew.mower.x - me.x, crew.mower.z - me.z) > (my.washReach ?? WASH.RANGE) + 1.5 + BOSS.BODY_R ? BOSS_LINES.closer
     : crew.lastBucket?.phase === 'huddle' ? ''          // round 6 #5: the banner says HOLD Ⓐ TOGETHER (one text)
     : me.one ? ''   // the Last Bucket banner says it
@@ -2067,35 +2134,34 @@ function hud(dt = 0) {
     : driving() && crew.garage?.gas && fuelOf(mc) < GARAGE.LOW ? `Low on gas · ${Math.round(fuelOf(mc) * 100)}% · fill up at the shed pump`
     : driving() ? (load >= my.cartCap ? 'Hopper full: drive to the ball return' : `${pad ? 'RT/LT drive · stick steer' : 'W/S drive · A/D steer'} · ${cbtn} get out`)
     : atStand(me) && n ? `${ibtn}  Drop ${n} in the bucket`
-    : me.wand && me.pack ? pad ? performance.now() - wandAt < 3000 ? `RT spray · ${btn} pick up · ${GLYPH.Y} knife` : 'RT spray' : performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · look down to rinse your boots · Q knife` : `${btn} spray`   // fb2-washer: Y puts it away
-    : me.wand ? pad ? performance.now() - wandAt < 3000 ? `RT spray · ${btn} pick up · ${ibtn} put it back` : 'RT spray'   // §7.1
-      : performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · look down to rinse your boots · ${ibtn} put it back` : `${btn} spray`
-    : me.pack && performance.now() - packAt < 14000 ? `${pad ? GLYPH.Y : 'Q'} washer · ${pad ? 'RT' : 'Click'} swing the knife`   // fb2-washer: the hand item's hint, for a while
-    : nearStation() && !me.pack ? `${ibtn}  Grab the pressure washer${crewCarts().some(c => (c.mud ?? 0) > 0.05) ? crewCarts().length > 1 ? ' (a cart is muddy)' : ' (the cart is muddy)' : ''}`
+    : me.wand && me.pack ? performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · ${hbtn} knife` : `Hold ${btn} to spray`   // fb2-washer: the backpack
+    : me.wand ? pad ? performance.now() - wandAt < 3000 ? `Hold ${btn} to spray (near a ball: pick up) · ${hbtn} put it back` : `Hold ${btn} to spray`   // §7.1
+      : performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · look down to rinse your boots · ${hbtn} put it back` : `Hold ${btn} to spray`
+    : me.pack && performance.now() - packAt < 14000 ? `${hbtn} washer · ${btn} swing the knife`   // fb2-washer: the hand item's hint, for a while
+    : nearStation() && !me.pack ? `${hbtn}  Grab the pressure washer${crewCarts().some(c => (c.mud ?? 0) > 0.05) ? crewCarts().length > 1 ? ' (a cart is muddy)' : ' (the cart is muddy)' : ''}`
     : n < cap && !gp.scoop && nearestBall() ? `${btn}  Pick up${nearCart() ? `   ·   ${cbtn}  Drive the cart` : ''}`
     : nearCart() && autoOwned() ? `${cbtn}  Drive · hold ${cbtn}: ${nearAutoMode() === 'harvest' ? 'lap the Track' : 'harvest'}`   // council round 10 §D
     : nearCart() ? `${cbtn}  Drive the cart`
     : atBay(me) && crew.phase === 'shift' ? (me.pocket > 0 ? `${pad ? 'Pull back, push through' : 'Flick'} to swing · ${(crew.venue ?? 0) >= 2 ? 'land it in a green' : 'hit the cart'} (${me.pocket})` : `${pad ? 'Pull back, push through' : 'Flick'} to swing · land close to a flag`)
     : n < cap && !gp.scoop && nearestBall() ? `${btn}  Pick up`
     : me.can ? 'Carrying gas · take it to the dry cart'
-    : n >= cap ? 'Full: head to the ball return' : '';
-    if ($('prompt').textContent !== pr) $('prompt').textContent = pr; }
+    : n >= cap ? 'Full: head to the ball return' : ''); }   // fb2-perf: worked out at 10 Hz; H.text writes only on change
   { // playthrough 5: the clock-out button (the server offers it once the card is done)
     const co = $('clockout'), offer = crew.clockOut && playing() ? crew.clockOut : null;
-    co.classList.toggle('hidden', !offer);
+    H.cls(co, 'hidden', !offer);
     if (offer) {
       const held = yHold?.kind === 'clockout', many = (offer.of ?? 1) > 1;
-      co.classList.toggle('holding', held);
-      co.textContent = held && !yHold.sent ? 'Clocking out… keep holding'
+      H.cls(co, 'holding', held);
+      H.text(co, held && !yHold.sent ? 'Clocking out… keep holding'
         : held ? (many ? `Clocking out · ${offer.n} / ${offer.of} holding` : 'Clocking out…')
-        : `Card done · clock out (${pad ? `${GLYPH.Y} hold` : 'hold F'})${many && offer.n ? ` · ${offer.n} / ${offer.of}` : ''}`;
+        : `Card done · clock out (hold ${cbtn})${many && offer.n ? ` · ${offer.n} / ${offer.of}` : ''}`);
     }
   }
-  $('air').classList.toggle('hidden', !me.diving);
-  $('air').firstElementChild.style.width = `${((me.air ?? POND.AIR) / diveTiers(me.dive).air) * 100}%`;
-  const maxStam = sprintSecs(crew.up?.shoes);
-  $('stamina').classList.toggle('hidden', stamina >= maxStam - 0.01 || driving());
-  $('stamina').firstElementChild.style.width = `${(stamina / maxStam) * 100}%`;
+  H.cls($('air'), 'hidden', !me.diving);
+  if (me.diving) H.bar($('air').firstElementChild, (me.air ?? POND.AIR) / diveTiers(me.dive).air);
+  const maxStam = sprintSecs(crew.up?.shoes), stamHide = stamina >= maxStam - 0.01 || driving();
+  H.cls($('stamina'), 'hidden', stamHide);
+  if (!stamHide) H.bar($('stamina').firstElementChild, stamina / maxStam);
   swing.setEnabled(playing() && canSwing() && me.down <= 0);
   swing.render($('swinghud'));
 }
@@ -2248,6 +2314,14 @@ function frameBody(now) {
   const drivingNow = driving();
   if (drivingNow && playing()) driveCart(dt, px, py, pad?.lt ?? 0, pad?.rt ?? 0);
   else if (engine) engine.set(0);
+  // fb2 input: the hop (jump.js). In water A / Space floats you up instead (inputHooks.floatUp: the dive lane reads it).
+  {
+    const wet = !!me.diving || wetPond(me) || creekDiving(me);
+    const aHeld = keys.has('Space') || !!pad?.down[BTN.A];
+    inputHooks.floatUp = wet && playing() && me.down <= 0 && !drivingNow && aHeld;
+    const can = playing() && !wet && me.down <= 0 && !drivingNow && !plugging && !r2?.capturing() && !views?.capturing() && !deckCam.on && !r2?.cctvOn && !r2?.revealing && swing.state.phase === 'idle';
+    stepJump(jmp, dt, jumpPress, can); jumpPress = false;
+  }
   if (!drivingNow && playing() && me.down <= 0 && !r2?.capturing() && !views?.capturing() && !deckCam.on) {   // the Deck Cam: you stand still
     let fx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + px;
     let fz = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0) + py;
@@ -2273,7 +2347,7 @@ function frameBody(now) {
   if (!drivingNow && playing() && me.down <= 0 && creekDiving(me)) {
     applyCurrent(me, dt, world());
   }
-  if (link && me.placed) link.move(me.x, me.z, me.yaw, drivingNow ? myPose() : null);
+  if (link && me.placed) link.move(me.x, me.z, me.yaw, drivingNow ? myPose() : null, jmp.y);
   if (crew.phase === 'shift') crew.shiftT += dt;        // smooth between server ticks
 
   { const W = world(); for (const b of balls.values()) { if (b.drifting) stepDrift(b, dt); else advanceBall(b, dt, W); } }   // the perf lane: one world() a frame, not one per ball
@@ -2282,7 +2356,7 @@ function frameBody(now) {
   scoop();
   drawBalls();
   // My own gear: hand-held things hang below the view, the picker rolls ahead.
-  myGear.position.set(me.x, 0, me.z);
+  myGear.position.set(me.x, jmp.y, me.z);
   myGear.rotation.set(0, me.yaw, 0);
   myGear.visible = fpGear.visible = me.down <= 0 && !drivingNow && !r2?.cctvOn && !r2?.revealing && !me.diving && !deckCam.on
     && !r2?.hushing;   // council round 12 #3b (builder 3): the bank's hush frames the crack, no bucket in the way
@@ -2327,11 +2401,13 @@ function frameBody(now) {
   for (const o of others.values()) {
     o.g.position.x += (o.to.x - o.g.position.x) * k;
     o.g.position.z += (o.to.z - o.g.position.z) * k;
+    o.g.position.y += ((o.to.jy ?? 0) - o.g.position.y) * k;   // fb2 input: their hop (snapshot jy)
     o.body.rotation.y = o.to.yaw;
     const speed = Math.hypot(o.g.position.x - o.last.x, o.g.position.z - o.last.z) / Math.max(dt, 1e-3);
     o.last.x = o.g.position.x; o.last.z = o.g.position.z;
     const mode = o.down > 0 ? 'knocked' : speed > 0.4 ? (o.gearLevel === 2 ? 'carry' : 'walk') : 'idle';
     o.person.setMattress(!!crew.up?.mattress && !!crew.up?.hardhat);   // fb2-armour
+    o.person.setSuit(!!crew.up?.suit && !!crew.up?.mattress && !!crew.up?.hardhat);   // fb2-knight
     o.person.setHardHat(!!crew.up?.hardhat);   // fb-gary: the Hard hats upgrade shows on every Rat
     animatePerson(o.person, dt, { mode, speed });
   }
@@ -2361,7 +2437,7 @@ function frameBody(now) {
       diveEye = swimS.y + (afl ? Math.sin(now / 420) * 0.025 : 0);
       if (afl !== afloatNow) { afloatNow = afl; link?.act({ t: 'float', on: afl }); }
     } else { diveEye = null; if (afloatNow) { afloatNow = false; } }
-    camera.position.set(me.x, creek ? CREEK_DIVE.BED + CREEK_DIVE.EYE : under ? diveEye : EYE - fall * (EYE - 0.25), me.z);
+    camera.position.set(me.x, creek ? CREEK_DIVE.BED + CREEK_DIVE.EYE : under ? diveEye : EYE - fall * (EYE - 0.25) + jmp.y, me.z);
     if (crew.phase === 'lobby' && (crew.venue ?? 0) >= 2) camera.position.z += 6;   // council round 11 8.15 (C #9): the lobby view clears the deck's pillars
     if (under !== !!scene.userData.under) {    // murky green, a flashlight, the surface overhead
       scene.userData.under = under;
@@ -2475,6 +2551,7 @@ function frameBody(now) {
   ballReturn.update(stationsShown(crew).washer); ballReturn.basket(crew.basket ?? 0, crew.filling?.length ?? 0, crew.basketMax ?? BUCKETS.BASKET); ballReturn.machine(crew.up?.filler ?? 0, crew.machT ?? null); ballReturn.bays(crew.phase === 'shift' ? crew.mats : null, crew.venue); ballReturn.silo(siloFill(crew.silo, crew.filled)); ballReturn.tick(dt); fieldReturns.update(crew.up?.returns ?? 0); fieldReturns.tick(dt, camera.position); dispatchRing.sync(crew.mods?.county?.zone);   // §3.3: the basket's heap   // the pipe runs through the washer once it's in the world
   props.tick(dt, sceneT, crew.phase === 'shift' ? crew.shiftT / crew.shiftSecs : crew.phase === 'report' ? 1 : 0);   // station details (props.js)
   perf.tick(now);
+  window.rr?.shotCam?.(camera);   // ?debug only: overview shots place the camera here (nothing sets it in play)
   renderer.render(scene, camera);
 }
 // The perf lane (glguard.js): the next frame is asked for first, so one throw can never freeze the picture for good.
@@ -2516,7 +2593,7 @@ if (!/[?&]noprewarm/.test(location.search)) TEX.ready.then(() => prewarm({ rende
 else TEX.ready.then(() => loadBar(1));
 
 // Dev hook: /?debug exposes live state for poking at from the console.
-if (new URLSearchParams(location.search).has('debug')) window.rr = { cave, me, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
+if (new URLSearchParams(location.search).has('debug')) window.rr = { cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
   scene, mowe, renderer, perf };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
 // ?signs: draw each sign's facing and log any mesh whose world normal disagrees with signs.js (loaded only then).
 if (new URLSearchParams(location.search).has('signs')) import('./signsdebug.js').then(m => m.installSignDebug({ scene, venue: () => crew ? (crew.endless ? 6 : crew.venue ?? 0) : 0 }));

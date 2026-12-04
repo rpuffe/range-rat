@@ -6,7 +6,8 @@
 // `parts` (createVenues(...).parts): the Tiered deck, both Stadium stands and crowds, the jumbotron, the Lift car.
 import * as THREE from 'three';
 import { MAP } from './map.js';
-import { SIGN_BY_ID, yawOf, tagSign } from './signs.js';
+import { SIGN_BY_ID, yawOf, tagSign, JUMBO } from './signs.js';
+import { LINE_Z } from './bays.js';   // the mat line's z (the Club's awning and dividers follow it)
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
 
 export const SIGN_TEXT = [
@@ -85,20 +86,20 @@ export function createVenues(scene) {
       // Council round 12, 4a: the awning's underside is in the sun's shade; a little emissive keeps it green, not black.
       const green = TEX.mat('paint', 0x1d6b3a, { world: 1.5, emissive: 0x123a22 }), white = lambert(0xf4f1e8), dark = lambert(0x3a2f26);
       // awning over the mat line: roof on 6 posts (back row, behind the mats)
-      g.add(box(47, 0.25, 3.2, green, 0, 3.1, 0));
-      g.add(box(47, 0.5, 0.12, white, 0, 2.85, -1.55));            // front valance
-      const posts = []; for (let i = 0; i < 6; i++) posts.push([-22 + i * 8.8, 1.5, 1.45, 0.18, 3, 0.18]);
+      g.add(box(47, 0.25, 3.2, green, 0, 3.1, LINE_Z));
+      g.add(box(47, 0.5, 0.12, white, 0, 2.85, LINE_Z - 1.55));            // front valance
+      const posts = []; for (let i = 0; i < 6; i++) posts.push([-22 + i * 8.8, 1.5, LINE_Z + 1.45, 0.18, 3, 0.18]);
       g.add(boxes(posts, TEX.mat('metal', 0xe8e2d0, { world: 1 }), true));
       // white dividers between the mats (mats at x -18..18 step 4; dividers at +-2 offsets)
       // Round 11 (bays.js): in build order, so the drawn count follows the bays built: the old ten's eleven, then the new
       // wing's (x -28..-48: -26, -30 .. -50). live.setBays(n) shows n + 1 (n + 2 once the wing starts: the crew bay's gap).
-      const dv = []; for (let i = 0; i <= 10; i++) dv.push([-20 + i * 4, 0.55, 1.0, 0.08, 1.1, 1.8]);
-      for (let i = 0; i <= 6; i++) dv.push([-26 - i * 4, 0.55, 1.0, 0.08, 1.1, 1.8]);
+      const dv = []; for (let i = 0; i <= 10; i++) dv.push([-20 + i * 4, 0.55, LINE_Z + 1.0, 0.08, 1.1, 1.8]);
+      for (let i = 0; i <= 6; i++) dv.push([-26 - i * 4, 0.55, LINE_Z + 1.0, 0.08, 1.1, 1.8]);
       const dvm = boxes(dv, white); g.add(dvm);
       // the wing's own awning (the old one stops at x -23.5): one roof and valance, stretched over the wing bays built
       const wing = new THREE.Group(); g.add(wing);
-      const wRoof = box(1, 0.25, 3.2, green, 0, 3.1, 0), wVal = box(1, 0.5, 0.12, white, 0, 2.85, -1.55);
-      const wPost = box(0.18, 3, 0.18, TEX.mat('metal', 0xe8e2d0, { world: 1 }), 0, 1.5, 1.45);
+      const wRoof = box(1, 0.25, 3.2, green, 0, 3.1, LINE_Z), wVal = box(1, 0.5, 0.12, white, 0, 2.85, LINE_Z - 1.55);
+      const wPost = box(0.18, 3, 0.18, TEX.mat('metal', 0xe8e2d0, { world: 1 }), 0, 1.5, LINE_Z + 1.45);
       wing.add(wRoof, wVal, wPost);
       live.setBays = n => {
         n = Math.max(0, n | 0);
@@ -202,7 +203,7 @@ export function createVenues(scene) {
       // draws on it unmirrored.
       const back = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 6), new THREE.MeshBasicMaterial({ color: 0x0a0c12 }));
       back.position.set(0, 12.8, -0.31); back.rotation.y = yawOf(SIGN_BY_ID.jumbo.normal); j.add(tagSign(back, 'jumbo'));
-      j.position.set(26, 0, 14); g.add(j);
+      j.position.set(JUMBO.x, 0, JUMBO.z); g.add(j);   // map review R4: behind the repair shed (signs.js JUMBO)
       live.jumbo = j;
     },
     county() {

@@ -69,7 +69,7 @@ test('§3.3 a customer at an empty basket waits 25 s there, then refuses (why: n
   // One bucket, two customers walking in: one gets it, the other waits.
   const b2 = { ...newBasket(), n: 1 };
   const m1 = newMat(1), m2 = newMat(2), all = [];
-  for (let t = 0; t <= 60; t += 0.25) for (const mm of [m1, m2]) all.push(...stepMat(mm, 0.25, { ...basketCtx(b2), now: t }));
+  for (let t = 0; t <= 70; t += 0.25) for (const mm of [m1, m2]) all.push(...stepMat(mm, 0.25, { ...basketCtx(b2), now: t }));   // 70 s (was 60): the golfers stand 2 m further out, a few seconds more walk
   assert.equal(all.filter(e => e.t === 'start').length, 1, 'exactly one through');
   assert.equal(b2.n, 0);
   assert.equal(all.filter(e => e.t === 'refuse' && e.why === 'nobucket').length, 1, 'the other waited at the basket and left');
@@ -117,14 +117,13 @@ test('§3.3 the Bucket machine adds one every 10 s up to 12; the crew\'s basket 
   a.x = FILL_POINT.x; a.z = FILL_POINT.z;
 });
 
-test('§3.3 the crew: hold Use at the fill point, a third Rat gets fillbusy, the snapshot carries basket and filling', () => {
+test('§3.3 the crew: hold Use at the fill point, a third Rat is refused, the snapshot carries basket and filling', () => {
   const { crew, rats, run } = makeCrew({ day: 3 }, 3);
   crew.startShift();
   for (const m of crew.mats) m.next = 1e9;
   for (const p of rats) { p.x = FILL_POINT.x; p.z = FILL_POINT.z; }
   crew.flush();
   for (const p of rats) crew.input(p, { a: [{ t: 'fill', on: true }] });
-  assert.ok(crew.events.some(e => e.t === 'fillbusy' && e.id === rats[2].id));
   assert.equal(crew.snapshot().filling.length, 2);
   run(1.55);
   assert.equal(crew.snapshot().basket, 2);

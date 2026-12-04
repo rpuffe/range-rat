@@ -6,58 +6,57 @@
  "players": 4,
  "save": {
   "v": 5,
-  "day": 21,
-  "cash": 243830119.2,
+  "day": 18,
+  "cash": 241393272.86,
   "totals": {
-   "picked": 9339,
-   "deposited": 15505,
-   "cash": 266329835.6,
-   "knockdowns": 673,
-   "helped": 3033,
-   "carted": 835,
-   "swings": 141,
-   "pings": 30,
-   "runOver": 449,
-   "washed": 515.8,
-   "scrubbed": 14565,
-   "unwashed": 376,
-   "lostPremium": 60216.95,
-   "reviews": 17,
-   "launched": 21947,
-   "filled": 732,
+   "picked": 8108,
+   "deposited": 14384,
+   "cash": 263984247.20000002,
+   "knockdowns": 541,
+   "helped": 2358,
+   "carted": 798,
+   "swings": 211,
+   "pings": 26,
+   "runOver": 335,
+   "washed": 336.69999999999993,
+   "scrubbed": 13359,
+   "unwashed": 417,
+   "lostPremium": 73242.67,
+   "reviews": 14,
+   "launched": 18688,
+   "filled": 604,
    "rushOut": 14,
    "rushClaimed": 14,
-   "spotless": 5986265.74,
-   "sealCash": 12326.14,
-   "served": 443,
-   "fries": 2851,
-   "dogs": 207,
-   "fedCash": 11561068.16,
-   "dived": 614,
-   "snags": 721,
-   "memberOut": 24,
-   "memberClaimed": 20,
-   "memberCash": 4615.97,
-   "memberBanked": 1,
-   "targets": 89,
-   "beers": 115,
-   "deckOrders": 104,
+   "sealCash": 288978.63,
+   "served": 379,
+   "fries": 2291,
+   "dogs": 170,
+   "fedCash": 11309559.060000002,
+   "dived": 572,
+   "snags": 578,
+   "memberOut": 6,
+   "memberClaimed": 5,
+   "targets": 118,
+   "beers": 111,
+   "deckOrders": 102,
    "happyOut": 9,
-   "happyPours": 15,
-   "happyTab": 102161.1,
-   "deckRounds": 3,
-   "souvenirs": 80,
-   "souvCash": 3868591.09,
-   "reqHit": 12,
-   "refused": 24,
-   "bagged": 37,
-   "hazCash": 5785570.13,
+   "happyPours": 14,
+   "happyTab": 88585.06,
+   "happyBanked": 1,
+   "deckRounds": 2,
+   "souvenirs": 59,
+   "souvCash": 2673040.87,
+   "reqHit": 7,
+   "refused": 25,
+   "bagged": 48,
+   "hazCash": 7008074.87,
    "sweeps": 3,
    "inspNoted": 0,
    "inspClean": 2,
-   "orbited": 165,
-   "winched": 67,
-   "debris": 136
+   "spotless": 5979347.63,
+   "orbited": 178,
+   "winched": 69,
+   "debris": 141
   },
   "up": {
    "gear": 3,
@@ -87,28 +86,28 @@
   },
   "careerByName": {
    "Rat0": {
-    "banked": 524,
-    "cash": 75432819.98,
-    "knockdowns": 9,
-    "days": 20
+    "banked": 404,
+    "cash": 75109083.62,
+    "knockdowns": 13,
+    "days": 17
    },
    "Rat1": {
-    "banked": 1211,
-    "cash": 21465872.36,
-    "knockdowns": 30,
-    "days": 20
+    "banked": 1064,
+    "cash": 21938346.38,
+    "knockdowns": 40,
+    "days": 17
    },
    "Rat2": {
-    "banked": 1402,
-    "cash": 3492793.98,
-    "knockdowns": 114,
-    "days": 20
+    "banked": 1230,
+    "cash": 2780830.61,
+    "knockdowns": 68,
+    "days": 17
    },
    "Rat3": {
-    "banked": 1414,
-    "cash": 1105041.8,
-    "knockdowns": 85,
-    "days": 20
+    "banked": 1426,
+    "cash": 971245.28,
+    "knockdowns": 42,
+    "days": 17
    }
   },
   "lostFound": [
@@ -116,14 +115,13 @@
    "trophy",
    "shades",
    "duck",
-   "boot",
-   "club",
-   "cone"
+   "boot"
   ],
   "commendations": 10,
   "reviews": 0,
-  "pondSunk": 4,
-  "fries": 14,
+  "pondSunk": 2,
+  "caveChests": 0,
+  "fries": 17,
   "goals": {
    "venue": 5,
    "scale": 1,
@@ -133,7 +131,7 @@
     "debris": 60
    },
    "n": {
-    "debris": 80
+    "debris": 90
    },
    "done": [
     "tether",
@@ -153,46 +151,46 @@
   "pendingReveal": 0,
   "endless": true,
   "endlessFresh": true,
-  "garyDay": 21,
+  "garyDay": 17,
   "fixtures": {
-   "sign": 0.017,
-   "stand": 0.02,
-   "mat0": 0.017,
-   "mat1": 0.016,
-   "mat2": 0.019,
-   "mat3": 0.018,
-   "mat4": 0.017,
-   "mat5": 0.019,
-   "mat6": 0.019,
-   "mat7": 0.021,
-   "mat8": 0.02,
-   "mat9": 0.018,
-   "mat10": 0.017,
-   "mat11": 0.019,
-   "mat12": 0.018,
-   "mat13": 0.02,
-   "mat14": 0.016,
-   "mat15": 0.017
+   "sign": 0.03,
+   "stand": 0.029,
+   "mat0": 0.032,
+   "mat1": 0.031,
+   "mat2": 0.028,
+   "mat3": 0.032,
+   "mat4": 0.034,
+   "mat5": 0.035,
+   "mat6": 0.037,
+   "mat7": 0.032,
+   "mat8": 0.031,
+   "mat9": 0.032,
+   "mat10": 0.016,
+   "mat11": 0.029,
+   "mat12": 0.019,
+   "mat13": 0.031,
+   "mat14": 0.017,
+   "mat15": 0.031
   },
   "records": {
-   "cash": 83984142.9,
-   "banked": 1558,
-   "day": 19,
+   "cash": 85368233.87,
+   "banked": 1628,
+   "day": 16,
    "curve": [
-    5197599.39,
-    11611990.66,
-    17522235.49,
-    25162679.71,
-    32504334.58,
-    40819717.54,
-    49797567.52,
-    58217192.88,
-    66018716.18,
-    73404988.17,
-    81392027.77,
-    82237889.32,
-    83150239.4,
-    83984142.9
+    4588224.52,
+    10851656.54,
+    16707034.5,
+    23890729.18,
+    30863560.99,
+    38802389.38,
+    47668014.76,
+    56365086.02,
+    64292104.61,
+    73603370.84,
+    82194128.68,
+    83565812.36,
+    84497009.11,
+    85368233.87
    ]
   },
   "voiced": [
@@ -207,9 +205,8 @@
    "rogue",
    "tiered",
    "jackpot",
-   "crash",
-   "pond",
-   "promoday",
+   "rogue2",
+   "clean",
    "county",
    "drones",
    "orbital",
@@ -228,7 +225,8 @@
   "mowe": {
    "tame": true,
    "lost": 0,
-   "encore": true
+   "encore": true,
+   "pack": true
   },
   "story": [
    "cold",
@@ -251,17 +249,23 @@
    },
    "orbit": {
     "d": [
-     198,
-     200,
-     201,
-     203,
+     202,
+     204,
      206,
-     208,
+     207,
      209,
-     210,
-     211
+     212,
+     214,
+     215,
+     218,
+     219,
+     220,
+     221,
+     222,
+     223,
+     224
     ],
-    "n": 212
+    "n": 225
    },
    "tourney": {
     "seen": 1
@@ -275,19 +279,19 @@
     "Rat3"
    ],
    "year": 2026,
-   "from": 20,
+   "from": 17,
    "lines": []
   },
   "night": {
    "minutes": 39,
-   "fromDay": 15,
-   "day": 20,
+   "fromDay": 12,
+   "day": 17,
    "shifts": 6,
    "venue": 5,
    "title": "Owner",
-   "balls": 8441,
-   "cash": 264362720.72,
-   "knockdowns": 58,
+   "balls": 8495,
+   "cash": 262113741.97,
+   "knockdowns": 68,
    "falls": 0,
    "treasures": 0,
    "rats": [
@@ -295,25 +299,25 @@
      "name": "Rat1",
      "color": "#4c9be8",
      "award": "Fry Lord",
-     "line": "298 served"
+     "line": "279 served"
     },
     {
      "name": "Rat2",
      "color": "#f2c94c",
      "award": "Sweep King",
-     "line": "10 balls picked"
+     "line": "14 balls picked"
     },
     {
      "name": "Rat3",
      "color": "#6fcf7c",
-     "award": "Cart Magnet",
-     "line": "26 pings"
+     "award": "Most Horizontal",
+     "line": "1 times flat"
     },
     {
      "name": "Rat0",
      "color": "#e8604c",
      "award": "Banker of the Night",
-     "line": "73 balls banked"
+     "line": "70 balls banked"
     }
    ]
   },

@@ -197,6 +197,16 @@ export function boing() {
   tone(c, { freq: 260, endFreq: 330, t: 0.3, dur: 0.12, vol: 0.1, attack: 0.002 });
 }
 
+// fb2-knight: CLANG, a ball (or a cart) off a suit of armour: a loud, bright, metallic ring (inharmonic partials) with a thud under it.
+export function clang() {
+  const c = live();
+  if (!c) return;
+  burst(c, { dur: 0.02, vol: 0.3, type: 'highpass', f: 2500 });
+  tone(c, { freq: 150, endFreq: 90, dur: 0.1, vol: 0.28, attack: 0.001 });
+  for (const [f, v, d] of [[523, 0.16, 0.55], [1318, 0.15, 0.45], [2093, 0.12, 0.35], [3136, 0.08, 0.25]]) tone(c, { freq: f, type: 'square', dur: d, vol: v * 0.45, attack: 0.001 });
+  tone(c, { freq: 1187, dur: 0.6, vol: 0.14, attack: 0.001 });
+}
+
 // Coin blip: two quick rising notes; a third, fuller chord for big sums.
 export function cash(n = 1) {
   const c = live();

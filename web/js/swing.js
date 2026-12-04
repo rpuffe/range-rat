@@ -135,6 +135,7 @@ export function createSwing({ canvas, onStrike }) {
 
   // ---- HUD arc ------------------------------------------------------------
   const A0 = Math.PI * 0.75, SWEEP = Math.PI * 1.5;   // 135deg .. 405deg, gap at the bottom
+  let shownOp = null, cleared = false;
   function render(el) {
     if (!el || typeof document === 'undefined') return;
     if (!cv || cv.parentNode !== el) {
@@ -145,11 +146,13 @@ export function createSwing({ canvas, onStrike }) {
     const t = now();
     const showResult = st.result && t - st.resultAt < 1000;
     const visible = st.phase !== 'idle' || showResult;
-    el.style.opacity = enabled && visible ? '1' : '0';
-    el.style.transition = 'opacity .15s';
+    // Wave 2 (ui lane, Xbox perf): the style is written on change only, and an idle arc is cleared once, not every frame.
+    const op = enabled && visible ? '1' : '0';
+    if (op !== shownOp) { shownOp = op; el.style.opacity = op; el.style.transition = 'opacity .15s'; }
     if (!ctx) return;
+    if (!visible) { if (!cleared) { ctx.clearRect(0, 0, 200, 200); cleared = true; } return; }
+    cleared = false;
     ctx.clearRect(0, 0, 200, 200);
-    if (!visible) return;
     const cx = 100, cy = 100, r = 74;
     ctx.fillStyle = 'rgba(20,16,10,0.62)';
     ctx.beginPath(); ctx.arc(cx, cy, 96, 0, Math.PI * 2); ctx.fill();

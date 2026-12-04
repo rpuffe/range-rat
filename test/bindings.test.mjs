@@ -1,0 +1,106 @@
+// fb2 input lane: the one button map (web/js/bindings.js), the hop (jump.js) and the Controls screen's data.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { ACTIONS, CONTEXTS, PAD, btn, padMap, keyRows, pageStep, titleHint, storeHint, hintHtml } from '../web/js/bindings.js';
+import { PAGES, padSvg } from '../web/js/controlsui.js';
+import { newJump, stepJump, JUMP } from '../web/js/jump.js';
+import { HINTS } from '../web/js/settings.js';
+import { BTN } from '../web/js/pad.js';
+
+test('the reserved buttons: A jumps, Y swaps the hand item, LB / RB page tabs', () => {
+  assert.equal(btn('jump', 'pad'), 'Ⓐ'); assert.equal(btn('jump', 'key'), 'Space');
+  assert.equal(btn('hand', 'pad'), 'Ⓨ');
+  assert.equal(btn('pageL', 'pad'), 'LB'); assert.equal(btn('pageR', 'pad'), 'RB');
+  assert.equal(btn('use', 'pad'), 'RT'); assert.equal(btn('use', 'key'), 'Click');
+  assert.equal(btn('float', 'pad'), 'Ⓐ'); assert.equal(btn('float', 'key'), 'Space');
+});
+
+test('no two actions in one context share a pad control or a key (so nothing collides)', () => {
+  for (const c of CONTEXTS) {
+    const acts = ACTIONS.filter(a => a.ctx.includes(c.id) && a.diagram !== false);
+    const pads = acts.map(a => a.pad), keys = acts.map(a => a.key);
+    assert.equal(new Set(pads).size, pads.length, `${c.id} pad: ${pads}`);
+    if (c.id !== 'menu') assert.equal(new Set(keys).size, keys.length, `${c.id} keys: ${keys}`);   // menus reuse Enter / Esc across pad buttons by design
+  }
+});
+
+test('every action has a label, a pad glyph and a key, and its pad control exists', () => {
+  for (const a of ACTIONS) { assert.ok(a.label && PAD[a.pad] && (a.key || a.id === 'cancel'), a.id); assert.ok(a.label.length <= 28, a.label); }
+  assert.throws(() => btn('nope', 'pad'));
+});
+
+test('the pad map per context matches the contract', () => {
+  const foot = padMap('foot');
+  assert.deepEqual(['A', 'RT', 'X', 'Y', 'LB', 'B', 'DU', 'DD', 'MENU', 'VIEW'].filter(c => !foot[c]), []);
+  assert.match(foot.A, /Jump/); assert.match(foot.Y, /hand/i); assert.match(foot.LB, /Cart/);
+  assert.match(padMap('swim').A, /Float/);
+  assert.match(padMap('cart').RT, /Gas/); assert.match(padMap('cart').LB, /out/i);
+  assert.match(padMap('menu').LB, /Previous/); assert.match(padMap('menu').RB, /Next/);
+  assert.ok(keyRows('foot').some(([k, l]) => k === 'Space' && /Jump/.test(l)));
+});
+
+test('hints are generated from the table, for both devices', () => {
+  assert.match(titleHint('pad'), /Ⓐ jump/); assert.match(titleHint('key'), /Space jump/);
+  assert.match(storeHint('pad'), /D-pad ↑/); assert.match(storeHint('key'), /Tab store/);
+  assert.match(hintHtml('jump'), /<span class="kb">Space<\/span><span class="gp">Ⓐ<\/span>/);
+  assert.match(HINTS.cart.pad, /LB gets in/); assert.match(HINTS.cart.kb, /F gets in/);
+  assert.match(HINTS.wand.pad, /Ⓨ/); assert.match(HINTS.wand.kb, /\bQ\b/);
+});
+
+test('page step: RB / E forward, LB / Q back', () => {
+  const pressed = []; pressed[BTN.RB] = true;
+  assert.equal(pageStep({ pressed }), 1);
+  const l = []; l[BTN.LB] = true;
+  assert.equal(pageStep({ pressed: l }), -1);
+  assert.equal(pageStep({ code: 'KeyE' }), 1); assert.equal(pageStep({ code: 'KeyQ' }), -1);
+  assert.equal(pageStep({ code: 'KeyW' }), 0); assert.equal(pageStep(null), 0);
+});
+
+test('the Controls screen: five pages, each pad page draws and lists its context', () => {
+  assert.equal(PAGES.length, 5);
+  for (const p of PAGES.filter(p => p.dev === 'pad')) {
+    const svg = padSvg(padMap(p.ctx));
+    assert.match(svg, /^<svg/); assert.ok(svg.length < 6000);
+  }
+  assert.ok(PAGES.some(p => p.dev === 'key'));
+});
+
+test('the hop: peak, airtime, buffering and no jumping when it is not allowed', () => {
+  const j = newJump(), dt = 1 / 60;
+  assert.equal(stepJump(j, dt, false, true), null);
+  assert.equal(stepJump(j, dt, true, true), 'launch');
+  let peak = 0, t = dt, ev;
+  while (j.air && t < 3) { ev = stepJump(j, dt, false, true); peak = Math.max(peak, j.y); t += dt; }
+  assert.equal(ev, 'land'); assert.equal(j.y, 0);
+  assert.ok(peak > 0.6 && peak <= JUMP.MAX, `peak ${peak}`);
+  assert.ok(t > 0.55 && t < 0.8, `airtime ${t}`);
+  // a press just before landing still jumps (buffer)
+  const k = newJump(); stepJump(k, dt, true, true);
+  while (k.y < 0.2) stepJump(k, dt, false, true);
+  while (k.vy > 0) stepJump(k, dt, false, true);
+  while (k.y > 0.05) stepJump(k, dt, false, true);
+  stepJump(k, dt, true, true);                     // pressed in the air
+  let again = null; for (let i = 0; i < 20 && !again; i++) if (stepJump(k, dt, false, true) === 'launch') again = true;
+  assert.ok(again, 'the buffered press launched on landing');
+  // not allowed (swimming, driving, a menu): no launch, and an airborne hop is dropped
+  const m = newJump(); assert.equal(stepJump(m, dt, true, false), null); assert.equal(m.air, false);
+  const n = newJump(); stepJump(n, dt, true, true); stepJump(n, dt, false, true);
+  assert.equal(stepJump(n, dt, false, false), 'land'); assert.equal(n.y, 0);
+});
+
+test('main.js wiring: A jumps, RT uses, LB drives the cart, Y swaps hands, Space is not Use', () => {
+  const src = readFileSync(new URL('../web/js/main.js', import.meta.url), 'utf8');
+  assert.match(src, /pad\.pressed\[BTN\.A\]\) jumpPress = true/);
+  assert.match(src, /pad\.pressed\[BTN\.RT\][^\n]*pressAct\(true\)/);
+  assert.match(src, /pad\.pressed\[BTN\.LB\][^\n]*cartPress\(\)/);
+  assert.match(src, /pad\.pressed\[BTN\.Y\][^\n]*cycleHand\(\)/);
+  assert.doesNotMatch(src, /e\.code === 'Space' && !e\.repeat\) pressAct/);
+  assert.doesNotMatch(src, /pad\.pressed\[BTN\.A\]\) pressAct/);
+  assert.match(src, /link\.move\([^\n]*jmp\.y\)/);
+});
+
+test('the server clamps and relays the hop (jy), never in water or a cart', async () => {
+  const src = readFileSync(new URL('../server/crew.mjs', import.meta.url), 'utf8');
+  assert.match(src, /JUMP\.MAX/); assert.match(src, /p\.jy > 0\.005 && p\.down <= 0/);
+});

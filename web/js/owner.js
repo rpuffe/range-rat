@@ -1,6 +1,7 @@
 // Endless: the Owner's projects and the record's own pace (council round 7, #9). Pure: no THREE, no DOM.
 // DELIBERATELY imports nothing from sim.js (the GUTTERS_ROW rule): sim.js imports OWNER_ROW from here, so importing it
 // back would be a cycle. Callers pass CART.MAX_MULT in as `base`.
+import { TEE_Z } from './bays.js';   // imports nothing too (the golfers' tee z)
 //
 // After the Last Bucket, Site 12 is the crew's. One crew row, shown only in endless, three tiers, each a visible moment:
 // the crew's colours on the stand, the Board frame and the carts; the Owner's Hustle (the Hustle cap ×2 → ×3, so the
@@ -144,7 +145,6 @@ export function streakLine(res) {
 // ---- crew colours ----------------------------------------------------------------------------------------------
 // One stripe a Rat, in join order (the snapshot's player order), at most 6. Hex strings or numbers.
 export const crewStripes = players => (players ?? []).map(p => p?.color).filter(c => c != null && c !== '').slice(0, 6);
-export const STATUE_PA = 'statue';
 
 // ---- council round 12 #8 (builder 3): Site 13, the live endless rival --------------------------------------------
 // From endless day 2 the Board races Site 13: "SITE 13 $41.8M (est.)" under your total. Their number climbs through
@@ -240,7 +240,7 @@ export const POACH_DOUBLE_TAG = 'Counts double today';
 export const poachShopTag = mine => (mine?.price != null && mine?.dbl ? POACH_DOUBLE_TAG : null);
 // Council round 14 #5b: the report row on a poach day (POACH_FEED below is also the morning's centre card).
 // The regulars: N figures in Site 13 red at their bay. (The morning's card is the PA queue's: pa.js PA_LINES.poach.)
-export const POACH_BAY = Object.freeze({ x: 22, z: -0.4 });   // their bay (server/venues/poach.mjs REG_BAY: launch()'s mat z)
+export const POACH_BAY = Object.freeze({ x: 22, z: TEE_Z });   // their bay (server/venues/poach.mjs REG_BAY: launch()'s mat z)
 export const POACH_CARD = Object.freeze({ N: 3, RED: 0xc0262d });
 export const regularsShown = (s, mine) => !!s?.endless && !!mine?.on && s?.phase === 'shift';
 export const POACH_ROW_LINE = 'Poached a regular · Site 13 −5 %';

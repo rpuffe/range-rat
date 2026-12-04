@@ -8,6 +8,7 @@
 // grime, Ready Up, the ledger, records, the venues, the Last Bucket).
 
 import { armourHit } from '../web/js/armourrules.js';   // fb2-armour: what a hit costs (hats, mattresses), for every source of hits
+import { JUMP } from '../web/js/jump.js';   // fb2 input: the hop's height ceiling
 import { atFieldReturn } from '../web/js/layout.js';   // council round 10 §C: the field ball returns
 import crypto from 'node:crypto';
 import { migrateBays, syncBayFixtures, fixtureBuilt, matIndex, BASE_LINE } from '../web/js/bays.js';   // round 11 (owner): Build more bays
@@ -90,8 +91,8 @@ const HUDDLE_R = 8, HUDDLE_IDLE_MS = 20_000, HUDDLE_HOLD = 3.0;   // the huddle 
 // What a ping on the cage pays out, and how often.
 export const PING_PRIZES = [['jackpot', 0.4], ['boost', 0.3], ['mult', 0.3]];
 // PA lines that ignore the per-shift cap and the gap (venue reveals and the ending).
-const PA_BIG = new Set(['club', 'tiered', 'stadium', 'county', 'orbital', 'one', 'last', 'endless']);
-const DEBUT_PA = { glow: 'glow', square: 'square', gold: 'gold', lead: 'lead', splitter: 'splitter', bouncy: 'bouncy' };
+const PA_BIG = new Set(['club', 'tiered', 'county', 'orbital', 'one', 'last', 'endless']);
+const DEBUT_PA = { glow: 'glow' };   // sweep: only Last Call's glow keeps a PA line; the other kinds are told by the memo and the float
 
 export const newCode = () => Array.from(crypto.randomBytes(CODE_LEN), b => CODE_CHARS[b % CODE_CHARS.length]).join('');
 export const validCode = c => typeof c === 'string' && c.length === CODE_LEN && [...c].every(ch => CODE_CHARS.includes(ch));
@@ -495,7 +496,7 @@ export class Crew {
     const now = this.now();
     p.seenAt = now; this.lastActive = now;
     const denied = [];
-    if (this.driving(p)) this.driveTo(p, msg.cart, now);
+    if (this.driving(p)) { this.driveTo(p, msg.cart, now); p.jy = 0; }
     else if (Number.isFinite(msg.x) && Number.isFinite(msg.z) && p.down <= 0) {
       // Trust the reported position up to a generous walking speed.
       const dt = Math.min(1, Math.max(0.05, (now - p.movedAt) / 1000));
@@ -505,6 +506,7 @@ export class Crew {
       if (d > max) { dx *= max / d; dz *= max / d; }
       p.x += dx; p.z += dz;
       if (!this.mods.first('clamp', p)) clampToField(p, this.world());
+      p.jy = Number.isFinite(msg.jy) && !p.diving ? Math.min(JUMP.MAX, Math.max(0, msg.jy)) : 0;   // fb2 input: the hop is cosmetic; clamped, never in water
       p.movedAt = now;
     }
     if (Number.isFinite(msg.yaw) && !this.driving(p)) p.yaw = msg.yaw;
@@ -598,11 +600,10 @@ export class Crew {
     this.bank(n, p.id, null, w);
   }
 
-  // Owner playtest 3 §3.3: start or stop filling buckets at the dispenser. A third Rat gets 'fillbusy' (the prompt).
+  // Owner playtest 3 §3.3: start or stop filling buckets at the dispenser (a third Rat is simply refused).
   fillInput(p, on) {
     if (on && (this.phase !== 'shift' || p.down > 0 || this.driving(p) || p.diving)) return;
-    const r = holdFill(this.basket, p.id, on, p);
-    if (r === 'busy') this.events.push({ t: 'fillbusy', id: p.id });
+    holdFill(this.basket, p.id, on, p);
     this.dirty = true;
   }
 
@@ -846,7 +847,6 @@ export class Crew {
     const early = Math.max(0, Math.round(this.shiftSecs - this.shiftT));
     this.clockOut.clear();
     this.shiftT = this.shiftSecs;
-    this.events.push({ t: 'clockedout', early });
     this.earlyBell = early;
     this.endShift();
     return true;
@@ -875,7 +875,6 @@ export class Crew {
     p.x = c.x - Math.cos(c.yaw) * 1.4; p.z = c.z + Math.sin(c.yaw) * 1.4;
     if (!this.mods.first('clamp', p)) clampToField(p, this.world());
     p.yaw = c.yaw; p.movedAt = this.now();
-    this.events.push({ t: 'unboard', by: p.id });
     return true;
   }
 
@@ -1529,7 +1528,7 @@ export class Crew {
   contractInput(p, i) {
     if (this.phase !== 'report' || !this.endless || !this.offers) return;
     const k = Math.floor(Number(i));
-    if (k >= 0 && k < this.offers.length) { this.contractPick = k; this.dirty = true; this.events.push({ t: 'contract', by: p.id, i: k }); }
+    if (k >= 0 && k < this.offers.length) { this.contractPick = k; this.dirty = true; }
   }
   // The overnight locker: a Rat's hat or vest (theirs, by name), or the crew's cart paint. Only what the stars unlocked.
   lookInput(p, part, id) {
@@ -2627,12 +2626,11 @@ export class Crew {
       const d = c.driver && this.players.get(c.driver);
       if (c.driver && (!d || (d.online === 0 && now - d.seenAt > DRIVER_GRACE_MS))) { c.driver = null; c.v = 0; }
       // Pull up to the stand and the hopper empties itself.
-      // Owner playtest 3 §5.3: the hopper tips over CART.UNLOAD_SECS ('tip' for the animation); the bank lands at the end.
+      // Owner playtest 3 §5.3: the hopper tips over CART.UNLOAD_SECS (c.tipT, the snapshot's c.tip, drives the animation); the bank lands at the end.
       if (c.tipT > 0) { if ((c.tipT -= dt) <= 1e-9) this.unloadCart(c); }
       else if (c.load > 0 && Math.hypot(c.x - SIM.STAND.x, c.z - SIM.STAND.z) < SIM.STAND_REACH + 2.5) {
         c.tipT = CART.UNLOAD_SECS; this.dirty = true;
         if (c.auto) c.mud = 0;   // playthrough 5 C5: an autopilot cart rinses itself at the return each tip
-        this.events.push({ t: 'tip', cart: c.i, secs: CART.UNLOAD_SECS });
       }
     }
 
@@ -2670,9 +2668,17 @@ export class Crew {
   // A mattress BOING is not a knockdown at all: no fall, no spill, no mud, no stat. Returns the armourHit result.
   knockDown(p, by = null) {
     const ar = this.perks.armour ?? {};
-    const hit = armourHit({ carried: p.pocket, hat: !!ar.hat, mattress: !!ar.mattress, lastSaveT: p.matSaveT, now: this.now() / 1000 });
+    const hit = armourHit({ carried: p.pocket, hat: !!ar.hat, mattress: !!ar.mattress, suit: !!ar.suit, lastSaveT: p.matSaveT, lastHitT: p.suitHitT, now: this.now() / 1000 });
     if (hit.saved) {
-      if (!hit.quiet) { p.matSaveT = hit.lastSaveT; this.dirty = true; this.events.push({ t: 'knock', id: p.id, by, armour: 'boing' }); }
+      if (!hit.quiet) { p.matSaveT = hit.lastSaveT; this.dirty = true; this.events.push({ t: 'knock', id: p.id, by, armour: hit.kind }); }
+      return hit;
+    }
+    if (hit.kind === 'suit') {   // fb2-knight: a hit inside the suit's window: a tenth of the balls spill, no fall, no mud, no stat
+      p.suitHitT = hit.lastHitT; this.dirty = true;
+      const w = p.pocket > 0 ? (p.pocketW ?? p.pocket) * hit.keep / p.pocket : 0;
+      this.events.push({ t: 'knock', id: p.id, by, armour: 'suit', ...(hit.lose ? { lost: hit.lose } : {}) });
+      for (const s of spill(p.x, p.z, hit.lose, this.rng)) this.addBall(s);
+      p.pocket = hit.keep; p.pocketW = w;
       return hit;
     }
     p.down = hit.downSecs;
@@ -2752,7 +2758,7 @@ export class Crew {
     this.goalScan();   // round 10 #1: the review's tick (no reward), then the report reads the card
     // Round 11: SPOTLESS RANGE: nothing left out there after the cleanup (from day 2, when there is one) pays a bonus.
     const spotless = !ending && this.day >= LAST_CALL.FROM_DAY ? spotlessBonus({ left: this.ballsLeft(), launched: this.stats.launched ?? 0, reward: rewardFor(this.valueNow().bv, this.venue, this.onlineCount()) }) : null;
-    if (spotless) { this.cash = cents(this.cash + spotless.cash); this.stats.spotless = spotless.cash; this.events.push({ t: 'spotlessRange', ...spotless }); }
+    if (spotless) { this.cash = cents(this.cash + spotless.cash); this.stats.spotless = spotless.cash; }
     // Crew records (from day 3).
     let record = null;
     const dayCash = cents(this.stats.cash - onePay);
@@ -2878,7 +2884,7 @@ export class Crew {
       phase: this.phase, day: this.day, shiftT: Math.round(this.shiftT * 10) / 10, shiftSecs: this.shiftSecs, cash: this.cash,
       mult: this.mult, venue: this.venue, venueDay: this.venueDay, endless: this.endless, ...(this.test ? { test: true } : {}),   // round 11: skip-ahead test crew
       players: [...this.players.values()].map(p => ({
-        id: p.id, name: p.name, color: p.color, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(3),
+        id: p.id, name: p.name, color: p.color, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(3), ...(p.jy > 0.005 && p.down <= 0 ? { jy: +p.jy.toFixed(2) } : {}),
         pocket: p.pocket, down: +p.down.toFixed(2), online: p.online > 0, gear: p.gear, wand: p.wand, ...(this.pack ? { hand: p.hand } : {}), ...(p.can ? { can: 1 } : {}),
         spray: !!p.wand && now - p.washAt < 400,   // owner notes: mates see your spray (wash acts land every 250 ms)
         diving: p.diving, ...(p.creekDiving ? { creek: true } : {}), air: +p.air.toFixed(1), bag: p.bag, dive: p.dive, treasure: p.treasure, grime: p.grime, one: p.one,

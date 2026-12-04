@@ -23,7 +23,7 @@ export const LANDMARK_ROW = {
       minVenue: 3, desc: 'Launch racks on the stand roof. The Stretch lights one more section, and every answer fires a rocket. All of them: GRAND SLAM.' },
     { name: "Site 13's inspector", cost: 8_000_000,   // loop 11 (C #7): was 20M; inside a 2P County's surplus (~$15M)
       minVenue: 4, desc: 'On retainer, still in their jacket. A second Inspection Hour at T-5:30: 45 s, ×4 in his patch.' },
-    { name: 'A star named Gary', cost: 60_000_000, minVenue: 5, desc: 'Five stars spelling GARY over the Lift. It does nothing. It is for Gary.' },
+    { name: 'A star named Gary', cost: 60_000_000, minVenue: 5, desc: 'The word GARY in stars over the Lift. It does nothing. It is for Gary.' },
   ],
 };
 export const landmarkTier = up => Math.max(0, Math.min(LANDMARK_ROW.tiers.length - 1, (up?.landmark ?? 0) | 0));
@@ -44,13 +44,11 @@ export const bellOpen = ({ left, rung = false, live = false, venue = 1, endless 
 // Tournament at the Club (s.mods.tourney.bell), Happy Hour at Tiered (s.mods.happyhour.bell, the same shape).
 export const bellStateOf = s => (s?.venue === 2 ? s?.mods?.happyhour?.bell : s?.venue === 1 ? s?.mods?.tourney?.bell : 0) ?? 0;
 export const BELL_PROMPT = 'Ⓐ: ring the Members\' Bell';          // 4 words + the glyph
-export const BELL_WAIT = 'The bell rings once a shift.';         // 6 words (the prompt after it's rung)
 
 // ---- 2. the dimpl Tap Wall ----------------------------------------------------------------------------------------
 // Every EVERY-th deck order (the 3rd, 6th, ...) pours itself the moment it's placed: paid as a served beer.
 export const TAP = { EVERY: 3 };
 export const tapPours = k => (k | 0) > 0 && (k | 0) % TAP.EVERY === 0;   // k: the shift's order count, 1-based
-export const TAP_TICKET = 'TAP WALL GOT IT';
 
 // ---- 3. Stretch fireworks -----------------------------------------------------------------------------------------
 // The Stretch lights EXTRA more section (3 at 1-2P, 4 at 3P+). Each answered section fires a rocket over its stand; all
@@ -62,7 +60,6 @@ export const GRAND_SLAM = 'GRAND SLAM!';   // the jumbotron and the feed
 // A second Inspection Hour at T-5:30 (AT s left), SECS long, ×PAY in his patch (the first stays at T-3:30, ×3).
 export const INSPECT2 = { AT: 330, SECS: 45, PAY: 4, LATEST: 260 };
 export const inspect2Due = ({ left, done = false }) => !done && left <= INSPECT2.AT && left > INSPECT2.LATEST;
-export const INSPECTOR_LABEL = 'INSPECTOR (EX-SITE 13)';
 export const INSPECTOR_MEMO = "Site 13's inspector works for us now.";   // 7 words (builder 4's memo note slot)
 
 // ---- 5. a star named Gary ----------------------------------------------------------------------------------------

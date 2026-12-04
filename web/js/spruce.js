@@ -31,8 +31,16 @@ export const SPRUCE_LINES = ['', 'Fresh paint! Corporate noticed.', 'Bunting! It
 export const spruceLine = level => SPRUCE_LINES[Math.max(0, Math.min(SPRUCE_LINES.length - 1, level | 0))];
 
 // The fence the paint and bunting follow (scenery.js: posts every 2.5 m on z 9.5, gaps at the entrance and the cart).
-export const FENCE = { z: 9.5, x0: -65, x1: 65, step: 2.5, gaps: [[-8, 2], [28, 34.5]] };
+// Map review R9: the cart gap runs to x 37.5, the repair shed's width (garagerules.js GARAGE.SHED), so the second cart's
+// spot (sim.js CART.PARK2, x 35) is in the gap and not on a post.
+export const FENCE = { z: 9.5, x0: -65, x1: 65, step: 2.5, gaps: [[-8, 2], [28, 37.5]] };
+// The fence's solid stretches between the gaps, [centre x, length]: scenery.js lays its rail and gravel on these.
+export const FENCE_RUNS = (() => { const out = []; let a = FENCE.x0; for (const [g0, g1] of [...FENCE.gaps, [FENCE.x1, FENCE.x1]]) { out.push([(a + g0) / 2, g0 - a]); a = g1; } return out; })();
 export const fenceXs = () => { const out = []; for (let x = FENCE.x0; x <= FENCE.x1 + 0.01; x += FENCE.step) if (!FENCE.gaps.some(([a, b]) => x > a && x < b)) out.push(x); return out; };
 // Lamps line the customers' path (scenery.js ENTRANCE.path runs x -3 from z 31 to the gate at 9.5).
-export const LAMPS = [[-5.2, 13], [-0.8, 13], [-5.2, 18], [-0.8, 18], [-5.2, 27], [-0.8, 27], [-5.2, 31.5], [-0.8, 31.5]].map(([x, z]) => ({ x, z }));
-export const FOUNTAIN = { x: -13, z: 15, r: 2.2 };
+// Layout lane: three pairs, not four, staggered clear of scenery.js's own lamp posts (-5.2 / -0.8 at z 17, -0.8 at 25).
+export const LAMPS = [[-5.2, 12.5], [-0.8, 12.5], [-5.2, 21], [-0.8, 21], [-5.2, 29.5], [-0.8, 29.5]].map(([x, z]) => ({ x, z }));
+// Layout lane: the fountain is RAT CORNER's centrepiece (cabin.js CORNER), off the crowded gate.
+export const FOUNTAIN = { x: 57.5, z: 4.6, r: 2.2 };
+// Flower beds along the fence, spread out and away from the gate (and off RAT CORNER's toys at x 53..55).
+export const BEDS = [-60, -50, -40, -30, -20, 47, 61];

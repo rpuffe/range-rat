@@ -21,7 +21,7 @@ Static HTML uses `<span class="kb">..</span><span class="gp">..</span>`; JS stri
 | **Knife swing** (knife in hand, nothing in reach to pick up) | **RT** | **Left click** |
 | Cart: tap to get in or out; hold at a cart for autopilot, away from one for drones, at the Clock-out prompt to clock out | **LB** | F |
 | Swing at a crew bay | Right stick: pull back, push through (RT held = power swing) | Mouse: drag back and flick |
-| Let go of a latched crank / cancel a swing | B | (click again) |
+| Let go of a latched crank / cancel a swing | B | (none: a mouse holds, so there is nothing to latch) |
 | Shop | D-pad up | Tab |
 | Corporate CCTV | D-pad down | C |
 | Controls screen | View | H |
@@ -68,6 +68,12 @@ the same pairing elsewhere (returns -1 / 0 / +1).
 
 Unchanged: A / Space / Enter is the action, B / Esc leaves, as those cards say on screen.
 
+## The Controls screen
+
+Pause menu and title card have a **Controls** button; View (pad) and H (keyboard) open it in play. Five pages (pad: on foot,
+driving, swimming, menus; keyboard), LB / RB or Q / E turn the page, B / Esc / Menu close. Built from `bindings.js`
+(`web/js/controlsui.js`), so adding an action to the table adds it there.
+
 ## Hooks left for other lanes
 
 - Hand item (washer lane, fb2-washer): `swapHand()` in `web/js/main.js` is what Y / Q calls (it sends `{t:'hand'}`;
@@ -85,5 +91,5 @@ Unchanged: A / Space / Enter is the action, B / Esc leaves, as those cards say o
 | A = use (pick up, spray, plug, chat, fill, whistle, toys) | RT (pad) / click (keys) | A is jump (owner). RT already sprayed the washer and is the "do it" trigger. |
 | Space = use on the keyboard | Space = jump; click = use | Conventional keys. |
 | Y = cart in/out, hold for autopilot, drones, clock-out | LB | Y is the hand item (owner). |
-| Wand grab/stow on X | Y (cycle); X keeps it only until the washer lane lands | Y is the hand item. |
+| Wand grab/stow on X | Y / Q (cycle; default is the old grab-or-stow, the washer lane replaces it through the hook) | Y is the hand item. X is now bank / feed / haul only. |
 | A = flag in CCTV | unchanged (the overlay owns the pad) | |

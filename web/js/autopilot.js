@@ -9,7 +9,7 @@ export const AUTO = {
   SPEED: 0.6,         // × the cart's speed (and × the Track's 1.3 on it): "like a driver at ×0.6"
   LAP_LEAD: 7,        // m: it steers at a point this far ahead on the Track's centreline
   STOP_R: 3.2,        // m: someone on foot this close (ahead or beside) and it waits
-  HOLD_SECS: 0.6,     // hold Ⓨ this long at a cart to switch lap <-> harvest (a tap still climbs in)
+  HOLD_SECS: 0.6,     // hold LB / F this long at a cart to switch lap <-> harvest (a tap still climbs in)
   SKIP_SECS: 12,      // a ball it can't drive to (the creek, the pond) is skipped this long
   LAP_CROWD: 0.03,    // an autopilot lap: half credit
   RINSE_AT: 0.5,      // playthrough 5 C5: a lapping cart this muddy drives to the return to rinse (mud -> 0 there)
