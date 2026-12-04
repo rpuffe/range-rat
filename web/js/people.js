@@ -23,6 +23,8 @@
 // (down range, for an unrotated root). personAddress() stands them at a ball.
 
 import * as THREE from 'three';
+import { bootGeo } from './washmodel.js';   // fb2-washables: the Rats' boots
+import { bootHex } from './washrules.js';
 import { createPuppet, rigReady, whenRigReady } from './rigmodel.js';   // design/assets-people.md: a rigged CC0 character driven by this pose code
 
 export const SWING_IMPACT = 0.55;   // swing k at which the club meets the ball
@@ -326,6 +328,7 @@ export function buildPerson(opts = {}) {
   const mat = sharedMat();
   const mk = (geo, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
 
+  const bootMat = new THREE.MeshLambertMaterial({ vertexColors: true, color: bootHex(0) }), bootsP = [];   // fb2-washables: one tint per Rat, the geometry is shared
   const legs = {};
   for (const [s, key] of [[1, 'L'], [-1, 'R']]) {
     const hip = new THREE.Group(); hip.position.set(s * D.legGap, D.hipY, 0); rig.add(hip);
@@ -333,6 +336,7 @@ export function buildPerson(opts = {}) {
     const knee = new THREE.Group(); knee.position.y = -D.TL; hip.add(knee);
     const shin = mk(shinGeo(pants, skin, shoe, shorts), knee, 0, -D.SL / 2, 0);
     legs[key] = { hip, knee, thigh, shin };
+    const boot = new THREE.Mesh(bootGeo(), bootMat); boot.position.y = -D.SL / 2 - D.foot; boot.visible = false; shin.add(boot); bootsP.push(boot);   // fb2-washables: hidden with the shin when the rig takes over
   }
   const pelvis = mk(pelvisGeo(pants), rig, 0, D.hipY, 0); pelvis.scale.set(build, 1, 1);
   const torso = new THREE.Group(); torso.position.y = D.hipY; rig.add(torso);
@@ -420,6 +424,25 @@ export function buildPerson(opts = {}) {
       this.carry = ['bucket', 'tube', 'wand', 'clubbag', 'knife'].includes(kind) ? kind : 'none';
       refresh(this);
     },
+    // fb2-washables: the boots show the Rat's grime (0..3): yellow wellies to caked brown. On the Low tier a clean Rat wears none
+    // (the shoes are merged in already): only muddy boots are drawn, so a clean crew pays no extra draw calls.
+    setBoots(level, always = !opts.low) {
+      level = Math.max(0, Math.min(3, level | 0));
+      const show = always || level > 0;
+      if (this.bootLv === level && this.bootShow === show) return;
+      this.bootLv = level; this.bootShow = show;
+      bootMat.color.setHex(bootHex(level));
+      for (const b of bootsP) b.visible = show && !this.puppet;
+      if (this.puppet) this.rigBootsOn(show);
+    },
+    rigBootsOn(show) {
+      const pup = this.puppet;
+      if (!this.rigBoots) {
+        const K = 1 / pup.scale;
+        this.rigBoots = ['L', 'R'].map(s => { const m = pup.attach('Foot.' + s, new THREE.Mesh(bootGeo(), bootMat)); m.scale.setScalar(K); m.position.y = -pup.ankle; return m; });
+      }
+      for (const m of this.rigBoots) m.visible = show;
+    },
     setPack(on) { on = !!on; if (pack.visible !== on) pack.visible = on; },   // fb2-washer: the backpack washer, on every Rat once the crew owns it
     swingKnife() { this.slash = 0; },   // fb2-washer: a knife swing (animatePerson advances it)
     setClub(on, kind) {
@@ -464,6 +487,7 @@ function swapRig(p) {
   if (p.suit) p.setSuit(false), p.suit = false, p.setSuit(true);   // fb2-knight: asked for before the rig loaded
   if (p.mat) p.setMattress(false), p.mat = false, p.setMattress(true);   // fb2-armour: asked for before the rig loaded
   if (p.hard) p.setHardHat(false), p.hard = false, p.setHardHat(true);   // a hat asked for before the rig loaded
+  if (p.bootShow) p.rigBootsOn(true);   // fb2-washables: boots asked for before the rig loaded
   if (s.staff) { const v = pup.attach('Torso', new THREE.Mesh(vestRigGeo(s.vest), sharedMat())); v.scale.set(1.12, 1, 0.86); v.position.z = 0.05; p.parts.vest = v; }
   if (p.anim.mode) applyPose(p, p.anim.cur);
 }

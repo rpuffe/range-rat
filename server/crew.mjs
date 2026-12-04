@@ -1188,7 +1188,7 @@ export class Crew {
     const v = Math.max(0, Math.min(3, p.grime + d));
     if (v === p.grime) return;
     p.grime = v; this.dirty = true;
-    this.events.push({ t: 'grime', id: p.id, v });
+    this.events.push({ t: 'grime', id: p.id, v, ...(d > 0 ? { up: true } : {}) });
   }
 
   // ---- the ball washer (council round 2, §4.4) ---------------------------------------

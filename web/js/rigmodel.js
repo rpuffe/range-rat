@@ -128,7 +128,7 @@ export function createPuppet(kind, opts = {}) {
   const attach = (name, mesh) => { const w = new THREE.Group(); w.quaternion.copy(rest[name].q).invert(); w.scale.setScalar(1 / rest[name].s); w.add(mesh); byName[name].add(w); return mesh; };
   const elbow = new THREE.Vector3(), off = new THREE.Vector3(), foot = new THREE.Vector3();
   const puppet = {
-    holder, meshes, bones: byName, scale: RIG_SCALE, lift: 0, attach,
+    holder, meshes, bones: byName, scale: RIG_SCALE, lift: 0, attach, ankle: restAnkleY,   // ankle: the Foot bone's rest height above the sole, model units (the boots, people.js)
     // p: the person (people.js; p.parts has the posed procedural groups), P: the pose bag. Called from applyPose.
     apply(p, P) {
       const { rig, torso, head, legL, legR } = p.parts;

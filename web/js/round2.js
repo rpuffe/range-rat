@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { WASHER_HANDLES, WASHER, atHandle, WASH, VENUE_RULES, money, FIXTURES, SIM, POND, revealCards, BALLS_OUTSTANDING } from './sim.js';
 import { createPA } from './pa.js';
+import { bootLine } from './washrules.js';   // fb2-washables: the muddy-boots lines
 import { streakLine, rivalLine, rivalWeekLine } from './owner.js';                                         // council round 8 #3: racing yesterday
 import { showPromo, promoPanelHtml, cardHeadline, nextGate } from './promopanel.js';   // council round 10 #1: the goal card (round 7 #10.1: the headline)
 import { cardHtml, doneToast } from './goals.js';
@@ -161,7 +162,7 @@ export function setupRound2(ctx) {
         break;
       case 'grime':
         // Playthrough 3 #10: plain words. Round 11: grime no longer cuts your pay; it lowers the crew's Clean % (bvtext bootsMud).
-        if (e.id === me.id && e.v > 0) toast(['', 'Your boots are muddy. Hose them.', 'Filthy boots: the range looks dirtier. Hose them.', 'Caked boots drag Clean % down. Hose them.'][e.v], 2.4);
+        if (e.id === me.id && e.v > 0 && e.up) toast(bootLine(e.v), 2.4);   // fb2-washables: only when they got dirtier, and the line says what works (look down, spray)
         break;
       case 'hosed':
         SFX.scoop();

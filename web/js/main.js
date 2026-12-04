@@ -24,6 +24,8 @@ import { createPadlog } from './padlog.js';                                     
 import { garyParked, garyPlate, chatBit, CHAT_END, CHAT_FEED, SEAL_LINE } from './garyvisit.js';   // owner playtest 3 §6: Gary
 import { KNIFE, nextHand, knifeOut, handSpeedMul, HAND_LINES } from './hand.js';   // fb2-washer: the hand item (Y), the knife
 import { createKnifeView } from './knife.js';
+import { WASH_TARGETS } from './washtargets.js';   // fb2-washables: the weird things the spray can reach
+import { BOOTS, bootsPrompt } from './washrules.js';
 import { createBayLine } from './bayline.js';                                          // round 11 (owner): Build more bays
 import { fixtureBuilt, LINE_Z } from './bays.js';
 import { SIM, MATS, LINE, advanceBall, atStand, clampToField, SHOP, nextPrice, shopShows, tierLock, shopDay, shopVday as SHOP_VDAY, priceScale, perks,
@@ -1138,6 +1140,7 @@ function applySnapshot(s) {
     if (p.can && !o.canMesh) { o.canMesh = new THREE.Mesh(canGeo ??= new THREE.BoxGeometry(0.22, 0.3, 0.12), canMat ??= lambert(0xd8352a)); o.canMesh.position.set(0.42, 0.55, 0.1); o.body.add(o.canMesh); }   // a mate's gas can, in hand
     if (o.canMesh) o.canMesh.visible = !!p.can;
     o.person.setPack(!!s.pack && !p.helper);   // fb2-washer: the backpack washer shows on every Rat
+    if (!p.helper) o.person.setBoots(p.grime ?? 0);   // fb2-washables: their boots, yellow to caked brown
   }
   for (const id of [...others.keys()]) if (!seen.has(id)) removeMate(id);
   renderRoster();
@@ -2134,9 +2137,10 @@ function hud(dt = 0) {
     : driving() && crew.garage?.gas && fuelOf(mc) < GARAGE.LOW ? `Low on gas · ${Math.round(fuelOf(mc) * 100)}% · fill up at the shed pump`
     : driving() ? (load >= my.cartCap ? 'Hopper full: drive to the ball return' : `${pad ? 'RT/LT drive · stick steer' : 'W/S drive · A/D steer'} · ${cbtn} get out`)
     : atStand(me) && n ? `${ibtn}  Drop ${n} in the bucket`
+    : me.wand && (me.grime ?? 0) > 0 && performance.now() - wandAt < 3000 ? bootsPrompt(btn)   // fb2-washables: the first seconds with the washer out and muddy boots: say how to rinse them (look down)
     : me.wand && me.pack ? performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · ${hbtn} knife` : `Hold ${btn} to spray`   // fb2-washer: the backpack
     : me.wand ? pad ? performance.now() - wandAt < 3000 ? `Hold ${btn} to spray (near a ball: pick up) · ${hbtn} put it back` : `Hold ${btn} to spray`   // §7.1
-      : performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · look down to rinse your boots · ${hbtn} put it back` : `Hold ${btn} to spray`
+      : performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · ${hbtn} put it back` : `Hold ${btn} to spray`   // fb2-washables: boots are said above, only when they are muddy
     : me.pack && performance.now() - packAt < 14000 ? `${hbtn} washer · ${btn} swing the knife`   // fb2-washer: the hand item's hint, for a while
     : nearStation() && !me.pack ? `${hbtn}  Grab the pressure washer${crewCarts().some(c => (c.mud ?? 0) > 0.05) ? crewCarts().length > 1 ? ' (a cart is muddy)' : ' (the cart is muddy)' : ''}`
     : n < cap && !gp.scoop && nearestBall() ? `${btn}  Pick up${nearCart() ? `   ·   ${cbtn}  Drive the cart` : ''}`
@@ -2210,7 +2214,8 @@ function updateSpray(dt, now) {
     for (const fx of FIXTURES) if (fixtureBuilt(fx.id, crew?.nMats ?? 10)) consider(fx.id, fx.x, fx.id === 'sign' ? 2.0 : fx.id === 'stand' ? 0.6 : 0.1, fx.z, fx.r);   // round 11: no unbuilt bay
     if (crew?.venue === 4) for (const b of balls.values()) if (b.rest && (b.kind === 'hazard' || b.kind === 'hazwet')) consider('h:' + b.id, b.x, 0.1, b.z, 0.7);   // round 11: County hazards
     if (bossFighting(crew?.mower)) consider('mower', crew.mower.x, 0.9, crew.mower.z, 1.5);   // council round 11 #1: MOW-E (the server checks its back)
-    if (me.pitch < -1.0 && (me.grime ?? 0) > 0) best = 'self';   // looking down at your boots: the server rinses a layer every 1.5 s
+    for (const w of WASH_TARGETS) if (w.dirt > 0) consider('w:' + w.id, w.x, w.y, w.z, w.r);   // fb2-washables: this venue's weird things (the server checks the reach)
+    if (me.pitch < BOOTS.LOOK_DOWN && (me.grime ?? 0) > 0) best = 'self';   // looking down at your boots: the server rinses a layer every 1.5 s (washrules BOOTS.LOOK_DOWN)
     if (best) { if (washTarget !== best) { flushWash(now); washTarget = best; } washSecs += dt; }
     sprayStats.frames++; if (best) sprayStats.hits++;
   }
@@ -2319,7 +2324,7 @@ function frameBody(now) {
     const wet = !!me.diving || wetPond(me) || creekDiving(me);
     const aHeld = keys.has('Space') || !!pad?.down[BTN.A];
     inputHooks.floatUp = wet && playing() && me.down <= 0 && !drivingNow && aHeld;
-    const can = playing() && !wet && me.down <= 0 && !drivingNow && !plugging && !r2?.capturing() && !views?.capturing() && !deckCam.on && !r2?.cctvOn && !r2?.revealing && swing.state.phase === 'idle';
+    const can = playing() && !wet && me.down <= 0 && !drivingNow && !r2?.capturing() && !views?.capturing() && !deckCam.on && !r2?.cctvOn && !r2?.revealing && swing.state.phase === 'idle';
     stepJump(jmp, dt, jumpPress, can); jumpPress = false;
   }
   if (!drivingNow && playing() && me.down <= 0 && !r2?.capturing() && !views?.capturing() && !deckCam.on) {   // the Deck Cam: you stand still

@@ -27,6 +27,10 @@
 //   washer     Club day 3 (club2 + a day): the backpack arrives, MOW-E is gunked up. With the backpack the seat takes the washer
 //              (Y), faces MOW-E at 3 m and sprays it the whole stretch (spray particles, gunk blobs), swinging the knife
 //              at a bot every 2 s when it is the hand item; on code with no backpack it just walks the range.
+//   washables  Club day 4 (club4, backpack owned): the seat takes the washer, faces the old moss-covered cart at 3 m (the Club's
+//              weird things stand in the west yard) and sprays it the whole stretch; the dirt re-colours, a sign shows when clean.
+//   boots      Muni day 4 (muni4): the seat wades the dry creek (mud: yellow boots go brown, prints trail behind), takes the
+//              station washer, then stands in the yard looking down at its boots, spraying them.
 //   mowe       MOW-E 2.0's Promotion Day crash at the Stadium (stadiumPromo): it comes in ~60 s, the clock starts then.
 //
 // What it watches, per scenario:
@@ -55,7 +59,7 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const args = process.argv.slice(2);
 const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
 const flag = k => args.includes(k);
-const ALL = ['cart-muni', 'cart-club', 'club4p', 'endless', 'mowe', 'washer'];
+const ALL = ['cart-muni', 'cart-club', 'club4p', 'endless', 'mowe', 'washer', 'washables', 'boots'];
 const ONLY = (opt('--scenarios') ?? ALL.join(',')).split(',').filter(s => ALL.includes(s));
 const SECS = Number(opt('--secs', '60'));
 const THROTTLE = Number(opt('--throttle', '6'));
@@ -304,6 +308,20 @@ const SCEN = {
       const dx = m.x - me.x, dz = m.z - me.z, d = Math.hypot(dx, dz); me.yaw = Math.atan2(-dx, -dz); me.pitch = -0.1;
       if (d > 3.5) { const s = Math.min(d - 3, 6 * 0.05); me.x += dx / d * s; me.z += dz / d * s; }
       if (!rr.crew.players.find(p => p.id === me.id)?.wand) { rr.link.act({ t: 'hand' }); } else rr.pressAct(); }, 50); })(), true`);
+  } },
+  washables: { preset: 'club4', async setup(b) {
+    if (!await b.ev('!!rr.crew.pack')) { await b.ev('__walkLoop([[-10, -20], [10, -35], [20, -15]]), true'); return 'no backpack on this code: walking'; }
+    await b.ev("rr.link.act({ t: 'hand' }), true");
+    await walkTo(b, -30, 8.6);
+    await b.ev(`(() => { clearInterval(window.__wa); window.__wa = setInterval(() => { const me = rr.me, dx = -30 - me.x, dz = 5.6 - me.z; me.yaw = Math.atan2(-dx, -dz); me.pitch = -0.3;
+      if (!rr.crew.players.find(p => p.id === me.id)?.wand) { rr.link.act({ t: 'hand' }); } else rr.pressAct(); }, 50); })(), true`);
+  } },
+  boots: { preset: 'muni4', async setup(b) {
+    await walkTo(b, -64, -38); await walkTo(b, -46, -46); await walkTo(b, -30, -58); await walkTo(b, -30, -30); await walkTo(b, 20, 5);
+    await walkTo(b, 36, 6); await b.ev("rr.link.act({ t: 'wand' }), true"); await sleep(600);
+    await walkTo(b, -4, 5);
+    await b.ev(`(() => { clearInterval(window.__wa); window.__wa = setInterval(() => { const me = rr.me; me.yaw = Math.PI; me.pitch = -1.0; rr.pressAct(); }, 50); })(), true`);
+    return 'grime ' + await b.ev('rr.crew.players.find(p => p.id === rr.me.id)?.grime');
   } },
   mowe: { preset: 'stadiumPromo', async setup(b) {
     const on = await b.waitFor("!!(rr.crew.mower && rr.crew.mower.kind === 'boss' && rr.crew.mower.phase !== 'warn')", 240, 500);

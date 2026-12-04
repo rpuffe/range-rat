@@ -19,6 +19,7 @@ Static HTML uses `<span class="kb">..</span><span class="gp">..</span>`; JS stri
 | Interact: bank at the stand, feed a tube or field return, haul the bag, ride a venue lift | X | E |
 | **Hand item** (knife, then the backpack washer once owned, back round) | **Y** | **Q** |
 | **Knife swing** (knife in hand, nothing in reach to pick up) | **RT** | **Left click** |
+| **Rinse your boots** (washer out, look down at them, hold Use; or spray a mate) | **RT** | **Left click** |
 | Cart: tap to get in or out; hold at a cart for autopilot, away from one for drones, at the Clock-out prompt to clock out | **LB** | F |
 | Swing at a crew bay | Right stick: pull back, push through (RT held = power swing) | Mouse: drag back and flick |
 | Let go of a latched crank / cancel a swing | B | (none: a mouse holds, so there is nothing to latch) |
