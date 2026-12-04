@@ -10,53 +10,13 @@ camera, and props facing the wrong way.
 
 ## Handoff
 
-These are the recommendations I did **not** build, because they overlap another lane or are bigger than S. Each has its
-number in the ranked list below.
+After the layout lane shipped (`d422078`, `3d3462d`, `2ef6c3f`) the coordinator gave the handoff items to this lane.
+I re-checked every one against the new layout (RAT CORNER at x 50.6 to 63, the calmer entrance, the line at z -2).
+Shots `fb2-map-v2-*.jpg` are the re-check. What is still open:
 
-**To the layout lane** (`fb2-layout2`, `design/fb2-layout.md`):
-- **R1. The hub yard is one 9 m strip holding everything.** Your three items (line forward to z -2, toys to RAT CORNER, the
-  fountain off the gate) are the right first cut. I did not touch the hub itself.
-- **R5. A cart lane through the hub.** It runs from the cart gap (x 28 to 37.5, z 9.5) south to the field. Keep x 30 to 35,
-  z -2 to 9 clear of new props, and paint a pale stripe down it. Today the whistle post (31.5, 1.2) stands in it, and the
-  washer's right handle (28.9, 3.8) sits on its edge. Carts ghost through hub props, so a clear lane is the only thing
-  that keeps the picture clean.
-- **R8. The tube's last post** (36.5, -0.8) stands in front of the wash station, in the hub's front lane, and blocks carts
-  for 1.3 m. Once the line moves, consider bringing the trunk's last stretch in behind the hub (z > 3) instead of across
-  its front. That is `layout.js TUBE_TRUNK`; the posts and the cart rule follow it automatically.
-- **R10. Tiered's left crew bay** (-23, 0) sits tight against the deck stairs (x -25 to -19.6, z 2.5 to 5.5). Moving the
-  line to z -2 should open this up; check it with a wing customer walking out (`WING_WALK_X`).
+**Owner question:**
 - **R12. "KITCHEN" and "SNACK SHED"** are both on the same building from the Club on. The shop row says "Snack shed", and
-  the owner says "kitchen". Pick one word everywhere. This is an owner question; I recommend KITCHEN.
-
-**To the carts lane** (`fb2-carts`, `design/fb2-carts.md`):
-- **R4. The Stadium jumbotron's right leg is inside your repair shed.** The jumbotron is built in `venues.js` at
-  (26, 0, 14), with legs at x 20.6 and 31.4, and it shows from the Stadium on (venue 3+). The leg at (31.4, 14) is inside
-  `GARAGE.SHED` (x 28.5 to 37.5, z 11.4 to 15.4). Moving the jumbotron to z 17.5 clears it, but watch two things:
-  - the `jumbo` sign in `signs.js` must move with it (pos z 14 - 0.31);
-  - `round2.js REVEAL_POSE.BOARD_POS` was tuned so the jumbotron's posts stay out of the Board shot, so re-check that frame.
-
-  I left this to you because it only happens with your shed. Confirmed on `7f4d1ec`: in `fb2-map-stadium-shedjumbo.jpg`
-  the right leg comes down through the shed's roof.
-- **R6. The old GARAGE sign read mirrored from the hub** (shot `fb2-map-club-cartpark.jpg`, before `7f4d1ec`). The new
-  REPAIR SHED header reads correctly. Fixed.
-- **R16. The repair shed is hard to pick out from the field.** Here is the review the coordinator asked for, on
-  `7f4d1ec`; I did not move the shed.
-  - *Finding it.* From spawn and from the return it is easy (`fb2-map-club-shedspawn.jpg`): the open bay, the header and
-    the parked carts are right behind the washer. From the field it is hard (`fb2-map-club-shedfield.jpg`, from
-    (26, -30)): it sits behind the Board, the return's mast and the field-return tube, so you only see its two carts
-    and a header a few pixels high. The todo arrow is the only thing that points at it.
-  - Suggestion (S, yours): a tall sign or a mast on the shed's roof that clears the Board. A wrench on a pole at about
-    7 m, merged into your shed mesh, would make it read from the field as the return's ball-on-a-tee does.
-  - *The route to it.* On foot it is the hub's busiest strip: past the return, the washer and the bank, to the field's
-    back edge at z 9 (`fb2-map-club-shedtop.jpg`). By cart it is the cart lane from the field through the fence's cart
-    gap (R5). The gap now runs to x 37.5, the shed's width (R9), so both bays are reachable straight on.
-  - The pump at (33, 10.3) is reachable from z 9, as your doc says. A Rat standing there blocks nothing.
-
-**To the dive lane:**
-- **R11. The cave needs a marker you can see from the dock.** The dock (-12, -68.5) is the pond's only landmark, and it is
-  on the near shore. If the cave mouth is underwater off the side, it needs something above the surface on that side
-  (a buoy, or a post with a pennant like the bridge markers below), or nobody will find it. If you build it as a static
-  mesh, merge it into terrain's baked `bridges` or `rock-and-tractor` mesh (`terrain.js`), so it adds no draw call.
+  the owner says "kitchen". Pick one word everywhere. I recommend KITCHEN. Not changed: it is player-facing naming.
 
 **For later (M/L, design-level):**
 - **R7. Half the balls land left of centre, but the only near bank is at the far right** (the return, x 27). The mean
@@ -65,16 +25,45 @@ number in the ranked list below.
   an economy check: M/L.
 - **R13. The Orbital Lift** (-44, 5) is 71 m from the return, and riding it is the venue's core action. Bringing the Lift
   in to around x -30 would mean moving the wing bays: L.
-- **R14. No hub map or "you are here"** for a fresh crew. The CCTV overview covers the field, not the yard.
+- **R14. No hub map or "you are here"** for a fresh crew. The CCTV overview covers the field, not the yard: M.
+- **R15. Yard numbers on the County lawns**: S, but it is new player-facing text on a venue I did not change; left.
+
+**Re-checked and closed without a change:**
+- **R1. Decongest the hub.** The layout lane's three items did it: the line is forward at z -2, the toys and the fountain
+  are in RAT CORNER, the entrance is calmer (`fb2-map-v2-club-hubtop.jpg`, `-hubright`, `-corner`).
+- **R5. A cart lane through the hub.** With the line at z -2, x 30 to 35 from the cart gap to the field is clear: the
+  wash pad is flat, and the whistle post (31.5, 1.2) stands only during MOW-E events. I did not paint a stripe: it would
+  be one more decal draw call for a lane that already reads.
+- **R8. The tube's last post** (36.5, -0.8) is outside the cart lane (x 30 to 35) and clear of the line. Rerouting the
+  trunk behind the hub would move `TUBE_TRUNK` and the cart rule for no gain now.
+- **R10. Tiered's left crew bay** is at z -2 with the line, clear of the deck stairs (`fb2-map-v2-tiered-stairs.jpg`).
 
 ## What I built (phase 2)
-S effort, low risk, outside the hub, the line, the toys, the shed and the cave. None of them adds a draw call; the
-details, shots and perf numbers are in `design/fb2-mapreview.md`.
+S effort, low risk. None of them adds a draw call: each is merged into a mesh that was already drawn. The details, shots
+and perf numbers are in `design/fb2-mapreview.md`.
 - **R2.** Crossing markers: striped gateposts with pennants at both cart bridges, and a shorter post at the Plank and the
-  Stones.
+  Stones (in terrain's `bridges` mesh).
 - **R3.** MOW-E's shed: a real shed at (-58, 4), so the Boss comes out of a building and not out of a door hanging in
-  the air.
+  the air (in terrain's props mesh; visual only, the seam goldens pin `cartBlocked`).
+- **R4.** The Stadium jumbotron moved from z 14 to z 16.2 (`signs.js JUMBO`, the `jumbo` sign follows), so its right
+  leg no longer comes down through the repair shed's roof (`fb2-map-r4-shedjumbo.jpg`). Not further back: the promotion
+  reveal camera stands at z 22. The Board reveal and `REVEAL_POS` frames were re-checked by projecting the posts: no
+  worse than before.
 - **R9.** The fence's cart gap now runs to x 37.5, so the second cart (35, 10) no longer parks on a fence post.
+- **R11.** Two teal-and-white posts with pennants on the pond's east bank flank Gary's Grotto's mouth, so it can be found
+  from the dock (`fb2-map-r11-cavedock.jpg`). They are in the wet rails mesh, so they come with the water (the Club on).
+- **R16.** A striped mast with a red-and-gold pennant, about 11 m tall, on the repair shed's back corner, so the shed
+  reads from the field over the Board and the tube (`fb2-map-r16-shedfield.jpg`). It is merged into the shed's mesh.
+- **R6** was fixed by the carts lane (`7f4d1ec`).
+
+### The repair shed review (asked for by the coordinator, on `7f4d1ec`; the shed was not moved)
+- *Finding it.* From spawn and from the return it is easy (`fb2-map-club-shedspawn.jpg`). From the field it was hard
+  (`fb2-map-club-shedfield.jpg`, from (26, -30)): it sits behind the Board, the return's mast and the tube. R16's mast
+  fixes that.
+- *The route to it.* On foot, past the return, the washer and the bank, to the field's back edge at z 9
+  (`fb2-map-club-shedtop.jpg`). By cart, up the clear lane at x 30 to 35 through the fence's cart gap, which now runs
+  to x 37.5 (R9), so both bays are reachable straight on.
+- The pump at (33, 10.3) is reachable from z 9. A Rat standing there blocks nothing.
 
 ## How the survey was done
 - Headless Edge against a local `RR_DEV=1` server.
@@ -87,6 +76,8 @@ details, shots and perf numbers are in `design/fb2-mapreview.md`.
 - Shots are in `design/shots/fb2-map-*.jpg`, each 30 to 70 KB.
 
 ## Per venue
+
+As found on `7f4d1ec`, before the layout lane. The Handoff section above says what changed since.
 
 ### The early range (Muni, days 1 to 4)
 Shots: `fb2-map-muni1-hubtop.jpg`, `fb2-map-muni1-eyefwd.jpg`, `fb2-map-muni-eyebridge.jpg`, `fb2-map-muni-eyeblue.jpg`,
@@ -204,22 +195,22 @@ Effort: S is under an hour, M is up to a day, L is more. Risk is the chance of b
 
 | # | Recommendation | Effort | Risk | Overlap | Status |
 |---|---|---|---|---|---|
-| R1 | Decongest the hub: line forward, toys to a corner, fountain off the gate | M | med | **layout** (its 3 items) | layout lane |
+| R1 | Decongest the hub: line forward, toys to a corner, fountain off the gate | M | med | **layout** (its 3 items) | layout lane (d422078) |
 | R2 | Crossing markers: gateposts and pennants at both cart bridges, a post at the Plank and the Stones (baked into the bridges mesh) | S | low | none | **built** |
 | R3 | A real mower shed at MOWER.SHED, so MOW-E comes out of a building (baked into terrain's props mesh; scenery, so not solid: the seam goldens pin cartBlocked) | S | low | none | **built** |
-| R4 | Move the Stadium jumbotron out of the repair shed (z 14 to 17.5; the `jumbo` sign; re-check the Board reveal pose) | S | low | **carts** (shed) | carts lane |
-| R5 | A clear, striped cart lane from the cart gap to the field; move the whistle post off it | M | low | **layout** (hub) | layout lane |
+| R4 | Move the Stadium jumbotron out of the repair shed (z 14 to 16.2; the `jumbo` sign; re-check the Board reveal pose) | S | low | **carts** (shed) | **built** |
+| R5 | A clear, striped cart lane from the cart gap to the field; move the whistle post off it | M | low | **layout** (hub) | clear after layout; no stripe |
 | R6 | The mirrored GARAGE sign | S | none | **carts** | fixed (7f4d1ec) |
 | R7 | A Left return for the left-near zone | M/L | med (economy) | none | later |
-| R8 | Route the tube's last stretch behind the hub, not across its front; drop the post at (36.5, -0.8) | S/M | low | **layout** (hub) | layout lane |
+| R8 | Route the tube's last stretch behind the hub, not across its front; drop the post at (36.5, -0.8) | S/M | low | **layout** (hub) | clear after layout; no change |
 | R9 | Widen the fence's cart gap to x 37.5 so cart 2 doesn't sit on a post | S | low | touches `spruce.js FENCE` (layout edits nearby lines) | **built** |
-| R10 | Tiered's left crew bay clear of the deck stairs | S | low | **layout** (line) | layout lane |
-| R11 | A surface marker for the dive cave | S | low | **dive** | dive lane |
+| R10 | Tiered's left crew bay clear of the deck stairs | S | low | **layout** (line) | fixed by layout (line at z -2) |
+| R11 | A surface marker for the dive cave | S | low | **dive** | **built** |
 | R12 | One name for the kitchen | S | none | owner question | open |
 | R13 | Bring the Lift closer to the return | L | med | none | later |
 | R14 | A yard map or "you are here" board for new crews | M | low | none | later |
 | R15 | Yard numbers on the County lawns | S | low | none | later |
-| R16 | A tall roof sign or mast on the repair shed so it reads from the field over the Board | S | low | **carts** (shed) | carts lane |
+| R16 | A tall roof sign or mast on the repair shed so it reads from the field over the Board | S | low | **carts** (shed) | **built** |
 
 ## Core-loop numbers
 These are flight-only landing points for 4,000 customer balls (`sim.js launch`, the old ten mats, no roll):

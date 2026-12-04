@@ -83,3 +83,33 @@ Reviewed in `map-review.md`, under R4 and R16; I did not move the shed.
 - `POST /api/dev/crew` with each preset plus the map-changing rows maxed.
 - The camera is placed by wrapping `camera.updateMatrixWorld` in `?debug`. Note: setting `scene.fog = null` breaks the
   render loop, so push the fog out instead.
+
+## Round 2: the handoff items, after the layout lane
+The coordinator gave this lane the handoff items once the layout lane had shipped (`d422078`, `3d3462d`, `2ef6c3f`).
+Rebased onto it and re-checked (shots `fb2-map-v2-*.jpg`).
+
+- **R4, built.** The jumbotron moved from z 14 to z 16.2 (`signs.js JUMBO`, used by `venues.js` and the `jumbo` sign).
+  - Judgement call: 16.2, not the 17.5 the review first said. The shed's back wall is at z 15.4; the legs are 0.6 deep, so
+    16.2 clears it with a 0.5 m margin. The promotion reveal camera stands at (20, 6, 22) and looks back at (18, 2.5, 8);
+    the further back the frame goes, the closer it gets to that camera.
+  - Checked by projecting the posts through both reveal cameras: the Board reveal keeps them out of the middle band, and in
+    `REVEAL_POS` the left leg stays where it was (about 60% across) and the right leg leaves the frame.
+  - Test: `wayfinding.test.mjs` R4 (the legs clear the shed's footprint plus its front eave, and the sign moves with the
+    frame).
+- **R16, built.** A striped red-and-white mast with a gold ball and a red-and-gold pennant, about 11 m tall, on the shed's
+  back-right corner. It is in `garageview.js shedParts()`, so it is merged into the shed's one mesh: no new draw call, about
+  300 triangles, shown and hidden with the shed. Judgement call: a mast, not a wrench sign: no text, so it cannot promise
+  anything the shed does not do, and it echoes the return's ball-on-a-tee.
+- **R11, built.** The dive lane's Gary's Grotto opens off the pond's east wall under water. Two teal-and-white posts with
+  pale-gold pennants flank the mouth on the bank (`wayfinding.js caveMarkers`), baked into the wet rails mesh, so they come
+  with the water and are never by the Muni's drained pond.
+  - Judgement call: on the bank, not a buoy on the water. A buoy would float over the swim route, and the bank posts use
+    the same "go between these" language as the crossing gateposts.
+  - The creek comes in at about -30° from east, so the south post sits at 16° (the mouth is ±15°), 1 m past the rim: 0.6 m
+    clear of the creek's water. Test: `wayfinding.test.mjs` R11.
+- **R1, R10: fixed by the layout lane.** **R5, R8: clear after it**, so no change. The cart lane x 30 to 35 is open from
+  the cart gap to the field; the tube's last post (36.5, -0.8) is outside it. Judgement call: no painted stripe for R5,
+  because it would be one more decal draw call for a lane that already reads.
+- **R12** stays an owner question (KITCHEN vs SNACK SHED: player-facing naming). R7, R13, R14 and R15 stay "later".
+- Perf: nothing in round 2 adds a mesh or a material; the vertices go into the jumbotron's group (moved, not added), the
+  shed's merged mesh and terrain's wet rails.
