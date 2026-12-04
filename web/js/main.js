@@ -106,7 +106,7 @@ import { DISPATCH } from './county.js';                    // council round 10 �
 import { cardHtml, LAST_CARD } from './goals.js';
 import { debrisBalls, LIFT } from './orbit.js';
 import { createFallAgg } from './feedagg.js';                // council round 11 8.10: helper falls, one feed line a minute             // council round 11 8.8: "+10 balls home" over a landed piece         // council round 10 #1: the pause menu's Goals panel
-import { SIGN_BY_ID, yawOf, tagSign } from './signs.js';   // sign facings (test/signs.test.mjs; ?signs checks the meshes)
+import { SIGN_BY_ID, yawOf, tagSign, signActive } from './signs.js';   // sign facings (test/signs.test.mjs; ?signs checks the meshes)
 import { createDusk } from './duskview.js';                // end of the day: the overhead walk-off between the stamp and the report
 import { actPick } from './actpick.js';                    // playthrough 4 C1: Ball No. 1 before a full pocket
 import { poachShopTag } from './owner.js';               // council round 14 #5b (builder 3's hand-off): "Counts double today"
@@ -357,14 +357,14 @@ const shedSign = (() => {
   const fries = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.4, 0.4), lambert(0xf2c94c)); fries.position.set(0.7, 1.28, -1.45); g.add(fries);
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const x = c.getContext('2d'); x.fillStyle = '#8a3b2e'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#fff8ec';
-  x.font = 'bold 34px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('SNACK SHED', 128, 44); TEX.signFinish(x, 256, 64, { screws: false });
+  x.font = 'bold 34px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('KITCHEN', 128, 44); TEX.signFinish(x, 256, 64, { screws: false });
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2, 0.5), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
   sign.position.set(0, 2.15, -1.22); sign.rotation.y = yawOf(SIGN_BY_ID['shed.sign'].normal); g.add(tagSign(sign, 'shed.sign'));
   const boards = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 0.05), TEX.mat('wood', 0x6b5a45, { world: 1.2 })); boards.position.set(0, 1.45, -1.23); g.add(boards);
   g.position.set(FRIES.SHED.x, 0, FRIES.SHED.z + 2.25);   // the counter faces the range; you stand in front of it
   scene.add(g);
-  return { fries, boards };
+  return { fries, boards, sign };
 })();
 
 // Last Call floodlights: on for the final minute of a shift. Playthrough 5 A8: at 420 with distance decay the near
@@ -2154,7 +2154,7 @@ function hud(dt = 0) {
     : canGarage() ? (driving() && pad ? `${cbtn} get out, then ${btn}: ${garageJobs(garageCart()).gas ? 'fill up' : 'repair'}` : `${btn}: ${garageJobs(garageCart()).gas ? 'fill up' : 'repair'} the cart`)   // a pad's RT is the throttle while driving
     : canCan() ? `${btn}: fill a gas can`
     : atShed(me) && crew.fries?.open ? `${btn}: kitchen · fries ${crew.fries.stock}/${crew.fries.max}`
-    : atShed(me) && (crew.up?.shed ?? 0) >= 1 ? 'The snack shed is boarded up'   // owner notes: no shed in the world until it opens (stations.js)
+    : atShed(me) && (crew.up?.shed ?? 0) >= 1 ? 'The kitchen is boarded up'   // recs #5: one name, KITCHEN. Owner notes: no shed in the world until it opens (stations.js)
     : driving() && crew.garage?.gas && fuelOf(mc) < GARAGE.LOW ? `Low on gas · ${Math.round(fuelOf(mc) * 100)}% · fill up at the shed pump`
     : driving() ? (load >= my.cartCap ? 'Hopper full: drive to the ball return' : `${pad ? 'RT/LT drive · stick steer' : 'W/S drive · A/D steer'} · ${cbtn} get out`)
     : atStand(me) && n ? `${ibtn}  Drop ${n} in the bucket`
@@ -2377,7 +2377,10 @@ function frameBody(now) {
   if (crew.phase === 'shift') crew.shiftT += dt;        // smooth between server ticks
 
   { const W = world(); for (const b of balls.values()) { if (b.drifting) stepDrift(b, dt); else advanceBall(b, dt, W); } }   // the perf lane: one world() a frame, not one per ball
-  if (terrainVenue !== (crew.venue ?? 0) && !r2?.revealing) { terrainVenue = crew.venue ?? 0; terrain.setVenue(terrainVenue); }
+  if (terrainVenue !== (crew.venue ?? 0) && !r2?.revealing) {
+    terrainVenue = crew.venue ?? 0; terrain.setVenue(terrainVenue);
+    shedSign.sign.visible = signActive(SIGN_BY_ID['shed.sign'], terrainVenue);   // recs #5: from the Club the eave's KITCHEN board names it (one board, not two)
+  }
   terrain.tick(dt, sceneT);
   scoop();
   drawBalls();

@@ -74,8 +74,9 @@ export const SIGNS = [
     viewers: [at(WASHER.x, 8.8)] },
   { id: 'washer.board', file: 'washer.js', pos: { x: WASHER.x, y: 0.85, z: WASHER.z - 0.19 }, normal: facing(WASHER_YAW),
     viewers: ['standFront', at(WASHER.x + 1, WASHER.z - 2.8)] },
-  // The snack shed and, from the Club, its KITCHEN board under the eave.
-  { id: 'shed.sign', file: 'main.js', pos: { x: FRIES.SHED.x, y: 2.15, z: SHED_Z - 1.22 }, normal: SOUTH,
+  // The kitchen (recs #5: one name, KITCHEN): its hut's own KITCHEN sign at the Muni, then from the Club the KITCHEN board
+  // under the eave instead (main.js hides the hut's sign there, so the hut never wears two).
+  { id: 'shed.sign', file: 'main.js', to: 0, pos: { x: FRIES.SHED.x, y: 2.15, z: SHED_Z - 1.22 }, normal: SOUTH,
     viewers: [at(FRIES.SHED.x, FRIES.SHED.z), at(FRIES.SHED.x - 4, 0)] },
   { id: 'kitchen', file: 'venues.js', from: 1, pos: { x: FRIES.SHED.x, y: 2.65, z: SHED_Z - 1.75 }, normal: SOUTH,
     viewers: [at(FRIES.SHED.x, FRIES.SHED.z - 2), at(FRIES.SHED.x - 4, 0)] },

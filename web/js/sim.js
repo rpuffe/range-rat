@@ -255,9 +255,9 @@ export const SHOP = [
     { name: 'Pay as you go', desc: 'Now and then a machine breaks. A wrench fixes it, or it fixes itself.' },
     { name: 'Service plan', cost: 6000, desc: 'Nothing breaks. The mechanic waves.' },
   ] },
-  { id: 'shed', title: 'Snack shed', minVenue: 1, tiers: [
-    { name: 'Boarded up', desc: 'The old shed. Something smells like fryer oil.' },
-    { name: 'Snack shed', cost: 200, desc: 'Reopens the shed. Fries raise what every ball pays.' },
+  { id: 'shed', title: 'Kitchen', minVenue: 1, tiers: [
+    { name: 'Boarded up', desc: 'The old kitchen. Something smells like fryer oil.' },
+    { name: 'Kitchen', cost: 200, desc: 'Reopens the kitchen. Fries raise what every ball pays.' },
     { name: 'Electric peeler', cost: 600, desc: 'Peels on its own: a basket every 10 s. Nobody asked how.' },
     { name: 'Fry conveyor', cost: 2000, desc: 'A basket every 3 s. Corporate does not explain why a driving range needs this many fries.' },
   ] },

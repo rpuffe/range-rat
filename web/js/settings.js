@@ -78,7 +78,7 @@ export const HINTS = Object.freeze({
   crank: { kb: `Ball washer: hold ${K('use')} at handle, circle mouse.`, pad: `Ball washer: tap ${P('use')} at handle, circle stick.` },
   dive: { kb: `Dive in. Hold ${K('jump')} to float up.`, pad: `Dive in. Hold ${P('jump')} to float up.` },
   mud: { kb: `Muddy? ${K('hand')} at cart bay: washer. ${K('use')}: spray.`, pad: `Muddy? ${P('hand')} at cart bay: washer. ${P('use')}: spray.` },
-  shed: { kb: `Snack shed open! ${K('use')} at the counter: kitchen.`, pad: `Snack shed open! ${P('use')} at the counter: kitchen.` },
+  shed: { kb: `Kitchen open! ${K('use')} at the counter to cook.`, pad: `Kitchen open! ${P('use')} at the counter to cook.` },   // recs #5: one name, KITCHEN
   cart: { kb: `New cart! ${K('cart')} gets in. W/S drives.`, pad: `New cart! ${P('cart')} gets in. RT/LT drives.` },
   tube: { kb: `Red box on the dock: ${K('interact')} feeds balls.`, pad: `Red box on the dock: ${P('interact')} feeds balls.` },
   gutters: { kb: 'Gutters linked: one TARGET drains all three cups.', pad: 'Gutters linked: one TARGET drains all three cups.' },
