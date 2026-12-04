@@ -13,8 +13,12 @@ import { newJump, stepJump } from './jump.js';                                  
 import { inputHooks } from './inputhooks.js';                                          // fb2 input: hooks for the washer and dive lanes
 import { createControls } from './controlsui.js';                                      // fb2 input: the Controls screen
 import { padBindings, wandA } from './padbind.js';                                     // owner playtest 3 §7.1-7.2: RT sprays, L3 sprints
-import { primaryOf, focusMemo, focusRestore, menuA } from './menufocus.js';            // §7.3: every card works on a pad
+import { primaryOf, menuA } from './menufocus.js';            // §7.3: every card works on a pad
 import { goalShopIds, shopSort } from './promopanel.js';   // playthrough 5: the shop's order and ✦ GOAL tags
+import { rowState } from './shoprules.js';               // wave 2 (ui lane): the shop is a paged modal, never scrolled
+import { createShopView } from './shopview.js';
+import { createHudSet } from './hudset.js';               // wave 2 (ui lane): HUD writes only on change (Xbox Edge's DOM is slow)
+import { createFit } from './fitcard.js';                 // wave 2 (ui lane): the day-end report fits the screen, never scrolls
 import { createEmulationKeeper, focusGuard } from './padmode.js';                      // pad lane: no Xbox Edge mouse mode
 import { createPadlog } from './padlog.js';                                            // §7.3: ?padlog
 import { garyParked, garyPlate, chatBit, CHAT_END, CHAT_FEED, SEAL_LINE } from './garyvisit.js';   // owner playtest 3 §6: Gary
@@ -1042,7 +1046,7 @@ let my = perks();                   // what the crew's upgrades add up to
 let gp = gearPerks(0);              // what my own carrying gear adds up to
 function applySnapshot(s) {
   crew = s;
-  { const el = $('cash'); if (el) el.textContent = money(s.cash ?? 0); }   // playthrough 5 B9: a rejoin's first snapshot shows the real cash (not $0 until it changes)
+  H.text($('cash'), money(s.cash ?? 0));   // playthrough 5 B9: a rejoin's first snapshot shows the real cash (not $0 until it changes)
   if (paused) pauseGoals();   // council round 10 #1: the Goals panel stays live while paused
   my = perks(s.up);
   if (s.mats) crowd.sync(s.mats, s.ct);
@@ -1146,53 +1150,40 @@ function applyCarts(list) {
 }
 
 // ---------------------------------------------------------------- the shop
-// Rendered into the lobby and the overnight report. Only re-rendered when
-// something it shows changes, so controller focus survives the 10 Hz ticks.
+// Wave 2 (ui lane): one modal (#store) over the report, the lobby or the range, paged by tabs (shopview.js). Only
+// rendered while it is open, and only when something it shows changes, so focus survives the 10 Hz ticks.
 let shopKey = '';
+const shopView = createShopView({ root: $('store'), esc: s => esc(s) });
+createFit(document.querySelector('#report > .split'), { watch: $('report') });
 function renderShop() {
+  if (!storeOpen) return;
   const size = Math.max(1, crew.players.filter(p => p.online).length);   // the server prices by Rats online
   const day = shopDay(crew.phase, crew.day ?? 1), vday = shopVday();
   const goalIds = goalShopIds(crew.goals?.rows);   // playthrough 5: a row the card asks for wears ✦ GOAL
   const key = JSON.stringify([crew.cash, crew.up, size, crew.phase, me.gear, me.dive, crew.venue, day, vday, [...goalIds], crew.mods?.poach?.price, crew.mods?.poach?.dbl]);
   if (key === shopKey) return;
   shopKey = key;
-  const root0 = menuRoot(), memo = focusMemo(document.activeElement, root0);   // §7.3: focus survives the re-render
-  const order = root0 ? [...root0.querySelectorAll('[data-buy]')].map(el => el.dataset.buy) : [];
   const scale = priceScale(size);
-  const html = `<h3>${crew.phase === 'report' ? 'Overnight shop' : 'Shop'} <span>${money(crew.cash)} to spend</span></h3>
-    ${size > 1 ? `<p class="note">Prices are ×${scale.toFixed(1)} for a crew of ${size}.</p>` : ''}
-    <ul>${shopSort(SHOP.filter(item => shopShows(item, crew.venue ?? 0, day, crew.endless, size, vday, crew.up)),   // playthrough 3: the Owner's projects first in endless
+  const rows = shopSort(SHOP.filter(item => shopShows(item, crew.venue ?? 0, day, crew.endless, size, vday, crew.up)),   // playthrough 3: the Owner's projects first in endless
       { endless: !!crew.endless, maxed: item => !item.tiers[(item.personal ? (item.id === 'dive' ? me.dive ?? 0 : me.gear ?? 0) : crew.up?.[item.id] ?? 0) + 1] })   // playthrough 5: maxed rows last
       .map(item => {
       const mineLvl = item.id === 'dive' ? me.dive ?? 0 : me.gear ?? 0;
       const lvl = item.personal ? mineLvl : crew.up?.[item.id] ?? 0, now = item.tiers[lvl], next = item.tiers[lvl + 1];
       const price = item.repeat === 'day' ? crew.mods?.poach?.price ?? null : nextPrice(item.id, crew.up, size, mineLvl, crew.venue ?? 0, day, crew.endless, vday);   // council round 13 #4b (builder 2): the poach is priced off yesterday (s.mods.poach)
-      return `<li>
-        <div><b>${item.title}</b>${next && goalIds.has(item.id) ? ' <span class="goal-tag">✦ GOAL</span>' : ''}: ${now.name}${next ? `<small>Next: <i>${next.name}</i><span class="desc">. ${next.desc}</span></small>` : `<small>${now.desc} (maxed out)</small>`}</div>
-        ${!next ? '<span class="max">✓</span>' : price == null ? `<span class="max">🔒 ${item.repeat === 'day' ? 'Tomorrow' : tierLock(item, lvl, crew.venue ?? 0, day, vday) ?? VENUE_RULES[next.minVenue ?? item.minVenue ?? 0]?.name ?? 'later'}</span>` : `${item.repeat === 'day' && poachShopTag(crew.mods?.poach) ? `<span class="goal-tag">${poachShopTag(crew.mods?.poach)}</span> ` : ''}<button data-buy="${item.id}" ${price > crew.cash ? 'disabled' : ''}>${money(price)}</button>`}
-      </li>`;
-    }).join('')}</ul>`;
-  for (const el of document.querySelectorAll('.shop')) el.innerHTML = html;
-  // A Buy you can no longer afford hands focus to the next Buy along, never to Next shift (menufocus.js).
-  if (memo?.buy && root0 && !root0.contains(document.activeElement)) focusRestore(memo, navTargets(root0), root0.id, order)?.focus();
+      const state = rowState({ next, price, cash: crew.cash });
+      return { id: item.id, title: item.title, now: now.name, next: next ? next.name : now.name, desc: next ? next.desc : now.desc, lvl, n: item.tiers.length - 1, state,
+        priceText: price == null ? '' : money(price), goal: !!next && goalIds.has(item.id),
+        tag: item.repeat === 'day' && price != null ? poachShopTag(crew.mods?.poach) ?? '' : '',
+        lock: state === 'locked' ? (item.repeat === 'day' ? 'Tomorrow' : tierLock(item, lvl, crew.venue ?? 0, day, vday) ?? VENUE_RULES[next.minVenue ?? item.minVenue ?? 0]?.name ?? 'later') : '' };
+    });
+  shopView.render({ title: crew.phase === 'report' ? 'Overnight shop' : 'Shop', cash: money(crew.cash), rows,
+    note: size > 1 ? `Prices are ×${scale.toFixed(1)} for a crew of ${size}.` : '' });
 }
-// Owner playtest 3: the report's and the lobby's shop sit collapsed behind a Shop button beside Next / Open the
-// range (the in-shift store is unchanged). Ⓐ on it opens the shop, again (or Ⓑ) folds it; a new card opens folded.
-function setShopOpen(card, on) {
-  const shop = card?.querySelector('.shop'), btn = card?.querySelector('.shop-toggle');
-  if (!shop || !btn) return;
-  shop.classList.toggle('collapsed', !on);
-  btn.setAttribute('aria-expanded', String(!!on));
-  btn.textContent = on ? 'Hide shop' : 'Shop';
-}
-const shopOpenIn = card => !!card?.querySelector('.shop') && !card.querySelector('.shop').classList.contains('collapsed');
+// The report's and the lobby's Shop button opens the modal over the card; Ⓑ (or Back) closes it again.
+document.addEventListener('click', e => { if (e.target.closest?.('.shop-toggle')) toggleStore(true); });
 document.addEventListener('click', e => {
-  const tg = e.target.closest?.('.shop-toggle');
-  if (tg) { const card = tg.closest('.card'); setShopOpen(card, !shopOpenIn(card)); }
-});
-document.addEventListener('click', e => {
-  const id = e.target.closest?.('[data-buy]')?.dataset.buy;
-  if (id && link) link.act({ t: 'buy', id });
+  const b = e.target.closest?.('[data-buy]'), id = b?.dataset.buy;
+  if (id && link && b.getAttribute('aria-disabled') !== 'true') link.act({ t: 'buy', id });   // a tile you can't afford (or locked) only shows
 });
 
 // ---------------------------------------------------------------- actions
@@ -1561,17 +1552,16 @@ function rejoin() {
 let joinToastFor = null;
 function renderLobby() {
   const code = $('code').textContent;
-  document.querySelectorAll('.crew-code-text').forEach(el => { el.textContent = code; });
+  document.querySelectorAll('.crew-code-text').forEach(el => H.text(el, code));   // wave 2: the writes here only on change
   if (crew.phase !== 'lobby') return;
-  $('lobby-code').textContent = code;
+  H.text($('lobby-code'), code);
   $('lobby-link').textContent = NET.joinLink(code).replace(/^https?:\/\//, '');
-  $('lobby-roster').innerHTML = crew.players.map(p => `<li style="--c:${p.color}" class="${p.online ? '' : 'off'}"><span class="dot"></span>${esc(p.name)}${p.id === me.id ? ' <i>(you)</i>' : ''}</li>`).join('');
+  H.html($('lobby-roster'), JSON.stringify(crew.players.map(p => [p.color, p.online, p.name, p.id === me.id])), () => crew.players.map(p => `<li style="--c:${p.color}" class="${p.online ? '' : 'off'}"><span class="dot"></span>${esc(p.name)}${p.id === me.id ? ' <i>(you)</i>' : ''}</li>`).join(''));
   const n = crew.players.filter(p => p.online).length || crew.players.length;
-  $('start').textContent = `Open the range (${n} Rat${n === 1 ? '' : 's'} here)`;
-  $('lobby').querySelector('.shop')?.classList.toggle('hidden', (crew.day ?? 1) <= 1 && (crew.venue ?? 0) === 0);   // no shop before there is money
+  H.text($('start'), `Open the range (${n} Rat${n === 1 ? '' : 's'} here)`);
   $('lobby').querySelector('.shop-toggle')?.classList.toggle('hidden', (crew.day ?? 1) <= 1 && (crew.venue ?? 0) === 0);
   const goal = $('lobby').querySelector('.goal-line');   // playtest round 2 #15: day 1 has no target
-  if (goal) goal.textContent = lobbyTagline(crew.venue ?? 0, !!crew.endless, crew.day ?? 1);   // council round 11 8.13: one per venue
+  if (goal) H.text(goal, lobbyTagline(crew.venue ?? 0, !!crew.endless, crew.day ?? 1));   // council round 11 8.13: one per venue
 }
 function copyJoinLink() {
   const url = NET.joinLink($('code').textContent);
@@ -1668,6 +1658,7 @@ addEventListener('keydown', e => {
   if (deckCam.on && !e.repeat) { deckCamEnd(); e.preventDefault(); return; }   // council round 10 #4: any key skips the Deck Cam
   // Round 12: a story card up (and no menu): Space / Enter next, Esc skips the beat. Nothing else sees the key.
   if (storyCard.up && !menuOpen() && ['Space', 'Enter', 'Escape'].includes(e.code)) { if (!e.repeat) (e.code === 'Escape' ? storyCard.skip() : storyCard.press()); e.preventDefault(); return; }
+  if (storeOpen && shopView.handleKey(e)) { e.preventDefault(); return; }   // wave 2: Q / E page the shop, the arrows move focus
   SFX.unlock();
   keys.add(e.code);
   if (e.code === 'Space' && !e.repeat) jumpPress = true;   // fb2 input: Space jumps (click is Use); in water it floats you up (inputHooks.floatUp)
@@ -1714,15 +1705,23 @@ addEventListener('mousemove', e => {
   me.yaw -= e.movementX * 0.0025 * SET.get().look;
   me.pitch = Math.max(-1.4, Math.min(1.2, me.pitch - e.movementY * 0.0025 * SET.get().look * (SET.get().invertY ? -1 : 1)));
 });
-// The store: open any time with Tab / D-pad up. The range keeps going while you shop.
+// The store: open any time with Tab / D-pad up. The range keeps going while you shop. Wave 2 (ui lane): the same modal
+// opens over the report and the lobby (their Shop button, or Tab); closing it hands focus back to that Shop button.
 let storeOpen = false;
+const shopHost = () => ['report', 'lobby'].map($).find(el => !el.classList.contains('hidden') && !el.querySelector('.shop-toggle')?.classList.contains('hidden')) ?? null;
 function toggleStore(on = !storeOpen) {
-  if (!link || (on && (menuOpen() || crew.phase === 'lobby'))) return;
+  if (!link || on === storeOpen) return;
+  const host = shopHost();
+  if (on && menuOpen() && !host) return;
+  if (on && !host && crew.phase === 'lobby') return;
   storeOpen = on;
   $('store').classList.toggle('hidden', !on);
+  $('store').classList.toggle('in-shift', on && !host);
   shopKey = '';
-  renderShop();
-  if (on) { releaseMouse(); keys.clear(); focusFirst($('store')); } else if (crew.phase === 'shift') relockMouse();
+  if (on) { renderShop(); shopView.open(); releaseMouse(); keys.clear(); return; }
+  shopView.close();
+  if (host) host.querySelector('.shop-toggle')?.focus();
+  else if (crew.phase === 'shift' && !menuOpen()) relockMouse();
 }
 // Settings (web/js/settings.js): a card of its own, reached from the pause menu.
 function openSettings(on) {
@@ -1798,7 +1797,6 @@ let menuWas = null, menuAt = 0;
 function trackMenu(root) {
   if (root === menuWas) return;
   menuWas = root; menuAt = performance.now(); navHeld = 0.28;
-  if (root?.id === 'report' || root?.id === 'lobby') setShopOpen(root, false);   // the report opens on Ready / Next, the shop folded
   if (root && root.id !== 'title') focusFirst(root);
 }
 
@@ -1829,7 +1827,7 @@ function pollPad(dt) {
         const targets = navTargets(root), cur = root.contains(document.activeElement) ? document.activeElement : null;
         const to = dx && !dy && SET.padAdjust(cur, dx) ? cur : navPick(cur, targets, dx, dy);   // a focused slider eats left/right
         if (to && to !== cur) to.focus();
-        else if (!to && root.id === 'store' && pad.pressed[BTN.UP]) { toggleStore(false); return [0, 0]; }   // D-pad ↑ at the top closes the shop
+        else if (!to && root.id === 'store' && pad.pressed[BTN.UP] && !shopHost()) { toggleStore(false); return [0, 0]; }   // D-pad ↑ at the top closes the in-shift shop
         navHeld = navHeld < -1 ? 0.12 : 0.28;   // first step slow, then repeat
       }
     } else navHeld = 0;
@@ -1841,8 +1839,8 @@ function pollPad(dt) {
       else if (what === 'input') focused.focus();   // on Xbox, a focused input opens the keyboard
     }
     if (pad.pressed[BTN.Y] && root.id === 'report' && crew.players.filter(p => p.online).length > 1) $('next').click();   // Ⓨ: Ready
-    if (pad.pressed[BTN.B] && (root.id === 'report' || root.id === 'lobby') && shopOpenIn(root)) { setShopOpen(root, false); root.querySelector('.shop-toggle')?.focus(); }   // Ⓑ folds the shop
     if (root.id === 'controls') { controlsUI?.step(pageStep(pad)); if (pad.pressed[BTN.B] || pad.pressed[BTN.MENU] || pad.pressed[BTN.VIEW]) openControls(false); }   // LB / RB turn the page
+    if (root.id === 'store') { const d = pageStep(pad); if (d) shopView.page(d); }   // wave 2 (ui lane): LB / RB page the shop
     if (pad.pressed[BTN.B] && root.id === 'pause') pause(false);
     if (pad.pressed[BTN.B] && root.id === 'recapcard') recap.close();   // round 11: the night card
     if ((pad.pressed[BTN.B] || pad.pressed[BTN.MENU]) && root.id === 'settings') openSettings(false);
@@ -1996,7 +1994,7 @@ function renderTodo(dt) {
     tg.s *= far; tg.y *= Math.sqrt(far);
     todoArrow.g.position.set(tg.x, tg.y + bob * far, tg.z); todoArrow.g.scale.setScalar(tg.s);
     const dir = document.getElementById('todo-dir');
-    if (dir) { let rel = Math.atan2(-(tg.x - me.x), -(tg.z - me.z)) - me.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); dir.style.transform = `rotate(${-rel}rad)`; }
+    if (dir) { let rel = Math.atan2(-(tg.x - me.x), -(tg.z - me.z)) - me.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); H.turn(dir, -rel); }   // wave 2: 5° steps, on change
     todoArrow.ring.position.set(tg.x, 0.05, tg.z); todoArrow.ring.scale.setScalar(tg.s * (1 + 0.15 * Math.sin(todoT * 4)));
   }
   if (doneNow && show && doneNow !== 'buy') toast(TODO_DONE[doneNow], 1.4);   // playthrough 4 A19: a purchase's one toast is "You bought: X"
@@ -2011,28 +2009,31 @@ function renderTodo(dt) {
 
 function renderRoster() {
   renderLobby();   // the lobby's roster is live too
-  $('roster').innerHTML = crew.players.map(p => `<li style="--c:${p.color}" class="${p.online ? '' : 'off'}">
+  const rk = JSON.stringify([crew.players.map(p => [p.id, p.name, p.color, p.online, p.down > 0, p.pocket]), (crew.helpers ?? []).map(h => [h.name, h.down > 0]), me.id]);
+  H.html($('roster'), rk, () => crew.players.map(p => `<li style="--c:${p.color}" class="${p.online ? '' : 'off'}">
     <span class="dot"></span>${esc(p.name)}${p.id === me.id ? ' <i>(you)</i>' : ''}
     <span class="pk">${p.down > 0 ? '💫' : p.pocket > 3 ? p.pocket : '●'.repeat(p.pocket)}</span></li>`).join('')
-    + (crew.helpers?.length ? `<li class="help">${crew.helpers.map(h => esc(h.name) + (h.down > 0 ? ' 💫' : '')).join(', ')} <i>(hired)</i></li>` : '');
+    + (crew.helpers?.length ? `<li class="help">${crew.helpers.map(h => esc(h.name) + (h.down > 0 ? ' 💫' : '')).join(', ')} <i>(hired)</i></li>` : ''));   // wave 2: only when it changes
 }
 const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 let hudGaugeKey = null;   // council round 12, 7e (builder 4): the HUD gauge's last text (DOM only on change)
+const H = createHudSet();   // wave 2 (ui lane): every per-frame HUD write below goes through H (write on change only)
 function hud(dt = 0) {
   renderTodo(dt);
-  $('cash').textContent = money(crew.cash);
+  H.text($('cash'), money(crew.cash));
   const v = crew.value;
   // One line: BV · target · gear (the KPIs live on the Board, council round 3).
-  $('value').classList.toggle('hidden', !!crew.todo);
-  $('storehint').classList.toggle('hidden', !!crew.todo && crew.todo.find(t => !t.done)?.id !== 'buy');
+  H.cls($('value'), 'hidden', !!crew.todo);
+  // Wave 2: the "Tab store · Shift sprint" crib is for new crews: gone after the Muni's day 3 (the shop nudge still says how).
+  H.cls($('storehint'), 'hidden', (!!crew.todo && crew.todo.find(t => !t.done)?.id !== 'buy') || (crew.venue ?? 0) > 0 || (crew.day ?? 1) > 3);
   // Owner playtest 3 §1.2 (builder 1): "$2.62 a ball · 62% clean · need 60%" (bvtext.js bvLine), then CARD DONE (round 10) / LAST CALL.
   const r2line = r2 ? r2.hudLine() : '';
   { // council round 12, 7e (builder 4): the venue gauge after the line ("· crowd 82%"), red under 50 %; DOM only on change
     const gc = v ? gaugeChip(crew.venue ?? 0, v.kpi, !!crew.endless) : null, gk = gc ? gc.text + (gc.red ? '!' : '') : '';
     if (gk !== hudGaugeKey) { hudGaugeKey = gk; const el = $('value-gauge'); el.textContent = gc ? gc.text : ''; el.classList.toggle('red', !!gc?.red); }
   }
-  $('value-main').textContent = v ? `${bvLine({ value: v, quota: crew.quota, venue: crew.venue ?? 0, endless: !!crew.endless, pace: crew.pace, seal: crew.seal ?? v.seal ?? 1 })}${r2line ? ' · ' + r2line : ''}${crew.lastCall ? ' · LAST CALL' : ''}` : '';
+  H.text($('value-main'), v ? `${bvLine({ value: v, quota: crew.quota, venue: crew.venue ?? 0, endless: !!crew.endless, pace: crew.pace, seal: crew.seal ?? v.seal ?? 1 })}${r2line ? ' · ' + r2line : ''}${crew.lastCall ? ' · LAST CALL' : ''}` : '');
   const n = carrying(), cap = gp.pocket, pad = document.body.classList.contains('pad');
   const btn = B('use');          // use: pick up, spray, hold at a crank (RT / click)
   const ibtn = B('interact');    // the bucket stand (X / E)
@@ -2041,16 +2042,16 @@ function hud(dt = 0) {
   const mc = crewCarts()[myCartIdx()];          // the cart I drive, if any
   if (mc) {
     const load = (mc.load ?? 0) + pendingCart.size;
-    $('pocket').textContent = `Cart ${load} / ${my.cartCap}${(mc.boost ?? 0) > 0 ? `  TURBO ${Math.ceil(mc.boost)}s` : ''}`;
+    H.text($('pocket'), `Cart ${load} / ${my.cartCap}${(mc.boost ?? 0) > 0 ? `  TURBO ${Math.ceil(mc.boost)}s` : ''}`);
   } else {   // council round 11 8.12 (C #11): the pocket is the server's pocket (a souvenir or hazard in hand is not in it)
     let pn = me.pocket; for (const id of pending) { const k = balls.get(id)?.kind; if (k !== 'souvenir' && k !== 'hazard' && k !== 'hazwet') pn++; }
     const sv = Math.abs(crew.mods?.stadium?.hands?.[me.id] ?? 0);   // souvenirs in hand: their own ×2 chip by the pocket
-    $('pocket').textContent = (cap <= 8 ? '●'.repeat(Math.min(pn, cap)) + '○'.repeat(Math.max(0, cap - pn)) : `${pn} / ${cap}`) + (sv ? `  ★${sv} ×2` : '');
+    H.text($('pocket'), (cap <= 8 ? '●'.repeat(Math.min(pn, cap)) + '○'.repeat(Math.max(0, cap - pn)) : `${pn} / ${cap}`) + (sv ? `  ★${sv} ×2` : ''));
   }
   const left = Math.max(0, crew.shiftSecs - crew.shiftT);
-  $('clock').textContent = crew.phase === 'shift' ? `Day ${crew.day} · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : `Day ${crew.day}`;
+  H.text($('clock'), crew.phase === 'shift' ? `Day ${crew.day} · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : `Day ${crew.day}`);
   const load = (mc?.load ?? 0) + pendingCart.size;
-  $('prompt').textContent = !playing() || r2?.cctvOn || sayer.busy() || storyCard.up || crew.phase !== 'shift' || dusk.active ? ''   // ambient: it hides while any centre item shows (round 7 #3), and in the walk-off (playthrough 5 A9: a stale "Full")
+  H.text($('prompt'), !playing() || r2?.cctvOn || sayer.busy() || storyCard.up || crew.phase !== 'shift' || dusk.active ? ''   // ambient: it hides while any centre item shows (round 7 #3), and in the walk-off (playthrough 5 A9: a stale "Full")
     : me.down > 0 ? 'Seeing stars…'
     : canPlug() || (plugging && crew.mower?.phase === 'plug') ? BOSS_LINES.prompt(btn)   // council round 11 #1: the plug
     : canWhistle() ? BOSS_LINES.whistle(btn)   // council round 12 #5d; round 13 #5a: take it
@@ -2088,23 +2089,23 @@ function hud(dt = 0) {
     : atBay(me) && crew.phase === 'shift' ? (me.pocket > 0 ? `${pad ? 'Pull back, push through' : 'Flick'} to swing · ${(crew.venue ?? 0) >= 2 ? 'land it in a green' : 'hit the cart'} (${me.pocket})` : `${pad ? 'Pull back, push through' : 'Flick'} to swing · land close to a flag`)
     : n < cap && !gp.scoop && nearestBall() ? `${btn}  Pick up`
     : me.can ? 'Carrying gas · take it to the dry cart'
-    : n >= cap ? 'Full: head to the ball return' : '';
+    : n >= cap ? 'Full: head to the ball return' : '');
   { // playthrough 5: the clock-out button (the server offers it once the card is done)
     const co = $('clockout'), offer = crew.clockOut && playing() ? crew.clockOut : null;
-    co.classList.toggle('hidden', !offer);
+    H.cls(co, 'hidden', !offer);
     if (offer) {
       const held = yHold?.kind === 'clockout', many = (offer.of ?? 1) > 1;
-      co.classList.toggle('holding', held);
-      co.textContent = held && !yHold.sent ? 'Clocking out… keep holding'
+      H.cls(co, 'holding', held);
+      H.text(co, held && !yHold.sent ? 'Clocking out… keep holding'
         : held ? (many ? `Clocking out · ${offer.n} / ${offer.of} holding` : 'Clocking out…')
-        : `Card done · clock out (hold ${cbtn})${many && offer.n ? ` · ${offer.n} / ${offer.of}` : ''}`;
+        : `Card done · clock out (hold ${cbtn})${many && offer.n ? ` · ${offer.n} / ${offer.of}` : ''}`);
     }
   }
-  $('air').classList.toggle('hidden', !me.diving);
-  $('air').firstElementChild.style.width = `${((me.air ?? POND.AIR) / diveTiers(me.dive).air) * 100}%`;
-  const maxStam = sprintSecs(crew.up?.shoes);
-  $('stamina').classList.toggle('hidden', stamina >= maxStam - 0.01 || driving());
-  $('stamina').firstElementChild.style.width = `${(stamina / maxStam) * 100}%`;
+  H.cls($('air'), 'hidden', !me.diving);
+  if (me.diving) H.bar($('air').firstElementChild, (me.air ?? POND.AIR) / diveTiers(me.dive).air);
+  const maxStam = sprintSecs(crew.up?.shoes), stamHide = stamina >= maxStam - 0.01 || driving();
+  H.cls($('stamina'), 'hidden', stamHide);
+  if (!stamHide) H.bar($('stamina').firstElementChild, stamina / maxStam);
   swing.setEnabled(playing() && canSwing() && me.down <= 0);
   swing.render($('swinghud'));
 }
