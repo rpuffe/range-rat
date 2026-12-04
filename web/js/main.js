@@ -1883,7 +1883,8 @@ function pollPad(dt) {
     if (dx || dy) {
       if ((navHeld -= dt) <= 0) {
         const targets = navTargets(root), cur = root.contains(document.activeElement) ? document.activeElement : null;
-        const to = dx && !dy && SET.padAdjust(cur, dx) ? cur : navPick(cur, targets, dx, dy);   // a focused slider eats left/right
+        const to = !cur && root.id === 'title' ? $('create')   // fb2 qa: the title's first step lands on Start, not the name box (that opens the Xbox keyboard)
+          : dx && !dy && SET.padAdjust(cur, dx) ? cur : navPick(cur, targets, dx, dy);   // a focused slider eats left/right
         if (to && to !== cur) to.focus();
         else if (!to && root.id === 'store' && pad.pressed[BTN.UP] && !shopHost()) { toggleStore(false); return [0, 0]; }   // D-pad ↑ at the top closes the in-shift shop
         navHeld = navHeld < -1 ? 0.12 : 0.28;   // first step slow, then repeat
