@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MAP, surfaceAt, onBridge, cartBlocked, creekProject } from '../web/js/map.js';
-import { crossingMarkers, MARKER, MOWER_SHED_BOX } from '../web/js/wayfinding.js';
+import { crossingMarkers, MARKER, MOWER_SHED_BOX, caveMarkers } from '../web/js/wayfinding.js';
+import { CAVE, inCave } from '../web/js/cave.js';
 import { BOSS } from '../web/js/mowe.js';
 import { WING_X } from '../web/js/bays.js';
 
@@ -64,4 +65,19 @@ test('R4: the Stadium jumbotron\'s frame stands clear of the repair shed (and it
     assert.ok(!inX || JUMBO.z - JUMBO.D / 2 > shed.z1, `leg at x ${x} clears the shed`);
   }
   assert.equal(SIGN_BY_ID.jumbo.pos.z, JUMBO.z - 0.31, 'the screen moves with the frame');
+});
+
+test('R11: two posts flank the grotto mouth on dry bank, clear of the tunnel, the creek and the dock', () => {
+  const ms = caveMarkers(), P = MAP.POND;
+  assert.equal(ms.length, 2);
+  for (const m of ms) {
+    const at = `(${m.x.toFixed(1)}, ${m.z.toFixed(1)})`;
+    for (const v of [1, 5]) assert.equal(surfaceAt(m.x, m.z, { venue: v }), 'fairway', `${at}: dry bank`);
+    assert.ok(Math.hypot(m.x - P.x, m.z - P.z) > P.r, `${at}: out of the water`);
+    assert.ok(!inCave(m.x, m.z), `${at}: not over the tunnel`);
+    assert.ok(creekProject(m.x, m.z).d > MAP.CREEK.HW, `${at}: out of the creek`);
+    assert.ok(m.x > MAP.FIELD.xMin && m.x < MAP.FIELD.xMax && m.z > MAP.FIELD.zMin && m.z < MAP.FIELD.zMax, `${at}: in the field`);
+    assert.ok(m.x > CAVE.TUNNEL.x0 - 1 && Math.abs(m.z - CAVE.TUNNEL.z) < CAVE.TUNNEL.hw + 1.5, `${at}: beside the mouth`);
+  }
+  assert.ok(ms[0].z < CAVE.TUNNEL.z - CAVE.TUNNEL.hw && ms[1].z > CAVE.TUNNEL.z + CAVE.TUNNEL.hw, 'one each side of the mouth');
 });

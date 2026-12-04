@@ -34,3 +34,16 @@ export const MOWER_SHED_BOX = (() => {
   const { x, z } = MAP.MOWER_SHED, door = x + 2.2;
   return { x0: x - 4.2, x1: door - 0.05, z0: z - 2.8, z1: z + 2.8, H: 3.0, DOOR: { x: door, W: 2.6, H: 2.2 } };
 })();
+
+// R11: Gary's Grotto (cave.js) opens off the pond's east wall, under water, and nothing above the surface said so: from the
+// dock on the near shore the pond was a plain disc. Two teal-and-white posts on the bank flank the mouth, the same
+// "go through between these" vocabulary as the crossing gateposts. Baked into the wet rails (shown from the Club, with
+// the water), so they never stand by the Muni's drained pond.
+export const CAVE_POST = { H: 3.4, OUT: 1.0, SPREAD: 16 * Math.PI / 180 };   // m tall; m past the pond's rim; either side of east (the mouth is ±15°; the creek comes in at about -30°)
+export function caveMarkers(pond = MAP.POND) {
+  return [-1, 1].map(s => ({
+    x: pond.x + (pond.r + CAVE_POST.OUT) * Math.cos(s * CAVE_POST.SPREAD),
+    z: pond.z + (pond.r + CAVE_POST.OUT) * Math.sin(s * CAVE_POST.SPREAD),
+    h: CAVE_POST.H,
+  }));
+}

@@ -14,7 +14,7 @@ import { SIGN_BY_ID, yawOf, tagSign } from './signs.js';
 import { LOW_WATER } from './lookrules.js';
 import { MAP, creekPoint, creekLength, inPondArea } from './map.js';
 import { CREEK_DIVE } from './dive.js';
-import { crossingMarkers, MARKER, MOWER_SHED_BOX } from './wayfinding.js';   // map review R2, R3: baked into the bridges and the props
+import { crossingMarkers, MARKER, MOWER_SHED_BOX, caveMarkers } from './wayfinding.js';   // map review R2, R3, R11: baked into the bridges, the props and the wet rails
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
 
 const TAU = Math.PI * 2;
@@ -288,6 +288,14 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
     fixed.add(new THREE.SphereGeometry(0.14, 6, 4), 0xe6b422, [m.x, m.h + 0.08, m.z]);
     const ax = Math.cos(m.yaw), az = -Math.sin(m.yaw);   // the pennant flies along the span (local +X), off the pole
     fixed.box(P.W, P.H, 0.03, cart ? 0xf28a1b : 0xf4f1e8, [m.x + ax * (P.W / 2 + 0.08), m.h - P.H / 2 - 0.1, m.z + az * (P.W / 2 + 0.08)], [0, m.yaw, 0]);
+  }
+  // Map review R11 (wayfinding.js): two teal posts on the bank either side of the grotto's mouth, pennants pointing out over
+  // the water at it. In the wet rails, so they come with the water (the Club on).
+  for (const m of caveMarkers()) {
+    const bh = m.h / 4;
+    for (let i = 0; i < 4; i++) railsWet.cyl(0.09, 0.1, bh, 6, i % 2 ? 0x1f8a8a : 0xf4f1e8, [m.x, bh * (i + 0.5), m.z]);
+    railsWet.add(new THREE.SphereGeometry(0.14, 6, 4), 0xe6b422, [m.x, m.h + 0.08, m.z]);
+    railsWet.box(1.0, 0.55, 0.03, 0xffe9a8, [m.x - 0.58, m.h - 0.38, m.z], null);   // flies west, over the pond
   }
   const bridgeMesh = fixed.build(); bridgeMesh.name = 'bridges'; root.add(bridgeMesh);
   const rd = railsDry.build(); rd.name = 'rails-dry'; dry.add(rd);
