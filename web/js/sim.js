@@ -18,7 +18,7 @@ import { LANDMARK_ROW } from './landmarks.js';   // council round 13 #4a (builde
 import { SPRUCE_ROW } from './spruce.js';   // pacing lane: Spruce up, a visible cash sink (council-upkeep.md #5)
 import { CABIN_ROW } from './cabin.js';   // pacing lane: the Rat Cabin's silly toys
 import { clubOpen, clubDayLabel } from './clubdays.js';   // round 11 (builder "feel"): stagger the Club, one idea a day   // endless (round 7 #9): the Owner's projects
-import { ARMOUR, HARDHAT_ROW, MATTRESS_ROW, armourOf } from './armourrules.js';   // fb2-armour: hats and mattresses, one knockdown rule
+import { ARMOUR, HARDHAT_ROW, MATTRESS_ROW, SUIT_ROW, armourOf } from './armourrules.js';   // fb2-armour: hats and mattresses, one knockdown rule
 import { BUILD_ROW, WING_X, builtMats, builtUpper, LINE_Z, TEE_Z } from './bays.js';   // round 11 (owner): Build more bays
 
 export const SIM = {
@@ -328,6 +328,7 @@ export const SHOP = [
   ] },
   HARDHAT_ROW,   // fb2-armour: at most half your balls dropped, a quick get-up (armourrules.js)
   MATTRESS_ROW,  // fb2-armour: a mattress taped on, Club on; the first hit every 12 s does nothing
+  SUIT_ROW,      // fb2-knight: suits of armour, Tiered on, needs the mattress; the first hit every 6 s does nothing
 ];
 export const SHOP_BY_ID = Object.fromEntries(SHOP.map(i => [i.id, i]));
 export const HELPER_NAMES = ['Kyle', 'Madison', 'Tanner', 'Brayden'];
@@ -403,7 +404,7 @@ export function perks(up = {}) {
     swingGapMult: [1, 0.8, 0.645, 0.5][up.ads ?? 0],
     walk: SIM.WALK * (1 + 0.15 * (up.shoes ?? 0)),
     knockSecs: up.hardhat ? SIM.HARDHAT_SECS : SIM.KNOCK_SECS,
-    armour: armourOf(up),                          // fb2-armour: { hat, mattress }, read by Crew.knockDown (armourHit)
+    armour: armourOf(up),                          // fb2-armour: { hat, mattress, suit }, read by Crew.knockDown (armourHit)
     cart: up.cart ?? 0,
     carts: [0, 1, 1, 2, 2][up.cart ?? 0],               // how many carts the crew owns (tier 3: the fleet)
     cartCap: [0, 150, 300, 300, 300][up.cart ?? 0],   // owner playtest 3 §5.3: half the hopper, a fast unload

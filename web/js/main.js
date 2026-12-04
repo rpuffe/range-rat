@@ -679,7 +679,7 @@ function nameTag(text, color) {
 function addMate(p) {
   const g = new THREE.Group();
   const seed = [...p.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
-  const person = buildPerson({ seed, staff: true, shirt: parseInt(p.color.slice(1), 16), hat: lookHex(p.look?.hat) ?? undefined, vest: lookHex(p.look?.vest) ?? undefined, rig: 'rat' });   // round 11: the stars' cosmetics; design/assets-people.md: the rigged Rat
+  const person = buildPerson({ seed, staff: true, shirt: parseInt(p.color.slice(1), 16), hat: lookHex(p.look?.hat) ?? undefined, vest: lookHex(p.look?.vest) ?? undefined, rig: 'rat', low: perf.low });   // round 11: the stars' cosmetics; design/assets-people.md: the rigged Rat
   const body = person.root;
   g.add(body);
   const tag = nameTag(p.name, p.color); tag.position.y = (body.userData.height ?? 1.8) + 0.35; g.add(tag);
@@ -962,8 +962,20 @@ function onEvent(e) {
     case 'knock': {
       // fb2-armour: e.armour says what the server's armourHit decided: 'boing' (a mattress: nothing happened), 'mattress' or
       // 'hat' (floored, but only e.lost balls spilled), or 'bare'. One float over the Rat, one short toast to the Rat hit.
-      const armour = e.armour ?? 'bare', hat = armour === 'hat' || armour === 'mattress';
+      const armour = e.armour ?? 'bare', hat = armour === 'hat' || armour === 'mattress' || armour === 'suit';
       const o = e.id === me.id ? me : others.get(e.id)?.g?.position;
+      if (armour === 'clang') {   // fb2-knight: the suit's free save
+        SFX.clang();
+        if (o) board.floatText(o.x, 2.4, o.z, 'CLANG!', '#cfd8e6');
+        if (e.id === me.id) toast('CLANG. The armour takes it.', 1.6);
+        break;
+      }
+      if (armour === 'suit') {   // a hit inside the window: a tenth lost, still on your feet
+        SFX.clang();
+        if (o) board.floatText(o.x, 2.4, o.z, 'CLANG!', '#cfd8e6');
+        if (e.id === me.id) toast(e.lost ? `CLANG. Dropped ${e.lost}, still standing.` : 'CLANG. Still standing.', 1.8);
+        break;
+      }
       if (armour === 'boing') {
         SFX.boing();
         if (o) board.floatText(o.x, 2.4, o.z, 'BOING!', '#ff9ad5');
@@ -2351,6 +2363,7 @@ function frameBody(now) {
     o.last.x = o.g.position.x; o.last.z = o.g.position.z;
     const mode = o.down > 0 ? 'knocked' : speed > 0.4 ? (o.gearLevel === 2 ? 'carry' : 'walk') : 'idle';
     o.person.setMattress(!!crew.up?.mattress && !!crew.up?.hardhat);   // fb2-armour
+    o.person.setSuit(!!crew.up?.suit && !!crew.up?.mattress && !!crew.up?.hardhat);   // fb2-knight
     o.person.setHardHat(!!crew.up?.hardhat);   // fb-gary: the Hard hats upgrade shows on every Rat
     animatePerson(o.person, dt, { mode, speed });
   }

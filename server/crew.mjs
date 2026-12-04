@@ -2625,9 +2625,17 @@ export class Crew {
   // A mattress BOING is not a knockdown at all: no fall, no spill, no mud, no stat. Returns the armourHit result.
   knockDown(p, by = null) {
     const ar = this.perks.armour ?? {};
-    const hit = armourHit({ carried: p.pocket, hat: !!ar.hat, mattress: !!ar.mattress, lastSaveT: p.matSaveT, now: this.now() / 1000 });
+    const hit = armourHit({ carried: p.pocket, hat: !!ar.hat, mattress: !!ar.mattress, suit: !!ar.suit, lastSaveT: p.matSaveT, lastHitT: p.suitHitT, now: this.now() / 1000 });
     if (hit.saved) {
-      if (!hit.quiet) { p.matSaveT = hit.lastSaveT; this.dirty = true; this.events.push({ t: 'knock', id: p.id, by, armour: 'boing' }); }
+      if (!hit.quiet) { p.matSaveT = hit.lastSaveT; this.dirty = true; this.events.push({ t: 'knock', id: p.id, by, armour: hit.kind }); }
+      return hit;
+    }
+    if (hit.kind === 'suit') {   // fb2-knight: a hit inside the suit's window: a tenth of the balls spill, no fall, no mud, no stat
+      p.suitHitT = hit.lastHitT; this.dirty = true;
+      const w = p.pocket > 0 ? (p.pocketW ?? p.pocket) * hit.keep / p.pocket : 0;
+      this.events.push({ t: 'knock', id: p.id, by, armour: 'suit', ...(hit.lose ? { lost: hit.lose } : {}) });
+      for (const s of spill(p.x, p.z, hit.lose, this.rng)) this.addBall(s);
+      p.pocket = hit.keep; p.pocketW = w;
       return hit;
     }
     p.down = hit.downSecs;
