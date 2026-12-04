@@ -5,7 +5,7 @@
 //   4 lamps along the lot path (bulbs are MeshBasic: no real light)   5 the fountain in the yard
 import * as THREE from 'three';
 import { mergeKit } from '../returnkit.js';   // layout lane: the fountain's stone and water are one mesh
-import { SPRUCE, spruceTier, spruceLine, FENCE, fenceXs, LAMPS, FOUNTAIN, BEDS } from '../spruce.js';
+import { SPRUCE, spruceTier, spruceLine, FENCE, FENCE_RUNS, fenceXs, LAMPS, FOUNTAIN, BEDS } from '../spruce.js';
 
 const FLAGS = [0xe0463a, 0xf2c230, 0x3a8fd9, 0x57b560, 0xffffff, 0xd96bb0];
 
@@ -29,7 +29,7 @@ export default {
         caps.frustumCulled = false; g.add(caps);
         // the rail runs in the same three stretches as the fence's own, a little proud of it
         const rails = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.1, 0.1), lam(0xf4f1e8), 3);
-        [[-36.5, 57], [15, 26], [49.75, 30.5]].forEach(([x, len], i) => { m.makeScale(len, 1, 1); m.setPosition(x, 0.95, FENCE.z + 0.02); rails.setMatrixAt(i, m); });
+        FENCE_RUNS.forEach(([x, len], i) => { m.makeScale(len, 1, 1); m.setPosition(x, 0.95, FENCE.z + 0.02); rails.setMatrixAt(i, m); });
         rails.frustumCulled = false; g.add(rails);
         return g;
       },
@@ -41,7 +41,7 @@ export default {
         const wire = []; let k = 0;
         for (let i = 0; i < poleXs.length - 1; i++) {
           const a = poleXs[i], b = poleXs[i + 1];
-          if ((a < 2 && b > -8) || (a < 34.5 && b > 28)) continue;   // never across the entrance or the cart gap
+          if (FENCE.gaps.some(([g0, g1]) => a < g1 && b > g0)) continue;   // never across the entrance or the cart gap
           const N = 14;
           for (let j = 0; j < N; j++) {
             const t = (j + 0.5) / N, x = a + (b - a) * t, y = Y0 - SAG * 4 * t * (1 - t);

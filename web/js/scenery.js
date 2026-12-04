@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { SIGN_BY_ID, yawOf, tagSign } from './signs.js';
 import { MAP, creekProject } from './map.js';
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
+import { FENCE, FENCE_RUNS, fenceXs } from './spruce.js';   // map review R9: the fence's gaps and stretches, one copy
 
 // Key coordinates for the customer-arrival feature (metres, world space).
 // path runs from a parked car, across the lot, through the gate, to the stand.
@@ -95,11 +96,8 @@ export function createScenery(scene, { lowDetail = false } = {}) {
       { p: [207.5, 0.01, 0], s: [285, 1, 700] },
     ]);
     // gravel strip under the fence (broken at the entrance gap and cart gap)
-    inst(flatPlane(), TEX.mat('gravel', 0xb7a98a, { world: 0.6, mode: 'top', ...decalOpts(3) }), [
-      { p: [-36.5, 0.012, 9.5], s: [57, 1, 1.5] },
-      { p: [15, 0.012, 9.5], s: [26, 1, 1.5] },
-      { p: [49.75, 0.012, 9.5], s: [30.5, 1, 1.5] },
-    ]);
+    inst(flatPlane(), TEX.mat('gravel', 0xb7a98a, { world: 0.6, mode: 'top', ...decalOpts(3) }),
+      FENCE_RUNS.map(([x, len]) => ({ p: [x, 0.012, FENCE.z], s: [len, 1, 1.5] })));
     // subtle decals on the field: target greens and dark tufts (flat, y <= 0.02)
     const greens = [];
     const flagSpots = [];
@@ -150,19 +148,12 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     inst(poleGeo, poleMat, poles);
     rightPoles = inst(poleGeo, poleMat, right);
 
-    // fence posts along z 9.5 with gaps for the entrance (-8..2) and cart (28..34.5)
-    const posts = [];
-    for (let x = -65; x <= 65.01; x += 2.5) {
-      if ((x > -8 && x < 2) || (x > 28 && x < 34.5)) continue;
-      posts.push({ p: [x, 0.6, 9.5] });
-    }
+    // fence posts along z 9.5 with gaps for the entrance (-8..2) and the cart park (28..37.5: spruce.js FENCE; map
+    // review R9: the second cart's spot is x 35, so the gap used to end in the middle of it)
+    const posts = fenceXs().map(x => ({ p: [x, 0.6, FENCE.z] }));
     const fenceMat = lambert(0x3f7a45), railMat = TEX.mat('wood', 0x3f7a45, { world: 1 });   // painted rails: the grain runs along them
     inst(new THREE.BoxGeometry(0.15, 1.2, 0.15), fenceMat, posts);
-    inst(new THREE.BoxGeometry(1, 0.08, 0.06), railMat, [
-      { p: [-36.5, 0.95, 9.5], s: [57, 1, 1] },
-      { p: [15, 0.95, 9.5], s: [26, 1, 1] },
-      { p: [49.75, 0.95, 9.5], s: [30.5, 1, 1] },
-    ]);
+    inst(new THREE.BoxGeometry(1, 0.08, 0.06), railMat, FENCE_RUNS.map(([x, len]) => ({ p: [x, 0.95, FENCE.z], s: [len, 1, 1] })));
   }
 
   // ---------- 2. Trees ----------
