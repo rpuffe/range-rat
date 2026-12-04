@@ -10,7 +10,7 @@ import { Crew } from '../server/crew.mjs';
 test('the constants are the council\'s', () => {
   assert.deepEqual(FED, { GOOD: 0.05, PERFECT: 0.10, MAX: 1.25, DECAY: 0.05, EVERY: 20 });
   for (let v = 1; v <= 5; v++) assert.equal(VENUE_RULES[v].eatEvery, 8, VENUE_RULES[v].name);
-  assert.equal(SHOP_BY_ID.shed.tiers[1].desc, 'Reopens the shed. Fries raise what every ball pays.');
+  assert.equal(SHOP_BY_ID.shed.tiers[1].desc, 'Reopens the kitchen. Fries raise what every ball pays.');
 });
 
 test('a dog lifts FED by 0.05 / 0.10, it caps at 1.25, and decays 0.05 per 20 s of working time', () => {
