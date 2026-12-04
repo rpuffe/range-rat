@@ -1,4 +1,4 @@
-// Scuba v2 rules (council round 3, section 4): the Deep End, dive gear, pump and haul, the tube,
+// Scuba v2 rules (council round 3, section 4): the Deep End, dive gear, haul, the tube,
 // treasure and the Lost & Found case. All pure: web/js/dive.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { Crew } from '../server/crew.mjs';
 import { gearGrimeFactor } from '../web/js/sim.js';
 import {
   PD_POND, POND_DEEP, deepDist, inDeepEnd, inDeepCore, deepness, bedAt, eyeY, seeded, sinksDeep, deepEndSpot, sinkSpot,
-  DIVE_ROW, POND_ROW, diveTiers, MAX_DIVE_LEVEL, PUMP, HAUL, pumpGain, drainMult, airStep,
+  DIVE_ROW, POND_ROW, diveTiers, MAX_DIVE_LEVEL, FLOAT, HAUL, drainMult, airStep,
   newLine, canSend, sendBag, haulReady, takeLine, nightCrew,
   TUBE, atTube, hasTube, hasPondPump, pondTier, newTube, tubeFeed, tubeArrivals, tubeInFlight, pondPumpStep,
   TREASURE, TREASURE_BY_ID, TREASURE_CHANCE, cleanLostFound, nextTreasure, rollTreasure, treasureSpot, finderFee, lostFoundLine,
@@ -95,19 +95,13 @@ test('air: x2 drain in the Deep End unless you have twin tanks', () => {
   assert.equal(airStep({ air: 5, dt: 0.05, tier: mask, x: 0, z: 0 }).gasp, false);
 });
 
-test('Buddy Air v2: air only comes from cranking, no infinite AFK air', () => {
-  assert.equal(pumpGain({ turns: 1, dt: 1 }), 1.5, '1 turn = 1.5 s of air');
-  assert.equal(pumpGain({ turns: 10, dt: 1 }), 2.5 * 1.5, 'capped at 2.5 turns a second');
-  assert.equal(pumpGain({ turns: 10, dt: 0.1 }), 0.25 * 1.5);
-  assert.equal(pumpGain({ held: true, dt: 1 }), 0.5, 'holding without rotating: +0.5 s a second');
-  assert.equal(pumpGain({ turns: 0, held: false, dt: 1 }), 0);
-  assert.equal(pumpGain({ turns: -3, dt: 1 }), 0);
-  // the old pump was +2 against -1, so holding was infinite air. Now a full-speed crank wins, a held button only slows the drain.
+test('floating up: the top is a breath (a full tank in FLOAT.BREATH_SECS), a diver not floating still drains', () => {
   const mask = diveTiers(0);
-  const full = airStep({ air: 10, dt: 1, tier: mask, x: 0, z: 0, gain: pumpGain({ turns: 2.5, dt: 1 }) }).air;
-  const held = airStep({ air: 10, dt: 1, tier: mask, x: 0, z: 0, gain: pumpGain({ held: true, dt: 1 }) }).air;
-  assert.ok(full > 10 && held < 10, `full crank ${full}, held ${held}`);
-  assert.ok(PUMP.MAX_TPS === 2.5 && PUMP.SECS_PER_TURN === 1.5);
+  assert.ok(FLOAT.BREATH_SECS > 0 && FLOAT.BREATH_SECS <= 8, 'a breath, not a pause');
+  const drained = airStep({ air: 10, dt: 1, tier: mask, x: 0, z: 0 }).air;
+  const breathing = airStep({ air: 10, dt: 1, tier: mask, x: 0, z: 0, gain: mask.air / FLOAT.BREATH_SECS }).air;
+  assert.ok(drained < 10 && breathing > drained, `${drained} vs ${breathing}`);
+  assert.ok(airStep({ air: mask.air, dt: 1, tier: mask, x: 0, z: 0, gain: 99 }).air <= mask.air, 'never over the tank');
 });
 
 test('the line: send a bag, haul it up, nothing is lost', () => {
@@ -242,31 +236,18 @@ const sunkBall = (crew, kind = 'range', x = POND.x, z = POND.z) => {
   const b = crew.addBall({ x, y: POND.BOTTOM, z, vx: 0, vy: 0, vz: 0, kind }); b.sunk = true; b.rest = true; return b;
 };
 
-test('pump turns feed air: a cranking buddy beats the drain, holding alone does not, nobody pumping drains', () => {
-  const airAfter = (turnsPerTick, held) => {
-    const { crew, step } = makeCrew(); openShift(crew);
-    const diver = addPlayer(crew, 'D', POND.x, POND.z), pumper = addPlayer(crew, 'P', DOCK.x, DOCK.z + 1);
-    step(); diver.air = 10;
-    for (let i = 0; i < 20; i++) { act(crew, pumper, { t: 'pump', turns: turnsPerTick, held }); step(); }
-    return diver.air;
-  };
-  const none = airAfter(0, false), held = airAfter(0, true), crank = airAfter(0.125, false);
-  assert.ok(Math.abs(none - 9) < 0.01, `drains 1 a second (${none})`);
-  assert.ok(held < 10 && held > none, `held-only trickle is +0.5 a second against -1 (${held})`);
-  assert.ok(crank > 10, `a full crank (2.5 turns a second) wins (${crank})`);
-  assert.ok(crank <= diveTiers(0).air);
-});
-
-test('the old {t:"pump", on:true} still pumps; a pumper off the dock does nothing', () => {
+test('float up: {t:"float"} stops the drain and refills, only while diving; walking out clears it', () => {
   const { crew, step } = makeCrew(); openShift(crew);
-  const diver = addPlayer(crew, 'D', POND.x, POND.z), pumper = addPlayer(crew, 'P', DOCK.x, DOCK.z + 1);
+  const diver = addPlayer(crew, 'D', POND.x, POND.z), dry = addPlayer(crew, 'L', 0, 0);
   step(); diver.air = 10;
-  act(crew, pumper, { t: 'pump', on: true });
-  for (let i = 0; i < 20; i++) step();
-  assert.ok(pumper.pumping && diver.air > 9.3, `${diver.air}`);
-  const far = addPlayer(crew, 'F', 0, 0);
-  act(crew, far, { t: 'pump', turns: 1, on: true });
-  assert.equal(far.pumping, false);
+  act(crew, diver, { t: 'float', on: true }); for (let i = 0; i < 20; i++) step();
+  assert.ok(diver.afloat && diver.air > 10, `floating refills (${diver.air})`);
+  act(crew, diver, { t: 'float', on: false }); const a = diver.air; for (let i = 0; i < 20; i++) step();
+  assert.ok(!diver.afloat && diver.air < a, 'sinking again drains');
+  act(crew, dry, { t: 'float', on: true });
+  assert.equal(dry.afloat, false, 'on land it does nothing');
+  act(crew, diver, { t: 'float', on: true }); diver.x = 0; diver.z = 0; step(); step();
+  assert.equal(diver.afloat, false, 'surfacing clears it');
 });
 
 test('twin tanks: 70 s of air, and no x2 drain in the Deep End', () => {

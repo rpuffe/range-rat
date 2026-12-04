@@ -55,9 +55,8 @@ export function setupRound2(ctx) {
 
   let venueShown = -1, endlessShown = false;
   let cranking = null, crankTurns = 0, crankSent = 0;
-  // Buddy Air v2: the same crank helper pumps air on the dock; Ⓧ held there hauls the bag line up.
-  const pumpCrank = createCrank();
-  let pumpOn = false, pumpTurns = 0, pumpSent = 0, pumpRateNow = 0, haulOn = false, haulSecs = 0, haulSent = 0;
+  // Ⓧ held on the dock hauls the bag line up.
+  let haulOn = false, haulSecs = 0, haulSent = 0;
   let reveal = null;                // { t, venue, from: {pos, quat}, memo, title }
   let mouse = { dx: 0, dy: 0, wheel: 0, down: false, click: false };
   let oneId = null, endingCard = null, ledgerKey = '';
@@ -237,7 +236,7 @@ export function setupRound2(ctx) {
 
   // ---- inputs: crank, CCTV ------------------------------------------------------
   // Returns true if the use press was consumed here.
-  // latch (pad only): a tap grabs the handle / pump and it stays grabbed, so the right thumb is free to circle
+  // latch (pad only): a tap grabs the handle and it stays grabbed, so the right thumb is free to circle
   // (either stick feeds it, movement is frozen by capturing()). A second tap of Ⓐ or Ⓑ lets go (unlatch).
   let latched = false;
   function press(latch = false) {
@@ -255,10 +254,10 @@ export function setupRound2(ctx) {
     if (holdingUse) { holdingUse = false; link()?.act({ t: 'hold', on: false }); }
     latched = false;
   }
-  // Let go of a latched crank or pump. Returns true if something was latched.
+  // Let go of a latched crank. Returns true if something was latched.
   function unlatch() {
     if (!latched) return false;
-    release(); pumpEnd();
+    release();
     return true;
   }
   // Both sticks: whichever is pushed harder feeds the crank (the stick not circled sits near the centre).
@@ -266,18 +265,10 @@ export function setupRound2(ctx) {
     const r = Math.hypot(pad.rx, pad.ry), l = Math.hypot(pad.lx ?? 0, pad.ly ?? 0);
     if (l > r) crank.feedStick(pad.lx, pad.ly); else crank.feedStick(pad.rx, pad.ry);
   };
-  const capturing = () => !!cranking || pumpOn || cctv.isOn || !!reveal;
+  const capturing = () => !!cranking || cctv.isOn || !!reveal;
   function mouseMove(e) {
     mouse.dx += e.movementX ?? 0; mouse.dy += e.movementY ?? 0;
     if (cranking) washer.crank.feedMouse(e.movementX ?? 0, e.movementY ?? 0);
-    if (pumpOn) pumpCrank.feedMouse(e.movementX ?? 0, e.movementY ?? 0);
-  }
-  function pumpBegin(latch = false) { pumpOn = true; latched = !!latch; pumpCrank.begin('L'); pumpTurns = 0; pumpSent = 0; }
-  function pumpEnd() {
-    if (!pumpOn) return;
-    pumpOn = false; latched = false; pumpCrank.end(); pumpRateNow = 0;
-    link()?.act({ t: 'pump', turns: +pumpTurns.toFixed(3), held: false });
-    pumpTurns = 0;
   }
   function haulBegin() { haulOn = true; haulSecs = 0; haulSent = 0; }
   function haulEnd() { if (haulOn) { haulOn = false; haulSecs = 0; link()?.act({ t: 'haul', held: false }); } }
@@ -462,18 +453,6 @@ export function setupRound2(ctx) {
         crankTurns += washer.crank.step(dt);
       }
     }
-    // Pumping: 1 turn = 1.5 s of air, capped at 2.5 turns/s. Holding without rotating (the crank helper's slow 1 turn/s) is the trickle path.
-    if (pumpOn) {
-      if (!onDockNow() || me.diving || c.phase !== 'shift') pumpEnd();
-      else {
-        const pad = ctx.pad();
-        if (pad) feedPad(pumpCrank, pad);
-        const t = pumpCrank.step(dt), slow = Math.abs(t - dt) < 1e-6;
-        pumpRateNow = slow ? 0.2 : Math.min(1, t / Math.max(dt, 1e-3) / 2.5);
-        if (!slow) pumpTurns += t;
-        if (now - pumpSent > 120) { link()?.act({ t: 'pump', turns: +pumpTurns.toFixed(3), held: true }); pumpTurns = 0; pumpSent = now; }
-      }
-    }
     if (haulOn) {
       if (!onDockNow() || me.diving || (c.pond?.line ?? 0) <= 0) haulOn = false;
       else {
@@ -505,7 +484,6 @@ export function setupRound2(ctx) {
   }
   function prompt(btn) {
     const c = crew();
-    if (pumpOn) return 'Pumping: circle ' + (ctx.pad() ? 'either stick' : 'the mouse') + ' to send air down (1 turn = 1.5 s)' + (latched ? ' · ' + btn + ' lets go' : '');
     if (haulOn) return 'Hauling up the bag… ' + Math.min(100, Math.round(haulSecs / 1.5 * 100)) + '%';
     const owed = c.washer?.credit ?? 0, n = c.washer?.n ?? 0;
     // Round 11 (owner: the hopper count "doesn't make a whole lot of sense"): say what the hopper holds, in balls.
@@ -520,7 +498,7 @@ export function setupRound2(ctx) {
   return {
     pa, onEvent, onSnapshot, rejoin, press, release, unlatch, latched: () => latched, capturing, mouseMove, wheel, toggleCCTV, tick, hudLine, prompt,
     venueParts: venues.parts,   // round 4: what the venue views animate (venues.js parts)
-    pumpBegin, pumpEnd, haulBegin, haulEnd, pumpRate: () => (pumpOn ? pumpRateNow : 0.6),
+    haulBegin, haulEnd,
     get cctvOn() { return cctv.isOn; }, get revealing() { return !!reveal; }, cueReady: cue => cueReadyOf(reveal, cue, now() / 1000) /* round 13 #7b: storycard waits on the shot */, get hushing() { return hushing(); },
     setMouseDown(v) { mouse.down = v; if (v) mouse.click = true; },
   };

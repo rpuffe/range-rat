@@ -89,7 +89,7 @@ export default {
         if (st.riders.has(p.id) || !crew.working() || p.down > 0 || crew.driving(p) || p.one || p.diving) return true;
         if (!atLift(p, PLATFORM_R)) return true;
         st.riders.set(p.id, { ph: 'up', t: 0, air: diveTiers(p.dive).air, bag: [] });
-        pin(p); p.movedAt = crew.now(); p.pumping = false;
+        pin(p); p.movedAt = crew.now();
         crew.events.push({ t: 'lift', id: p.id, dir: 'up' });
         crew.pa('eva', { once: true, big: true });
         return true;

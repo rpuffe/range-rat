@@ -105,31 +105,18 @@ const DIVE_TIERS = [
 export const MAX_DIVE_LEVEL = DIVE_TIERS.length - 1;
 export const diveTiers = level => ({ ...DIVE_TIERS[Math.max(0, Math.min(MAX_DIVE_LEVEL, Math.floor(+level || 0)))] });
 
-// ---- 4.3 Buddy Air v2: pump and haul ---------------------------------------------------
-export const PUMP = {
-  SECS_PER_TURN: 1.5,     // 1 crank turn = +1.5 s of air
-  MAX_TPS: 2.5,           // turns per second cap (the washer crank cap)
-  HOLD_PER_SEC: 0.5,      // holding the button without rotating: +0.5 s of air a second
-  REACH: 0,               // (the pumper just has to be onDock)
-};
+// ---- 4.3 Haul: the bag line ---------------------------------------------------
+// Floating up (hold Ⓐ underwater): at the top you take a breath, a full tank in BREATH_SECS, and nothing drains.
+export const FLOAT = { BREATH_SECS: 5 };
 export const HAUL = {
   HOLD_SECS: 1.5,         // hold the button this long on the dock to land a bag
   NIGHT_MULT: 0.5,        // a bag nobody hauled by the bell banks at half pay
 };
 
-// Seconds of air a pumper adds this step. `turns` = crank turns since the last step (the
-// `{t:'pump', turns}` input; the server should accumulate the latest value as p.pumpTurns),
-// `held` = the accessibility path (button held, no rotation). Turns are capped at 2.5/s.
-export function pumpGain({ turns = 0, held = false, dt }) {
-  const t = Math.max(0, Math.min(turns, PUMP.MAX_TPS * dt));
-  if (t > 0) return t * PUMP.SECS_PER_TURN;
-  return held ? PUMP.HOLD_PER_SEC * dt : 0;
-}
-
 // Is a diver breathing the Deep End's thin air at this spot? (x1 drain at tier.deepDrain === 1.)
 export const drainMult = (tier, x, z) => (deepDist(x, z) < POND_DEEP.r * 0.8 ? tier.deepDrain : 1);
 
-// One step of a diver's air. Returns { air, gasp }. `gain` is what pumpGain returned (seconds).
+// One step of a diver's air. Returns { air, gasp }. `gain` is seconds of breath taken back this step (floating at the top).
 // Air never exceeds the tier's tank. gasp = true when it runs out.
 export function airStep({ air, dt, tier, x, z, gain = 0 }) {
   const next = Math.min(tier.air, air - dt * drainMult(tier, x, z) + gain);

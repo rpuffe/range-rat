@@ -17,7 +17,7 @@ The design lives in [design/game-design.md](design/game-design.md).
 code to join) run one shared range through a ladder of **six venues**, each
 with its own KPI, toys and stations: the starting range, the Club, the Tiered
 deck, the Stadium, the County, and the Orbital (a Lift, a spacewalk for debris,
-an oxygen crank for the buddy on the platform). Money, upgrades and progress
+and a tank of air). Money, upgrades and progress
 save to S3, so a crew can come back to their range.
 
 - **The loop:** you're Range Rats working for Fairway Holdings International,
@@ -51,7 +51,7 @@ night) and the post-1.0 ideas in [design/council-round5.md](design/council-round
 | Drive the cart | W/S throttle, A/D steer | RT/LT throttle, left stick steer |
 | Shop (any time; the range keeps going) | Tab | D-pad up |
 | CCTV (the security cameras) | C | D-pad down |
-| Crank the washer or the dock and Lift air pump | Hold and circle the mouse | Tap Ⓐ at the handle to latch it, then circle either stick; Ⓐ or Ⓑ lets go |
+| Crank the ball washer | Hold and circle the mouse | Tap Ⓐ at the handle to latch it, then circle either stick; Ⓐ or Ⓑ lets go |
 | Pause (Settings, Leave crew) | Esc | ☰ |
 | Menus | Tab and Enter | D-pad or left stick, Ⓐ, Ⓑ |
 
@@ -86,11 +86,11 @@ BUCKETS machine. The pond's balls sink; the Muni's pond is drained at first.
 
 ## Diving and the EVA
 
-Buy dive gear at the shop, then dive the pond from the dock: a buddy cranks the
-air pump (latch it on the pad) while you walk the bottom for sunk balls and
-treasure. At the Orbital the same system goes to space: ride the Lift, float in
-a disc round the car on a tank of air, grab debris and ride it down, with a
-buddy cranking the O2. The tether winch automates it.
+Buy dive gear at the shop, then dive the pond from the dock and walk the
+bottom for sunk balls and treasure. Hold Ⓐ (Space on a keyboard) to float up
+and take a breath. At the Orbital the same system goes to space: ride the Lift,
+float in a disc round the car on a tank of air, grab debris and ride it down.
+The tether winch automates it.
 
 ## Pace log
 

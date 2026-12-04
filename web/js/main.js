@@ -52,7 +52,9 @@ import { setupRound2 } from './round2.js';
 import { gatherBoard, hornShout, gatherSign, signSecs, speechLine } from './garyhorn.js';   // fb-gary: the horn huddle
 import { garyCountdown, oneBeam, oneBeamScale, ONE_BEAM, huddleLine, HUDDLE_CALL } from './huddlerules.js';   // round 6 #5: the Board's GARY 3 · 2 · 1; council round 12 #3a: Ball No. 1's beam
 import { createScuba } from './scuba.js';
-import { diveTiers, eyeY, bedAt, TREASURE_BY_ID, atTube, hasTube, PUMP, CREEK_DIVE, waterLook } from './dive.js';
+import { createCave } from './cavebuild.js';   // fb2-dive: Gary's Grotto
+import { CAVE, WALL_ARC, inCaveOnly, floorEye, topEye, buoyStep, canOpenChest } from './cave.js';
+import { diveTiers, eyeY, bedAt, TREASURE_BY_ID, atTube, hasTube, CREEK_DIVE, waterLook } from './dive.js';
 let r2 = null;           // round-2 features, set up at the end of this file
 let views = null;        // round-4 venue views (views/index.js), set up at the end of this file
 import { buildPerson, animatePerson, personAddress, SWING_IMPACT, SWING_SECS } from './people.js';
@@ -306,7 +308,7 @@ const pondWater = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48), perf.low
 pondWater.rotation.x = -Math.PI / 2; pondWater.position.set(POND.x, 0.03, POND.z); scene.add(pondWater);
 const pondBed = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48), TEX.mat('stones', 0x3b3322, { world: 1.2, mode: 'top' }));
 pondBed.rotation.x = -Math.PI / 2; pondBed.position.set(POND.x, POND.BOTTOM - 0.06, POND.z); scene.add(pondBed);
-const pondWall = new THREE.Mesh(new THREE.CylinderGeometry(POND.r, POND.r, -POND.BOTTOM + 0.1, 48, 1, true),
+const pondWall = new THREE.Mesh(new THREE.CylinderGeometry(POND.r, POND.r, -POND.BOTTOM + 0.1, 48, 1, true, WALL_ARC.start, WALL_ARC.length),
   TEX.mat('dirt', 0x4a3f2a, { side: THREE.BackSide, repeat: [12, 1] }));
 pondWall.position.set(POND.x, POND.BOTTOM / 2, POND.z); scene.add(pondWall);
 {
@@ -323,6 +325,10 @@ const surfaceFog = { color: new THREE.Color(), near: 0, far: 0 };
 let diveEye = null;   // the diver's smoothed eye height while sinking into the pond
 // The underwater world: caustics, light shafts, kelp, fish, a catfish, lost-and-found junk, bubbles.
 const scuba = createScuba(scene, camera, POND, { onPing: ({ pan }) => SFX.glint?.(pan) });
+const cave = createCave(scene, { low: perf.low });   // static meshes, drawn only while you are under
+const swimS = { y: 0, vy: 0 };   // the diver's eye: rises while Ⓐ / Space / Click is held, sinks when it is let go (cave.js buoyStep)
+let swimHeld = false, swimT = 0, swimGrabbed = false, afloatNow = false;
+const floatHeld = () => swimHeld && (!swimGrabbed || swimT > 0.3);
 pondMeshes.push(scuba.group); scuba.group.visible = false;
 let treasureShown = null, lostFoundKey = '';   // what scuba.js is showing: the sunk treasure and the glass case
 
@@ -764,6 +770,12 @@ function onEvent(e) {
         toast(`Recovered: ${t?.name ?? 'an item'}. ${t?.blurb ?? ''} Finder's fee ${money(e.fee ?? 0)}, as a gesture.`, 6);
       }
       break;
+    case 'chest': {   // fb2-dive: Gary's Grotto pays the whole crew
+      SFX.jackpot();
+      toast(`${e.name}: ${money(e.fee ?? 0)} for the crew`, 5);
+      if (e.by !== me.id) feed(`${nameOf(e.by)} opened the chest`);
+      break;
+    }
     case 'gasp':
       SFX.bonk();
       if (e.id === me.id) { me.placed = false; toast('Out of air! Your bag spilled.', 3); }   // the server put us on the dock: take its position
@@ -1040,7 +1052,8 @@ function applySnapshot(s) {
     if (lk !== lostFoundKey) { lostFoundKey = lk; scuba.setFound(lf); }
     const t = s.pond?.treasure, tk = t ? `${t.id}@${t.x.toFixed(2)},${t.z.toFixed(2)}` : '';
     if (tk !== treasureShown) { treasureShown = tk; t ? scuba.setTreasure(t.id, t.x, t.z) : scuba.setTreasure(null); }
-    scuba.setMates(s.players.filter(p => p.diving));   // round 6 #9: the surface boil over every diver
+    cave.setOpen(!!s.pond?.unlocked); cave.setChest(!!s.pond?.cave?.chest);
+    scuba.setMates(s.players.filter(p => p.diving && inPond(p)));   // round 6 #9: the surface boil over every diver
   }
   me.grime = mine?.grime ?? 0; me.one = !!mine?.one;
   shedSign.boards.visible = !s.fries?.open;
@@ -1254,13 +1267,18 @@ function interact(only = null) {
   if (me.wand || nearStation()) link.act({ t: 'wand' });
 }
 // The pond is drained (and its dock closed) until the Club turns the water on.
-const wetPond = p => !!crew.pond?.unlocked && inPond(p), dockOpen = p => !!crew.pond?.unlocked && onDock(p);
+const wetPond = p => !!crew.pond?.unlocked && (inPond(p) || (!!p.diving && inCaveOnly(p.x, p.z))), dockOpen = p => !!crew.pond?.unlocked && onDock(p);
 // Council round 10 #5: diving in Dimple Creek (from the Club; the server ducks you under after 2 s in the water).
 const creekDiving = p => !!p.diving && !!p.creek;   // the snapshot's players[].creek (crew.mjs creekStep)
 const nearStation = () => Math.hypot(me.x - WASH.STATION.x, me.z - WASH.STATION.z) < WASH.GRAB;
+// Something under the pond that a tap would take: the chest, the treasure, or a ball in reach.
+const chestNear = () => canOpenChest({ x: me.x, z: me.z, diving: me.diving, down: me.down, creekDiving: creekDiving(me) }, crew.pond?.cave);
+const treasureNear = () => { const tr = crew.pond?.treasure; return !!tr && !me.treasure && Math.hypot(tr.x - me.x, tr.z - me.z) <= POND.REACH + 0.5; };
+const diveTarget = () => chestNear() || treasureNear() || !!nearestBall(POND.REACH);
 function act() {
   if (!playing() || me.down > 0 || driving()) return;
   if (me.diving) {
+    if (chestNear()) { link.act({ t: 'chest' }); return; }
     const tr = crew.pond?.treasure;
     if (tr && !me.treasure && Math.hypot(tr.x - me.x, tr.z - me.z) <= POND.REACH + 0.5) { link.act({ t: 'treasure' }); return; }
     if (me.bag + pending.size >= diveTiers(me.dive).bag) { toast(`Bag full: send it up (${document.body.classList.contains('pad') ? GLYPH.X : 'E'}) or surface`); return; }
@@ -1377,7 +1395,6 @@ function moweEvent(e) {
     feed(BOSS_LINES.kept(e.kept ?? 0));
   }
 }
-let pumping = false;
 // Owner playtest 3 §6.3: hold Ⓐ / Click / Space within GARY.CHAT_R of a parked Gary to keep him talking (it comes
 // before picking up). The server checks the reach, the budget and that he's parked; this only decides the press.
 let chatting = false;
@@ -1392,14 +1409,18 @@ function pressAct(fromPad = false) {
   if (canWhistle() || canBlowWhistle()) { link.act({ t: 'whistle' }); return; }   // council round 12 #5d; round 13 #5a: take it at the post, blow it in the field
   if (canChat()) { chatting = true; link.act({ t: 'chat', on: true }); return; }
   if (canFill()) { filling = true; link.act({ t: 'fill', on: true }); return; }
-  if (fromPad && r2?.unlatch()) return;                  // a latched crank or pump: this tap lets go
+  if (fromPad && r2?.unlatch()) return;                  // a latched crank: this tap lets go
+  if (playing() && me.diving && me.down <= 0 && !driving() && !creekDiving(me)) {   // fb2-dive: under the pond, a tap grabs what is in reach; held (or with nothing in reach) you float up
+    swimHeld = true; swimT = 0; swimGrabbed = !afloatNow && diveTarget();
+    if (swimGrabbed) act();
+    return;
+  }
   if (playing() && me.down <= 0 && views?.use(fromPad)) return; // a venue view's own use (grab debris, ...)
   if (canMend()) { openMend(); return; }
   if (canPour()) { link.act({ t: 'pour' }); return; }
   if (canGarage()) { openGarage(); return; }
   if (canCan()) { releaseMouse(); keys.clear(); garage.open({ can: true }); return; }
   if (playing() && crew.fries?.open && atShed(me) && !me.wand) { openKitchen(); return; }
-  if (playing() && dockOpen(me) && !me.diving && crew.players.some(p => p.diving && p.id !== me.id)) { pumping = true; r2?.pumpBegin(fromPad); return; }   // round2.js cranks (mouse or right stick) and sends {t:'pump', turns}
   if (me.wand && playing() && me.down <= 0) {   // §7.1: on a pad, Ⓐ with the wand picks up a ball in reach and sprays otherwise
     if (fromPad && wandA({ ballNear: !!nearestBall(), room: carrying() < gp.pocket }) === 'pick') { act(); return; }
     spraying = true; return;
@@ -1409,13 +1430,12 @@ function pressAct(fromPad = false) {
   act();
 }
 function releaseAct(fromPad = false) {
-  spraying = false;
+  spraying = false; swimHeld = false;
   if (plugging) { plugging = false; link?.act({ t: 'hold', on: false }); }   // council round 11 #1
   if (chatting) { chatting = false; link?.act({ t: 'chat', on: false }); }
   if (filling) { filling = false; link?.act({ t: 'fill', on: false }); }
-  if (fromPad && r2?.latched()) return;                  // latched: the crank or pump stays on until Ⓐ or Ⓑ is tapped
+  if (fromPad && r2?.latched()) return;                  // latched: the crank stays on until Ⓐ or Ⓑ is tapped
   r2?.release();
-  if (pumping) { pumping = false; r2?.pumpEnd(); }
 }
 function releaseBucket() { r2?.haulEnd(); }
 
@@ -1989,9 +2009,9 @@ function hud(dt = 0) {
     : canFill() ? (crew.filling?.includes(me.id) ? `Basket ${crew.basket ?? 0}/${crew.basketMax ?? BUCKETS.BASKET}` : (crew.basket ?? 0) >= (crew.basketMax ?? BUCKETS.BASKET) ? 'Basket full' : (crew.filling?.length ?? 0) >= 2 ? 'Both chutes busy' : `Hold ${btn}: fill a bucket`)
     : views?.prompt(btn, ibtn) ? views.prompt(btn, ibtn)
     : r2?.prompt(btn) ? r2.prompt(btn)
-    : me.diving ? `${crew.pond?.treasure && !me.treasure && Math.hypot(crew.pond.treasure.x - me.x, crew.pond.treasure.z - me.z) <= POND.REACH + 0.5 ? `${btn}  Take the ${TREASURE_BY_ID[crew.pond.treasure.id]?.name ?? 'treasure'}` : nearestBall(POND.REACH) ? `${btn}  Grab` : 'Feel around for balls'}${me.bag > 0 ? `  ·  ${ibtn}  Send up ${me.bag}/${diveTiers(me.dive).bag}` : ''}`   // air is the bar
+    : me.diving && chestNear() ? `${btn}  Open the chest`
+    : me.diving ? `${crew.pond?.treasure && !me.treasure && Math.hypot(crew.pond.treasure.x - me.x, crew.pond.treasure.z - me.z) <= POND.REACH + 0.5 ? `${btn}  Take the ${TREASURE_BY_ID[crew.pond.treasure.id]?.name ?? 'treasure'}`   : nearestBall(POND.REACH) && !afloatNow ? `${btn}  Grab` : afloatNow ? 'Catching your breath' : `Hold ${btn}  Float up`}${me.bag > 0 ? `  ·  ${ibtn}  Send up ${me.bag}/${diveTiers(me.dive).bag}` : ''}`   // air is the bar
     : dockOpen(me) && (crew.pond?.line ?? 0) > 0 ? `Hold ${ibtn}  Haul up the bag (${crew.pond.line})`
-    : dockOpen(me) && crew.players.some(p => p.diving && p.id !== me.id) ? pad ? `Tap ${btn}, then circle either stick to pump air to your diver` : `Hold ${btn} and circle the mouse to pump air to your diver`
     : crew.pond?.unlocked && hasTube(crew.up) && atTube(me) && (carrying() > 0 || me.treasure) ? `${ibtn}  Feed the tube${crew.pond.tube ? ` (${crew.pond.tube} in flight)` : ''}`
     : atFieldRet(me) && (carrying() > 0 || me.treasure) ? `${ibtn}  Send them home`   // council round 10 §C (3 words)
     : dockOpen(me) ? 'Walk into the pond to dive for sunk balls'
@@ -2287,7 +2307,14 @@ function frameBody(now) {
     const creek = !drivingNow && creekDiving(me), under = (wetPond(me) && !drivingNow) || creek;
     // eyeY follows the bed down into the Deep End; in the creek the eye sits BED + 0.55 (council round 10 #5)
     // Owner feedback: the descent reads as depth: the eye sinks from the surface to the bed over ~2 s, not a snap.
-    if (under && !creek) { const tgt = eyeY(me.x, me.z); if (diveEye === null) diveEye = 0.15; diveEye = diveEye > tgt ? Math.max(tgt, diveEye - Math.max(0.5, (diveEye - tgt) * 1.6) * dt) : tgt; } else diveEye = null;
+    // fb2-dive: the eye is buoyant: hold Ⓐ / Space / Click to rise, let go and it sinks. At the top (the surface, or the roof's air pocket) you take a breath.
+    if (under && !creek) {
+      if (diveEye === null) { swimS.y = topEye(me.x, me.z); swimS.vy = 0; }
+      if (swimHeld) swimT += dt;
+      const afl = buoyStep(swimS, floatHeld(), dt, floorEye(me.x, me.z, eyeY), topEye(me.x, me.z));
+      diveEye = swimS.y + (afl ? Math.sin(now / 420) * 0.025 : 0);
+      if (afl !== afloatNow) { afloatNow = afl; link?.act({ t: 'float', on: afl }); }
+    } else { diveEye = null; if (afloatNow) { afloatNow = false; } }
     camera.position.set(me.x, creek ? CREEK_DIVE.BED + CREEK_DIVE.EYE : under ? diveEye : EYE - fall * (EYE - 0.25), me.z);
     if (crew.phase === 'lobby' && (crew.venue ?? 0) >= 2) camera.position.z += 6;   // council round 11 8.15 (C #9): the lobby view clears the deck's pillars
     if (under !== !!scene.userData.under) {    // murky green, a flashlight, the surface overhead
@@ -2298,6 +2325,7 @@ function frameBody(now) {
       else { scene.fog.near = surfaceFog.near || 120; scene.fog.far = surfaceFog.far || 900; scene.fog.color.copy(surfaceFog.color); }
       document.body.classList.toggle('underwater', under);
       diveLight.intensity = under ? 60 : 0;
+      cave.setUnder(under);
       scuba.setUnder(under);   // a creek dive (council round 10 #5) takes this same path, so its fog is restored on surfacing too
     }
     // The creek runs clear teal (waterLook(1)) against the murky pond; the same 9 m fog keeps the frame cheap.
@@ -2308,8 +2336,9 @@ function frameBody(now) {
 
   if (scuba.group.visible) {
     const tier = diveTiers(me.dive);
-    scuba.tick(dt, now / 1000, { creek: creekDiving(me), air01: (me.air ?? tier.air) / tier.air, pumping: crew.players?.some(p => p.pumping),
-      pumpRate: r2?.pumpRate?.() ?? 0.6, clarity: crew.pond?.clarity ?? 1, glintR: tier.glintR, light: tier.light, balls });   // balls: the torch glints (round 6 #9)
+    cave.tick(now / 1000);
+    scuba.tick(dt, now / 1000, { creek: creekDiving(me), cave: wetPond(me) && inCaveOnly(me.x, me.z), air01: (me.air ?? tier.air) / tier.air,
+      clarity: crew.pond?.clarity ?? 1, glintR: tier.glintR, light: tier.light, balls });   // balls: the torch glints (round 6 #9)
   }
   views?.tick(dt, sceneT);  // round-4 venue views, after the camera is placed
   views?.aim(aimInput());   // round 6 #4: the landing ring at a crew bay
@@ -2441,7 +2470,7 @@ if (!/[?&]noprewarm/.test(location.search)) TEX.ready.then(() => prewarm({ rende
 else TEX.ready.then(() => loadBar(1));
 
 // Dev hook: /?debug exposes live state for poking at from the console.
-if (new URLSearchParams(location.search).has('debug')) window.rr = { me, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
+if (new URLSearchParams(location.search).has('debug')) window.rr = { cave, me, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
   scene, mowe, renderer, perf };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
 // ?signs: draw each sign's facing and log any mesh whose world normal disagrees with signs.js (loaded only then).
 if (new URLSearchParams(location.search).has('signs')) import('./signsdebug.js').then(m => m.installSignDebug({ scene, venue: () => crew ? (crew.endless ? 6 : crew.venue ?? 0) : 0 }));

@@ -1,12 +1,12 @@
 // Range Rat: the pond, properly. Caustics, god rays, kelp, lily pads, fish, a very large catfish,
-// lost-and-found junk, silt, bubbles, an air hose, a shimmering underside to the surface and a
+// lost-and-found junk, silt, bubbles, a bag line, a shimmering underside to the surface and a
 // panic vignette. Everything is instanced / merged: roughly 16 draw calls while diving, and only
 // the lily pads, faint caustics, fish and catfish draw from the shore.
 //
 //   const scuba = createScuba(scene, camera, POND, { mode: 'pond', onPing });
 //   scuba.attach({ water: pondWater, bed: pondBed });  // once: carves the Deep End, tints the water
 //   scuba.setUnder(true|false);                       // when scene.userData.under flips
-//   scuba.tick(dt, t, { air01, pumping, pumpRate, clarity, glintR, mine, creek });   // once per frame (creek: diving the creek)
+//   scuba.tick(dt, t, { air01, cave, clarity, glintR, mine, creek });   // once per frame (creek: diving the creek)
 //   scuba.setFound(ids); scuba.setTreasure(id, x, z); scuba.plunge(x, z, mine); scuba.surface(x, z, { bag, mine });
 //   scuba.ping(x, z); scuba.placeCase(x, z, yaw); scuba.setMode('pond' | 'eva');
 // (see the block above "public API" for what each does and when to call it)
@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { tagSign } from './signs.js';
 import { lowPondColor } from './lookrules.js';
 import { POND_DEEP, bedAt, deepness, deepDist, TREASURE, TREASURE_BY_ID, waterLook, CREEK_DIVE } from './dive.js';
+import { CAVE, WALL_ARC } from './cave.js';   // fb2-dive
 import { FOLLOW, boilBubble, bagAt, pickGlints, pickSparkles, caseSpin } from './scubafollow.js';   // round 6 #9
 
 const TAU = Math.PI * 2;
@@ -382,7 +383,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
     });
     if (w || b) attach({ water: w, bed: b });
   }
-  const wallCaustics = new THREE.Mesh(keep(new THREE.CylinderGeometry(R - 0.05, R - 0.05, -POND.BOTTOM, 48, 1, true)), causticMat(true));
+  const wallCaustics = new THREE.Mesh(keep(new THREE.CylinderGeometry(R - 0.05, R - 0.05, -POND.BOTTOM, 48, 1, true, WALL_ARC.start, WALL_ARC.length)), causticMat(true));
   wallCaustics.position.y = POND.BOTTOM / 2 - 0.05; wallCaustics.renderOrder = 1; wallCaustics.frustumCulled = false;
   underOnly.add(wallCaustics);
 
@@ -807,7 +808,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
     syncShelf();
   }
 
-  // --- air hose from the dock ---
+  // --- the bag line from the dock ---
   const hoseAt = { x: POND.DOCK.x - POND.x, z: POND.DOCK.z - 1 - POND.z };
   {
     const hl = Math.hypot(hoseAt.x, hoseAt.z), cap = R - 0.9;   // the hose end must be in the water
@@ -859,7 +860,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
   })));
   bubbles.frustumCulled = false;
   underOnly.add(bubbles);
-  let bCursor = 0, mouthAcc = 0, pumpAcc = 0;
+  let bCursor = 0, mouthAcc = 0;
   function spawn(x, y, z, size, vy, wob) {
     for (let k = 0; k < NB; k++) {
       const i = (bCursor + k) % NB;
@@ -1123,7 +1124,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
   }
 
   // 2. The bag rises: a net bag climbs its line from the diver to the dock, with a splash at the top. Everyone sees it.
-  const lineTop = new THREE.Vector3(hoseAt.x, 0.28, hoseAt.z + 1.6);    // where the bag line is tied off (by the hose)
+  const lineTop = new THREE.Vector3(hoseAt.x, 0.28, hoseAt.z + 1.6);    // where the bag line is tied off (by the dock)
   const netBag = new THREE.Mesh(keep(new THREE.IcosahedronGeometry(0.2, 1)), keep(new THREE.MeshBasicMaterial({ color: 0x9fe8b0, wireframe: true })));
   netBag.visible = false; netBag.frustumCulled = false; root.add(netBag);
   const bagLineGeo = keep(new THREE.BufferGeometry());
@@ -1366,7 +1367,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
     // The water gets darker and thicker down the Deep End, and murkier with Pond Clarity.
     if (scene.fog) {
       // Council round 10 #5: in the creek (state.creek) the water runs clear teal, with the pond's 9 m fog.
-      const look = s.creek ? { ...waterLook(1), far: CREEK_DIVE.FOG_FAR } : lookFor(clarCur, cx + PX, cz + PZ, cy);
+      const look = s.cave ? { fog: CAVE.FOG_COLOR, near: 0.5, far: CAVE.FOG_FAR } : s.creek ? { ...waterLook(1), far: CREEK_DIVE.FOG_FAR } : lookFor(clarCur, cx + PX, cz + PZ, cy);
       scene.fog.color.setHex(look.fog); scene.fog.near = look.near; scene.fog.far = look.far;
     }
 
@@ -1399,7 +1400,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
       active.group.rotation.y = Math.sin(T * 0.3) * 0.2;
     }
 
-    // bubbles: calm breathing, panic below 30% air, and the pump column (boils faster as the crank speeds up)
+    // bubbles: calm breathing, panic below 30% air
     camera.getWorldDirection(cdir);
     const mx = cx + cdir.x * 0.38, my = cy - 0.16 + cdir.y * 0.38, mz = cz + cdir.z * 0.38;
     const panic = air01 < 0.3 ? (0.3 - Math.max(air01, 0)) / 0.3 : 0;
@@ -1409,15 +1410,6 @@ export function createScuba(scene, camera, POND, opts = {}) {
       const r = Math.random();
       spawn(mx + (r - 0.5) * 0.08, my, mz + (Math.random() - 0.5) * 0.08, 0.012 + Math.random() * (0.014 + panic * 0.02), 0.4 + Math.random() * 0.3, 0.05 + panic * 0.12);
     }
-    if (s.pumping) {
-      const rate = Math.max(0, Math.min(1, s.pumpRate ?? 0.6));
-      pumpAcc += (12 + 52 * rate) * dt;
-      while (pumpAcc >= 1) {
-        pumpAcc -= 1;
-        spawn(hoseAt.x + (Math.random() - 0.5) * 0.3, BED_TOP + 0.05, hoseAt.z + (Math.random() - 0.5) * 0.3,
-          0.03 + Math.random() * 0.06, 0.8 + Math.random() * (0.8 + rate), 0.15);
-      }
-    } else pumpAcc = 0;
     stepBubbles(dt, T);
 
     // low air: pulsing red edge

@@ -1,7 +1,7 @@
 // Round 11 (expert #5): stagger the Club, one idea a day (the owner's own rule, which works so well at the Muni).
 // Pure, imports nothing (map.js, creekdive.js, mowe.js, sim.js and crew.mjs all read it).
 //   Club day 1: the kitchen and FED (the snack shed opens with the promotion), the square ball.
-//   Club day 2: the pond fills (the water, the dock, the buddy pump, lead balls, the first treasure), the gold ball.
+//   Club day 2: the pond fills (the water, the dock, lead balls, the first treasure), the gold ball.
 //   Club day 3: the creek dive, the Back return, MOW-E (council round 11: the day belongs to MOW-E's boss fight).
 //   Club day 4: the super-bouncy ball and the splitter (council round 11 #3; the splitter stays global day 7 elsewhere).
 // Before its day a thing is simply not there yet: the pond is the Muni's mud flat, the creek runs but won't take a

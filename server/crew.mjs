@@ -54,10 +54,11 @@ import { clubOpen, worldVday } from '../web/js/clubdays.js';
 import { kindsOpening, kindNewLine, memoSecond, MEMO_LINES, contractMemo, clockInSpot, MEMO_FLAVORS, RAT_MEMOS, MEMO_DAY_FLAVOR } from '../web/js/sim.js';   // council round 12 (builder 4): the memo hooks
 import { goalText } from '../web/js/today.js';   // council round 12 (builder 4): the endless memo names the contract
 //     council round 11 #3 (builder 4): one morning, one memo   // round 11: stagger the Club, one idea a day            // round 11: the sweep's bonus
+import { inCaveOnly, canOpenChest, stashSize, stashSpots, chestFee, chestName } from '../web/js/cave.js';   // fb2-dive: Gary's Grotto
 import { creekStep, bankSpot, creekAir, breathMul } from '../web/js/creekdive.js';   // council round 10 #5: the creek dive
-import { diveTiers, MAX_DIVE_LEVEL, PUMP, pumpGain, airStep, newLine, canSend, sendBag, haulReady, takeLine, nightCrew,
+import { diveTiers, MAX_DIVE_LEVEL, FLOAT, airStep, newLine, canSend, sendBag, haulReady, takeLine, nightCrew,
   newTube, tubeFeed, tubeArrivals, hasTube, hasPondPump, atTube, pondPumpStep, sinksDeep, deepEndSpot, bedAt,
-  cleanLostFound, rollTreasure, treasureSpot, treasureSpotFor, CREEK_DIVE, finderFee, TREASURE_BY_ID, TREASURE } from '../web/js/dive.js';
+  cleanLostFound, rollTreasure, seeded, treasureSpot, treasureSpotFor, CREEK_DIVE, finderFee, TREASURE_BY_ID, TREASURE } from '../web/js/dive.js';
 // Council round 10 #1: the venue goal card replaces the review stamps (web/js/goals.js, pure).
 import { printCard, printOver, cleanCard, migrateV4, rowsOf, cardDone, doneCount, strip, headline, rewardFor, tomorrowLine,
   onCard, RISE_REVIEWS, hasCard, LAST_CARD, moreText, withBuyPay } from '../web/js/goals.js';
@@ -183,6 +184,8 @@ export class Crew {
     this.diveByName = cleanDive(save?.diveByName);         // save v3
     this.careerByName = cleanCareer(save?.careerByName);   // loop 11 (A M5): the end card's per-Rat rows
     this.lostFound = cleanLostFound(save?.lostFound);      // save v3: the treasure ids in the glass case
+    this.caveChests = Math.max(0, Math.min(9999, (save?.caveChests | 0) || 0));   // fb2-dive: chests opened in Gary's Grotto, ever (the first has the photograph)
+    this.cave = { chest: false };    // the chest still holds this shift's pay
     this.treasure = null;            // the one lying in the Deep End now: { id, x, z }
     this.treasureSeed = (seed ?? 1) | 0;
     this.line = newLine();           // the bag line: sent by divers, hauled up from the dock
@@ -283,8 +286,8 @@ export class Crew {
       color: COLORS.find(c => !used.has(c)) ?? COLORS[0],
       x: SIM.SPAWN.x - this.players.size * 1.2, z: SIM.SPAWN.z, yaw: Math.PI / 2,
       pocket: 0, pocketW: 0, down: 0, online: 0, seenAt: this.now(), movedAt: this.now(), swungAt: 0,
-      gear: 0, wand: false, washAt: 0, diving: false, air: POND.AIR, bag: 0, bagW: 0, bagKinds: [], pumping: false,
-      dive: 0, treasure: null, pumpTurns: 0, pumpHeld: false, pumpAt: 0, haulHeld: 0, haulAt: 0,
+      gear: 0, wand: false, washAt: 0, diving: false, air: POND.AIR, bag: 0, bagW: 0, bagKinds: [], afloat: false,
+      dive: 0, treasure: null, haulHeld: 0, haulAt: 0,
       grime: 0, hoseAcc: 0, rinseAcc: 0, crankAt: 0, one: false, shift: freshShift(),
     };
     if (Object.hasOwn(this.diveByName, p.name)) p.dive = this.diveByName[p.name];
@@ -505,11 +508,12 @@ export class Crew {
     if (p.wand && Math.hypot(p.x - WASH.STATION.x, p.z - WASH.STATION.z) > WASH.HOSE) p.wand = false;   // out of hose
     for (const a of Array.isArray(msg.a) ? msg.a.slice(0, 8) : []) {
       if (a?.t === 'pickup') { if (!(a.cart ? this.cartPickup(p, a.ball) : a.pond ? this.pondPickup(p, a.ball) : this.pickup(p, a.ball))) denied.push(a.ball); }
-      else if (a?.t === 'pump') this.pumpInput(p, a);
+      else if (a?.t === 'float') p.afloat = !!a.on && !!p.diving && !p.creekDiving;   // fb2-dive: A held underwater, up at the top: a breath, no drain
       else if (a?.t === 'send') this.sendBagUp(p);
       else if (a?.t === 'haul') this.haulInput(p, a);
       else if (a?.t === 'feed') this.feedTube(p);
       else if (a?.t === 'treasure') this.treasurePickup(p);
+      else if (a?.t === 'chest') this.openChest(p);
       else if (a?.t === 'serve') this.serve(p, a);
       else if (a?.t === 'deposit') this.deposit(p);
       else if (a?.t === 'hold') p.holding = !!a.on;    // Use held for the Last Bucket huddle (stepHuddle)
@@ -1390,6 +1394,7 @@ export class Crew {
       openMats(this.upperMats(), { now: this.custT, rng: this.rng, venue: this.venue, isOpen: i => open.has(i), nextCust: () => ++this.nextCust });
     }
     this.rollTreasureToday();
+    this.stockCave();
     this.revealT = 0;
     const revealMorning = !!this.pendingReveal || !!this.endlessFresh;   // round 12: no mid-venue beat on a reveal morning
     if (this.pendingReveal) {        // a promotion: the next morning plays the reveal
@@ -1635,7 +1640,7 @@ export class Crew {
   }
 
   // ---- the pond (opens with the Range Club) ------------------------------------------
-  sunkCount() { let n = 0; for (const b of this.balls.values()) if (b.sunk) n++; return n; }
+  sunkCount() { let n = 0; for (const b of this.balls.values()) if (b.sunk && !b.cave) n++; return n; }   // (the grotto's stash is not the pond's clutter: no clarity, no save)
 
   sink(b) {
     if (this.sunkCount() >= POND.MAX_SUNK) { this.balls.delete(b.id); this.events.push({ t: 'gone', id: b.id }); return; }
@@ -1666,7 +1671,7 @@ export class Crew {
 
   pondPickup(p, id) {
     const b = this.balls.get(id);
-    if (!b || !(b.sunk || b.creek) || !p.diving || p.down > 0 || p.bag >= diveTiers(p.dive).bag) return false;   // council round 10 #5: creek snags too
+    if (!b || !(b.sunk || b.creek) || !p.diving || p.afloat || p.down > 0 || p.bag >= diveTiers(p.dive).bag) return false;   // council round 10 #5: creek snags too
     if (Math.hypot(b.x - p.x, b.z - p.z) > POND.REACH + 1) return false;
     this.balls.delete(id);
     const k = this.loadOf(b);
@@ -1684,26 +1689,13 @@ export class Crew {
       for (const e of tubeArrivals(this.tube, this.tubeClock)) { this.bank(e.n, e.by, e.kind ?? null, e.w, e.factor); this.events.push({ t: 'thunk', n: e.n, by: e.by }); }
       return;
     }
-    // Buddy Air v2: air comes from cranking. Every pumper on the dock adds their turns (or the held-button trickle);
-    // the sum goes to every diver, capped at two pumpers' worth.
-    const nowMs = this.now();
-    let gain = 0;
-    for (const p of this.players.values()) {
-      const live = p.online > 0 && onDock(p) && !p.diving;
-      const turns = live ? Math.min(p.pumpTurns, PUMP.MAX_TPS * dt) : 0;
-      p.pumpTurns = live ? Math.max(0, p.pumpTurns - turns) : 0;
-      const held = live && p.pumpHeld;
-      p.pumping = live && (held || nowMs - p.pumpAt < 400);
-      if (live) gain += pumpGain({ turns, held: held && turns === 0, dt });
-    }
-    gain = Math.min(gain, PUMP.MAX_TPS * PUMP.SECS_PER_TURN * 2 * dt);
     this.tubeClock += dt;
     for (const p of this.players.values()) {
       // Council round 10 #5: 2 s in the running creek and you duck under; out of the channel sideways, you surface.
       creekStep(p, dt, this.world(), this.driving(p) || !!p.one);
-      const wet = (inPond(p) || !!p.creekDiving) && !this.driving(p) && !p.one;
+      const wet = (inPond(p) || (p.diving && inCaveOnly(p.x, p.z)) || !!p.creekDiving) && !this.driving(p) && !p.one;
       if (wet !== p.diving) {
-        p.diving = wet;
+        p.diving = wet; p.afloat = false;
         const up = p.bag;
         if (!wet && p.bag > 0) {   // surfaced with the bag: it's yours to bank
           p.pocket += p.bag; p.pocketW = (p.pocketW ?? 0) + p.bagW; p.bag = 0; p.bagW = 0; p.bagKinds = [];
@@ -1714,9 +1706,9 @@ export class Crew {
       if (p.treasure && p.down > 0) this.dropTreasure(p);      // a knockdown drops it at your feet
       const breath = breathMul(p, dt);   // round 11: after a creek dive, walking to the next snag refills air ×3
       if (p.diving) {
-        const inCreek = !!p.creekDiving;   // the snorkel breaks the surface: air x0.5, and no pump in the creek
+        const inCreek = !!p.creekDiving;   // the snorkel breaks the surface: air x0.5
         p.lastCreek = inCreek;
-        const st = airStep({ air: p.air, dt: inCreek ? creekAir(dt) : dt, tier, x: p.x, z: p.z, gain: inCreek ? 0 : gain });
+        const st = airStep({ air: p.air, dt: p.afloat ? 0 : inCreek ? creekAir(dt) : dt, tier, x: p.x, z: p.z, gain: p.afloat ? dt * tier.air / FLOAT.BREATH_SECS : 0 });
         p.air = st.air;
         if (st.gasp && inCreek) {   // out of air in the creek: up on the nearest bank, the bag spills back onto the creekbed there
           for (const k of p.bagKinds) this.snagNew(k, p);
@@ -1741,7 +1733,7 @@ export class Crew {
     // The pond pump (crew row, tier 2): clears one sunk ball into the tube every 8 s, all shift.
     if (this.phase === 'shift' && hasPondPump(this.up)) {
       for (let k = pondPumpStep(this.tube, dt); k > 0; k--) {
-        const b = [...this.balls.values()].find(o => o.sunk && o.kind !== 'one');
+        const b = [...this.balls.values()].find(o => o.sunk && !o.cave && o.kind !== 'one');
         if (!b) break;
         this.balls.delete(b.id); this.events.push({ t: 'gone', id: b.id });
         const w = KIND_W[b.kind] ?? 1;
@@ -1750,15 +1742,6 @@ export class Crew {
         this.stats.picked++; this.dirty = true;
       }
     }
-  }
-
-  // {t:'pump', turns, held} (or the old {on}): turns are crank turns since the last message.
-  pumpInput(p, a) {
-    if (!onDock(p) || p.diving) { p.pumping = false; p.pumpHeld = false; p.pumpTurns = 0; return; }
-    const turns = Number(a.turns);
-    if (Number.isFinite(turns) && turns > 0) { p.pumpTurns = Math.min(1, p.pumpTurns + Math.min(turns, 1)); p.pumpAt = this.now(); }
-    p.pumpHeld = !!(a.held || a.on);
-    p.pumping = p.pumpHeld || this.now() - p.pumpAt < 400;
   }
 
   // Ⓧ underwater: clip the bag to the line.
@@ -1796,6 +1779,35 @@ export class Crew {
     this.tube.q.at(-1).by = p.id;
     p.pocket = 0; p.pocketW = 0; this.dirty = true;
     this.events.push({ t: 'tube', id: p.id, ...(field ? { at: field.id, n: this.tube.q.at(-1).n } : {}) });   // round 11: n, the batch's size (the whoosh)
+    return true;
+  }
+
+  // ---- Gary's Grotto (fb2-dive): a stash of lost balls and a chest, restocked every shift ----
+  // A seeded rng of its own, so the crew's rng (and every seeded golden) is untouched.
+  stockCave() {
+    this.cave.chest = this.pondOpen();
+    if (!this.pondOpen()) return;
+    let have = 0;
+    for (const b of this.balls.values()) if (b.cave) have++;
+    const rats = [...this.players.values()].filter(p => p.online > 0).length;
+    const want = stashSize(rats), r = seeded((this.treasureSeed ^ Math.imul(this.day | 0, 7919)) + 13);
+    for (const s of stashSpots(r, want).slice(0, Math.max(0, want - have))) {
+      const b = this.addBall({ x: s.x, y: bedAt(s.x, s.z), z: s.z, vx: 0, vy: 0, vz: 0, kind: 'range' });
+      if (b) { b.sunk = true; b.rest = true; b.cave = true; this.events.push({ t: 'sink', id: b.id, x: s.x, z: s.z, kind: 'range' }); }
+    }
+    this.dirty = true;
+  }
+
+  // The chest pays the whole crew's wallet once a shift (150 x BV; 3x for the first ever, which has a photograph in it).
+  openChest(p) {
+    if (!this.cave.chest || !canOpenChest(p, this.cave)) return false;
+    this.cave.chest = false;
+    const first = this.caveChests === 0, fee = cents(chestFee(this.valueNow().bv, first));
+    this.caveChests++;
+    this.cash = cents(this.cash + fee); this.stats.cash = cents(this.stats.cash + fee); this.dirty = true;
+    const crew = [...this.players.values()].filter(q => q.online > 0), each = cents(fee / Math.max(1, crew.length));
+    for (const q of crew) q.shift.cash = cents(q.shift.cash + each);   // the night's rows show everyone's share
+    this.events.push({ t: 'chest', by: p.id, fee, first, name: chestName(this.day, first) });
     return true;
   }
 
@@ -2824,7 +2836,7 @@ export class Crew {
         id: p.id, name: p.name, color: p.color, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(3),
         pocket: p.pocket, down: +p.down.toFixed(2), online: p.online > 0, gear: p.gear, wand: p.wand, ...(p.can ? { can: 1 } : {}),
         spray: !!p.wand && now - p.washAt < 400,   // owner notes: mates see your spray (wash acts land every 250 ms)
-        diving: p.diving, ...(p.creekDiving ? { creek: true } : {}), air: +p.air.toFixed(1), bag: p.bag, pumping: p.pumping, dive: p.dive, treasure: p.treasure, grime: p.grime, one: p.one,
+        diving: p.diving, ...(p.creekDiving ? { creek: true } : {}), air: +p.air.toFixed(1), bag: p.bag, dive: p.dive, treasure: p.treasure, grime: p.grime, one: p.one,
         ready: this.ready.has(p.id), signed: this.signed.has(p.id), ...(this.looks[p.name] ? { look: this.looks[p.name] } : {}), ...(this.clockOut?.has(p.id) ? { clockOut: true } : {}),
       })),
       value: this.valueNow(),
@@ -2871,7 +2883,7 @@ export class Crew {
       garyIntro: this.garyIntro && !this.garyIntro.done ? { x: +this.garyIntro.x.toFixed(2), z: +this.garyIntro.z.toFixed(2), yaw: +this.garyIntro.yaw.toFixed(3), first: true }
         : this.garyRide ? { x: +this.garyRide.x.toFixed(2), z: +this.garyRide.z.toFixed(2), yaw: +this.garyRide.yaw.toFixed(3), first: true, ride: true } : null,   // round 11: Promotion Day's ride-along   // round 6 #5: the Board's GARY 3 · 2 · 1
       pond: { sunk: this.sunkCount(), unlocked: this.pondOpen(), lostFound: this.lostFound, treasure: this.treasure,
-        line: this.line.n, tube: this.tube.q.reduce((s, e) => s + e.n, 0), clarity: this.pondOpen() ? pondClarity(this.sunkCount()) : null },
+        line: this.line.n, tube: this.tube.q.reduce((s, e) => s + e.n, 0), clarity: this.pondOpen() ? pondClarity(this.sunkCount()) : null, cave: { chest: this.cave.chest } },
       fries: { stock: this.fries, max: FRIES.MAX, open: !!this.perks.shed },
       todo: this.todoWire(),
       fixtures: Object.fromEntries(Object.entries(this.fixtures).map(([k, v]) => [k, +v.toFixed(2)])),
@@ -2921,7 +2933,7 @@ export class Crew {
     const mods = this.mods.toSave();
     return { v: 5, code: this.code, day, cash: this.cash, totals: this.totals, up: this.up,
       diveByName: this.diveByName, careerByName: this.careerByName, lostFound: this.lostFound,
-      commendations: this.commendations, reviews: this.reviews, pondSunk: this.sunkCount(), fries: this.fries,
+      commendations: this.commendations, reviews: this.reviews, pondSunk: this.sunkCount(), caveChests: this.caveChests, fries: this.fries,
       ...(this.goals ? { goals: this.goals } : {}),   // council round 10 #1 (save v5)
       venue: this.venue, venueDay: this.venueDay, outstanding: this.outstanding, pendingReveal: this.pendingReveal,
       endless: this.endless, ...(this.endlessFresh ? { endlessFresh: true } : {}), ...(this.garyDay != null ? { garyDay: this.garyDay } : {}),

@@ -663,7 +663,7 @@ export const gearGrimeFactor = grime => 1 - 0.2 * Math.max(0, Math.min(3, grime 
 // Pond Clarity counts toward Upkeep from day 4, when lead balls start arriving.
 export const POND = {
   x: -12, z: -78, r: 8,
-  DOCK: { x: -12, z: -68.5 },     // the jetty on the near shore: pump air from here
+  DOCK: { x: -12, z: -68.5 },     // the jetty on the near shore: haul the bag up from here
   DOCK_R: 2.2,
   FROM_VENUE: 1,                  // the pond (and lead balls) open with the Range Club
   LEAD_CHANCE: 0.06,
@@ -672,7 +672,6 @@ export const POND = {
   BOTTOM: -3.0,                   // where sunk balls rest (owner feedback: the pond is deep; was -1.1)
   AIR: 20,                        // seconds of air (mask)
   AIR_REFILL: 6,                  // per second, back on land
-  PUMP: 2,                        // per second, while a crewmate pumps
   BAG: 10,
   REACH: 2.2,
   SWIM: 0.6,                      // walking speed underwater
