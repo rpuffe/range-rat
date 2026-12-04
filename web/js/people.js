@@ -218,16 +218,18 @@ const mattressGeo = (rig) => cached(rig ? 'mattressR' : 'mattress', () => {
 // 'rig' is the rigged model's own units (the same sizing as the mattress).
 const STEEL = 0xaeb6c2, STEEL_D = 0x7d8794, GOLD = 0xd9b44a;
 const suitGeo = (rig, low) => cached((rig ? 'suitR' : 'suit') + (low ? 'L' : ''), () => {
-  const k = rig ? 1.9 : 1, Z = (rig ? 0.5 : 0.2), Y = (rig ? 0.05 : 0.22), S = low ? 6 : 8;
+  // fb2 qa: on the rig the plates were 0.25 m wide on a 0.35 m torso (an apron, the vest showing either side); W widens
+  // the plates and spreads the pauldrons to the shoulders on the rig only (the classic fallback was already right)
+  const k = rig ? 1.9 : 1, Z = (rig ? 0.5 : 0.2), Y = (rig ? 0.05 : 0.22), S = low ? 6 : 8, W = rig ? 1.4 : 1;
   const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w * k, h * k, d * k).translate(x * k, Y + y * k, z), c);
   const parts = [
-    box(0.36, 0.4, 0.06, 0, 0.02, Z, STEEL), box(0.36, 0.4, 0.06, 0, 0.02, -Z, STEEL),   // chest and back plate
+    box(0.36 * W, 0.4, 0.06, 0, 0.02, Z, STEEL), box(0.36 * W, 0.4, 0.06, 0, 0.02, -Z, STEEL),   // chest and back plate
     box(0.1, 0.04, 0.065, 0, 0.12, Z + 0.004 * k, GOLD),                                  // a gold crest across the chest
-    box(0.4, 0.07, 0.4 * (Z / 0.2) * 0.9, 0, -0.2, 0, STEEL_D),                          // the belt
+    box(0.4 * W, 0.07, 0.4 * (Z / 0.2) * 0.9 / (rig ? k / 1.1 : 1), 0, -0.2, 0, STEEL_D),   // the belt (fb2 qa: on the rig its depth was scaled by k twice, 1.7 units on a 1.0 body)
   ];
   for (const sx of [-1, 1]) {
-    parts.push(ell(0.085 * k, 1, 0.7, 1, sx * 0.23 * k, Y + 0.3 * k, 0, STEEL, S, 5));  // pauldrons
-    parts.push(box(0.12, 0.13, 0.05, sx * 0.1, -0.31, Z * 0.85, STEEL_D));               // tassets, front
+    parts.push(ell(0.085 * k * (rig ? 1.3 : 1), 1, 0.7, 1, sx * 0.23 * k * W, Y + 0.3 * k, 0, STEEL, S, 5));  // pauldrons
+    parts.push(box(0.12 * W, 0.13, 0.05, sx * 0.1 * W, -0.31, Z * 0.85, STEEL_D));               // tassets, front
   }
   return merge(parts);
 });

@@ -101,5 +101,5 @@ export const CHEST = { FEE: 100, FIRST_MULT: 2 };
 export const chestFee = (bv, first) => Math.round(CHEST.FEE * (first ? CHEST.FIRST_MULT : 1) * Math.max(0, bv));
 // What was in it today: a name for the toast (rotates by day; the first is always the photograph).
 const CHEST_NAMES = ['Gary\'s rainy-day fund', 'Unclaimed expenses, 1987', 'A pirate\'s pension', 'Petty cash. Very petty.', 'The Christmas party float', 'Gary\'s other rainy-day fund'];
-export const chestName = (day, first) => (first ? 'A photo of Gary in a snorkel, and his rainy-day fund' : CHEST_NAMES[Math.abs(day | 0) % CHEST_NAMES.length]);
+export const chestName = (day, first) => (first ? "Gary's 1987 snorkel photo" : CHEST_NAMES[Math.abs(day | 0) % CHEST_NAMES.length]);
 export const canOpenChest = (p, cave) => !!cave?.chest && !!p?.diving && !(p.down > 0) && !p.creekDiving && Math.hypot(p.x - CAVE.CHEST.x, p.z - CAVE.CHEST.z) <= CAVE.CHEST_REACH;

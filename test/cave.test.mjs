@@ -161,3 +161,10 @@ test('the chest pays the whole crew once a shift, the first one 2x, and only a d
   assert.equal(crew.cash, Math.round((b4 + chestFee(crew.valueNow().bv, false)) * 100) / 100, 'the second pays 1x');
   assert.equal(crew.save?.().caveChests ?? crew.caveChests, 2);
 });
+
+test('fb2 qa: every chest toast ("<name>: $X for the crew", main.js) is 8 words or fewer (one centre text)', () => {
+  for (const first of [true, false]) for (let d = 0; d < 6; d++) {
+    const line = `${chestName(d, first)}: $10,976 for the crew`;
+    assert.ok(line.split(/\s+/).length <= 8, line);
+  }
+});
