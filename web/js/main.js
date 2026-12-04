@@ -61,6 +61,7 @@ import { wadeFactor, stepDrift, cartSpeedAt, MAP } from './map.js';
 import { applyCurrent } from './creekdive.js';   // council round 10 #5: builder 3's creek rules (the server ducks you under)
 import { createViews } from './views/index.js';
 import { joinLine } from './joinline.js';   // loop 11 (C #5)
+import { guardFrame, guardContext } from './glguard.js';   // the perf lane: a frame throw or a lost context never leaves a dead screen
 import { createPerf } from './perf.js';
 import { createPace } from './pace.js'; const pace = createPace({ search: location.search, storage: (() => { try { return sessionStorage; } catch { return null; } })(), clipboard: navigator.clipboard }); pace.bind(document.getElementById('pace-copy'));   // ?pace: the pace log
 import { setHeavyRate } from './venues.js';
@@ -1405,6 +1406,9 @@ function releaseAct(fromPad = false) {
 function releaseBucket() { r2?.haulEnd(); }
 
 // ---- driving -----------------------------------------------------------------
+// The perf lane: the carts lane called squareHint() here but never made it, so the first square ball under the reels threw
+// a ReferenceError in the frame loop and froze the game (the owner's "crashes periodically when driving").
+const squareHint = createSquareHint();
 function driveCart(dt, px, py, lt, rt) {
   const throttle = Math.max(-1, Math.min(1, (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) + rt - lt - py));
   const steer = Math.max(-1, Math.min(1, (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + px));
@@ -2148,7 +2152,7 @@ function deckCamPad(p) {
   return true;
 }
 
-function frame(now) {
+function frameBody(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   sweep.update(now / 1000, dt);   // round 11: the ×N fades after the sweep
   const [px, py] = pollPad(dt);
@@ -2184,7 +2188,7 @@ function frame(now) {
   if (link && me.placed) link.move(me.x, me.z, me.yaw, drivingNow ? myPose() : null);
   if (crew.phase === 'shift') crew.shiftT += dt;        // smooth between server ticks
 
-  for (const b of balls.values()) { if (b.drifting) stepDrift(b, dt); else advanceBall(b, dt, world()); }
+  { const W = world(); for (const b of balls.values()) { if (b.drifting) stepDrift(b, dt); else advanceBall(b, dt, W); } }   // the perf lane: one world() a frame, not one per ball
   if (terrainVenue !== (crew.venue ?? 0) && !r2?.revealing) { terrainVenue = crew.venue ?? 0; terrain.setVenue(terrainVenue); }
   terrain.tick(dt, sceneT);
   scoop();
@@ -2373,8 +2377,11 @@ function frame(now) {
   props.tick(dt, sceneT, crew.phase === 'shift' ? crew.shiftT / crew.shiftSecs : crew.phase === 'report' ? 1 : 0);   // station details (props.js)
   perf.tick(now);
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
 }
+// The perf lane (glguard.js): the next frame is asked for first, so one throw can never freeze the picture for good.
+const frame = guardFrame(frameBody, { render: () => renderer.render(scene, camera) });
+// A lost WebGL context: a note while it's out, Low graphics once it's back, a reload (the seat rejoins) if it stays lost.
+guardContext({ canvas, onLost: () => toast('Graphics reset. One moment...', 4), onRestored: () => { perf.setGraphics('low'); toast('Back. Graphics set to Low.', 3); } });
 // Round-2 features (round2.js) get the things main.js owns.
 r2 = setupRound2({
   scene, camera, $, toast, say, unsay: sayer.forget, centre: sayer.centre, centreBusy: p => sayer.centre.busy(p) /* round 13 #2b: the washer tip */, whenPaIdle: sayer.whenPaIdle /* council round 12, 4c: the end card waits on it */, arch: scenery.setArch, board, SFX, nameOf, me, keys, floods, showMemo, pondMeshes, terrain,
@@ -2411,6 +2418,6 @@ else TEX.ready.then(() => loadBar(1));
 
 // Dev hook: /?debug exposes live state for poking at from the console.
 if (new URLSearchParams(location.search).has('debug')) window.rr = { me, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
-  scene, mowe };   // round 14 #0e: scripts/smoke.mjs reads the mower root
+  scene, mowe, renderer, perf };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
 // ?signs: draw each sign's facing and log any mesh whose world normal disagrees with signs.js (loaded only then).
 if (new URLSearchParams(location.search).has('signs')) import('./signsdebug.js').then(m => m.installSignDebug({ scene, venue: () => crew ? (crew.endless ? 6 : crew.venue ?? 0) : 0 }));
