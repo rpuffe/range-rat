@@ -3,7 +3,7 @@
 // Once the crew owns the backpack pressure washer, every Rat carries it and holds ONE thing in hand:
 //   knife   the default "empty hand". Faster on foot (KNIFE.SPEED), and a swing at a crewmate knocks them down exactly
 //           like a golf ball does (the server calls the shared knockDown, so hard hats and the pocket spill apply).
-//   washer  the spray. It sprays only while it is the hand item (same wand rules as the old station hose: RT / Ⓐ / click).
+//   washer  the spray. It sprays only while it is the hand item (RT on a pad, click on keys).
 // Y cycles the hand: knife -> washer -> knife. Before the backpack there is only the old station wand and no knife.
 export const HANDS = ['knife', 'washer'];
 export const KNIFE = {
@@ -32,11 +32,7 @@ export function knifeVictim(a, others) {
   for (const o of others) { if (!knifeReaches(a, o)) continue; const d = Math.hypot(o.x - a.x, o.z - a.z); if (d < bd) { bd = d; best = o; } }
   return best;
 }
-// The lines (each <= 8 words). `btn` is the hand glyph ('Ⓨ' on a pad, 'Q' on the keyboard).
+// The one line the game shows (<= 8 words); the Y / Q tip and the swing hint are built in main.js from bindings.js.
 export const HAND_LINES = {
   pack: 'Corporate sent a backpack pressure washer.',
-  tip: btn => `${btn}: knife or washer`,
-  knife: 'Knife out. Faster on foot.',
-  washer: 'Washer out. Hold to spray.',
-  swing: btn => `${btn}: swing the knife`,
 };

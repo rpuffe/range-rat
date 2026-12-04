@@ -77,14 +77,14 @@ export const HINTS = Object.freeze({
   // Owner notes (2026-11-24): one tip per new thing, 8 words or fewer; crank and dive fold in "it just appeared".
   crank: { kb: `Ball washer: hold ${K('use')} at handle, circle mouse.`, pad: `Ball washer: tap ${P('use')} at handle, circle stick.` },
   dive: { kb: `Dive in. Hold ${K('jump')} to float up.`, pad: `Dive in. Hold ${P('jump')} to float up.` },
-  mud: { kb: `Muddy mat? ${K('hand')}: pressure washer. Hold ${K('use')}: spray.`, pad: `Muddy mat? ${P('hand')}: pressure washer. Hold ${P('use')}: spray.` },
+  mud: { kb: `Muddy? ${K('hand')} at cart bay: washer. ${K('use')}: spray.`, pad: `Muddy? ${P('hand')} at cart bay: washer. ${P('use')}: spray.` },
   shed: { kb: `Snack shed open! ${K('use')} at the counter: kitchen.`, pad: `Snack shed open! ${P('use')} at the counter: kitchen.` },
   cart: { kb: `New cart! ${K('cart')} gets in. W/S drives.`, pad: `New cart! ${P('cart')} gets in. RT/LT drives.` },
   tube: { kb: `Red box on the dock: ${K('interact')} feeds balls.`, pad: `Red box on the dock: ${P('interact')} feeds balls.` },
   gutters: { kb: 'Gutters linked: one TARGET drains all three cups.', pad: 'Gutters linked: one TARGET drains all three cups.' },
   lift: { kb: `The Lift: ${K('interact')} on the platform rides up.`, pad: `The Lift: ${P('interact')} on the platform rides up.` },
   bv: { kb: 'A ball pays more the cleaner it is.', pad: 'A ball pays more the cleaner it is.' },   // owner playtest 3 §1.2
-  deck: { kb: 'Fill their orders. Rounds count double.', pad: 'Fill their orders. Rounds count double.' },   // council round 7 #8
+  deck: { kb: 'Fill their orders. A round pays 2.5x.', pad: 'Fill their orders. A round pays 2.5x.' },   // council round 7 #8
   creek: { kb: 'The creek is divable now. Float downstream.', pad: 'The creek is divable now. Float downstream.' },   // council round 10 #5
   green: { kb: 'Land a crew ball on a green: Hustle.', pad: 'Land a crew ball on a green: Hustle.' },   // council round 10 #6 (builder 2)
   drones: { kb: `Drones! Hold ${K('cart')} on foot: "Drones, here!"`, pad: `Drones! Hold ${P('cart')} on foot: "Drones, here!"` },   // playthrough 5 C4

@@ -1,7 +1,7 @@
 // Autopilot (council round 10 §D, #8): the Stadium's cart row tier 4. An undriven cart drives itself: it laps the Ping
-// Track (its laps count at half: +0.03 crowd), or, held Ⓨ at it, it harvests: it sweeps to the nearest balls and
+// Track (its laps count at half: +0.03 crowd), or, held LB / F at it, it harvests: it sweeps to the nearest balls and
 // scoops like a driver at ×0.6, then tips them at the ball return (never a field return: the cart's trips still pass
-// the crew bays). It stops for anyone on foot near its nose, so you can always climb in or hold Ⓨ at it.
+// the crew bays). It stops for anyone on foot near its nose, so you can always climb in or hold LB / F at it.
 // Pure: no THREE, no DOM, no sim.js (CART numbers are passed in). server/venues/stadium.mjs steps it; test/autopilot.test.mjs.
 import { MAP, onTrack, cartBlocked } from './map.js';
 
@@ -132,5 +132,5 @@ export function stepAutopilot(c, a, ctx) {
   return out;
 }
 
-// The next mode when someone holds Ⓨ at it.
+// The next mode when someone holds LB / F at it.
 export const nextMode = mode => (mode === 'harvest' ? 'lap' : 'harvest');

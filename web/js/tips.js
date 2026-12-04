@@ -6,6 +6,8 @@ import { TUBE } from './dive.js';
 import { LIFT } from './orbit.js';
 import { MAP, creekProject } from './map.js';
 import { LINE_Z } from './bays.js';
+import { creekOpen } from './creekdive.js';   // the creek tip waits for the day the creek can be dived (Club day 3)
+import { worldVday } from './clubdays.js';
 
 export const TIP = {
   NEAR_MAT: 7,        // m: a muddy mat this close to me is "near you"
@@ -32,7 +34,7 @@ export function tipCtx(crew, me) {
     if (me && Math.hypot(m.x - me.x, m.z - me.z) <= TIP.NEAR_MAT && mud > near) near = mud;
   }
   // Council round 10 #5: near the running creek (the Club and up), for its first-time tip.
-  const creekNear = !!me && (crew?.venue ?? 0) >= 1 && creekProject(me.x, me.z).d < MAP.CREEK.HW + 4;
+  const creekNear = !!me && (crew?.venue ?? 0) >= 1 && creekOpen({ venue: crew.venue, vday: worldVday(crew.venue, crew.venueDay, crew.endless) }) && creekProject(me.x, me.z).d < MAP.CREEK.HW + 4;
   // Council round 10 #6: standing at a crew bay (the 'on the green' tip, Muni and Club).
   const atBay = !!me && BAYS.some(b => Math.hypot(me.x - b.x, me.z - b.z) < 1.4);
   // Round 11: the first souvenir (Stadium) and the first hazard (County) of the run, for their first-time tips.

@@ -15,7 +15,7 @@ Static HTML uses `<span class="kb">..</span><span class="gp">..</span>`; JS stri
 | Look | Right stick | Mouse (arrow keys without a mouse) |
 | Sprint | Click left stick (L3) | Shift (hold) |
 | **Jump** | **A** | **Space** |
-| **Use** (hold): pick up a ball, spray the washer, crank, plug, chat, fill, whistle, toys | **RT** | **Left click** |
+| **Use** (hold): pick up a ball, spray the washer, crank, chat, fill, whistle, toys, the bell | **RT** | **Left click** |
 | Interact: bank at the stand, feed a tube or field return, haul the bag, ride a venue lift | X | E |
 | **Hand item** (knife, then the backpack washer once owned, back round) | **Y** | **Q** |
 | **Knife swing** (knife in hand, nothing in reach to pick up) | **RT** | **Left click** |
@@ -78,9 +78,7 @@ driving, swimming, menus; keyboard), LB / RB or Q / E turn the page, B / Esc / M
 ## Hooks left for other lanes
 
 - Hand item (washer lane, fb2-washer): `swapHand()` in `web/js/main.js` is what Y / Q calls (it sends `{t:'hand'}`;
-  the server owns `p.hand` and cycles knife -> washer -> knife, `design/fb2-washer.md`). Until the cart moves to LB
-  (input lane), Y is shared with the cart: a tap with no cart in reach swaps the hand, a tap at a cart boards it, a
-  hold keeps its old meaning. Once the cart is on LB, `cartPress`'s hand branch can go.
+  the server owns `p.hand` and cycles knife -> washer -> knife, `design/fb2-washer.md`). The cart is on LB, so Y / Q only ever swaps the hand.
 - The knife swing is RT / click when nothing is in reach to pick up (RT edge on the pad; the Use hold is unchanged).
 - `inputHooks.floatUp` (dive lane): read-only boolean, true while A / Space is held in water.
 - Jump: `web/js/jump.js` (pure), synced as `jy` on the move message (see `design/fb2-input.md`).

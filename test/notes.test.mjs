@@ -76,8 +76,8 @@ test('tips: every new tip is 8 words or fewer, with keyboard and pad versions', 
     }
     assert.ok(HINT_ORDER.includes(id) && HINT_WHEN[id], id);
   }
-  assert.match(hintText('mud', false), /Q: pressure washer\. Hold Click/);
-  assert.match(hintText('mud', true), /Ⓨ: pressure washer\. Hold RT/);
+  assert.match(hintText('mud', false), /Q at cart bay: washer. Click: spray/);
+  assert.match(hintText('mud', true), /Ⓨ at cart bay: washer. RT: spray/);
   assert.match(hintText('cart', false), /F gets in/); assert.match(hintText('cart', true), /LB gets in/);
   assert.match(hintText('shed', false), /Click at the counter/); assert.match(hintText('shed', true), /RT at the counter/);
   assert.match(hintText('lift', false), /E on the platform/); assert.match(hintText('lift', true), /Ⓧ on the platform/);

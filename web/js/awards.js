@@ -12,16 +12,16 @@ export const NIGHT_KEYS = ['banked', 'cash', 'picked', 'knockdowns', 'dealt', 'c
 export const AWARDS = [
   ['MOW-E Detailer', 'moweWash', n => `${Math.round(n)} s of spray on MOW-E`],   // fb2-washer: the Rat who washed the most gunk off
   ['Most Knockdowns Dealt', 'dealt', n => `${n} Rats flattened`],
-  ['Fry Lord', 'cooked', n => `${n} served`],
-  ['Deepest Diver', 'dived', n => `${n} balls off the bottom`],
+  ['Fry Lord', 'cooked', n => `${n} portions`],
+  ['Bottom Feeder', 'dived', n => `${n} dives for balls`],
   ['Talked to Gary the Longest', 'gary', n => `${Math.round(n)} s of small talk`],
-  ['Most Sprayed', 'hosed', n => `${n} things hosed clean`],
+  ['Hose Hero', 'hosed', n => `${n} sprays landed`],
   ['Treasure Hunter', 'treasures', n => `${n} treasures`],
   ['Sweep King', 'picked', n => `${n.toLocaleString('en-US')} balls picked`],
   ['Most Horizontal', 'knockdowns', n => `${n} times flat`],
   ['Crank Champion', 'scrubbed', n => `${n.toLocaleString('en-US')} balls scrubbed`],
   ['Bucket Brigade', 'buckets', n => `${n} buckets filled`],
-  ['Cart Magnet', 'pings', n => `${n} pings`],
+  ['Ping Pro', 'pings', n => `${n} cart pings`],
   ['Banker of the Night', 'banked', n => `${n.toLocaleString('en-US')} balls banked`],
 ];
 

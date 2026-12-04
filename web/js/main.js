@@ -100,8 +100,8 @@ import { createFightMute, fightMuted, plateFade, worldTextHidden, garyBubbleShow
 import { SPAWN_PITCH } from './spawnlook.js';                  // council round 13 #6: the spawn pitch ease
 import { createPayMerge, mergedLine } from './payfloat.js';    // council round 13 #2b: merged pops, at most 2
 import { DECKCAM, CUT_LABEL, cutPlan, skips, cutAt } from './deckcam.js';   // council round 10 #4: the Deck Cam
-import { AUTO } from './autopilot.js';                     // council round 10 §D: Ⓨ held at an autopilot cart
-import { DISPATCH } from './county.js';                    // council round 10 §D: Ⓨ held on foot at the County
+import { AUTO } from './autopilot.js';                     // council round 10 §D: LB / F held at an autopilot cart
+import { DISPATCH } from './county.js';                    // council round 10 §D: LB / F held on foot at the County
 import { cardHtml, LAST_CARD } from './goals.js';
 import { debrisBalls, LIFT } from './orbit.js';
 import { createFallAgg } from './feedagg.js';                // council round 11 8.10: helper falls, one feed line a minute             // council round 11 8.8: "+10 balls home" over a landed piece         // council round 10 #1: the pause menu's Goals panel
@@ -764,7 +764,7 @@ function onEvent(e) {
       break;
     }
     case 'dive': {
-      if (e.id === me.id) toast(e.on ? 'Under the pond. Grab balls before your air runs out.' : 'Surfaced. Bank what you found.', 2);
+      if (e.id === me.id) toast(e.on ? (e.creek ? 'Under the creek. Grab balls before your air runs out.' : 'Under the pond. Grab balls before your air runs out.') : 'Surfaced. Bank what you found.', 2);
       const who = e.id === me.id ? me : crew.players.find(p => p.id === e.id);
       if (who && crew.pond?.unlocked) e.on ? scuba.plunge(who.x, who.z, e.id === me.id) : scuba.surface(who.x, who.z, { mine: e.id === me.id, bag: e.bag ?? 0 });
       break;
@@ -1235,11 +1235,11 @@ const playing = () => link && crew.phase !== 'lobby' && !paused && !menuOpen();
 const nearCart = () => crewCarts().some((c, i) => !c.driver && cartViews[i] && Math.hypot(cartViews[i].pose.x - me.x, cartViews[i].pose.z - me.z) < CART.BOARD_REACH);
 let accTold = false;
 const canSwing = () => crew.phase === 'shift' && atBay(me) && !driving() && !me.wand;   // fb-golf: empty-handed you hit free range balls
-// Council round 10 §D: Ⓨ / F held. At an undriven cart with Autopilot owned, a tap still climbs in and a 0.6 s hold
+// Council round 10 §D: LB / F held. At an undriven cart with Autopilot owned, a tap still climbs in and a 0.6 s hold
 // switches it lap <-> harvest. On foot at the County with drones and no cart near, a 0.6 s hold is "Drones, here!".
 let yHold = null;   // { kind: 'auto' | 'dispatch' | 'clockout', t, sent? }
 // Playthrough 5: "Card done · clock out". The server offers it (crew.clockOut = { n, of }) once the card is done; a Rat
-// votes by holding Ⓨ / F away from a cart (CLOCKOUT_HOLD s first, so a stray tap never rings the bell), and letting
+// votes by holding LB / F away from a cart (CLOCKOUT_HOLD s first, so a stray tap never rings the bell), and letting
 // go takes the vote back. Every online Rat holding rings the bell now (solo: at once). It outranks "Drones, here!".
 const CLOCKOUT_HOLD = 0.6;
 const canClockOut = () => !!crew.clockOut && playing() && !driving() && !nearCart() && !me.diving;
@@ -1251,7 +1251,7 @@ const nearAutoMode = () => {   // the mode of the undriven cart in reach ('lap' 
   return i < 0 ? null : crew.mods?.stadium?.auto?.[i] ?? 'lap';
 };
 // fb2-washer: with the backpack, Ⓨ (Q on the keyboard) swaps the hand item (knife <-> washer) whenever you are on foot and away
-// from a cart. Near a cart it still boards it; the clock-out and drone holds keep Ⓨ: a tap swaps the hand on release, a hold does
+// from a cart. Near a cart it still boards it; the clock-out and drone holds keep LB / F: a tap swaps the hand on release, a hold does
 // the old thing. design/controls.md has the map.
 function swapHand() {
   if (!playing() || me.down > 0 || driving() || me.diving || !me.pack) return false;
@@ -2123,14 +2123,14 @@ function hud(dt = 0) {
     : views?.prompt(btn, ibtn) ? views.prompt(btn, ibtn)
     : r2?.prompt(btn) ? r2.prompt(btn)
     : me.diving && chestNear() ? `${btn}  Open the chest`
-    : me.diving ? `${crew.pond?.treasure && !me.treasure && Math.hypot(crew.pond.treasure.x - me.x, crew.pond.treasure.z - me.z) <= POND.REACH + 0.5 ? `${btn}  Take the ${TREASURE_BY_ID[crew.pond.treasure.id]?.name ?? 'treasure'}`   : nearestBall(POND.REACH) && !afloatNow ? `${btn}  Grab`   : afloatNow ? 'Catching your breath' : `Hold ${pad ? GLYPH.A : 'Space'}  Float up`}${me.bag > 0 ? `  ·  ${ibtn}  Send up ${me.bag}/${diveTiers(me.dive).bag}` : ''}`   // air is the bar
+    : me.diving ? `${crew.pond?.treasure && !me.treasure && Math.hypot(crew.pond.treasure.x - me.x, crew.pond.treasure.z - me.z) <= POND.REACH + 0.5 ? `${btn}  Take the ${TREASURE_BY_ID[crew.pond.treasure.id]?.name ?? 'treasure'}`   : nearestBall(POND.REACH) && !afloatNow ? `${btn}  Grab`   : afloatNow ? 'Catching your breath' : creekDiving(me) ? 'Walk out of the creek sideways to surface' : `Hold ${pad ? GLYPH.A : 'Space'}  Float up`}${me.bag > 0 ? `  ·  ${ibtn}  Send up ${me.bag}/${diveTiers(me.dive).bag}` : ''}`   // air is the bar
     : dockOpen(me) && (crew.pond?.line ?? 0) > 0 ? `Hold ${ibtn}  Haul up the bag (${crew.pond.line})`
     : crew.pond?.unlocked && hasTube(crew.up) && atTube(me) && (carrying() > 0 || me.treasure) ? `${ibtn}  Feed the tube${crew.pond.tube ? ` (${crew.pond.tube} in flight)` : ''}`
     : atFieldRet(me) && (carrying() > 0 || me.treasure) ? `${ibtn}  Send them home`   // council round 10 §C (3 words)
     : dockOpen(me) ? 'Walk into the pond to dive for sunk balls'
     : canMend() ? `${btn}: fix the ${BREAK_AT[crew.broken.machine].label}`
     : canPour() ? `${btn}: pour the gas into the cart`
-    : canGarage() ? `${btn}: ${garageJobs(garageCart()).gas ? 'fill up' : 'repair'} the cart`
+    : canGarage() ? (driving() && pad ? `${cbtn} get out, then ${btn}: ${garageJobs(garageCart()).gas ? 'fill up' : 'repair'}` : `${btn}: ${garageJobs(garageCart()).gas ? 'fill up' : 'repair'} the cart`)   // a pad's RT is the throttle while driving
     : canCan() ? `${btn}: fill a gas can`
     : atShed(me) && crew.fries?.open ? `${btn}: kitchen · fries ${crew.fries.stock}/${crew.fries.max}`
     : atShed(me) && (crew.up?.shed ?? 0) >= 1 ? 'The snack shed is boarded up'   // owner notes: no shed in the world until it opens (stations.js)
@@ -2472,7 +2472,7 @@ function frameBody(now) {
   views?.camera(camera, dt);
   r2?.tick(dt, now);       // after the camera: CCTV and the venue reveal drive it when active
   deckCamTick(dt);         // council round 10 #4: the Deck Cam moves the main camera while it runs
-  cartHoldTick(dt);        // council round 10 §D: Ⓨ held at an autopilot cart, or for the drones
+  cartHoldTick(dt);        // council round 10 §D: LB / F held at an autopilot cart, or for the drones
   dusk.tick(dt);           // the end-of-day walk-off: last word on the camera while it runs
   hinter.tick(dt, { playing: !!playing() && !menuOpen() && tipsAllowed(crew, me.id) && sayer.centre.quietFor() && !storyCard.up,   // round 13 #2a: a tip never queues   // tips.js (playthrough 4 A15: a carried-over day's finished checklist no longer blocks them)
     // (owner notes: venue/pad/show used to sit inside the comment above, so every hint was marked seen and never shown)

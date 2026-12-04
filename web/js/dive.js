@@ -87,7 +87,7 @@ export const DIVE_ROW = {
     { name: 'Mask and snorkel', desc: '20 s of air, a bag of 10. The Deep End drains you twice as fast.' },
     { name: 'Scuba tank', cost: 1200, desc: '40 s of air, a bag of 15. A yellow tank. It has never been inspected.' },
     { name: 'Twin tanks and a dive light', cost: 5000, desc: '70 s of air, a bag of 25, and no extra drain in the Deep End. The light glints treasure at 8 m.' },
-    { name: 'Dive scooter', cost: 40000, minVenue: 2, desc: 'Swim 1.3x faster, a bag of 40. Corporate calls it a "personal aquatic mobility asset".' },
+    { name: 'Dive scooter', cost: 40000, minVenue: 2, desc: 'Swim at 1.3x your walking pace (about 70% faster than twin tanks), a bag of 40. Corporate calls it a "personal aquatic mobility asset".' },
   ],
 };
 
@@ -155,7 +155,7 @@ export const POND_ROW = {
   id: 'pond', title: 'Pond works', minVenue: 1, club: 'pond', tiers: [   // round 11: shows once the pond fills (Club day 2)
     { name: 'A bucket and hope', desc: 'The pond is cleared by hand. Corporate calls this "ownership".' },
     { name: 'Pneumatic ball tube', cost: 4000, desc: 'A red FHI box on the dock. Carry balls to it and they bank at the ball return 6 s later with a THUNK. "Installed 1987. Works, mostly."' },
-    { name: 'Pond pump', cost: 15000, desc: 'Clears one sunk ball every 8 s through the tube, all shift. Diving becomes the Deep End and the treasure.' },
+    { name: 'Pond pump', cost: 15000, desc: 'Clears one sunk ball every 8 s through the tube, all shift.' },
   ],
 };
 export const pondTier = up => Math.max(0, Math.min(POND_ROW.tiers.length - 1, (up?.pond ?? 0) | 0));

@@ -69,7 +69,7 @@ export function stepDrones(crew, st, dt) {
   }
 }
 
-// Council round 10 §D: Ⓨ held on foot (drones owned): "Drones, here!" pins a 20 m zone at you for 30 s.
+// Council round 10 §D: LB / F held on foot (drones owned): "Drones, here!" pins a 20 m zone at you for 30 s.
 function dispatch(crew, st, p) {
   if (!st.drones.length || !crew.working() || p.down > 0 || crew.driving(p) || p.diving) return true;
   st.zone = newZone(p.x, p.z, st.t ?? 0);

@@ -35,7 +35,7 @@ export const MORNING_TEXT = {
   stand: 'The return is filthy. Hose it!',
   mats: 'Keep the mats clean.',
   fries: 'Fries went cold. Peel!',
-  pond: "The pond's full. Dive!",
+  pond: "The pond is murky. Dive!",
   deck: "The deck's open. Pour the first round!",
   crowd: "Crowd's cold. Lap the Ping Track!",
   strays: 'Strays in the Yards. Sweep them!',

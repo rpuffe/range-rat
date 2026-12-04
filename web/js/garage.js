@@ -235,11 +235,13 @@ export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound
     if (S.kind === 'perfect') text(c, `TURBO ${GARAGE.PERFECT_BOOST} S`, 320, 215, 28, INK);
     text(c, S.joke, 320, 280, 20, DIM, 'center', 600);
   }
-  function hint() {
-    if (S.stage === 'menu') return 'Left / Right to choose · A to start · B to leave';
-    if (S.stage === 'gas') return S.can ? 'Hold A to fill the can · stay in the green · B to leave' : 'Hold A to pump · stay in the green · B to leave';
-    if (S.stage === 'fix' || S.stage === 'mfix') return 'Tap A when the wrench hits the green · B to leave';
-    return 'A to continue';
+  function hint() {   // device-aware like kitchen.js: a keyboard acts on Space / click, never on the A key (that steers left)
+    const pad = typeof document !== 'undefined' && !!document.body?.classList.contains('pad');
+    const use = pad ? 'Ⓐ' : 'Space', leave = pad ? 'Ⓑ to leave' : 'Esc to leave';
+    if (S.stage === 'menu') return `${pad ? 'D-pad or stick' : 'Left / Right'} to choose · ${use} to start · ${leave}`;
+    if (S.stage === 'gas') return `Hold ${use} to ${S.can ? 'fill the can' : 'pump'} · stay in the green · ${leave}`;
+    if (S.stage === 'fix' || S.stage === 'mfix') return `Tap ${use} when the wrench hits the green · ${leave}`;
+    return `${use} to continue`;
   }
   function draw() {
     if (!c) return;

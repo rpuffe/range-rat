@@ -23,7 +23,7 @@ const fresh = () => { const lapBy = [newLap(), newLap()]; return { s: CROWD.STAR
   rot: 0, stretch: null, stretchDone: false, stretchHit: 0, stretchMissed: 0, robotSaid: false }; };   // council round 12 #2: the request order's rotation, the Stretch ({ secs: [i], left }), the robot's first drop   // council round 11 #5: the lit section ({ i, sec, left }), how many so far, the last start   // round 11: souvenirs in hands ({ [player id]: { n, relay } }), the boo clock
 
 // Council round 10 §D: the cart row's tier 4. An undriven cart drives itself during the shift (it laps, or harvests
-// after someone holds Ⓨ at it); c.auto is its mode while it does ('lap' | 'harvest', null when driven or parked), which
+// after someone holds LB / F at it); c.auto is its mode while it does ('lap' | 'harvest', null when driven or parked), which
 // crew.mjs reads to let a crew ping on it pay.
 const autoOn = crew => !!crew.perks?.autopilot && crew.working();
 function autopilot(crew, st, c, i, dt) {
@@ -232,7 +232,7 @@ export default {
     st.lastKnock = p.name;
     crew.events.push({ t: 'crowd', kind: 'knock', id: p.id, name: p.name, n: st.knocks });
   },
-  // Council round 10 §D: Ⓨ held at an undriven cart (autopilot owned) switches it lap <-> harvest.
+  // Council round 10 §D: LB / F held at an undriven cart (autopilot owned) switches it lap <-> harvest.
   input(crew, st, p, a) {
     if (a.t !== 'auto') return false;
     if (!crew.perks?.autopilot || p.down > 0 || crew.driving(p)) return true;

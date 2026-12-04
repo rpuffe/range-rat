@@ -61,7 +61,7 @@ export function droneTarget(d, balls, claimed = new Set(), zone = null) {
   return best;
 }
 
-// Council round 10 §D: drone dispatch. On foot at the County, hold Ⓨ: "Drones, here!" pins a 20 m zone for 30 s.
+// Council round 10 §D: drone dispatch. On foot at the County, hold LB / F: "Drones, here!" pins a 20 m zone for 30 s.
 export const DISPATCH = { R: 20, SECS: 30, HOLD_SECS: 0.6 };
 export const newZone = (x, z, t) => ({ x, z, r: DISPATCH.R, until: t + DISPATCH.SECS });
 export const zoneLive = (zone, t) => !!zone && t < zone.until;

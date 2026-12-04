@@ -136,7 +136,7 @@ test('awards: one per Rat, never twice; the best count wins; a Rat with nothing 
   assert.equal(by.Dee.award, 'Showed Up');
   assert.equal(new Set(a.map(r => r.award)).size, 4);
   assert.deepEqual(a.map(r => r.name), ['Ann', 'Bob', 'Cy', 'Dee'], 'best banker first');
-  assert.ok(AWARDS.some(([t]) => t === 'Talked to Gary the Longest') && AWARDS.some(([t]) => t === 'Most Sprayed') && AWARDS.some(([t]) => t === 'Deepest Diver'));
+  assert.ok(AWARDS.some(([t]) => t === 'Talked to Gary the Longest') && AWARDS.some(([t]) => t === 'Hose Hero') && AWARDS.some(([t]) => t === 'Bottom Feeder'));
 });
 
 test('the night card: minutes, balls, knockdowns, falls, treasures; it cleans and round-trips', () => {
