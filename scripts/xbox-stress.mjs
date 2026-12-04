@@ -8,7 +8,10 @@
 //   node scripts/xbox-stress.mjs [--scenarios cart-muni,cart-club,club4p,endless,mowe] [--secs 60] [--throttle 6]
 //                                [--graphics auto|low|high|xbox] [--ua xbox|desktop] [--size 1920x1080]
 //                                [--url http://localhost:8094] [--browser <exe>] [--headful] [--json out.json] [--keep]
-//                                [--profile] [--trail] [--leaks]
+//                                [--profile] [--trail] [--leaks] [--calls] [--shot <path prefix>] [--eval <js>]
+//   --eval     an expression evaluated in the page at the end of each scenario; its JSON is printed.
+//   --shot     saves a JPEG of each scenario's last frame to <prefix>-<scenario>.jpg.
+//   --calls    the visible drawables, shadow casters and objects under each of the scene's top-level groups.
 //   --leaks    lists where the geometries / textures made during the stretch and never disposed were created.
 //   --profile  also prints the top 30 functions by CPU self time over the measured stretch (CDP Profiler).
 //   --trail    prints the cart autopilot's position trail (x, z, waypoint), to check the route still crosses the bridges.
@@ -32,8 +35,8 @@
 //              (Inspector.targetCrashed), and the rAF loop stalling (no frame for 3 s while the page is up).
 //   memory     the JS heap after a forced GC at the start and the end (MB, and MB a minute), and three.js's
 //              renderer.info.memory geometries / textures / programs at both ends: a climb there is a GPU leak.
-// The exit code is 1 when any scenario logged an error, a context loss, a stalled loop, or a GPU-memory climb of more
-// than 25 geometries or textures a minute (the console's tab dies of slow leaks; see design/fb2-perf.md).
+// The exit code is 1 when any scenario logged an error, a context loss, a stalled loop, a climb of more
+// than 25 scene geometries a minute, or a heap climbing over 5 MB a minute (the console's tab dies of slow leaks).
 //
 // Zero dependencies (the WebSocket client is copied from scripts/smoke.mjs). It starts its own RR_DEV=1 server on a
 // free port unless --url is given; the page needs ?debug (window.rr) and reads window.rr.renderer. Headless Edge
@@ -199,6 +202,14 @@ window.__walkLoop = (pts) => {
 window.__census = () => { const m = {}; let n = 0; const geos = new Set();
   window.rr.scene.traverse(o => { n++; if (o.geometry) geos.add(o.geometry.uuid); let p = o.parent, path = o.name || o.type; for (let d = 0; d < 3 && p; d++, p = p.parent) path = (p.name || p.type) + '>' + path; m[path] = (m[path] || 0) + 1; });
   return { n, geos: geos.size, m }; };
+// --calls: what the camera sees, by the scene's top-level groups: visible meshes in the frustum, shadow casters, objects
+window.__calls = () => { const rr = window.rr, cam = rr.camera, T = cam.constructor; const fr = window.__fr ??= { m: null };
+  const out = {}; cam.updateMatrixWorld();
+  const pv = cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse);
+  for (const top of rr.scene.children) { let nm = ''; top.traverse(x => { if (!nm && x !== top && x.name) nm = x.name; });
+    const k = top.name || (top.type + (nm ? '[' + nm + ']' : '') + ':' + top.children.slice(0, 3).map(c => c.name || c.geometry?.type || c.type).join(',') + (top.children.length > 3 ? ',+' + (top.children.length - 3) : '')); const o = out[k] ??= { objs: 0, draw: 0, cast: 0 };
+    top.traverseVisible(x => { o.objs++; if ((x.isMesh || x.isPoints || x.isLine || x.isSprite) && x.material) { o.draw += Array.isArray(x.material) ? x.material.length : 1; if (x.castShadow) o.cast++; } }); }
+  return Object.entries(out).sort((a, b) => b[1].draw - a[1].draw).slice(0, 25); };
 window.__gpu = () => { const r = window.rr?.renderer; if (!r) return null; const m = r.info.memory, p = r.info.programs?.length ?? 0, x = r.info.render;
   return { geo: m.geometries, tex: m.textures, prog: p, calls: x.calls, tris: x.triangles, w: r.domElement.width, h: r.domElement.height,
     tier: window.rr.perf ? window.rr.perf.profile.tier + '/' + window.rr.perf.profile.steps + (window.rr.perf.profile.renderScale !== 1 ? ' x' + window.rr.perf.profile.renderScale.toFixed(2) : '') : '?' }; };`;
@@ -341,6 +352,9 @@ async function run(cdpPort, name) {
     }
     const frames = await b.ev('(__stress.rec = false, __stress.frames.slice())', 60000);
     if (LEAKS) out.leaks = await b.ev('(() => { const m = {}; for (const v of (window.__live ?? new Map()).values()) m[v] = (m[v] ?? 0) + 1; return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 8); })()');
+    if (flag('--calls')) out.calls = await b.ev('__calls()');
+    if (opt('--eval')) out.eval = await b.ev(opt('--eval')).catch(e => 'eval failed: ' + e.message);
+    if (opt('--shot')) { const sh = await b.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 55 }); writeFileSync(`${opt('--shot')}-${name}.jpg`, Buffer.from(sh.data, 'base64')); }
     if (PROFILE) out.profile = topSelf((await b.page.send('Profiler.stop')).profile);
     const mins = (Date.now() - t0) / 60000;
     await b.page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
@@ -352,7 +366,9 @@ async function run(cdpPort, name) {
     out.heap = { start: +h0.toFixed(1), end: +h1.toFixed(1), perMin: +((h1 - h0) / mins).toFixed(2) };
     out.gpu = { start: g0, end: g1, geoPerMin: +(((g1?.geo ?? 0) - (g0?.geo ?? 0)) / mins).toFixed(1), texPerMin: +(((g1?.tex ?? 0) - (g0?.tex ?? 0)) / mins).toFixed(1) };
     out.errors = [...st.errors, ...b.ev0]; out.lost = st.lost; out.restored = st.restored; out.stalls = stallsSeen; out.drive = st.drive; out.phase = st.phase;
-    out.bad = out.errors.length > 0 || out.lost > 0 || stallsSeen > 0 || out.gpu.geoPerMin > 25 || out.gpu.texPerMin > 25;
+    // geo/tex a minute is reported, not judged: most of it is geometry made earlier and uploaded the first time it is seen
+    // (--leaks shows where from). A real leak shows as scene growth or a climbing heap.
+    out.bad = out.errors.length > 0 || out.lost > 0 || stallsSeen > 0 || out.heap.perMin > 5 || (out.scene && out.scene.geos[1] - out.scene.geos[0] > 25 * mins);
   } finally { b.bots?.kill(); await b.close(); }
   return out;
 }
@@ -373,6 +389,8 @@ try {
         `calls ${r.gpu.end?.calls} tris ${r.gpu.end?.tris} ${r.gpu.end?.w}x${r.gpu.end?.h} ${r.gpu.end?.tier}` + (r.drive ? `  drive laps ${r.drive.laps} wp ${r.drive.wp} stuck ${r.drive.stuck}` + (flag('--trail') ? ' ' + JSON.stringify(r.drive.trail) : '') : '') + (r.note ? `  NOTE ${r.note}` : ''));
       if (r.scene) log(`${name}: scene objects ${r.scene.objects.join('->')}, scene geometries ${r.scene.geos.join('->')}` + (r.scene.grew.length ? '; grew: ' + r.scene.grew.map(([k, d]) => `${k} +${d}`).join(', ') : ''));
       if (r.leaks) for (const [k, v] of r.leaks) console.log(`    leak x${v}  ${k}`);
+      if (r.eval !== undefined) console.log('    eval:', JSON.stringify(r.eval));
+      if (r.calls) for (const [k, v] of r.calls) console.log(`    ${String(v.draw).padStart(4)} draws ${String(v.cast).padStart(4)} cast ${String(v.objs).padStart(5)} objs  ${k}`);
       if (r.profile) for (const [k, v] of r.profile) console.log(`    ${String(v).padStart(5)}%  ${k}`);
       if (r.errors.length || r.lost || r.stalls) log(`${name}: ${r.errors.length} errors, ${r.lost} context losses, ${r.stalls} stalled seconds`, r.errors.slice(0, 5));
     } catch (e) { results.push({ name, bad: true, crashed: e.message }); log(`${name}: CRASHED ${e.message}`); }

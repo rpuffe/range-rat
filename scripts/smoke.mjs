@@ -119,7 +119,10 @@ async function startBrowser() {
   const port = await freePort();
   profile = mkdtempSync(join(tmpdir(), 'rr-smoke-'));
   browser = spawn(exe, [`--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--window-size=1280,800',
-    '--autoplay-policy=no-user-gesture-required', ...(flag('--headless') ? ['--headless=new'] : []), 'about:blank'], { stdio: 'ignore' });
+    '--autoplay-policy=no-user-gesture-required',
+    // wave 2 perf lane: an occluded or background window was throttled to ~1 fps, which missed MOW-E and failed the fps reads
+    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+    ...(flag('--headless') ? ['--headless=new'] : []), 'about:blank'], { stdio: 'ignore' });
   for (let i = 0; i < 100; i++) { try { const r = await http('GET', `http://127.0.0.1:${port}/json/version`); if (r.json) return port; } catch {} await sleep(100); }
   throw new Error('the browser did not open its debugging port');
 }
@@ -192,9 +195,13 @@ const BEAT = {
     const b = await beatPage(port, 'club2', s => ({ ...s, day: s.day + 1, venueDay: s.venueDay + 1 }));
     try {
       await startDay(b); await fpsCheck('boss', b);
-      await b.ev("window.__smokeMower = (() => { let r = null; rr.scene.traverse(o => { if (o.name === 'mower') r = o; }); return !!r && (window.__smokeM = r, true); })()");
+      // wave 2 perf lane: the mower root is looked up on EVERY poll (it may be built or rebuilt after the shift starts:
+      // a root found once at the start was a stale object). NOTE: the washer lane moves MOW-E's trigger (buying the backpack
+      // washer on day 3); this beat waits on the server's own boss state, so it keeps working whatever starts the fight,
+      // as long as club2 + one day still reaches it. If the trigger needs a purchase, buy it in the tweak below.
+      const findM = "(() => { let r = null; rr.scene.traverse(o => { if (o.name === 'mower') r = o; }); window.__smokeM = r; return r; })()";
       // timed from the end of its warn (it sits at the shed while it warns): a frozen root moves 0 m
-      const shown = await b.waitFor("!!(window.__smokeM && __smokeM.visible && rr.crew.mower && rr.crew.mower.kind === 'boss' && rr.crew.mower.phase !== 'warn')", 300, 250);
+      const shown = await b.waitFor(`(() => { const m = ${findM}; return !!(m && m.visible && rr.crew.mower && rr.crew.mower.kind === 'boss' && rr.crew.mower.phase !== 'warn'); })()`, 300, 250);
       check('boss', !!shown, 'MOW-E shows up on Club day 3' + (shown ? '' : ' ' + await where(b)));
       if (!shown) return;
       await fpsCheck('boss', b, 'with MOW-E up, ');   // the models pilot: the boss's own frames, not the shift start

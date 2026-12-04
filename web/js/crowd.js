@@ -5,7 +5,7 @@
 // fires a ball, sulk on a refusal, walk out.
 //
 // Budget: at most `maxFull` full people.js figures (the nearest ones), the rest are
-// lite capsules. Nothing casts a shadow. Full figures animate every frame within
+// lite capsules, all of them ONE instanced draw (wave 2 perf lane: they were a draw call each). Nothing casts a shadow. Full figures animate every frame within
 // `nearM` metres of the camera and every third frame beyond.
 //
 //   const crowd = createCrowd({ scene, people: { buildPerson, animatePerson, SWING_IMPACT, SWING_SECS } });
@@ -28,12 +28,14 @@ export function createCrowd({ scene, people, maxFull: maxFull0 = 14, nearM: near
   const figs = new Map();                              // cust id -> figure
   let t = 0, synced = false, frame = 0, rankT = 0;
   const liteGeo = new THREE.CapsuleGeometry(0.2, 1.05, 3, 8);
-  const liteMats = PASTELS.map(c => new THREE.MeshLambertMaterial({ color: c }));
-
-  function makeLite(f) {
-    const m = new THREE.Mesh(liteGeo, liteMats[f.look % liteMats.length]);
-    m.castShadow = false; m.receiveShadow = false; m.visible = false; root.add(m); return m;
-  }
+  const LITE_MAX = 128;
+  const lites = new THREE.InstancedMesh(liteGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), LITE_MAX);
+  lites.name = 'crowd-lites'; lites.count = 0; lites.frustumCulled = false; lites.castShadow = false; lites.receiveShadow = false;
+  root.add(lites);
+  const liteCols = PASTELS.map(c => new THREE.Color(c));
+  const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _up = new THREE.Vector3(0, 1, 0);
+  // A lite is a slot in the instanced capsules: { visible }, placed each frame by update().
+  const makeLite = () => ({ visible: false });
   function makeFull(f) {
     const p = buildPerson({ seed: 'c' + (f.look % 64) });
     p.setClub(true, f.look % 2 ? 'iron' : 'driver');
@@ -50,7 +52,7 @@ export function createCrowd({ scene, people, maxFull: maxFull0 = 14, nearM: near
     return f;
   }
   function drop(f) {
-    if (f.lite) { root.remove(f.lite); f.lite = null; }
+    f.lite = null;
     if (f.person) { root.remove(f.person.root); f.person = null; }
     figs.delete(f.cust);
   }
@@ -95,7 +97,8 @@ export function createCrowd({ scene, people, maxFull: maxFull0 = 14, nearM: near
   function update(dt, camera) {
     dt = Math.min(dt, 0.1); t += dt; frame++;
     if ((rankT -= dt) <= 0) { rankT = 0.4; if (camera) rank(camera); }
-    for (const f of [...figs.values()]) {
+    let nLite = 0;
+    for (const f of figs.values()) {                         // drop() deletes only the current entry: safe while iterating
       if (!f.person && !f.lite) f.lite = makeLite(f);        // before the first rank pass
       const dx = f.person ? f.person.ball.x : CUST.PLAY_DX;
       const c = custPos(f, t, { dx });
@@ -135,11 +138,16 @@ export function createCrowd({ scene, people, maxFull: maxFull0 = 14, nearM: near
         if (f.st !== 'playing') f.k = -1;
         animatePerson(p, adt, state);
       } else if (f.lite) {
-        const m = f.lite; m.visible = show;
-        m.position.set(f.x, f.y + 0.75 + (f.speed > 0.35 ? 0.03 * Math.abs(Math.sin(t * 7 + f.cust)) : 0), f.z);
-        m.rotation.y = f.yaw;
+        f.lite.visible = show;
+        if (!show || nLite >= LITE_MAX) continue;
+        _p.set(f.x, f.y + 0.75 + (f.speed > 0.35 ? 0.03 * Math.abs(Math.sin(t * 7 + f.cust)) : 0), f.z);
+        lites.setMatrixAt(nLite, _m.compose(_p, _q.setFromAxisAngle(_up, f.yaw), _s));
+        lites.setColorAt(nLite++, liteCols[f.look % liteCols.length]);
       }
     }
+    lites.count = nLite;
+    lites.instanceMatrix.needsUpdate = true;
+    if (lites.instanceColor) lites.instanceColor.needsUpdate = true;
   }
 
   function clear() { for (const f of [...figs.values()]) drop(f); synced = false; }

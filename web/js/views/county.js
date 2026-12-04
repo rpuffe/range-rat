@@ -6,6 +6,7 @@ import { MAP } from '../map.js';
 import { DRONES, VAN, vanToast, inspectAlertAt } from '../county.js';
 import { armAgain } from '../settings.js';
 import { buildPerson, animatePerson } from '../people.js';
+import { mergeStatic } from '../staticmerge.js';   // the perf lane: the yards are a few draws, not ~270
 import { RIVAL_LOOK } from '../today.js';   // council round 13 #4: Site 13's jacket colour   // council round 12 #7a: the FHI inspector
 
 const Y = MAP.YARDS;
@@ -112,6 +113,9 @@ export default {
   create(ctx) {
     const root = new THREE.Group(); root.name = 'county'; root.visible = false;
     ctx.scene.add(root);
+    // The perf lane: the yards (lawns, kerb, ~250 fence pickets, mailboxes, gnome, pool, signs) never move: built into
+    // `statics` and merged below into a handful of draws (staticmerge.js). Anything that moves goes on root.
+    const statics = new THREE.Group(); statics.name = 'county-statics'; root.add(statics);
 
     // The lawns: four yards of a slightly different green, so the fences read from the cart-less far side.
     const W = Y.xMax - Y.xMin, edges = [Y.zMax, ...Y.FENCES, Y.zMin];
@@ -120,21 +124,22 @@ export default {
       const z0 = edges[i], z1 = edges[i + 1] ?? Y.zMin, d = Math.abs(z1 - z0);
       const lawn = new THREE.Mesh(new THREE.PlaneGeometry(W, d), mat(greens[i], { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       lawn.rotation.x = -Math.PI / 2; lawn.position.set((Y.xMin + Y.xMax) / 2, 0.02, (z0 + z1) / 2);
-      root.add(lawn);
+      statics.add(lawn);
     }
     // The kerb: a low concrete strip along x 64.5 ("County Ordinance 1971: no vehicles on residential lawns").
-    root.add(box(0.5, 0.25, Math.abs(Y.zMax - Y.zMin), mat(0xb9b6ad), Y.xMin + 0.25, 0.12, (Y.zMax + Y.zMin) / 2));
-    for (const z of Y.FENCES) root.add(fence(z));
-    for (const m of Y.MAILBOXES) root.add(mailbox(m.x, m.z));
-    root.add(gnome(Y.GNOME.x, Y.GNOME.z));
+    statics.add(box(0.5, 0.25, Math.abs(Y.zMax - Y.zMin), mat(0xb9b6ad), Y.xMin + 0.25, 0.12, (Y.zMax + Y.zMin) / 2));
+    for (const z of Y.FENCES) statics.add(fence(z));
+    for (const m of Y.MAILBOXES) statics.add(mailbox(m.x, m.z));
+    statics.add(gnome(Y.GNOME.x, Y.GNOME.z));
     const pool = new THREE.Mesh(new THREE.CylinderGeometry(Y.POOL.r, Y.POOL.r, 0.25, 24), mat(0x4aa3e0, { transparent: true, opacity: 0.9 }));
-    pool.position.set(Y.POOL.x, 0.13, Y.POOL.z); root.add(pool);
+    pool.position.set(Y.POOL.x, 0.13, Y.POOL.z); statics.add(pool);
     // The "Yard N" signs, on a post at each yard's gate end.
     for (let i = 0; i < 4; i++) {
       const z = ((edges[i] + (edges[i + 1] ?? Y.zMin)) / 2);
-      root.add(box(0.1, 1.6, 0.1, mat(0x6b4a2b), Y.xMin + 1.2, 0.8, z + 8));
-      root.add(box(1.1, 0.5, 0.06, mat(0x2d7a3a), Y.xMin + 1.2, 1.65, z + 8));
+      statics.add(box(0.1, 1.6, 0.1, mat(0x6b4a2b), Y.xMin + 1.2, 0.8, z + 8));
+      statics.add(box(1.1, 0.5, 0.06, mat(0x2d7a3a), Y.xMin + 1.2, 1.65, z + 8));
     }
+    mergeStatic(statics);
 
     // Drones, one mesh per snapshot entry.
     const drones = new Map();

@@ -16,7 +16,18 @@ export const bobAt = (t, afloat) => (afloat ? AMPH.BOB.amp * Math.sin(t * AMPH.B
 export function createAmphKit(THREE) {
   const tyreGeo = new THREE.CylinderGeometry(AMPH.TYRE.r, AMPH.TYRE.r, AMPH.TYRE.w, 14).rotateZ(Math.PI / 2);
   const hubGeo = new THREE.CylinderGeometry(0.17, 0.17, AMPH.TYRE.w + 0.03, 8).rotateZ(Math.PI / 2);
-  const knobGeo = new THREE.BoxGeometry(AMPH.TYRE.w + 0.04, 0.08, 0.12);
+  // The perf lane: a tyre's six knobs are ONE geometry (was six meshes, six draws a tyre, 24 a cart).
+  const knobGeo = (() => {
+    const parts = []; for (let k = 0; k < 6; k++) parts.push(new THREE.BoxGeometry(AMPH.TYRE.w + 0.04, 0.08, 0.12).rotateX(k * Math.PI / 6).toNonIndexed());
+    const g = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal', 'uv']) {
+      const size = parts[0].attributes[name].itemSize, out = new Float32Array(parts.reduce((n, p) => n + p.attributes[name].array.length, 0));
+      let o = 0; for (const p of parts) { out.set(p.attributes[name].array, o); o += p.attributes[name].array.length; }
+      g.setAttribute(name, new THREE.BufferAttribute(out, size));
+    }
+    for (const p of parts) p.dispose();
+    return g;
+  })();
   const rubber = new THREE.MeshLambertMaterial({ color: 0x1d1e20 }), hub = new THREE.MeshLambertMaterial({ color: 0xc9c5b8 });
   const yellow = new THREE.MeshLambertMaterial({ color: 0xffd23a }), orange = new THREE.MeshLambertMaterial({ color: 0xff8a1a });
   const pipe = new THREE.MeshLambertMaterial({ color: 0x3a3d42 });
@@ -33,7 +44,7 @@ export function createAmphKit(THREE) {
       const w = new THREE.Group(); w.position.set(sx * AMPH.TYRE.x, AMPH.TYRE.y, sz * AMPH.TYRE.z);
       const t = new THREE.Mesh(tyreGeo, rubber); t.castShadow = true; w.add(t);
       w.add(new THREE.Mesh(hubGeo, hub));
-      for (let k = 0; k < 6; k++) { const n = new THREE.Mesh(knobGeo, rubber); n.rotation.x = k * Math.PI / 6; n.position.set(0, 0, 0); n.scale.set(1, 1, 1); w.add(n); }
+      w.add(new THREE.Mesh(knobGeo, rubber));
       tyres.add(w); spin.push(w);
     }
     const snorkel = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.7, 6), pipe); snorkel.position.set(0.7, 1.05, 1.15);

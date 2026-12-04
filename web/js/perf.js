@@ -4,8 +4,10 @@
 //
 //   ?perf       shows the overlay (frame ms avg / p95 / worst over 5 s, draw calls, triangles,
 //               heap where available) and logs a [perf] line every 10 s. P toggles it.
-//   Graphics    Settings > Graphics: Auto (Low on Xbox, High elsewhere, and Auto steps down by
+//   Graphics    Settings > Graphics: Auto (the Xbox tier on an Xbox, High elsewhere, and Auto steps down by
 //               itself if frames run long), High, or Low.
+//   Xbox tier   (wave 2 perf lane, design/fb2-perf.md) Low and then some: a 720-row internal render, no shadows, 4 full
+//               customers, slower venue animation, and dynamic resolution that drops the render scale while frames run long.
 
 export const WINDOW_MS = 5000;        // the overlay's sampling window
 export const AUTO_P95_MS = 22;        // Auto steps down when p95 stays above this...
@@ -16,25 +18,29 @@ export const AUTO_GAP_S = 60;         // round 14 6.11 (A): at most one step a m
 export const isXbox = ua => /Xbox/i.test(ua || '');
 
 // Which base tier a setting means on this device.
-export const baseTier = (graphics, ua) => graphics === 'high' ? 'high' : graphics === 'low' ? 'low' : isXbox(ua) ? 'low' : 'high';
+export const baseTier = (graphics, ua) => graphics === 'high' ? 'high' : graphics === 'low' ? 'low' : isXbox(ua) ? 'xbox' : 'high';
 
 // The whole quality profile for a tier plus Auto's steps (0..3):
 //   1: render scale 0.85, 2: shadows off, 3: customers down to 6.
+// Tiers: 'high', 'low', and 'xbox' (Low plus the console's cuts; .low is true for it too, so every Low path applies).
+// Wave 2 (owner: "prioritize performance even if graphics get worse"): Low has no shadows and no MSAA either.
 export function profileFor(tier, steps = 0) {
-  const low = tier === 'low';
+  const xbox = tier === 'xbox', low = tier === 'low' || xbox;
   const p = {
-    tier, low,
+    tier, low, xbox,
+    antialias: !low,                  // MSAA: read once, when the renderer is made (main.js)
     pixelRatioCap: low ? 1 : 2,       // 4K TVs can mean 2-4x the pixels
-    maxH: low ? 1080 : Infinity,      // internal render height; the canvas is CSS-scaled up
+    maxH: xbox ? 720 : low ? 1080 : Infinity,   // internal render height; the canvas is CSS-scaled up
     renderScale: 1,
-    shadows: true,
+    dynRes: xbox,                     // dynamic resolution (createDynRes) lowers the scale while frames run long
+    shadows: !low,
     shadowSize: low ? 1024 : 2048,
     shadowEvery: low ? 2 : 1,         // refresh the shadow map every Nth frame
     ballShadows: !low,                // 800 balls never cast on Low; only the sun and fixtures do
-    maxFull: low ? 8 : 14,            // skinned customers
-    nearM: low ? 30 : 50,
+    maxFull: xbox ? 4 : low ? 8 : 14, // skinned customers
+    nearM: xbox ? 20 : low ? 30 : 50,
     scubaLow: low,                    // no light shafts, half the silt, half the kelp
-    venueHz: low ? 20 : 0,            // venue animation rate; 0 = every frame
+    venueHz: xbox ? 15 : low ? 20 : 0,   // venue animation rate; 0 = every frame
     steps: 0,
   };
   const n = Math.max(0, Math.min(AUTO_MAX_STEPS, steps | 0));
@@ -45,11 +51,34 @@ export function profileFor(tier, steps = 0) {
   return p;
 }
 
-// Device pixel ratio to render at, given the viewport's CSS height.
-export function pixelRatioFor(profile, dpr, cssH) {
+// Device pixel ratio to render at, given the viewport's CSS height. `dyn` is the dynamic-resolution scale (DYN.MIN..1),
+// applied after the height cap so it always bites.
+export function pixelRatioFor(profile, dpr, cssH, dyn = 1) {
   let r = Math.min(dpr || 1, profile.pixelRatioCap) * profile.renderScale;
   if (cssH > 0 && cssH * r > profile.maxH) r = profile.maxH / cssH;
-  return Math.max(0.25, r);
+  return Math.max(0.25, r * dyn);
+}
+
+// Dynamic resolution (the Xbox tier). Fed the last second's average frame time once a second: DOWN_S long seconds in a
+// row (avg over DOWN_MS) step the scale down by STEP to MIN; UP_S quick seconds (avg under UP_MS) step it back up by
+// UP_STEP. update() returns the new scale when it changes, else null. Pure, so the tests pin it.
+export const DYN = { MIN: 0.6, STEP: 0.1, UP_STEP: 0.05, DOWN_MS: 22, UP_MS: 15, DOWN_S: 2, UP_S: 6 };
+export function createDynRes(D = DYN) {
+  let scale = 1, hot = 0, cool = 0;
+  return {
+    get scale() { return scale; },
+    update(avgMs) {
+      if (!(avgMs > 0)) return null;
+      hot = avgMs > D.DOWN_MS ? hot + 1 : 0;
+      cool = avgMs < D.UP_MS ? cool + 1 : 0;
+      let next = scale;
+      if (hot >= D.DOWN_S && scale > D.MIN) { next = Math.max(D.MIN, +(scale - D.STEP).toFixed(2)); hot = 0; }
+      else if (cool >= D.UP_S && scale < 1) { next = Math.min(1, +(scale + D.UP_STEP).toFixed(2)); cool = 0; }
+      if (next === scale) return null;
+      scale = next; return scale;
+    },
+    reset() { scale = 1; hot = 0; cool = 0; },
+  };
 }
 
 // q in 0..1 of an array of numbers (nearest-rank, no interpolation).
@@ -89,8 +118,8 @@ export function createPerf({ renderer, ua = '', graphics = 'auto', search = '', 
   const params = new URLSearchParams(search);
   const overlayAllowed = params.has('perf');
   let setting = graphics, profile = profileFor(baseTier(setting, ua), 0);
-  const auto = createAuto();
-  let hooks = null, frameN = 0, lastT = 0, toasted = false;   // round 14 6.11: the toast once a session
+  const auto = createAuto(), dyn = createDynRes();
+  let hooks = null, frameN = 0, lastT = 0, toasted = false, dynT = 0, dynSum = 0, dynN = 0;   // round 14 6.11: the toast once a session
   let w = 0, h = 0;
 
   // ring buffer of the last few seconds of frame times
@@ -105,7 +134,7 @@ export function createPerf({ renderer, ua = '', graphics = 'auto', search = '', 
   // ---- renderer / hooks application --------------------------------------------
   function size(width = w, height = h) {
     w = width; h = height;
-    renderer.setPixelRatio(pixelRatioFor(profile, win.devicePixelRatio, h));
+    renderer.setPixelRatio(pixelRatioFor(profile, win.devicePixelRatio, h, profile.dynRes ? dyn.scale : 1));
     renderer.setSize(w, h, false);
   }
   function applyShadows() {
@@ -132,6 +161,7 @@ export function createPerf({ renderer, ua = '', graphics = 'auto', search = '', 
     if (g === setting) return;
     setting = g; auto.reset();
     profile = profileFor(baseTier(setting, ua), 0);
+    dyn.reset();
     apply();
   }
 
@@ -164,6 +194,12 @@ export function createPerf({ renderer, ua = '', graphics = 'auto', search = '', 
       const dt = t - lastT;
       if (dt < 1000 && !doc?.hidden) { ms[head] = dt; at[head] = t; head = (head + 1) % CAP; if (count < CAP) count++; }
       const dts = Math.min(dt, 250) / 1000;
+      // Dynamic resolution (the Xbox tier): once a second, on that second's average frame time.
+      if (dt < 250) { dynSum += dt; dynN++; }
+      if (profile.dynRes && !doc?.hidden && (dynT += dts) >= 1) {
+        const avg = dynN ? dynSum / dynN : 0; dynT = 0; dynSum = 0; dynN = 0;
+        if (dyn.update(avg) != null && w) { size(); if (overlayAllowed) console.log(`[perf] dynamic resolution x${dyn.scale.toFixed(2)} (avg ${avg.toFixed(1)} ms)`); }
+      }
       // Auto: only in Auto, only while the page is actually being watched.
       if (setting === 'auto' && !doc?.hidden && (overlayT = overlayT + dts) >= 1) {
         overlayT = 0;
@@ -181,7 +217,7 @@ export function createPerf({ renderer, ua = '', graphics = 'auto', search = '', 
     if (overlayAllowed && frameN % 15 === 0) {
       const r = readout();
       if (shown && box) box.textContent = `${fmt(r)}\ncalls ${r.calls}  tris ${r.tris.toLocaleString()}` +
-        (r.heapMB != null ? `  heap ${r.heapMB.toFixed(0)} MB` : '') + `\n${profile.tier}${profile.steps ? ' -' + profile.steps : ''}  ${renderer.domElement.width}x${renderer.domElement.height}  (${setting})`;
+        (r.heapMB != null ? `  heap ${r.heapMB.toFixed(0)} MB` : '') + `\n${profile.tier}${profile.steps ? ' -' + profile.steps : ''}${profile.dynRes ? ' dyn x' + dyn.scale.toFixed(2) : ''}  ${renderer.domElement.width}x${renderer.domElement.height}  (${setting})`;
       if (t - logT > 10000) { logT = t; console.log(`[perf] ${fmt(r)}  calls ${r.calls}  tris ${r.tris}  ${profile.tier}/${profile.steps}  ${renderer.domElement.width}x${renderer.domElement.height}`); }
     }
   }
@@ -189,6 +225,7 @@ export function createPerf({ renderer, ua = '', graphics = 'auto', search = '', 
   return {
     get profile() { return profile; },
     get low() { return profile.low; },
+    get dynScale() { return profile.dynRes ? dyn.scale : 1; },
     size, tick, setGraphics, readout,
     toggleOverlay: () => showOverlay(!shown),
     // hooks: { sun, crowd, scuba, ballMesh, venueRate(hz), toast(msg) }; applies the profile to them now.

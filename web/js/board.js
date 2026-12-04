@@ -74,7 +74,10 @@ function drawDimples(g, cx, cy, r) {
 // Playthrough 3: from $10,000 it flaps in $10 steps (endless BV ~$19k moved every 1–2 s).
 const boardMoney = v => (v >= 10_000 ? '$' + (Math.round(v / 10) * 10).toLocaleString('en-US') : v >= 100 ? '$' + Math.round(v).toLocaleString('en-US') : money(v));
 
-export function createBoard(scene, { x, z, onCross = null }) {
+// minGap (s): the perf lane. The Board is a 1024x512 canvas; every redraw re-uploads it (and its mipmaps). A busy day's BV
+// moves on most 10 Hz snapshots, so on Low / the Xbox tier a value change redraws at most once per minGap (the change
+// is kept and drawn when the gap is up). Flips, the flash and the stamp keep their own timing.
+export function createBoard(scene, { x, z, onCross = null, minGap = 0 }) {
   const root = new THREE.Group();
   scene.add(root);
   const disposables = [];
@@ -107,7 +110,7 @@ export function createBoard(scene, { x, z, onCross = null }) {
   let s = null;                // last state
   const cross = { above: null, at: -Infinity }, flash = { t: 0, up: true };   // round 6 #3: the crossing flash
   let stampT = 0, stampNow = null, stampEl = null, clock = 0;
-  let key = '';
+  let key = '', sinceDraw = 1e9, pendingDraw = false;
   let rivalMark = '', rivalMarkT = 0;   // council round 14 #5b / 6.13: the poach's red "−5 %" beside SITE 13 for 3 s
   let flipT = 0, flipAcc = 0;
   let overlayFn = null, overlayT = 0, overlayAcc = 0;   // council round 11: board.overlay (the Stadium newsreel)
@@ -172,6 +175,7 @@ export function createBoard(scene, { x, z, onCross = null }) {
 
   function draw() {
     const st = s; if (!st) return;
+    sinceDraw = 0; pendingDraw = false;
     const flipP = 1 - flipT / FLIP_TIME;      // 0 -> 1 across the flip
     const show = (name, text) => flipping[name] ? scramble(text, flipP) : text;
     g.clearRect(0, 0, W, H);
@@ -498,11 +502,13 @@ export function createBoard(scene, { x, z, onCross = null }) {
     prevPrice = price;
     Object.assign(prev, next);
     s = state;
+    if (sinceDraw < minGap && flipT <= 0) { pendingDraw = true; return; }
     draw();
   }
 
   function tick(dt) {
-    clock += dt;
+    clock += dt; sinceDraw += dt;
+    if (pendingDraw && sinceDraw >= minGap) draw();
     if (rivalMarkT > 0 && (rivalMarkT -= dt) <= 0) { rivalMarkT = 0; rivalMark = ''; if (s) draw(); }
     if (flash.t > 0) {                         // fade the flash at the flip's 20 Hz, not every frame
       flash.t = Math.max(0, flash.t - dt); flash.acc = (flash.acc ?? 0) + dt;

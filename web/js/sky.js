@@ -31,15 +31,17 @@ const SHIFT_LIGHT = [
 const WHITE = new THREE.Color(0xffffff);
 const COLOR_KEYS = ['top', 'mid', 'horizon', 'sun', 'fog'];
 
-export function lightAt(k) {
+// `out`: an object to fill (setTime passes its own, so a frame allocates nothing: the perf lane); a fresh one otherwise.
+const _cb = new THREE.Color();
+export function lightAt(k, out = {}) {
   k = Math.max(0, Math.min(1, k));
   let i = 0;
   while (i < SHIFT_LIGHT.length - 2 && k > SHIFT_LIGHT[i + 1].k) i++;
   const A = SHIFT_LIGHT[i], B = SHIFT_LIGHT[i + 1];
   const t = (k - A.k) / (B.k - A.k);
-  const out = {};
-  for (const n of ['elev', 'az', 'sunI', 'hemi']) out[n] = A[n] + (B[n] - A[n]) * t;
-  for (const n of COLOR_KEYS) out[n] = new THREE.Color(A[n]).lerp(new THREE.Color(B[n]), t);
+  out.elev = A.elev + (B.elev - A.elev) * t; out.az = A.az + (B.az - A.az) * t;
+  out.sunI = A.sunI + (B.sunI - A.sunI) * t; out.hemi = A.hemi + (B.hemi - A.hemi) * t;
+  for (let i = 0; i < COLOR_KEYS.length; i++) { const n = COLOR_KEYS[i]; (out[n] ??= new THREE.Color()).setHex(A[n]).lerp(_cb.setHex(B[n]), t); }
   return out;
 }
 
@@ -61,12 +63,12 @@ export function createSky(scene) {
   const hemi = new THREE.HemisphereLight(0xbfd4ff, 0x4a3a20, 1);
   scene.add(hemi);
   scene.fog = new THREE.Fog(0xe9c99b, 120, 900);
-  const sunDir = new THREE.Vector3();
+  const sunDir = new THREE.Vector3(), L = {};
   return {
     sky, sun, hemi, sunDir,
     // k is how far through the shift we are: 0 = opening, 1 = sunset.
     setTime(k) {
-      const L = lightAt(k);
+      lightAt(k, L);
       const e = L.elev * Math.PI / 180, a = L.az * Math.PI / 180;
       sunDir.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)).normalize();
       uni.top.value.copy(L.top); uni.mid.value.copy(L.mid); uni.horizon.value.copy(L.horizon);

@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, readdirSync } from 'node:fs';
 import { sanitize, DEFAULTS, GRAPHICS } from '../web/js/settings.js';
-import { baseTier, profileFor, pixelRatioFor, percentile, summarize, createAuto, isXbox } from '../web/js/perf.js';
+import { baseTier, profileFor, pixelRatioFor, percentile, summarize, createAuto, isXbox, createDynRes, DYN } from '../web/js/perf.js';
 
 test('Graphics sanitises to auto / high / low and defaults to auto', () => {
   assert.equal(DEFAULTS.graphics, 'auto');
@@ -15,10 +15,10 @@ test('Graphics sanitises to auto / high / low and defaults to auto', () => {
   for (const junk of ['ultra', 3, null, undefined, {}, 'LOW']) assert.equal(sanitize({ graphics: junk }).graphics, 'auto');
 });
 
-test('Auto means Low on Xbox and High elsewhere; the setting overrides', () => {
+test('Auto means the Xbox tier on Xbox and High elsewhere; the setting overrides (wave 2 perf lane: was Low)', () => {
   const xbox = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; Xbox; Xbox One) Edge/44';
   assert.ok(isXbox(xbox));
-  assert.equal(baseTier('auto', xbox), 'low');
+  assert.equal(baseTier('auto', xbox), 'xbox');
   assert.equal(baseTier('auto', 'Mozilla/5.0 Chrome/130'), 'high');
   assert.equal(baseTier('high', xbox), 'high');
   assert.equal(baseTier('low', 'Chrome'), 'low');
@@ -31,7 +31,9 @@ test('profiles: Low is cheaper than High on every lever; Auto steps stack', () =
   assert.ok(lo.maxFull < hi.maxFull && lo.nearM < hi.nearM);
   assert.ok(lo.scubaLow && !hi.scubaLow && lo.venueHz === 20 && hi.venueHz === 0);
   assert.equal(profileFor('low', 1).renderScale, 0.85);
-  assert.equal(profileFor('low', 1).shadows, true);
+  assert.equal(profileFor('low').shadows, false, 'wave 2 (owner: performance over graphics): no shadows on Low');
+  assert.equal(profileFor('high', 1).shadows, true);
+  assert.equal(profileFor('high', 2).shadows, false);
   assert.equal(profileFor('low', 2).shadows, false);
   assert.equal(profileFor('low', 3).maxFull, 6);
   assert.equal(profileFor('low', 99).steps, 3);
@@ -129,4 +131,26 @@ test('with RR_DEV a fixture (or a raw save) becomes a crew you can join', async 
     assert.equal((await post(`${base}/api/dev/crew`, { fixture: 'nope' })).status, 404);
     assert.equal((await post(`${base}/api/dev/crew`, { name: 'Raw', save: { day: 2, venue: 1 } })).status, 200);
   });
+});
+
+test('wave 2: the Xbox tier is Low and cheaper still (720 rows, no MSAA, no shadows, 4 full customers, dynamic res)', () => {
+  const x = profileFor('xbox'), lo = profileFor('low'), hi = profileFor('high');
+  assert.ok(x.low && x.xbox && !lo.xbox);
+  assert.equal(x.maxH, 720); assert.equal(pixelRatioFor(x, 1, 1080), 720 / 1080);
+  assert.ok(!x.antialias && !lo.antialias && hi.antialias);
+  assert.ok(!x.shadows && x.maxFull <= 4 && x.nearM < lo.nearM && x.venueHz < lo.venueHz && x.dynRes && !lo.dynRes);
+  assert.ok(Math.abs(pixelRatioFor(x, 1, 1080, 0.8) - 0.8 * 720 / 1080) < 1e-9);
+});
+
+test('wave 2: dynamic resolution steps down on sustained long frames and back up on quick ones', () => {
+  const d = createDynRes();
+  assert.equal(d.update(30), null);                 // one long second is not enough
+  assert.equal(d.update(30), 0.9);
+  assert.equal(d.update(16), null);                 // in the band: holds
+  for (let i = 0; i < 20; i++) d.update(40);
+  assert.equal(d.scale, DYN.MIN);                   // floors at MIN
+  let ups = 0; for (let i = 0; i < 60; i++) if (d.update(10) != null) ups++;
+  assert.equal(d.scale, 1); assert.ok(ups >= 8);
+  assert.equal(d.update(NaN), null);
+  d.update(30); d.update(30); d.reset(); assert.equal(d.scale, 1);
 });

@@ -67,7 +67,7 @@ import { applyCurrent } from './creekdive.js';   // council round 10 #5: builder
 import { createViews } from './views/index.js';
 import { joinLine } from './joinline.js';   // loop 11 (C #5)
 import { guardFrame, guardContext } from './glguard.js';   // the perf lane: a frame throw or a lost context never leaves a dead screen
-import { createPerf } from './perf.js';
+import { createPerf, profileFor, baseTier } from './perf.js';
 import { createPace } from './pace.js'; const pace = createPace({ search: location.search, storage: (() => { try { return sessionStorage; } catch { return null; } })(), clipboard: navigator.clipboard }); pace.bind(document.getElementById('pace-copy'));   // ?pace: the pace log
 import { setHeavyRate } from './venues.js';
 import { createProps } from './props.js';
@@ -127,7 +127,8 @@ const sweep = createSweep({ root: document.getElementById('crosshair')?.parentEl
 
 // ---------------------------------------------------------------- scene
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+// The perf lane: MSAA only on High (it's fixed when the context is made; Low and the Xbox tier skip it, a big GPU saving at 1080p).
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: profileFor(baseTier(SET.get().graphics, navigator.userAgent)).antialias });
 renderer.shadowMap.enabled = true;
 // Graphics tiers + the ?perf overlay (perf.js): pixel ratio / render-height cap come from resize() via perf.size().
 const perf = createPerf({ renderer, ua: navigator.userAgent, graphics: SET.get().graphics, search: location.search });
@@ -233,7 +234,7 @@ scene.getObjectByName('scenery')?.traverse(o => { if (!rightNet && o.isMesh && !
 
 // The Board (Ball Value, KPIs, quota, Balls Outstanding) and the ball silo: the bank, on the old stand's spot.
 const confetti = sharedConfetti(scene);
-const board = createBoard(scene, { x: BANK.x, z: BANK.z + 1.2, onCross: d => { if (d === 'up') SFX.cash(1); } });   // round 6 #3: the target ding
+const board = createBoard(scene, { x: BANK.x, z: BANK.z + 1.2, onCross: d => { if (d === 'up') SFX.cash(1); }, minGap: perf.low ? 0.5 : 0 });   // the perf lane: Low redraws the Board at most 2 a second   // round 6 #3: the target ding
 // The pipe from the return to the silo (through the washer once it's bought), and the customers' basket.
 const ballReturn = createBallReturn(scene, { pool: detailFor(perf.profile).pipeBalls });
 const fieldReturns = createFieldReturns(scene, { classic: CLASSIC });   // council round 10 §C: the red boxes out in the field (+1 draw call)
@@ -2004,6 +2005,8 @@ function renderRoster() {
 }
 const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
+// The perf lane: the prompt line is worked out at 10 Hz (it scans the balls several times) and written only on change.
+let promptT = 0;
 let hudGaugeKey = null;   // council round 12, 7e (builder 4): the HUD gauge's last text (DOM only on change)
 function hud(dt = 0) {
   renderTodo(dt);
@@ -2035,7 +2038,7 @@ function hud(dt = 0) {
   const left = Math.max(0, crew.shiftSecs - crew.shiftT);
   $('clock').textContent = crew.phase === 'shift' ? `Day ${crew.day} · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : `Day ${crew.day}`;
   const load = (mc?.load ?? 0) + pendingCart.size;
-  $('prompt').textContent = !playing() || r2?.cctvOn || sayer.busy() || storyCard.up || crew.phase !== 'shift' || dusk.active ? ''   // ambient: it hides while any centre item shows (round 7 #3), and in the walk-off (playthrough 5 A9: a stale "Full")
+  if ((promptT -= dt) <= 0) { promptT = 0.1; const pr = !playing() || r2?.cctvOn || sayer.busy() || storyCard.up || crew.phase !== 'shift' || dusk.active ? ''   // ambient: it hides while any centre item shows (round 7 #3), and in the walk-off (playthrough 5 A9: a stale "Full")
     : me.down > 0 ? 'Seeing stars…'
     : canWhistle() ? BOSS_LINES.whistle(pad ? GLYPH.A : 'Space')   // council round 12 #5d; round 13 #5a: take it
     : canBlowWhistle() ? BOSS_LINES.blow(pad ? GLYPH.A : 'Space')   // round 13 #5a: blow it here
@@ -2076,6 +2079,7 @@ function hud(dt = 0) {
     : n < cap && !gp.scoop && nearestBall() ? `${btn}  Pick up`
     : me.can ? 'Carrying gas · take it to the dry cart'
     : n >= cap ? 'Full: head to the ball return' : '';
+    if ($('prompt').textContent !== pr) $('prompt').textContent = pr; }
   { // playthrough 5: the clock-out button (the server offers it once the card is done)
     const co = $('clockout'), offer = crew.clockOut && playing() ? crew.clockOut : null;
     co.classList.toggle('hidden', !offer);

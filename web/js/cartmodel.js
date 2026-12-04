@@ -8,6 +8,7 @@
 // No model (missing, failed): the primitives, exactly as before.
 import * as THREE from 'three';
 import { MODEL_FILES, loadModel, fitTo, flatten, swapIn } from './models.js';
+import { mergeStatic } from './staticmerge.js';   // the perf lane: the model's ~70 meshes become one per colour
 
 // Where things go on the model (cart-local, -z forward). FOOT: the old body box the model is fitted to.
 export const CART_FIT = { x: 1.4, z: 2.45, y: 1.9, driverDrop: 0.32, hood: [0, 0.74, -1.0], hoodSize: [1.0, 0.04, 0.42] };
@@ -23,6 +24,10 @@ function prepare(scene) {
   const holder = new THREE.Group(); holder.add(pivot);
   holder.scale.set(f.sx, f.sy, f.sz); holder.position.set(f.x, f.y, f.z);
   holder.name = 'cart-model';
+  // The perf lane: nothing inside the model moves (the reels, hopper, wheels and driver are buildCart's own parts), so its
+  // meshes merge per shared material (flatten() made one per colour): ~70 draws a cart down to ~10. The white shell
+  // (below) is then the merged white of the whole body, which takes the mud tint as one.
+  mergeStatic(holder);
   return holder;
 }
 
