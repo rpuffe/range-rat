@@ -8,7 +8,6 @@
 // grime, Ready Up, the ledger, records, the venues, the Last Bucket).
 
 import { armourHit } from '../web/js/armourrules.js';   // fb2-armour: what a hit costs (hats, mattresses), for every source of hits
-import { JUMP } from '../web/js/jump.js';   // fb2 input: the hop's height ceiling
 import { atFieldReturn } from '../web/js/layout.js';   // council round 10 §C: the field ball returns
 import crypto from 'node:crypto';
 import { migrateBays, syncBayFixtures, fixtureBuilt, matIndex, BASE_LINE } from '../web/js/bays.js';   // round 11 (owner): Build more bays
@@ -44,9 +43,11 @@ import { basketMax } from '../web/js/basket.js';   // round 11 (builder "today")
 import { shotPay, nearestFlag, label as accLabel } from '../web/js/golfrules.js';   // fb-golf: free range swings + accuracy pay
 import { newBasket, takeBucket, holdFill, stepBasket, machineProgress } from '../web/js/basket.js';   // owner playtest 3 §3.3
 import { machineSecs } from '../web/js/sim.js';   // round 11: the filler row's seconds a bucket
-import { mowerDue, newMower, stepMower, BOSS, bossDay, bossDue, newBoss, stepBoss, ventHit, ventOpen, powerDown, bossPayout, bossLive, bossSettled, BOSS_LINES, tameDue, newTame, stepTame, moweSnap, cleanMowe, updateSnap, atPost, whistleOpen,
+import { mowerDue, newMower, stepMower, BOSS, bossDay, bossDue, newBoss, stepBoss, washGunk, bossFighting, powerDown, bossPayout, bossLive, bossSettled, BOSS_LINES, tameDue, newTame, stepTame, moweSnap, cleanMowe, updateSnap, atPost, whistleOpen,
   bossAt, rematchNext, lostLine, moweEve, newWhistlePass, canBlow } from '../web/js/mowe.js';   // council round 11 #1: the boss, the tame pet; round 12: the update bar, the whistle; round 13: the loss path, the crash, the aimed whistle
 import { nearestReturn } from '../web/js/layout.js';
+import { KNIFE, nextHand, cleanHand, knifeVictim } from '../web/js/hand.js';   // fb2-washer: the hand item (Y), the knife
+import { createWashables } from '../web/js/washables.js';   // fb2-washer: the registry of things the backpack washer can clean
 import { menuFor, yieldFor, garyEats, serveFloat } from '../web/js/menu.js';
 import { newFed, fedServe, fedTick, fedShare, fedRing } from '../web/js/food.js';   // council round 10 #2: hot dogs FED the crew
 import { newTray, trayServe, trayTick, trayWanted, trayTake } from '../web/js/tray.js';   // round 11: the shed's warm tray
@@ -89,8 +90,8 @@ const HUDDLE_R = 8, HUDDLE_IDLE_MS = 20_000, HUDDLE_HOLD = 3.0;   // the huddle 
 // What a ping on the cage pays out, and how often.
 export const PING_PRIZES = [['jackpot', 0.4], ['boost', 0.3], ['mult', 0.3]];
 // PA lines that ignore the per-shift cap and the gap (venue reveals and the ending).
-const PA_BIG = new Set(['club', 'tiered', 'county', 'orbital', 'one', 'last', 'endless']);
-const DEBUT_PA = { glow: 'glow' };   // sweep: only Last Call's glow keeps a PA line; the other kinds are told by the memo and the float
+const PA_BIG = new Set(['club', 'tiered', 'stadium', 'county', 'orbital', 'one', 'last', 'endless']);
+const DEBUT_PA = { glow: 'glow', square: 'square', gold: 'gold', lead: 'lead', splitter: 'splitter', bouncy: 'bouncy' };
 
 export const newCode = () => Array.from(crypto.randomBytes(CODE_LEN), b => CODE_CHARS[b % CODE_CHARS.length]).join('');
 export const validCode = c => typeof c === 'string' && c.length === CODE_LEN && [...c].every(ch => CODE_CHARS.includes(ch));
@@ -225,7 +226,8 @@ export class Crew {
     this.reviews = int(v5 ? save?.reviews : save?.stamps, 0, 100);
     this.goals = this.endless ? null : v5 ? cleanCard(save?.goals, this.venue) : save ? migrateV4(save) : null;
     this.goalsToday = []; this.goalSeen = new WeakSet(); this.garyBack = false; this.strayIds = null;
-    this.moweSt = cleanMowe(save?.mowe); this.moweMemo = this.moweSt.memo ?? null; delete this.moweSt.memo;   // council round 11 #1 (builder 1): { tame, lost, encore }
+    this.washables = createWashables();   // fb2-washer: the registry of things the backpack washer can clean (washables.js)
+    this.moweSt = cleanMowe(save?.mowe); if (this.venue >= 2) this.moweSt.pack = true;   // a crew past the Club always has the backpack; this.moweMemo = this.moweSt.memo ?? null; delete this.moweSt.memo;   // council round 11 #1 (builder 1): { tame, lost, encore }
     this.records = { cash: Number(save?.records?.cash) || 0, banked: int(save?.records?.banked, 0, 1e9), day: int(save?.records?.day, 0, 1e6) };
     { const c = cleanCurve(save?.records?.curve); if (c) this.records.curve = c; }   // round 7 #9: the record's own pace
     { const y = cleanYesterday(save?.records?.yesterday); if (y) this.records.yesterday = y; const st = int(save?.records?.streak, 0, 1e6); if (st) this.records.streak = st; const o = cleanOwner(save?.records?.owner); if (o) this.records.owner = o;
@@ -287,7 +289,7 @@ export class Crew {
       color: COLORS.find(c => !used.has(c)) ?? COLORS[0],
       x: SIM.SPAWN.x - this.players.size * 1.2, z: SIM.SPAWN.z, yaw: Math.PI / 2,
       pocket: 0, pocketW: 0, down: 0, online: 0, seenAt: this.now(), movedAt: this.now(), swungAt: 0,
-      gear: 0, wand: false, washAt: 0, diving: false, air: POND.AIR, bag: 0, bagW: 0, bagKinds: [], afloat: false,
+      gear: 0, wand: false, hand: 'knife', knifeAt: 0, washAt: 0, diving: false, air: POND.AIR, bag: 0, bagW: 0, bagKinds: [], afloat: false,
       dive: 0, treasure: null, haulHeld: 0, haulAt: 0,
       grime: 0, hoseAcc: 0, rinseAcc: 0, crankAt: 0, one: false, shift: freshShift(),
     };
@@ -493,7 +495,7 @@ export class Crew {
     const now = this.now();
     p.seenAt = now; this.lastActive = now;
     const denied = [];
-    if (this.driving(p)) { this.driveTo(p, msg.cart, now); p.jy = 0; }
+    if (this.driving(p)) this.driveTo(p, msg.cart, now);
     else if (Number.isFinite(msg.x) && Number.isFinite(msg.z) && p.down <= 0) {
       // Trust the reported position up to a generous walking speed.
       const dt = Math.min(1, Math.max(0.05, (now - p.movedAt) / 1000));
@@ -503,11 +505,10 @@ export class Crew {
       if (d > max) { dx *= max / d; dz *= max / d; }
       p.x += dx; p.z += dz;
       if (!this.mods.first('clamp', p)) clampToField(p, this.world());
-      p.jy = Number.isFinite(msg.jy) && !p.diving ? Math.min(JUMP.MAX, Math.max(0, msg.jy)) : 0;   // fb2 input: the hop is cosmetic; clamped, never in water
       p.movedAt = now;
     }
     if (Number.isFinite(msg.yaw) && !this.driving(p)) p.yaw = msg.yaw;
-    if (p.wand && Math.hypot(p.x - WASH.STATION.x, p.z - WASH.STATION.z) > WASH.HOSE) p.wand = false;   // out of hose
+    if (p.wand && !this.pack && Math.hypot(p.x - WASH.STATION.x, p.z - WASH.STATION.z) > WASH.HOSE) p.wand = false;   // out of hose
     for (const a of Array.isArray(msg.a) ? msg.a.slice(0, 8) : []) {
       if (a?.t === 'pickup') { if (!(a.cart ? this.cartPickup(p, a.ball) : a.pond ? this.pondPickup(p, a.ball) : this.pickup(p, a.ball))) denied.push(a.ball); }
       else if (a?.t === 'float') p.afloat = !!a.on && !!p.diving && !p.creekDiving;   // fb2-dive: A held underwater, up at the top: a breath, no drain
@@ -534,6 +535,8 @@ export class Crew {
       else if (a?.t === 'pour') this.pourInput(p);    // ...and pour it into a dry cart
       else if (a?.t === 'swing') this.swing(p, a);
       else if (a?.t === 'wand') this.toggleWand(p);
+      else if (a?.t === 'hand') this.cycleHand(p);   // fb2-washer: Y
+      else if (a?.t === 'knife') this.knifeSwing(p);   // fb2-washer: RT / click with the knife out
       else if (a?.t === 'wash') this.wash(p, a.secs, a.target);
       else if (a?.t === 'crank') this.crank(p, a.side, a.turns);
       else if (a?.t === 'sign') this.sign(p, !!a.on);
@@ -595,10 +598,11 @@ export class Crew {
     this.bank(n, p.id, null, w);
   }
 
-  // Owner playtest 3 §3.3: start or stop filling buckets at the dispenser (a third Rat is simply refused).
+  // Owner playtest 3 §3.3: start or stop filling buckets at the dispenser. A third Rat gets 'fillbusy' (the prompt).
   fillInput(p, on) {
     if (on && (this.phase !== 'shift' || p.down > 0 || this.driving(p) || p.diving)) return;
-    holdFill(this.basket, p.id, on, p);
+    const r = holdFill(this.basket, p.id, on, p);
+    if (r === 'busy') this.events.push({ t: 'fillbusy', id: p.id });
     this.dirty = true;
   }
 
@@ -842,6 +846,7 @@ export class Crew {
     const early = Math.max(0, Math.round(this.shiftSecs - this.shiftT));
     this.clockOut.clear();
     this.shiftT = this.shiftSecs;
+    this.events.push({ t: 'clockedout', early });
     this.earlyBell = early;
     this.endShift();
     return true;
@@ -856,7 +861,7 @@ export class Crew {
     for (const o of this.carts) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (!o.driver && d <= best) { c = o; best = d; } }
     if (!c) return false;
     c.driver = p.id; c.movedAt = this.now(); c.v = 0;
-    p.wand = false;   // owner playtest 3 §7.1: the wand goes back on its reel when you climb in (RT is the throttle now)
+    p.wand = false; p.hand = 'knife';   // owner playtest 3 §7.1: the wand goes back on its reel when you climb in (RT is the throttle now); fb2-washer: the backpack's washer too
     p.x = c.x; p.z = c.z;
     this.events.push({ t: 'board', by: p.id, cart: c.i });
     return true;
@@ -870,6 +875,7 @@ export class Crew {
     p.x = c.x - Math.cos(c.yaw) * 1.4; p.z = c.z + Math.sin(c.yaw) * 1.4;
     if (!this.mods.first('clamp', p)) clampToField(p, this.world());
     p.yaw = c.yaw; p.movedAt = this.now();
+    this.events.push({ t: 'unboard', by: p.id });
     return true;
   }
 
@@ -1052,7 +1058,34 @@ export class Crew {
   // ---- power washing ---------------------------------------------------------
   // Grab the wand at the station, then spray the cart, a fixture or a crewmate.
 
+  // fb2-washer: once the crew owns the backpack, the washer is a hand item (Y); the station wand is retired.
+  get pack() { return !!this.moweSt?.pack; }
+  cycleHand(p) {
+    if (!this.pack || p.down > 0 || this.driving(p) || p.diving || p.creekDiving) return false;
+    return this.setHand(p, nextHand(p.hand, true));
+  }
+  setHand(p, hand) {
+    hand = cleanHand(hand, this.pack);
+    if (p.hand === hand) return false;
+    p.hand = hand; p.wand = this.pack && hand === 'washer'; if (p.wand) p.washAt = this.now();
+    this.dirty = true; return true;
+  }
+  // The knife: a swing at the nearest crewmate in front knocks them down exactly like a golf ball does (knockDown: the pocket spills, hard hats apply).
+  knifeSwing(p) {
+    const now = this.now();
+    if (!this.pack || p.hand !== 'knife' || this.phase !== 'shift' || p.down > 0 || this.driving(p) || p.diving || this.aloft(p) || now - p.knifeAt < KNIFE.CD * 1000 * 0.9) return false;
+    p.knifeAt = now;
+    const cands = [];
+    for (const o of this.players.values()) if (o !== p && o.online > 0 && !(o.down > 0) && !this.driving(o) && !o.diving && !o.creekDiving && !this.aloft(o) && !inPond(o)) cands.push(o);
+    const v = knifeVictim(p, cands);
+    this.events.push({ t: 'knife', by: p.id, ...(v ? { id: v.id } : {}) });
+    if (!v) return true;
+    p.shift.dealt = (p.shift.dealt ?? 0) + 1;   // the night's awards count knockdowns dealt, as for a ball
+    this.knockDown(v, 'knife');
+    return true;
+  }
   toggleWand(p) {
+    if (this.pack) return this.cycleHand(p);   // fb2-washer: with the backpack the old wand toggle is just the hand swap (the pack is always on the back)
     if (p.wand) { p.wand = false; return true; }
     if (this.driving(p) || p.down > 0 || Math.hypot(p.x - WASH.STATION.x, p.z - WASH.STATION.z) > WASH.GRAB) return false;
     p.wand = true; p.washAt = this.now();
@@ -1077,7 +1110,26 @@ export class Crew {
       p.washAt = now;
       return s > 0 && this.mods.first('input', p, { t: 'hazspray', id: +target.slice(2), secs: s });
     }
-    if (target === 'mower') return false;   // fb-mowe: MOW-E is beaten with the clock and the vent, not the wand
+    if (target === 'mower') {   // fb2-washer: spray MOW-E's gunk off (the whole fight)
+      const m = this.mower;
+      if (!bossFighting(m) || Math.hypot(m.x - p.x, m.z - p.z) > reach + BOSS.BODY_R) return false;
+      p.washAt = now;
+      if (s <= 0) return false;
+      const r = washGunk(m, s * this.perks.washRate, p.id);
+      if (!r) return false;
+      p.shift.moweWash = Math.round(((p.shift.moweWash ?? 0) + s) * 10) / 10;   // the night's MOW-E Detailer (awards.js)
+      this.dirty = true;
+      if (r.half) this.events.push({ t: 'moweHalf', x: m.x, z: m.z });
+      if (r.phase) this.moweFightPhase(r.phase);
+      return true;
+    }
+    if (typeof target === 'string' && target.startsWith('w:')) {   // fb2-washer: anything registered in this.washables (washables.js)
+      p.washAt = now;
+      if (s <= 0) return false;
+      const r = this.washables.wash(target.slice(2), s * this.perks.washRate, p, { reach, by: p.id });
+      if (r) this.dirty = true;
+      return !!r;
+    }
     if (typeof target === 'string' && target.startsWith('p:')) {
       const o = this.players.get(target.slice(2));
       if (!o || o === p || Math.hypot(o.x - p.x, o.z - p.z) > reach) return false;
@@ -1323,7 +1375,7 @@ export class Crew {
     for (const p of this.players.values()) {
       p.shift = freshShift(); p.grime = 0;
       const own = this.cartOf(p); if (own) own.driver = null;
-      p.diving = false; p.wand = false;
+      p.diving = false; p.wand = false; p.hand = 'knife';
       { const c = clockInSpot(this.venue, slot++, this.endless); p.x = c.x; p.z = c.z; p.yaw = c.yaw ?? 0; }   // council round 12, 4a (builder 4): late venues clear the deck; round 14 6.3: facing down-range
     }
     if (this.day > 1) { this.morningMud(); this.fries = Math.floor(this.fries / 2); }   // the fries went cold overnight
@@ -1477,7 +1529,7 @@ export class Crew {
   contractInput(p, i) {
     if (this.phase !== 'report' || !this.endless || !this.offers) return;
     const k = Math.floor(Number(i));
-    if (k >= 0 && k < this.offers.length) { this.contractPick = k; this.dirty = true; }
+    if (k >= 0 && k < this.offers.length) { this.contractPick = k; this.dirty = true; this.events.push({ t: 'contract', by: p.id, i: k }); }
   }
   // The overnight locker: a Rat's hat or vest (theirs, by name), or the crew's cart paint. Only what the stars unlocked.
   lookInput(p, part, id) {
@@ -2017,6 +2069,7 @@ export class Crew {
     if (this.endless || this.paused()) return;
     const st = this.moweSt;
     const m = this.mower;
+    if (!st.pack && !m && this.bossToday()) this.grantPack();   // fb2-washer: the backpack arrives with the boss day (Club day 3), then MOW-E goes wild
     if (!m && bossDue({ venue: this.venue, venueDay: this.venueDay, endless: this.endless, promo: isPromotionDay(this), st, shiftT: this.shiftT, shiftSecs: this.shiftSecs })) return this.moweStart();   // round 13 #3c: the crash at PROMO_AT
     if (!m || (m.kind === 'tame' && m.phase === 'done')) {
       const next = !m ? 0 : m.bonus ? m.k : m.k + 1;   // round 12 #5d: the whistle's bonus pass doesn't use up a scheduled one
@@ -2028,11 +2081,18 @@ export class Crew {
     if (m.kind === 'tame') return this.stepTamePass(dt);
     if (m.kind === 'boss') return this.stepBossFight(dt);
   }
+  // fb2-washer: Corporate hands the crew the backpack pressure washer (crew-wide, once, saved). Everyone starts with the knife out.
+  grantPack() {
+    this.moweSt.pack = true;
+    for (const p of this.players.values()) { p.hand = 'knife'; p.wand = false; }
+    this.events.push({ t: 'pack' });
+    this.dirty = true;
+  }
   moweWeigh(b) { return (KIND_W[b.kind] ?? 1) * ballMul(b); }
   moweStart() {
     const encore = this.bossToday() === 'encore', crash = encore && isPromotionDay(this);   // council round 13 #3c: MOW-E 2.0 crashes Promotion Day
     const m = this.mower = newBoss({ n: this.onlineCount(), encore, lost: encore ? 0 : this.moweSt.lost, crash });
-    m.cap = Math.min(m.cap, Math.max(30, this.shiftSecs * (1 - bossAt(1, crash)) - BOSS.WARN - 20));   // a short (dev) shift still ends the fight before the bell
+    m.cap = Math.min(m.cap, Math.max(30, this.shiftSecs - bossAt(this.shiftSecs, crash, this.bossToday()) - BOSS.WARN - 20));   // a short (dev) shift still ends the fight before the bell
     this.events.push({ t: 'mower', phase: 'warn', boss: true, encore, crash, secs: Math.round(m.cap) });
     this.pa(crash ? 'crash' : encore ? 'rogue2' : 'rogue', { big: true });   // the build-up's one centre text (its caption)
     this.dirty = true;
@@ -2048,31 +2108,15 @@ export class Crew {
     for (const id of r.knocked) {
       const p = this.players.get(id);
       if (!p || p.down > 0) continue;
-      if (p.pocket > 0) {   // a flattened Rat's pocket goes in the catcher (up to BOSS.SPILL; the rest goes everywhere, as ever)
-        const k = Math.min(BOSS.SPILL, p.pocket, Math.max(0, (m.catcher ?? BOSS.CATCHER) - m.eaten)), w = (p.pocketW ?? p.pocket) * k / p.pocket;
-        m.eaten += k; m.eatenW += w; p.pocket -= k; p.pocketW = Math.max(0, (p.pocketW ?? 0) - w);
-      }
-      this.knockDown(p, 'mower'); this.stats.runOver++;
+      this.knockDown(p, 'mower');   // the shared knockdown (armour, pocket spill): nothing here touches p.down or p.pocket this.stats.runOver++;
       p.shift.mowed = (p.shift.mowed ?? 0) + 1;
     }
     if (r.aimStart) this.events.push({ t: 'moweLaser', st: 'aim', x: m.x, z: m.z });   // the telegraph (a beep for the targeted Rat)
     if (r.fire) this.events.push({ t: 'moweLaser', st: 'fire', x: m.x, z: m.z });
-    if (r.vent) this.events.push({ t: 'moweVent', x: m.x, z: m.z, secs: Math.round(m.ventT * 10) / 10, n: m.vents });
-    // The vent window: a golf shot (a ball in the air, shot by a Rat) through the glowing vent knocks a chunk off the clock.
-    if (ventOpen(m)) for (const b of this.balls.values()) {
-      if (b.rest || !b.by || b.moweVent || b.sunk) continue;
-      const v = ventHit(m, b, b.by);
-      if (!v) continue;
-      b.moweVent = true;
-      const p = this.players.get(b.by); if (p) p.shift.moweHits = (p.shift.moweHits ?? 0) + 1;   // the night's MOW-E Wrangler (awards.js)
-      this.events.push({ t: 'moweVentHit', by: b.by, shave: v.shave, left: v.left, x: m.x, z: m.z, done: v.ventDone });
-      this.dirty = true;
-      if (v.phase) { this.moweFightPhase(v.phase); break; }
-      if (!ventOpen(m)) break;
-    }
+    if (r.cough) this.events.push({ t: 'moweCough', x: m.x, z: m.z, n: m.coughs });   // the breather: it stands still and splutters
     if (r.target !== undefined) this.events.push({ t: 'moweTarget', id: r.target });
     if (r.phase) this.moweFightPhase(r.phase, r.reboot);
-    if (r.sunk) { this.events.push({ t: 'mower', phase: 'pond', encore: m.encore }); this.pa('pond', { big: true }); }   // round 12 #5b: on the splash
+    if (r.joyEnd) this.pa('clean', { big: true });   // fb2-washer: the happy spin is over: its thanks, then it drives home
     if (r.home) this.events.push({ t: 'mower', phase: 'home', encore: m.encore });
   }
   moweFightPhase(ph, reboot = false) {
@@ -2082,13 +2126,13 @@ export class Crew {
     if (ph === 'fled') return this.moweLose();
     this.events.push({ t: 'mower', phase: ph, boss: true, encore: m.encore, secs: Math.round(m.cap), ...(reboot ? { reboot: true } : {}) });
   }
-  // The bell (or a clock-out) beat the clock: MOW-E overheats and powers down all the same (fb-mowe: there is no losing).
+  // The bell (or a clock-out) came before the wash was done: MOW-E shakes the last of the gunk off by itself (there is no losing).
   moweEnd() { const r = powerDown(this.mower); if (r.phase) this.moweFightPhase(r.phase); }
-  // The win (council round 12 #5b): the catcher bursts on the spot (every eaten ball a MOW-E ball worth ×2, within 8 m
-  // of the ring; the bell banks leftovers ×1), a gold ball a Rat within 6 m of the ring, the bounty, +1 commendation.
+  // The win (MOW-E is clean): the catcher coughs up everything it swallowed on the spot (a MOW-E ball worth ×1.5, within 8 m
+  // of it; the bell banks leftovers ×1), a gold ball per Rat as thanks, the bounty, +1 commendation.
   moweWin() {
     const m = this.mower, pay = bossPayout(m), v = this.valueNow(), at = m.burstAt ?? { x: m.x, z: m.z };
-    this.moweSt.tame = true;
+    this.moweSt.tame = true; this.moweSt.pack = true;
     if (m.encore) this.moweSt.encore = true; else { this.moweMemo = BOSS_LINES.regards; this.moweSt.beat = true; }   // beat: Gary saw it (his next Club sign-off)
     const bounty = this.payCash(payFor(pay.bounty, v, (v.seal ?? 1) * (v.fed ?? 1)));
     this.lookUntil = this.moweLookUntil = Math.max(this.lookUntil ?? 0, this.custT + 4);   // the fountain never flattens anyone
@@ -2104,7 +2148,7 @@ export class Crew {
     this.commendations = Math.min(GARY.COMMEND_CAP, this.commendations + 1);
     const top = Object.entries(m.by).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
     this.moweReport = { day: this.day, won: true, encore: m.encore, n: m.eaten, gold: pay.gold };   // council round 13 #3a: the report's MOW-E row
-    this.events.push({ t: 'mower', phase: 'tamed', boss: true, encore: m.encore, crash: !!m.crash, eaten: m.eaten, eatenW: m.eatenW, n: m.eaten, bounty, gold: pay.gold, by: top, x: at.x, z: at.z, tidy: pay.tidy, knocks: m.knocks, shaved: m.shaved });
+    this.events.push({ t: 'mower', phase: 'tamed', boss: true, encore: m.encore, crash: !!m.crash, eaten: m.eaten, eatenW: m.eatenW, n: m.eaten, bounty, gold: pay.gold, by: top, x: at.x, z: at.z, tidy: pay.tidy, knocks: m.knocks, shook: !!m.shook });
   }
   // The bell (endShift calls this before the review): MOW-E balls nobody picked up bank ×1, so the Spotless count and
   // the report never punish a crew for cheering.
@@ -2583,11 +2627,12 @@ export class Crew {
       const d = c.driver && this.players.get(c.driver);
       if (c.driver && (!d || (d.online === 0 && now - d.seenAt > DRIVER_GRACE_MS))) { c.driver = null; c.v = 0; }
       // Pull up to the stand and the hopper empties itself.
-      // Owner playtest 3 §5.3: the hopper tips over CART.UNLOAD_SECS (c.tipT, the snapshot's c.tip, drives the animation); the bank lands at the end.
+      // Owner playtest 3 §5.3: the hopper tips over CART.UNLOAD_SECS ('tip' for the animation); the bank lands at the end.
       if (c.tipT > 0) { if ((c.tipT -= dt) <= 1e-9) this.unloadCart(c); }
       else if (c.load > 0 && Math.hypot(c.x - SIM.STAND.x, c.z - SIM.STAND.z) < SIM.STAND_REACH + 2.5) {
         c.tipT = CART.UNLOAD_SECS; this.dirty = true;
         if (c.auto) c.mud = 0;   // playthrough 5 C5: an autopilot cart rinses itself at the return each tip
+        this.events.push({ t: 'tip', cart: c.i, secs: CART.UNLOAD_SECS });
       }
     }
 
@@ -2625,17 +2670,9 @@ export class Crew {
   // A mattress BOING is not a knockdown at all: no fall, no spill, no mud, no stat. Returns the armourHit result.
   knockDown(p, by = null) {
     const ar = this.perks.armour ?? {};
-    const hit = armourHit({ carried: p.pocket, hat: !!ar.hat, mattress: !!ar.mattress, suit: !!ar.suit, lastSaveT: p.matSaveT, lastHitT: p.suitHitT, now: this.now() / 1000 });
+    const hit = armourHit({ carried: p.pocket, hat: !!ar.hat, mattress: !!ar.mattress, lastSaveT: p.matSaveT, now: this.now() / 1000 });
     if (hit.saved) {
-      if (!hit.quiet) { p.matSaveT = hit.lastSaveT; this.dirty = true; this.events.push({ t: 'knock', id: p.id, by, armour: hit.kind }); }
-      return hit;
-    }
-    if (hit.kind === 'suit') {   // fb2-knight: a hit inside the suit's window: a tenth of the balls spill, no fall, no mud, no stat
-      p.suitHitT = hit.lastHitT; this.dirty = true;
-      const w = p.pocket > 0 ? (p.pocketW ?? p.pocket) * hit.keep / p.pocket : 0;
-      this.events.push({ t: 'knock', id: p.id, by, armour: 'suit', ...(hit.lose ? { lost: hit.lose } : {}) });
-      for (const s of spill(p.x, p.z, hit.lose, this.rng)) this.addBall(s);
-      p.pocket = hit.keep; p.pocketW = w;
+      if (!hit.quiet) { p.matSaveT = hit.lastSaveT; this.dirty = true; this.events.push({ t: 'knock', id: p.id, by, armour: 'boing' }); }
       return hit;
     }
     p.down = hit.downSecs;
@@ -2715,7 +2752,7 @@ export class Crew {
     this.goalScan();   // round 10 #1: the review's tick (no reward), then the report reads the card
     // Round 11: SPOTLESS RANGE: nothing left out there after the cleanup (from day 2, when there is one) pays a bonus.
     const spotless = !ending && this.day >= LAST_CALL.FROM_DAY ? spotlessBonus({ left: this.ballsLeft(), launched: this.stats.launched ?? 0, reward: rewardFor(this.valueNow().bv, this.venue, this.onlineCount()) }) : null;
-    if (spotless) { this.cash = cents(this.cash + spotless.cash); this.stats.spotless = spotless.cash; }
+    if (spotless) { this.cash = cents(this.cash + spotless.cash); this.stats.spotless = spotless.cash; this.events.push({ t: 'spotlessRange', ...spotless }); }
     // Crew records (from day 3).
     let record = null;
     const dayCash = cents(this.stats.cash - onePay);
@@ -2841,8 +2878,8 @@ export class Crew {
       phase: this.phase, day: this.day, shiftT: Math.round(this.shiftT * 10) / 10, shiftSecs: this.shiftSecs, cash: this.cash,
       mult: this.mult, venue: this.venue, venueDay: this.venueDay, endless: this.endless, ...(this.test ? { test: true } : {}),   // round 11: skip-ahead test crew
       players: [...this.players.values()].map(p => ({
-        id: p.id, name: p.name, color: p.color, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(3), ...(p.jy > 0.005 && p.down <= 0 ? { jy: +p.jy.toFixed(2) } : {}),
-        pocket: p.pocket, down: +p.down.toFixed(2), online: p.online > 0, gear: p.gear, wand: p.wand, ...(p.can ? { can: 1 } : {}),
+        id: p.id, name: p.name, color: p.color, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(3),
+        pocket: p.pocket, down: +p.down.toFixed(2), online: p.online > 0, gear: p.gear, wand: p.wand, ...(this.pack ? { hand: p.hand } : {}), ...(p.can ? { can: 1 } : {}),
         spray: !!p.wand && now - p.washAt < 400,   // owner notes: mates see your spray (wash acts land every 250 ms)
         diving: p.diving, ...(p.creekDiving ? { creek: true } : {}), air: +p.air.toFixed(1), bag: p.bag, dive: p.dive, treasure: p.treasure, grime: p.grime, one: p.one,
         ready: this.ready.has(p.id), signed: this.signed.has(p.id), ...(this.looks[p.name] ? { look: this.looks[p.name] } : {}), ...(this.clockOut?.has(p.id) ? { clockOut: true } : {}),
@@ -2878,6 +2915,7 @@ export class Crew {
       washer: this.perks.washer ? { n: this.hopper.n, credit: this.hopper.credit, auto: this.perks.washAuto,
         L: cr.L && now - cr.L.at < 400 ? cr.L.id : null, R: cr.R && now - cr.R.at < 400 ? cr.R.id : null, rateL: rateOf('L'), rateR: rateOf('R') } : null,
       mower: moweSnap(this.mower) ?? (this.phase === 'shift' && BOSS.ON ? updateSnap(this.bossToday(), this.shiftT, this.shiftSecs, isPromotionDay(this)) : null),   // council round 11 #1: the boss, the tame pass or the legacy pass; round 12 #5a: the update bar
+      ...(this.pack ? { pack: true } : {}),   // fb2-washer: the backpack washer is owned (crew-wide)
       moweWhistle: this.whistleState(), moweWhistleBy: this.whistleCarrier(), moweBeat: !!this.moweSt.beat,   // round 12 #5d: 0 no pet today, 1 the whistle's on its post, 2 used; round 13 #5a: 3 carried (by moweWhistleBy)
       ct: +this.custT.toFixed(2), mats: this.wireMats(),
       gary: this.gary && { phase: this.gary.phase, t: +this.gary.t.toFixed(1), x: +this.gary.x.toFixed(2), z: +this.gary.z.toFixed(2), yaw: +this.gary.yaw.toFixed(3),

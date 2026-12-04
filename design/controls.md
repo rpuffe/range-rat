@@ -17,10 +17,11 @@ Static HTML uses `<span class="kb">..</span><span class="gp">..</span>`; JS stri
 | **Jump** | **A** | **Space** |
 | **Use** (hold): pick up a ball, spray the washer, crank, plug, chat, fill, whistle, toys | **RT** | **Left click** |
 | Interact: bank at the stand, feed a tube or field return, haul the bag, ride a venue lift | X | E |
-| **Hand item** (empty / knife, washer once owned, back round) | **Y** | **Q** |
+| **Hand item** (knife, then the backpack washer once owned, back round) | **Y** | **Q** |
+| **Knife swing** (knife in hand, nothing in reach to pick up) | **RT** | **Left click** |
 | Cart: tap to get in or out; hold at a cart for autopilot, away from one for drones, at the Clock-out prompt to clock out | **LB** | F |
 | Swing at a crew bay | Right stick: pull back, push through (RT held = power swing) | Mouse: drag back and flick |
-| Let go of a latched crank / cancel a swing | B | (none: a mouse holds, so there is nothing to latch) |
+| Let go of a latched crank / cancel a swing | B | (click again) |
 | Shop | D-pad up | Tab |
 | Corporate CCTV | D-pad down | C |
 | Controls screen | View | H |
@@ -67,16 +68,13 @@ the same pairing elsewhere (returns -1 / 0 / +1).
 
 Unchanged: A / Space / Enter is the action, B / Esc leaves, as those cards say on screen.
 
-## The Controls screen
-
-Pause menu and title card have a **Controls** button; View (pad) and H (keyboard) open it in play. Five pages (pad: on foot,
-driving, swimming, menus; keyboard), LB / RB or Q / E turn the page, B / Esc / Menu close. Built from `bindings.js`
-(`web/js/controlsui.js`), so adding an action to the table adds it there.
-
 ## Hooks left for other lanes
 
-- `inputHooks.cycleHand` (washer lane): set to a function; Y / Q calls it. Unset, Y / Q does the old
-  grab-or-stow-the-wand at the station.
+- Hand item (washer lane, fb2-washer): `swapHand()` in `web/js/main.js` is what Y / Q calls (it sends `{t:'hand'}`;
+  the server owns `p.hand` and cycles knife -> washer -> knife, `design/fb2-washer.md`). Until the cart moves to LB
+  (input lane), Y is shared with the cart: a tap with no cart in reach swaps the hand, a tap at a cart boards it, a
+  hold keeps its old meaning. Once the cart is on LB, `cartPress`'s hand branch can go.
+- The knife swing is RT / click when nothing is in reach to pick up (RT edge on the pad; the Use hold is unchanged).
 - `inputHooks.floatUp` (dive lane): read-only boolean, true while A / Space is held in water.
 - Jump: `web/js/jump.js` (pure), synced as `jy` on the move message (see `design/fb2-input.md`).
 
@@ -87,5 +85,5 @@ driving, swimming, menus; keyboard), LB / RB or Q / E turn the page, B / Esc / M
 | A = use (pick up, spray, plug, chat, fill, whistle, toys) | RT (pad) / click (keys) | A is jump (owner). RT already sprayed the washer and is the "do it" trigger. |
 | Space = use on the keyboard | Space = jump; click = use | Conventional keys. |
 | Y = cart in/out, hold for autopilot, drones, clock-out | LB | Y is the hand item (owner). |
-| Wand grab/stow on X | Y / Q (cycle; default is the old grab-or-stow, the washer lane replaces it through the hook) | Y is the hand item. X is now bank / feed / haul only. |
+| Wand grab/stow on X | Y (cycle); X keeps it only until the washer lane lands | Y is the hand item. |
 | A = flag in CCTV | unchanged (the overlay owns the pad) | |

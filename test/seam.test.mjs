@@ -80,9 +80,9 @@ function crewRun(save, opts = {}) {          // a whole seeded crew: customers, 
 const CLUB_SAVE = { venue: 1, day: 6, venueDay: 2, stamps: 2, up: { cart: 1, helpers: 2, shed: 1, washer: 2 } };   // stamps 2: the quota climbs with stamps (playtest), so this keeps the recorded day-3 target
 
 test('GOLDEN: ball landings at the Muni and the Club are unchanged', () => {
-  assert.equal(fnv(landings(0)), 'b432226e');   // layout lane: LINE_Z = -2 (the golfers moved out 2 m); LINE_Z = 0 gives 229baff0 again
-  assert.equal(fnv(landings(1)), 'ee2bce95');
-  assert.deepEqual(landings(1).slice(140, 143), ['-64.47534,-79.40055,0.06000,r', '64.46103,-59.91526,0.06000,r', '41.42574,-80.22139,0.06000,r'],
+  assert.equal(fnv(landings(0)), '229baff0');
+  assert.equal(fnv(landings(1)), 'e6913cb6');
+  assert.deepEqual(landings(1).slice(140, 143), ['-64.47534,-77.40055,0.06000,r', '64.46103,-57.91526,0.06000,r', '41.42574,-78.22139,0.06000,r'],
     'the side nets still catch at +-64.5');
 });
 
@@ -115,21 +115,22 @@ test('GOLDEN: cartBlocked, fieldFor, clampToField and BV are unchanged at venues
 test('GOLDEN: a whole seeded crew plays out identically at the Muni and the Club (no modules)', () => {
   // Council round 11: the Club pair re-recorded (Muni unchanged). Causes, each checked by its builder: the MOW-E boss on
   // Club day 3 (BOSS.ON = 0 restores the old pair) and the bouncy ball's debut moving from Club day 3 to day 4.
-  assert.equal(fnv(crewRun(null)), '39024192');   // layout lane: one cause, LINE_Z = -2 (0 restores 23527c9f)
+  assert.equal(fnv(crewRun(null)), '23527c9f');
+  // fb2-washer: re-recorded again (8f52ee5; one cause: the backpack starts the gunk fight 6 s into Club day 3 and an idle crew's day plays out differently; the Muni is unchanged).
   // fb-mowe (owner-directed): the Club pair re-recorded again. One cause: the MOW-E fight is now a timed survival with a laser
   // and a vent (no spray fight, no loss), so an idle seeded crew's Club day 3 plays out differently (BOSS.ON = 0 is unchanged).
-  assert.equal(fnv(crewRun(CLUB_SAVE)), '510aa182');   // layout lane: LINE_Z = -2 (0 restores 1876559c)
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '8f52ee5');
 });
 
 test('GOLDEN: with the creek snags off, the Club run is the pre-round-10 fingerprint', (t) => {
   SNAG.ON = 0; t.after(() => { SNAG.ON = 1; });
-  assert.equal(fnv(crewRun(CLUB_SAVE)), 'e5570783');
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '92d29c3f');
 });
 
 test('GOLDEN: a module that lives at venue 2+ changes nothing at venues 0-1', () => {
   const noisy = { id: 'noisy', venue: 2, kpi: () => 0, launchMod: (c, st, shot) => ({ ...shot, vx: shot.vx + 9 }), tick: c => { c.cash += 1000; } };
-  assert.equal(fnv(crewRun(null, { modules: [noisy] })), '39024192');
-  assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), '510aa182');
+  assert.equal(fnv(crewRun(null, { modules: [noisy] })), '23527c9f');
+  assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), '8f52ee5');
 });
 
 // ---- the fourth gauge ------------------------------------------------------------------------------------------------

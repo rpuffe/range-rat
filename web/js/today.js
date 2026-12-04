@@ -12,7 +12,6 @@
 //   night     glow balls all day (worth a little more than a range ball today), the floodlights on, the sky dark
 // None on a Gary day, on Promotion Day (promoday.js isPromotionDay), on a venue's reveal morning, or at the Orbital.
 // Deterministic: the pick is a hash of the crew's key and the day, so a reload deals the same modifier.
-import { TEE_Z } from './bays.js';   // imports nothing (the golfers' tee z)
 
 export const TODAY = {
   FROM_DAY: 5,           // from Muni day 5 (the global day)
@@ -129,13 +128,13 @@ export function todayShot(t, shot, mat, rats = [], { lastCall = false } = {}) {
     shot.mul = TODAY.CELEB_PAY; shot.celeb = true;
     let best = null, bd = Infinity;
     for (const r of rats) {
-      const dz = (shot.z ?? TEE_Z) - r.z;   // downrange is -z
+      const dz = (shot.z ?? -0.4) - r.z;   // downrange is -z
       if (dz < 6) continue;                 // only Rats out on the field
       const d = Math.hypot(r.x - mat.x, dz);
       if (d < bd) { bd = d; best = r; }
     }
     if (best) {
-      const h = Math.hypot(shot.vx, shot.vz), a = Math.atan2(best.x - mat.x, (shot.z ?? TEE_Z) - best.z);
+      const h = Math.hypot(shot.vx, shot.vz), a = Math.atan2(best.x - mat.x, (shot.z ?? -0.4) - best.z);
       shot.vx = Math.sin(a) * h; shot.vz = -Math.cos(a) * h;
     }
   }

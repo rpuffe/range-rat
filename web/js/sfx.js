@@ -197,16 +197,6 @@ export function boing() {
   tone(c, { freq: 260, endFreq: 330, t: 0.3, dur: 0.12, vol: 0.1, attack: 0.002 });
 }
 
-// fb2-knight: CLANG, a ball (or a cart) off a suit of armour: a loud, bright, metallic ring (inharmonic partials) with a thud under it.
-export function clang() {
-  const c = live();
-  if (!c) return;
-  burst(c, { dur: 0.02, vol: 0.3, type: 'highpass', f: 2500 });
-  tone(c, { freq: 150, endFreq: 90, dur: 0.1, vol: 0.28, attack: 0.001 });
-  for (const [f, v, d] of [[523, 0.16, 0.55], [1318, 0.15, 0.45], [2093, 0.12, 0.35], [3136, 0.08, 0.25]]) tone(c, { freq: f, type: 'square', dur: d, vol: v * 0.45, attack: 0.001 });
-  tone(c, { freq: 1187, dur: 0.6, vol: 0.14, attack: 0.001 });
-}
-
 // Coin blip: two quick rising notes; a third, fuller chord for big sums.
 export function cash(n = 1) {
   const c = live();
@@ -579,15 +569,14 @@ export function moweEngine() {
 }
 
 // The boss loop: a 4-bar ostinato. A square-wave bass on A–C–E–G (one note a bar, in 8ths) and noise hats on the 8ths;
-// 112 BPM in the harvest, 128 in the hunt, 144 at the plug (the bass drops out: hats and a heartbeat kick). Gain 0.03 on
+// 96 BPM drone in the build-up, 128 in the wash fight. Gain 0.03 on
 // the SFX bus (so the PA ducks it, audiomix). stop(fade): dead on a win, a 1.5 s fade on a loss. A look-ahead
 // scheduler on a 50 ms timer (it keeps time with no rAF, so a background tab doesn't stutter it).
-// Round 12 (builder 1): 'warn' is the build-up's low drone (no hats, no bass line); the plug's heartbeat speeds up with the
-// pull bar (PULL_BPM more at a full bar).
-export const BOSS_LOOP = Object.freeze({ BPM: { warn: 96, harvest: 112, hunt: 128, plug: 144 }, BASS: [110, 130.81, 164.81, 196], GAIN: 0.03, AHEAD: 0.2, PULL_BPM: 56 });
-export const bossTempo = (phase, pull = 0) => (BOSS_LOOP.BPM[phase] ?? BOSS_LOOP.BPM.harvest) + (phase === 'plug' ? BOSS_LOOP.PULL_BPM * Math.max(0, Math.min(1, pull)) : 0);
+// 'warn' is the build-up's low drone (no hats, no bass line).
+export const BOSS_LOOP = Object.freeze({ BPM: { warn: 96, harvest: 112, hunt: 128 }, BASS: [110, 130.81, 164.81, 196], GAIN: 0.03, AHEAD: 0.2 });
+export const bossTempo = phase => BOSS_LOOP.BPM[phase] ?? BOSS_LOOP.BPM.harvest;
 export function bossLoop() {
-  let phase = 'harvest', step = 0, next = 0, timer = null, bus = null, stopped = false, pull = 0;
+  let phase = 'harvest', step = 0, next = 0, timer = null, bus = null, stopped = false;
   function ensure() {
     const c = live();
     if (!c) return null;
@@ -596,18 +585,16 @@ export function bossLoop() {
   }
   function schedule() {
     const c = ensure(); if (!c || stopped) return;
-    const eighth = 60 / bossTempo(phase, pull) / 2;
+    const eighth = 60 / bossTempo(phase) / 2;
     while (next < c.currentTime + BOSS_LOOP.AHEAD) {
       const t = next - c.currentTime, bar = Math.floor(step / 8) % 4, beat = step % 8;
       if (phase === 'warn') { if (beat === 0) tone(c, { freq: 55, endFreq: 52, type: 'sawtooth', t, dur: eighth * 8, vol: 0.12, attack: eighth * 2, dest: bus }); next += eighth; step++; continue; }
       burst(c, { t, dur: 0.035, vol: beat % 2 ? 0.05 : 0.08, type: 'highpass', f: 7000, q: 0.7, dest: bus });
-      if (phase !== 'plug') tone(c, { freq: BOSS_LOOP.BASS[bar] * (beat === 3 || beat === 7 ? 2 : 1), type: 'square', t, dur: eighth * 0.8, vol: 0.2, dest: bus });
-      else if (beat === 0 || beat === 1) tone(c, { freq: 60, endFreq: 38, t, dur: 0.16, vol: 0.5, dest: bus });   // the heartbeat: lub-dub
+      tone(c, { freq: BOSS_LOOP.BASS[bar] * (beat === 3 || beat === 7 ? 2 : 1), type: 'square', t, dur: eighth * 0.8, vol: 0.2, dest: bus });
       next += eighth; step++;
     }
   }
   return {
-    pull(k) { pull = Number(k) || 0; },
     set(p) {
       if (stopped) return;
       phase = BOSS_LOOP.BPM[p] ? p : phase;
@@ -621,23 +608,7 @@ export function bossLoop() {
   };
 }
 
-// The pond: a low gurgle and three bubble pops (noise through a resonant bandpass).
-export function gurgle() {
-  const c = live();
-  if (!c) return;
-  burst(c, { dur: 1.4, vol: 0.12, type: 'bandpass', f: 180, fEnd: 90, q: 6, attack: 0.15 });
-  [0.5, 0.85, 1.25].forEach((t, i) => tone(c, { freq: 420 + i * 90, endFreq: 900 + i * 120, t, dur: 0.09, vol: 0.08 }));
-}
-
 // ---- council round 12 (builder 1) ----
-// The plug's rope creak: a resonant noise scrape that rises in pitch with the pull bar (k 0..1); a yank is louder.
-export function creak(k = 0, yank = false) {
-  const c = live();
-  if (!c) return;
-  const f = 260 + 520 * Math.max(0, Math.min(1, k));
-  burst(c, { dur: yank ? 0.32 : 0.2, vol: yank ? 0.16 : 0.08, type: 'bandpass', f, fEnd: f * 1.35, q: 9, attack: 0.03 });
-  tone(c, { freq: f / 2, endFreq: f / 1.7, type: 'sawtooth', dur: yank ? 0.25 : 0.16, vol: yank ? 0.05 : 0.025 });
-}
 // The whistle at the MOW-E post: two notes, up.
 export function whistle() {
   const c = live();
@@ -661,12 +632,35 @@ export function zap() {
   tone(c, { freq: 1800, endFreq: 240, type: 'sawtooth', dur: 0.4, vol: 0.12, attack: 0.002 });
   burst(c, { dur: 0.35, vol: 0.1, type: 'bandpass', f: 3200, fEnd: 900, q: 3, attack: 0.001 });
 }
-export function ventClonk() {
+// fb2-washer: spray that lands on MOW-E's gunk (a wet slap, one per chunk that comes off) and the clean jingle.
+export function gunkSplat() {
   const c = live();
   if (!c) return;
-  tone(c, { freq: 220, endFreq: 150, type: 'square', dur: 0.3, vol: 0.2, attack: 0.001 });
-  tone(c, { freq: 660, endFreq: 520, dur: 0.5, vol: 0.12, attack: 0.001 });
-  burst(c, { dur: 0.08, vol: 0.14, type: 'bandpass', f: 2400, q: 5, attack: 0.001 });
+  burst(c, { dur: 0.16, vol: 0.12, type: 'bandpass', f: 520, fEnd: 240, q: 2, attack: 0.002 });
+  tone(c, { freq: 300, endFreq: 140, dur: 0.14, vol: 0.1, attack: 0.002 });
+}
+export function cleanJingle() {
+  const c = live();
+  if (!c) return;
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(c, { freq: f, t: i * 0.11, dur: 0.22, vol: 0.12, attack: 0.005 }));
+}
+// fb2-washer: the knife. A swish for every swing, a meaty thud when it lands, a happy chime when the backpack arrives.
+export function knifeSwish() {
+  const c = live();
+  if (!c) return;
+  burst(c, { dur: 0.14, vol: 0.1, type: 'bandpass', f: 2600, fEnd: 5200, q: 1.5, attack: 0.004 });
+}
+export function knifeHit() {
+  const c = live();
+  if (!c) return;
+  tone(c, { freq: 180, endFreq: 70, dur: 0.18, vol: 0.22, attack: 0.001 });
+  burst(c, { dur: 0.07, vol: 0.14, type: 'bandpass', f: 1800, q: 3, attack: 0.001 });
+}
+export function packOn() {
+  const c = live();
+  if (!c) return;
+  [392, 523.25, 659.25].forEach((f, i) => tone(c, { freq: f, t: i * 0.09, dur: 0.18, vol: 0.12, attack: 0.004 }));
+  burst(c, { t: 0.3, dur: 0.25, vol: 0.06, type: 'highpass', f: 3500, attack: 0.02 });
 }
 // Your nozzle cools after your hit: a hiss and a sputter.
 export function sputter() {

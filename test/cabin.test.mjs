@@ -2,10 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SHOP_BY_ID, nextPrice, priceScale, shopShows, tierLock } from '../web/js/sim.js';
-import { CABIN, CABIN_ROW, cabinTier, hasCabin, TOYS, TOY_R, CORNER, toyAt, promptFor, TUNES, nextTune, mascotLine, MASCOT_LINES, cabinLine } from '../web/js/cabin.js';
-import { FOUNTAIN, LAMPS, BEDS } from '../web/js/spruce.js';
-import { MAP } from '../web/js/map.js';
-import { FRIES } from '../web/js/sim.js';
+import { CABIN, CABIN_ROW, cabinTier, hasCabin, TOYS, TOY_R, toyAt, promptFor, TUNES, nextTune, mascotLine, MASCOT_LINES, cabinLine } from '../web/js/cabin.js';
+import { FOUNTAIN, LAMPS } from '../web/js/spruce.js';
 import { wordCount } from '../web/js/say.js';
 import { Crew } from '../server/crew.mjs';
 
@@ -30,28 +28,22 @@ test('Muni day 3 (the hat stand, the radio), day 4 (the mascot), the Club (the f
   assert.ok(Math.round(muni * priceScale(4)) <= 3000, 'the Muni tiers stay small next to the Muni surplus');
 });
 
-test('RAT CORNER: the toys stand in the plaza east of the snack shed, apart, facing the way in, with the fountain in the middle', () => {
-  const pts = Object.values(TOYS), P = CORNER.PLAZA;
+test('the toys sit in the yard, apart from each other, the gate, the path, the fence line and Spruce up\'s lamps and fountain', () => {
+  const pts = Object.values(TOYS);
   for (const a of pts) {
-    assert.ok(a.x > P.x0 && a.x < P.x1 && a.z > P.z0 && a.z < P.z1 && a.z < 9.5, 'inside the paving and the fence');
-    assert.ok(a.x > FRIES.SHED.x + 6, 'on the far side of the kitchen');
-    assert.ok(a.x < MAP.FIELD.xMax - 1, 'inside the right net');
+    assert.ok(a.z > 6.4 && a.z < 9, 'between the customers\' path (z 5.5) and the fence (z 9.5)');
+    assert.ok(a.x > -2 && a.x < 12, 'right of the gate (x -8..2 is the gap)');
     for (const b of pts) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2.5, 'toys are a stride and a half apart (the nearest one wins the button)');
-    // its front (local +z, rotated by yaw) points out of the plaza, toward the arch it is approached through
-    const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), toArch = { x: CORNER.ARCH.x - a.x, z: CORNER.ARCH.z - a.z }, d = Math.hypot(toArch.x, toArch.z);
-    assert.ok((fx * toArch.x + fz * toArch.z) / d > 0.5, 'faces the way in');
   }
   for (const l of LAMPS) assert.ok(l.z > 9.5);
-  for (const x of BEDS) assert.ok(Math.abs(x - TOYS[4].x) > 2.5 || Math.abs(8.4 - TOYS[4].z) > 1);
-  assert.ok(Math.hypot(FOUNTAIN.x - CORNER.x, FOUNTAIN.z - CORNER.z) < 0.01, 'the fountain is the plaza centrepiece');
-  for (const a of pts) assert.ok(Math.hypot(FOUNTAIN.x - a.x, FOUNTAIN.z - a.z) > FOUNTAIN.r + 1.2, 'the toys clear the fountain');
+  assert.ok(Math.hypot(FOUNTAIN.x - TOYS[1].x, FOUNTAIN.z - TOYS[1].z) > 10);
 });
 
 test('toyAt: the nearest owned toy within reach, else nothing; prompts are short', () => {
   assert.equal(toyAt({ x: TOYS[1].x, z: TOYS[1].z }, 4), CABIN.HATS);
   assert.equal(toyAt({ x: TOYS[3].x + 0.5, z: TOYS[3].z }, 4), CABIN.MASCOT);
   assert.equal(toyAt({ x: TOYS[3].x, z: TOYS[3].z }, 2), 0, 'not bought yet');
-  assert.equal(toyAt({ x: 20, z: 0 }, 4), 0); assert.equal(toyAt(null, 4), 0);
+  assert.equal(toyAt({ x: 40, z: 0 }, 4), 0); assert.equal(toyAt(null, 4), 0);
   for (const k of [1, 2, 3, 4]) { const p = promptFor(k, 'A'); assert.ok(p.startsWith('A:') && wordCount(p) <= 8, p); }
 });
 

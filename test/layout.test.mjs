@@ -6,14 +6,13 @@ import { SIM, MATS, BAYS, CART, WASHER, WASHER_HANDLES, BANK, SILO, FIXTURE_BY_I
 import { RETURN, PIPE_DIRECT, PIPE_WASHER, BASKET, BASKET_POINT, DISPENSER, siloEntry } from '../web/js/layout.js';
 import { ENTRANCE_PATH, APPROACH_Z, arriveRoute } from '../web/js/customers.js';
 import { cartBlocked } from '../web/js/map.js';
-import { LINE_Z } from '../web/js/bays.js';
 
 const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const pt = p => ({ x: p[0], y: p[1], z: p[2] });
 
 test('the return is the bank point, at the yard edge by the mat line, and the stand fixture moved with it', () => {
   assert.deepEqual(SIM.STAND, { x: RETURN.x, z: RETURN.z });
-  assert.ok(SIM.STAND.z > LINE_Z && SIM.STAND.z < LINE_Z + 4.5, 'just behind the mat line (layout lane: the line moved out to LINE_Z, the return stayed)');
+  assert.ok(SIM.STAND.z > 0 && SIM.STAND.z < APPROACH_Z + 0.5, 'just behind the mat line');
   assert.ok(SIM.STAND.x > MATS[9].x + 4, 'beside the customers, not on their mats');
   assert.ok(d(SIM.STAND, BAYS[0]) > 3, 'clear of the right crew bay');
   assert.deepEqual({ x: FIXTURE_BY_ID.stand.x, z: FIXTURE_BY_ID.stand.z }, SIM.STAND);

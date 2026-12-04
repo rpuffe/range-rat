@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SIM, priceScale, shopShows, tierLock } from '../web/js/sim.js';
 import { LANDMARK, LANDMARK_ROW, landmarkTier, hasLandmark, BELL, atBell, bellOpen, TAP, tapPours, FIREWORKS, INSPECT2, inspect2Due,
-  INSPECTOR_MEMO, STAR_LINE, BELL_PROMPT, worthBuying } from '../web/js/landmarks.js';
+  INSPECTOR_MEMO, STAR_LINE, BELL_PROMPT, BELL_WAIT, worthBuying } from '../web/js/landmarks.js';
 import { stretchSections, stretchN, stretchAlert, SECTIONS } from '../web/js/stadium.js';
 import { BONUS_ALERT } from '../web/js/tourney.js';
 import { wordCount } from '../web/js/say.js';
@@ -104,7 +104,7 @@ test('the second inspection: T-5:30, 45 s, ×4; never past its window', () => {
 });
 
 test('the lines are ≤ 8 words', () => {
-  for (const s of [BONUS_ALERT, INSPECTOR_MEMO, STAR_LINE, BELL_PROMPT]) assert.ok(wordCount(s) <= 8, s);
+  for (const s of [BONUS_ALERT, INSPECTOR_MEMO, STAR_LINE, BELL_PROMPT, BELL_WAIT]) assert.ok(wordCount(s) <= 8, s);
 });
 
 test('worthBuying: a price within 2 shifts of income', () => {

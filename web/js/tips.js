@@ -5,7 +5,6 @@ import { FIXTURES, WASH, WASHER_HANDLES, FRIES, POND, BAYS, LINE } from './sim.j
 import { TUBE } from './dive.js';
 import { LIFT } from './orbit.js';
 import { MAP, creekProject } from './map.js';
-import { LINE_Z } from './bays.js';
 
 export const TIP = {
   NEAR_MAT: 7,        // m: a muddy mat this close to me is "near you"
@@ -66,7 +65,7 @@ export function tipTarget(id, crew, me) {
     case 'tube': return { x: TUBE.BOX.x, z: TUBE.BOX.z, y: 2, s: 0.8 };
     case 'lift': return { x: LIFT.x, z: LIFT.z, y: 4, s: 1.2 };
     case 'gutters': { const f = MAP.FLAGS?.[0]; return f ? { x: f.x, z: f.z, y: 4, s: 2 } : null; }
-    case 'bays': { const m = LINE[Math.min(LINE.length, crew?.nMats ?? 10) - 1]; return m ? { x: m.x, z: LINE_Z, y: 1.6, s: 1 } : null; }   // round 11: the newest bay
+    case 'bays': { const m = LINE[Math.min(LINE.length, crew?.nMats ?? 10) - 1]; return m ? { x: m.x, z: 0, y: 1.6, s: 1 } : null; }   // round 11: the newest bay
     case 'souvenir': return me ? { x: (me.x < 0 ? -1 : 1) * 62, z: Math.max(-110, Math.min(-30, me.z)), y: 3, s: 1.5 } : null;   // round 11: the crowd rail (stadium.js SOUV)
     default: return null;
   }

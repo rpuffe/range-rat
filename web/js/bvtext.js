@@ -133,8 +133,23 @@ export function spotlessGain({ rate, hustle = 1, seal = 1, washFrom = 0, fixture
 }
 export const gainText = g => `+${money(g)} a ball`;
 
+// ---- Council round 10 #2: food that pays, and says so (the menu cards' live values; kitchen.js and the floats) ----
+// Fries raise what every ball pays: a full fryer is one Upkeep gauge, +50% of the Rate, so each basket in stock is
+// rate × 0.5 / FRIES.MAX a ball (+$0.47 at the Club), times Hustle, the Seal and FED. `baskets` is what a serve adds
+// (capped at the fryer's room when `stock`/`max` are given).
+export function friesGain({ rate, baskets = 3, stock = null, max = 20, hustle = 1, seal = 1, fed = 1 }) {
+  const b = stock == null ? baskets : Math.max(0, Math.min(baskets, max - stock));
+  return c2((rate ?? 0) * 0.5 * b / Math.max(1, max) * (hustle ?? 1) * (seal ?? 1) * (fed ?? 1));
+}
+export const friesCard = g => `FRIES · +${money(g)} A BALL`;                       // "FRIES · +$1.41 A BALL"
+export const dogCard = step => `HOT DOG · +${Math.round((step ?? 0.05) * 100)}% EVERY BALL`;   // "HOT DOG · +5% EVERY BALL"
+export const beerCard = tab => `BEER · ${money(Math.round(tab ?? 0))} TAB`;          // "BEER · $2,900 TAB"
+export const fedFloat = step => `+${Math.round((step ?? 0.05) * 100)}% a ball`;        // the float over the shed on a dog
+export const tabFloat = tab => `+${money(Math.round(tab ?? 0))} tab`;                // over the lounger when the mug lands
 // The Board's fryer label: "FRIES 14/20" (baskets in stock / the fryer's size).
 export const friesLabel = (stock, max = 20) => `FRIES ${Math.max(0, Math.floor(stock ?? 0))}/${max}`;
+// The report row: "Hot dogs: +$8,300" (stats.fedCash).
+export const fedRow = cash => `Hot dogs: +${money(Math.round(cash ?? 0))}`;
 
 // The pips, left to right: the sign, the return, then each mat in play. [{ id, group, colour }]
 export function pipsOf(fixtures, nMats = 10) {

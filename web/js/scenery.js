@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { SIGN_BY_ID, yawOf, tagSign } from './signs.js';
 import { MAP, creekProject } from './map.js';
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
-import { FENCE, FENCE_RUNS, fenceXs } from './spruce.js';   // map review R9: the fence's gaps and stretches, one copy
 
 // Key coordinates for the customer-arrival feature (metres, world space).
 // path runs from a parked car, across the lot, through the gate, to the stand.
@@ -96,8 +95,11 @@ export function createScenery(scene, { lowDetail = false } = {}) {
       { p: [207.5, 0.01, 0], s: [285, 1, 700] },
     ]);
     // gravel strip under the fence (broken at the entrance gap and cart gap)
-    inst(flatPlane(), TEX.mat('gravel', 0xb7a98a, { world: 0.6, mode: 'top', ...decalOpts(3) }),
-      FENCE_RUNS.map(([x, len]) => ({ p: [x, 0.012, FENCE.z], s: [len, 1, 1.5] })));
+    inst(flatPlane(), TEX.mat('gravel', 0xb7a98a, { world: 0.6, mode: 'top', ...decalOpts(3) }), [
+      { p: [-36.5, 0.012, 9.5], s: [57, 1, 1.5] },
+      { p: [15, 0.012, 9.5], s: [26, 1, 1.5] },
+      { p: [49.75, 0.012, 9.5], s: [30.5, 1, 1.5] },
+    ]);
     // subtle decals on the field: target greens and dark tufts (flat, y <= 0.02)
     const greens = [];
     const flagSpots = [];
@@ -148,12 +150,19 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     inst(poleGeo, poleMat, poles);
     rightPoles = inst(poleGeo, poleMat, right);
 
-    // fence posts along z 9.5 with gaps for the entrance (-8..2) and the cart park (28..37.5: spruce.js FENCE; map
-    // review R9: the second cart's spot is x 35, so the gap used to end in the middle of it)
-    const posts = fenceXs().map(x => ({ p: [x, 0.6, FENCE.z] }));
+    // fence posts along z 9.5 with gaps for the entrance (-8..2) and cart (28..34.5)
+    const posts = [];
+    for (let x = -65; x <= 65.01; x += 2.5) {
+      if ((x > -8 && x < 2) || (x > 28 && x < 34.5)) continue;
+      posts.push({ p: [x, 0.6, 9.5] });
+    }
     const fenceMat = lambert(0x3f7a45), railMat = TEX.mat('wood', 0x3f7a45, { world: 1 });   // painted rails: the grain runs along them
     inst(new THREE.BoxGeometry(0.15, 1.2, 0.15), fenceMat, posts);
-    inst(new THREE.BoxGeometry(1, 0.08, 0.06), railMat, FENCE_RUNS.map(([x, len]) => ({ p: [x, 0.95, FENCE.z], s: [len, 1, 1] })));
+    inst(new THREE.BoxGeometry(1, 0.08, 0.06), railMat, [
+      { p: [-36.5, 0.95, 9.5], s: [57, 1, 1] },
+      { p: [15, 0.95, 9.5], s: [26, 1, 1] },
+      { p: [49.75, 0.95, 9.5], s: [30.5, 1, 1] },
+    ]);
   }
 
   // ---------- 2. Trees ----------
@@ -374,8 +383,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
   const sock = {};
   {
     // benches facing the field (-z)
-    // Layout lane: spread out along the fence, off the crowded gate and the ball dispenser (props.js keeps its blobs in step).
-    const benches = [[-40, 8.7], [-24, 8.7], [47, 8.4]];
+    const benches = [[18, 8.7], [-14, 8.7], [48, 6.5]];
     const bm = TEX.mat('wood', 0x8b6b45, { world: 1 });
     inst(new THREE.BoxGeometry(1.8, 0.08, 0.5), bm, benches.map(([x, z]) => ({ p: [x, 0.5, z] })));
     inst(new THREE.BoxGeometry(1.8, 0.45, 0.06), bm, benches.map(([x, z]) => ({ p: [x, 0.78, z + 0.22], rx: -0.12 })));
@@ -384,7 +392,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     inst(new THREE.BoxGeometry(0.08, 0.5, 0.45), TEX.mat('metal', 0x3d3d40, { world: 0.8 }), legs);
 
     // trash cans
-    const cans = [[-37.6, 8.8], [-22.5, 8.7], [50.5, 8.7], [14, 8.8]];
+    const cans = [[20.5, 8.8], [-9, 8.7], [45.5, 6.5], [-16.5, 8.7]];
     inst(new THREE.CylinderGeometry(0.3, 0.25, 0.8, 8), TEX.mat('paint', 0x3b5a3a, { world: 0.6 }), cans.map(([x, z]) => ({ p: [x, 0.4, z] })));
     inst(new THREE.CylinderGeometry(0.33, 0.33, 0.06, 8), TEX.mat('metal', 0x6e747a, { world: 0.8 }), cans.map(([x, z]) => ({ p: [x, 0.83, z] })));
 
@@ -457,7 +465,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     }
     inst(new THREE.BoxGeometry(0.5, 0.05, 0.15), lambert(0xffffff), bricks);
 
-    const spots = [[-10.2, 33.5], [-8, 29.2], [-5.2, 17], [-0.8, 17], [-0.8, 25], [-12, 7], [15, 7]];   // layout lane: the two yard lamps moved off the gate
+    const spots = [[-10.2, 33.5], [-8, 29.2], [-5.2, 17], [-0.8, 17], [-0.8, 25], [2.5, 7], [9, 7]];
     inst(new THREE.CylinderGeometry(0.05, 0.07, 3.2, 6).translate(0, 1.6, 0), TEX.mat('metal', 0x2e3034, { repeat: [1, 4] }), spots.map(([x, z]) => ({ p: [x, 0, z] })));
     inst(new THREE.SphereGeometry(0.18, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffdc8f }), spots.map(([x, z]) => ({ p: [x, 3.3, z] })));
     lamps.halo = new THREE.MeshBasicMaterial({ color: 0xffb860, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -488,7 +496,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     const gx = ENTRANCE.gate.x, gz = ENTRANCE.gate.z;
     const planters = [];
     for (const px of [gx - 4.4, gx + 4.4]) {
-      for (const dz of [1.0]) {   // layout lane: the road side only (the yard side was crowding the gate)
+      for (const dz of [-1.0, 1.0]) {
         planters.push({ p: [px, 0.25, gz + dz] });
         addFlowers(px, 0.6, gz + dz, 0.6, 7);
         addBush(px, 0.55, gz + dz, 0.38);

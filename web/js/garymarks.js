@@ -5,10 +5,9 @@
 import * as THREE from 'three';
 import { garyMarks } from './garymarkrules.js';
 import { mergeKit } from './returnkit.js';
-import { LINE_Z } from './bays.js';
 
 const MAX = 16, FAIL = new THREE.Color(0xff5a46), PASS = new THREE.Color(0x56d46e);
-export const MARK = { dx: -0.95, z: LINE_Z + 1.15, H: 1.45 };   // at each mat's back corner, on the walkway side (mats 4 m apart on z = 0), facing the walkway (+z)
+export const MARK = { dx: -0.95, z: 1.15, H: 1.45 };   // at each mat's back corner, on the walkway side (mats 4 m apart on z = 0), facing the walkway (+z)
 
 export function createGaryMarks(scene) {
   let map = null;

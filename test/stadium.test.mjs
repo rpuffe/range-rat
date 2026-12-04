@@ -128,7 +128,8 @@ test('windowMean over a partial and a full (wrapped) buffer', async () => {
 // A 4P Stadium day (420 s), cart 0 driven round the Track during `windows` (seconds of shift).
 function lapShift(windows, seed = 1) {
   const clock = { t: 1_000_000 };
-  const crew = new Crew('STD7', { day: 24, venue: 3, venueDay: 2, stamps: 1, up: { shed: 3, washer: 3, cart: 2, helpers: 4, ads: 3, amen: 2 } }, { seed, now: () => clock.t });
+  // fb2-washer: the encore is already played (mowe.encore): this test is about laps, and an idle crew's fight now runs to its ~2 min safety cap, which holds the crowd (round 14 #4c)
+  const crew = new Crew('STD7', { day: 24, venue: 3, venueDay: 2, stamps: 1, mowe: { tame: true, encore: true }, up: { shed: 3, washer: 3, cart: 2, helpers: 4, ads: 3, amen: 2 } }, { seed, now: () => clock.t });
   const rats = [0, 1, 2, 3].map(i => { const p = crew.join('R' + i); crew.connect(p); p.x = 27 + i; p.z = 9; return p; });
   crew.startShift();
   const c = crew.carts[0], ev = [];

@@ -210,34 +210,6 @@ const mattressGeo = (rig) => cached(rig ? 'mattressR' : 'mattress', () => {
   const slab = z => [paint(new THREE.BoxGeometry(W, H, T).translate(0, Y, z), 0xeae6da), paint(new THREE.BoxGeometry(W * 0.2, H + 0.002, T + 0.004).translate(-W * 0.3, Y, z), 0x4a6fa5), paint(new THREE.BoxGeometry(W * 0.2, H + 0.002, T + 0.004).translate(W * 0.3, Y, z), 0x4a6fa5)];
   return merge([...slab(Z), ...slab(-Z), paint(new THREE.BoxGeometry(W + 0.01, 0.05 * k, 2 * Z + T + 0.01).translate(0, Y + 0.05 * k, 0), 0x9a9da3)]);
 });
-// fb2-knight: the crew's suit of armour (the Suits of armour upgrade), which replaces the mattress look: a chest plate and back plate,
-// two pauldrons and a belt of tassets, merged into ONE torso mesh; and a helmet with a visor slit and a plume in the Rat's shirt colour,
-// ONE head mesh. Shared geometry (the helmet is cached per plume colour), the shared vertex-colour material, nothing per frame.
-// 'rig' is the rigged model's own units (the same sizing as the mattress).
-const STEEL = 0xaeb6c2, STEEL_D = 0x7d8794, GOLD = 0xd9b44a;
-const suitGeo = (rig, low) => cached((rig ? 'suitR' : 'suit') + (low ? 'L' : ''), () => {
-  const k = rig ? 1.9 : 1, Z = (rig ? 0.5 : 0.2), Y = (rig ? 0.05 : 0.22), S = low ? 6 : 8;
-  const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w * k, h * k, d * k).translate(x * k, Y + y * k, z), c);
-  const parts = [
-    box(0.36, 0.4, 0.06, 0, 0.02, Z, STEEL), box(0.36, 0.4, 0.06, 0, 0.02, -Z, STEEL),   // chest and back plate
-    box(0.1, 0.04, 0.065, 0, 0.12, Z + 0.004 * k, GOLD),                                  // a gold crest across the chest
-    box(0.4, 0.07, 0.4 * (Z / 0.2) * 0.9, 0, -0.2, 0, STEEL_D),                          // the belt
-  ];
-  for (const sx of [-1, 1]) {
-    parts.push(ell(0.085 * k, 1, 0.7, 1, sx * 0.23 * k, Y + 0.3 * k, 0, STEEL, S, 5));  // pauldrons
-    parts.push(box(0.12, 0.13, 0.05, sx * 0.1, -0.31, Z * 0.85, STEEL_D));               // tassets, front
-  }
-  return merge(parts);
-});
-const helmetGeo = (plume, low) => cached(`helmet|${plume}|${low ? 1 : 0}`, () => {
-  const S = low ? 7 : 10;
-  return merge([
-    ell(0.15, 1, 1.02, 1.04, 0, 0.16, 0.005, STEEL, S, low ? 5 : 7),
-    paint(new THREE.BoxGeometry(0.2, 0.024, 0.04).translate(0, 0.165, 0.14), 0x14161b),          // the visor slit
-    paint(new THREE.BoxGeometry(0.03, 0.02, 0.3).translate(0, 0.31, 0.005), STEEL_D),           // the crest ridge
-    paint(new THREE.BoxGeometry(0.05, 0.12, 0.2).translate(0, 0.37, -0.03), plume),              // the plume, in the Rat's colour
-  ]);
-});
 // The Range Rat vest alone: the torso's orange band and its tape stripe, a shell round the rigged body.
 // In the rigged model's own units (4.82 tall), centred on its Torso bone: the safety vest as a shell round its waist and chest.
 const vestRigGeo = (vest) => cached(`vestR|${vest}`, () => lathe([[0.4, -0.62], [0.42, -0.3], [0.44, 0.05], [0.46, 0.3], [0.44, 0.46]], [-0.4, -0.22], (x, y) => (y > -0.4 && y < -0.22 ? VEST_TAPE : vest), 14));
@@ -262,6 +234,18 @@ const tubeGeo = () => cached('tube', () => paint(new THREE.CylinderGeometry(0.04
 const wandGeo = () => cached('wand', () => merge([
   cyl(0.017, 0.017, 0.2, 6, 0, -0.08, 0, 0x1d1d22), cyl(0.011, 0.011, 1.0, 6, 0, -0.65, 0, 0xc8ccd2),
   paint(new THREE.TorusGeometry(0.06, 0.012, 5, 10).rotateX(Math.PI / 2).translate(0, -1.15, 0), 0xf2c230),
+]));
+// fb2-washer: the backpack pressure washer (a yellow tank, a blue pump block, a black hose loop) and the knife (a Fade blade:
+// violet at the hilt through magenta and orange to cyan at the tip; per-triangle vertex colours, one merged mesh each).
+const packGeo = () => cached('pack', () => merge([
+  paint(new THREE.BoxGeometry(0.3, 0.42, 0.16).translate(0, 0.05, 0), 0xf2c230), cyl(0.09, 0.09, 0.3, 10, 0, 0.05, -0.06, 0xf6d96b),
+  paint(new THREE.BoxGeometry(0.26, 0.12, 0.12).translate(0, -0.2, -0.02), 0x2d6cc0), cyl(0.03, 0.03, 0.1, 6, 0.08, 0.3, 0, 0x1d1d22),
+  paint(new THREE.TorusGeometry(0.07, 0.014, 5, 10).translate(-0.12, -0.12, 0.09), 0x1d1d22),
+]));
+const FADE = [0x5b2bd6, 0xd8239a, 0xff7a1a, 0xffd23f, 0x2de2e6];
+const knifeGeo = () => cached('knife', () => merge([
+  cyl(0.014, 0.014, 0.1, 6, 0, -0.05, 0, 0x1d1d22), paint(new THREE.BoxGeometry(0.07, 0.014, 0.03).translate(0, 0.005, 0), 0x2b2b33),
+  paint(new THREE.BoxGeometry(0.03, 0.2, 0.008).translate(0, 0.11, 0), (x, y) => { const k = Math.max(0, Math.min(1, (y - 0.01) / 0.2)) * (FADE.length - 1), i = Math.min(FADE.length - 2, Math.floor(k)); return new THREE.Color(FADE[i]).lerp(new THREE.Color(FADE[i + 1]), k - i).getHex(); }),
 ]));
 const bagGeo = (col) => cached(`bag|${col}`, () => {
   const parts = [cyl(0.09, 0.075, 0.7, 10, 0, 0, 0, col), cyl(0.1, 0.1, 0.06, 10, 0, 0.35, 0, 0xf4f1ea), cyl(0.078, 0.078, 0.06, 10, 0, -0.34, 0, 0x2a2a30),
@@ -331,8 +315,6 @@ export function buildPerson(opts = {}) {
   const headMesh = mk(headGeo(skin, hairStyle, hair, hatStyle, hatCol), head);
   const hardHat = mk(hardHatGeo(), head); hardHat.visible = false;   // classic / procedural people; the rig gets its own on the Head bone (setHardHat)
   const mattress = mk(mattressGeo(false), torso); mattress.visible = false;   // fb2-armour
-  const suitBody = mk(suitGeo(false, !!opts.low), torso); suitBody.visible = false;   // fb2-knight
-  const helmet = mk(helmetGeo(shirt, !!opts.low), head); helmet.visible = false;   // fb2-knight
   const mkArm = s => ({
     up: mk(upperGeo(shirt), torso), fo: mk(foreGeo(skin, sleeve), torso),
     UA: D.UA, FA: D.FA, shoulder: new THREE.Vector3(s * D.sX, D.sY, 0),
@@ -342,12 +324,14 @@ export function buildPerson(opts = {}) {
   const bucket = mk(bucketGeo(), body); bucket.visible = false;
   const tube = mk(tubeGeo(), torso); tube.visible = false;
   const wand = mk(wandGeo(), torso); wand.visible = false;
+  const knife = mk(knifeGeo(), torso); knife.visible = false;
+  const pack = mk(packGeo(), torso, 0, 0.3, -0.2); pack.visible = false;   // fb2-washer: on the back (-z), under the head
   const bag = mk(bagGeo(bagCol), torso, 0.03, 0.3, -0.19); bag.rotation.set(-0.14, 0, 0.32); bag.visible = false;
 
   const p = {
     root,
-    parts: { body, rig, torso, head, headMesh, chest, pelvis, legL: legs.L, legR: legs.R, armL, armR, club, bucket, tube, wand, bag },
-    carry: 'none', club: false, clubKind: iron ? 'iron' : 'driver',
+    parts: { body, rig, torso, head, headMesh, chest, pelvis, legL: legs.L, legR: legs.R, armL, armR, club, bucket, tube, wand, bag, knife, pack },
+    carry: 'none', slash: -1, club: false, clubKind: iron ? 'iron' : 'driver',
     height, build, sd: (hashStr(String(seed)) % 1000) / 1000,
     ball: new THREE.Vector3(),         // root-local ground point of the ball in address/swing
     anim: { mode: null, t: 0, time: 0, phase: 0, blend: 1, dur: 0.2, prev: null, from: newPose(), cur: newPose(), tgt: newPose() },
@@ -356,14 +340,14 @@ export function buildPerson(opts = {}) {
       on = !!on;
       if (this.hard === on) return;
       this.hard = on;
-      hardHat.visible = on && !this.puppet && !this.suit;
+      hardHat.visible = on && !this.puppet;
       if (this.puppet) {
         if (!this.rigHard) {
           const pup = this.puppet, K = 1 / pup.scale;
           const m = pup.attach('Head', new THREE.Mesh(hardHatGeo(), sharedMat()));
           m.scale.setScalar(1.12 * K); m.position.y = -0.03 * K; this.rigHard = m;
         }
-        this.rigHard.visible = on && !this.suit;
+        this.rigHard.visible = on;
       }
     },
     // fb2-armour: the Mattresses upgrade, taped front and back (the rig carries its own on the Torso bone).
@@ -371,41 +355,22 @@ export function buildPerson(opts = {}) {
       on = !!on;
       if (this.mat === on) return;
       this.mat = on;
-      mattress.visible = on && !this.puppet && !this.suit;
+      mattress.visible = on && !this.puppet;
       if (this.puppet) {
         if (!this.rigMat) {
           const pup = this.puppet;
           const m = pup.attach('Torso', new THREE.Mesh(mattressGeo(true), sharedMat()));
           this.rigMat = m;
         }
-        this.rigMat.visible = on && !this.suit;
-      }
-    },
-    // fb2-knight: the Suits of armour upgrade. The suit replaces the mattress and the hard hat on the Rat (the helmet is the hat now).
-    setSuit(on) {
-      on = !!on;
-      if (this.suit === on) return;
-      this.suit = on;
-      suitBody.visible = on && !this.puppet;
-      helmet.visible = on && !this.puppet;
-      hardHat.visible = !!this.hard && !on && !this.puppet;
-      mattress.visible = !!this.mat && !on && !this.puppet;
-      if (this.puppet) {
-        if (!this.rigSuit) {
-          const pup = this.puppet, K = 1 / pup.scale;
-          this.rigSuit = pup.attach('Torso', new THREE.Mesh(suitGeo(true, !!opts.low), sharedMat()));
-          this.rigHelm = pup.attach('Head', new THREE.Mesh(helmetGeo(shirt, !!opts.low), sharedMat()));
-          this.rigHelm.scale.setScalar(1.15 * K); this.rigHelm.position.y = -0.03 * K;
-        }
-        this.rigSuit.visible = this.rigHelm.visible = on;
-        if (this.rigHard) this.rigHard.visible = !!this.hard && !on;
-        if (this.rigMat) this.rigMat.visible = !!this.mat && !on;
+        this.rigMat.visible = on;
       }
     },
     setCarry(kind) {
-      this.carry = ['bucket', 'tube', 'wand', 'clubbag'].includes(kind) ? kind : 'none';
+      this.carry = ['bucket', 'tube', 'wand', 'clubbag', 'knife'].includes(kind) ? kind : 'none';
       refresh(this);
     },
+    setPack(on) { on = !!on; if (pack.visible !== on) pack.visible = on; },   // fb2-washer: the backpack washer, on every Rat once the crew owns it
+    swingKnife() { this.slash = 0; },   // fb2-washer: a knife swing (animatePerson advances it)
     setClub(on, kind) {
       this.club = !!on;
       if (kind === 'iron' || kind === 'driver') { this.clubKind = kind; club.geometry = clubGeo(kind); }
@@ -445,7 +410,6 @@ function swapRig(p) {
     hat.scale.setScalar(1.1 * K); hat.position.y = -0.03 * K;   // the rigged head is a little bigger
     p.hatLift = (k = 0) => { hat.position.y = (-0.03 + 0.1 * k) * K; hat.rotation.x = -0.35 * k; };
   }
-  if (p.suit) p.setSuit(false), p.suit = false, p.setSuit(true);   // fb2-knight: asked for before the rig loaded
   if (p.mat) p.setMattress(false), p.mat = false, p.setMattress(true);   // fb2-armour: asked for before the rig loaded
   if (p.hard) p.setHardHat(false), p.hard = false, p.setHardHat(true);   // a hat asked for before the rig loaded
   if (s.staff) { const v = pup.attach('Torso', new THREE.Mesh(vestRigGeo(s.vest), sharedMat())); v.scale.set(1.12, 1, 0.86); v.position.z = 0.05; p.parts.vest = v; }
@@ -661,7 +625,7 @@ function computePose(p, P, mode, st, A) {
   // props held in the hands (only while the arm is just carrying, not swinging or cheering)
   const carrying = mode === 'idle' || mode === 'walk' || mode === 'carry';
   const holdL = (mode === 'carry' || p.carry === 'bucket') && (carrying || mode === 'facepalm' || mode === 'sulk');
-  const holdR = (p.club || p.carry === 'tube' || p.carry === 'wand') && carrying;
+  const holdR = (p.club || p.carry === 'tube' || p.carry === 'wand' || p.carry === 'knife') && carrying;
   if (holdL) setV(P, 'al', sX + 0.05, sY - 0.54, 0.04 + 0.03 * Math.sin(ph) * mv);
   if (holdR) { setV(P, 'ar', -0.25, sY - 0.44, 0.13); setV(P, 'pr', -0.6, -0.3, -1); }
   if (!clubSet) {                                         // club follows the right hand, shaft down and forward
@@ -672,7 +636,7 @@ function computePose(p, P, mode, st, A) {
 
 const _hv = new THREE.Vector3(), _gv = new THREE.Vector3(-0.4, 0.37, 0.18);
 function applyPose(p, P) {
-  const { body, rig, torso, head, chest, pelvis, legL, legR, armL, armR, club, bucket, tube, wand, bag } = p.parts;
+  const { body, rig, torso, head, chest, pelvis, legL, legR, armL, armR, club, bucket, tube, wand, bag, knife } = p.parts;
   body.rotation.y = Math.PI + P.yaw;
   rig.rotation.set(P.pitch, 0, P.roll);
   legL.hip.rotation.set(P.lhx, P.lhy, P.lhz); legL.knee.rotation.x = P.lkx;
@@ -691,6 +655,11 @@ function applyPose(p, P) {
   tube.visible = p.carry === 'tube' && free; wand.visible = p.carry === 'wand' && free; bag.visible = p.carry === 'clubbag';
   if (tube.visible) { tube.position.set(P.arx, P.ary + 0.05, P.arz); tube.rotation.set(-0.1, 0, 0.05); }
   if (wand.visible) { wand.position.set(P.arx, P.ary, P.arz); wand.rotation.set(-0.35, 0, 0.04); }
+  knife.visible = p.carry === 'knife' && free;
+  if (knife.visible) {   // fb2-washer: held point-forward; a swing sweeps it across (p.slash 0..1)
+    const k = p.slash >= 0 ? Math.sin(p.slash * Math.PI) : 0;
+    knife.position.set(P.arx + 0.12 * k, P.ary + 0.05, P.arz + 0.08 * k); knife.rotation.set(-1.45 - 0.5 * k, 0.5 * k, 0.15 - 1.3 * k);
+  }
 
   bucket.visible = p.carry === 'bucket';
   if (bucket.visible) {                                    // hangs from the left hand, or sits on the ground
@@ -721,6 +690,7 @@ export function animatePerson(p, dt, state = { mode: 'idle' }) {
     A.dur = mode === 'address' ? 0.4 : A.prev === 'knocked' ? 0.5 : mode === 'knocked' ? 0.25 : 0.2;
   }
   A.t += dt; A.time += dt;
+  if (p.slash >= 0) p.slash = p.slash + dt / 0.28 >= 1 ? -1 : p.slash + dt / 0.28;   // fb2-washer: the knife swing (hand.js KNIFE.ANIM)
   if (mode === 'walk' || mode === 'carry') A.phase += dt * (0.35 + 0.45 * Math.max(0, state?.speed ?? 1.4)) * TAU;
   computePose(p, A.tgt, mode, state, A);
   A.blend = Math.min(1, A.blend + dt / A.dur);

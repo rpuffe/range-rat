@@ -210,8 +210,8 @@ test('MOW-E 2.0 at the Stadium (§2.7): no drain while the boss is live, +0.08 a
 });
 
 // ---- council round 12 #7 (builder 2): Inspection Hour, spray chains, the tip, the card -------------------------------
-import { inspectWhere, inspectAlertAt, WHERE } from '../web/js/county.js';   // council round 13 #7a (builder 2)
-import { INSPECT, inspectSecs, inspectDue, inspectPatch, zoningInspected, CHAIN, sweepStep, zoningWith, INSPECT_MEMO } from '../web/js/county.js';
+import { inspectWhere, inspectAlertAt, inspectHaz, WHERE } from '../web/js/county.js';   // council round 13 #7a (builder 2)
+import { INSPECT, inspectSecs, inspectDue, inspectPatch, zoningInspected, inspectAlert, CHAIN, sweepStep, zoningWith, INSPECT_MEMO } from '../web/js/county.js';
 import { WASH } from '../web/js/sim.js';
 import { tomorrowLine, rowsOf, printCard } from '../web/js/goals.js';
 import { kpiNoteOf } from '../web/js/bvtext.js';
@@ -226,7 +226,7 @@ test('round 12 #7a: the inspector rules: once at T-3:30, 60 s (75 solo), the bus
   assert.deepEqual(inspectPatch([]), { x: INSPECT.CENTRE.x, z: INSPECT.CENTRE.z, r: INSPECT.R });
   assert.equal(zoningInspected(0, 2, 2, 0), zoningWith(0, 4), 'a noted hazard counts double');
   assert.ok(Math.abs(zoningInspected(0, 0, 0, -0.05) - 0.95) < 1e-9);
-  assert.ok(wordCount(INSPECT_MEMO) <= 8);
+  assert.ok(wordCount(inspectAlert) <= 8 && wordCount(INSPECT_MEMO) <= 8);
   assert.equal(kpiNoteOf({ county: { inspect: { where: '4 HAZARDS', t: 44.2 } } }), 'INSPECTION · 4 HAZARDS · 0:45');
 });
 
@@ -328,4 +328,5 @@ test('round 13 #7a: inspectWhere names his patch by side and depth; the ALERT is
   assert.equal(inspectWhere(WHERE.SIDE_X + 1, WHERE.NEAR_Z - 1), 'FAR RIGHT');
   assert.equal(inspectAlertAt(-40, -90), 'Inspector at the far left Yard!');
   for (const [x, z] of [[-50, -10], [0, -100], [50, -150]]) assert.ok(wordCount(inspectAlertAt(x, z)) <= 7);
+  assert.equal(inspectHaz(1), '1 HAZARD');
 });

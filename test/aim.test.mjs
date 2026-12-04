@@ -38,8 +38,8 @@ test('predictRest matches the server rest spot for the same pure launch (within 
     assert.ok(got.steps <= AIM.MAX_STEPS);
   }
   // A shot into the running creek: the server drifts it, and the ring shows nothing.
-  assert.equal(serverRest(BAYS[0], 0.1, 0.25, 0.5), 'drift');   // layout lane: power 0.6 before the line moved out 2 m
-  assert.equal(predictRest({ bay: BAYS[0], yaw: 0.1, pitch: 0.25, power: 0.5 }, { venue: 2 }), null);
+  assert.equal(serverRest(BAYS[0], 0.1, 0.25, 0.6), 'drift');
+  assert.equal(predictRest({ bay: BAYS[0], yaw: 0.1, pitch: 0.25, power: 0.6 }, { venue: 2 }), null);
 });
 
 test('predictRest is deterministic and returns null with no power', () => {

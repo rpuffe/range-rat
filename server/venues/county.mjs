@@ -8,7 +8,7 @@ import { RALLY_LINES } from '../../web/js/rally.js';
 import { nearestReturn } from '../../web/js/layout.js';
 import { tubeFeed } from '../../web/js/dive.js';
 import { hash32 } from '../../web/js/today.js';   // council round 14 #3c: the second patch's fallback
-import { LANDMARK, hasLandmark, INSPECT2, inspect2Due, INSPECTOR_MEMO } from '../../web/js/landmarks.js';   // council round 13 #4 (builder 2)
+import { LANDMARK, hasLandmark, INSPECT2, inspect2Due, INSPECTOR_LABEL, INSPECTOR_MEMO } from '../../web/js/landmarks.js';   // council round 13 #4 (builder 2)
 
 const r2 = v => Math.round(v * 100) / 100;
 const PARK = { x: SIM.STAND.x, z: SIM.STAND.z, stand: true, idle: true };

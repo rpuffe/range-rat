@@ -158,6 +158,7 @@ test('a second player cannot board an occupied cart; leaving frees it', () => {
 
   act(crew, a, { t: 'leave' });
   assert.equal(crew.cart.driver, null);
+  assert.ok(crew.events.some(e => e.t === 'unboard' && e.by === a.id));
   assert.ok(dist(a, crew.cart) < 2, 'steps out beside the cart');
   assert.ok(dist(a, crew.cart) > 0.5, 'but not inside it');
   act(crew, b, { t: 'board' });
@@ -170,7 +171,7 @@ test('leave when not driving does nothing', () => {
   act(crew, a, { t: 'leave' });
   assert.equal(a.x, 5);
   assert.equal(a.z, 5);
-  assert.equal(crew.cart.driver, null);
+  assert.ok(!crew.events.some(e => e.t === 'unboard'));
 });
 
 // ---- 3. driving --------------------------------------------------------------
@@ -356,7 +357,7 @@ test('pulling up to the stand banks the load at the ball price', () => {
   c.x = SIM.STAND.x + 2; c.z = SIM.STAND.z + 2; c.mud = 0;   // spotless cart: Gear 1.25
   run(0.25);
   assert.equal(c.load, 5, 'owner playtest 3 §5.3: the hopper is still tipping');
-  assert.ok(c.tipT > 0, 'the hopper is tipping');
+  assert.ok(crew.flush().ev.some(e => e.t === 'tip' && e.cart === 0));
   run(1.5);
   assert.equal(c.load, 0);
   assert.equal(crew.cash, 9.38, 'washer tier 1: rate $2, BV $3 at Curb 1, x 1.25 Gear = $18.75 in all; the muddy half (/ price 2) is paid now');

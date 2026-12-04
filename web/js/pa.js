@@ -6,15 +6,20 @@ export const PA_LINES = {
   welcome: { line: 'Good morning, Range Rats. Corporate pays per ball. Corporate is always counting.', caption: 'Good morning, Range Rats. Corporate is counting.' },
   promoday: { line: 'Regional has seen enough. The franchise agreement is signed. Please do not frame it.', caption: 'Promotion Day passed. Signed on the spot.' },   // round 11
   glow: { line: 'Last call. The balls are now glowing. This is a lighting decision, not a medical one.', caption: 'Last call. The balls are glowing.' },
+  square: { line: 'Corporate has introduced a square ball. It does not roll. Neither does Corporate.', caption: 'A square ball. It does not roll.' },
+  gold: { line: 'A gold ball has been hit. It belongs to Corporate. You may hold it briefly.', caption: 'A gold ball. It belongs to Corporate.' },
+  lead: { line: 'Corporate has sourced a heavier ball. The pond is now a department.', caption: 'A heavier ball. The pond is a department.' },
+  splitter: { line: 'A ball has divided into three. Corporate considers this growth.', caption: 'A ball divided into three. Growth.' },
+  bouncy: { line: 'The members have requested a livelier ball. Please do not chase it. It can tell.', caption: 'A livelier ball. Do not chase it.' },
   gary: { line: 'Gary from Regional is on site. Look busy. Then be busy.', caption: 'Gary from Regional is on site.' },
   poach: { line: 'Site 13 has lost a regular. To you. Corporate calls this market share.', caption: 'Site 13 lost a regular. To you.' },   // council round 14 #5b (builder 3): the poach morning's card
   garyIntro: { line: 'This is Gary. Gary is the Regional Manager. Gary has a clipboard, and Gary is not afraid to use it.', caption: 'Gary. Regional Manager. He has a clipboard.' },   // owner playtest 3 §6.1: the drive-by, once ever
   mower: { line: 'Corporate has deployed an autonomous mower. It has been trained on your movements.', caption: 'A robot mower. Trained on your movements.' },   // the legacy pass (BOSS.ON = 0) only
-  // Council round 11 #1 (builder 1): MOW-E Goes Rogue (the build-up), MOW-E 2.0 at the Stadium, and the win's pond.
-  rogue: { line: 'Corporate has pushed an update to MOW-E. It has learned your movements. Please stand back.', caption: 'MOW-E updated itself. Please stand back.' },
-  rogue2: { line: 'Corporate has pushed MOW-E two point oh. Now with stadium mode.', caption: 'MOW-E 2.0. The crowd is thrilled.' },
-  crash: { line: 'Attention. MOW-E heard about the ceremony. MOW-E two point oh is on its way. Please hold your bunting.', caption: 'MOW-E heard about the ceremony.' },   // council round 13 #3c (builder 1): the Promotion Day crash
-  pond: { line: 'MOW-E has been retired to the pond. Corporate thanks it for its service. And you, slightly.', caption: 'MOW-E is in a better place. The pond.' },
+  // fb2-washer: the gunked-up MOW-E fight (the Club day 3 backpack), MOW-E 2.0 at the Stadium, and the win's thank-you.
+  rogue: { line: 'Attention. MOW-E is caked in gunk and panicking. Corporate has issued backpack pressure washers. Please wash it clean, and do not get hit.', caption: 'MOW-E is gunked up. Wash it clean!' },   // fb2-washer: the Club day 3 fight
+  rogue2: { line: 'MOW-E two point oh has come back from the stadium covered in gunk. Please wash it clean.', caption: 'MOW-E 2.0 is gunked up. Wash it!' },
+  crash: { line: 'Attention. MOW-E heard about the ceremony, and arrived covered in gunk. Please wash it clean, and hold your bunting.', caption: 'MOW-E heard about the ceremony.' },   // the Promotion Day crash (the caption is BOSS_LINES.crash)
+  clean: { line: 'MOW-E is clean, and has asked me to say thank you. Corporate agrees, slightly.', caption: 'MOW-E is clean. It says thanks!' },   // fb2-washer: the win, once it is happy
   treasure: { line: 'An item has been recovered from the pond. Corporate will be keeping it in a glass case. Corporate keeps everything in a glass case.', caption: 'Recovered from the pond. Now in a case.' },
   huddle: { line: 'Gary from Regional is satisfied. Gary has never been satisfied.', caption: 'Gary is satisfied. Gary is never satisfied.' },
   cart: { line: 'Corporate has issued you a vehicle. Corporate has not issued you a license.', caption: 'You have a cart. Not a license.' },
@@ -25,6 +30,7 @@ export const PA_LINES = {
   deck: { line: 'A guest has left the Upper Deck by the fastest available route. Corporate reminds you that beer is not a ladder.', caption: 'A guest fell. Beer is not a ladder.' },
   tiered: { line: 'Corporate has discovered the word experiential. Please be experiential.', caption: 'Please be experiential.' },
   fleet: { line: 'You now operate more carts than Corporate has parking. That is a you problem.', caption: 'More carts than parking. A you problem.' },
+  stadium: { line: 'Your Ball Value is now on a jumbotron. Please wave. Please keep picking up.', caption: 'Your Ball Value is on a jumbotron.' },
   drones: { line: 'Corporate has deployed drones. They are not watching you. They are watching the balls. Mostly.', caption: 'Drones deployed. They watch the balls. Mostly.' },
   county: { line: 'Fairway Holdings has acquired the county. Please do not hit the county.', caption: 'Fairway Holdings owns the county now.' },
   orbital: { line: 'Earth has been fully retrieved. Please look up.', caption: 'Earth is fully retrieved. Please look up.' },

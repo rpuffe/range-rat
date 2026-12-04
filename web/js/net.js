@@ -82,9 +82,8 @@ export function connect(seat, onMsg, onStatus = () => {}) {
 
   return {
     // cart: the cart's pose while this player drives it ({x, z, yaw}), else omit.
-    move(x, z, yaw, cart, jy = 0) {
+    move(x, z, yaw, cart) {
       pos = { x: +x.toFixed(2), z: +z.toFixed(2), yaw: +yaw.toFixed(3) };
-      if (jy > 0.005) pos.jy = +jy.toFixed(2);   // fb2 input: my hop (jump.js); absent means on the ground
       if (cart) pos.cart = { x: +cart.x.toFixed(2), z: +cart.z.toFixed(2), yaw: +cart.yaw.toFixed(3) };
     },
     act(a) { actions.push(a); if (performance.now() - lastSent > 30) flush(); },

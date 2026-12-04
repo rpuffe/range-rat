@@ -9,13 +9,6 @@
 // The line, in BUILD ORDER (a mat's index is when it gets built). The first ten are the old line (x -18..18, step 4,
 // sim.js MATS); the new wing runs west past the left crew bay (x -23), 4 m apart: clear of the Tiered stairs
 // (x -25..-19.6 at z 2.5..5.5, behind the walkway), the Lift (-44, 5, Orbital) and the mower shed (-58, 4).
-// Owner wave 2 (layout lane): "move the golfers a little further into the range, so we have more space to walk behind them".
-// The whole line (mats, the crew bays, every golfer's feet and ball) stands LINE_Z, 2 m further out than the old z = 0; the
-// customers' walkway (WALK_Z) keeps its old offset behind the mats, so the strip between it and the yard is 2 m wider.
-// Every module that used a literal 0 / -0.4 for the line reads these (the server sim, the views, the tests).
-export const LINE_Z = -2;                // a mat's centre z (was 0)
-export const TEE_Z = LINE_Z - 0.4;       // a golfer's feet and the ball's start (was -0.4)
-export const WALK_Z = LINE_Z + 2.2;      // the walkway behind the golfers (was 2.2)
 export const BASE_LINE = 10;
 export const WING_X = [-28, -32, -36, -40, -44, -48];
 export const LINE_LEN = BASE_LINE + WING_X.length;

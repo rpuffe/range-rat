@@ -110,93 +110,73 @@ export const laneName = lane => { const i = MOWER.LANES.indexOf(lane); return i 
 export const mowerBoard = s => s && s.phase === 'warn' ? `MOW-E · BY ${laneName(s.lane).toUpperCase()} · 0:${String(Math.max(0, Math.ceil(s.t))).padStart(2, '0')}` : null;
 
 // =====================================================================================================================
-// Council round 11 #1 (design/council-round11.md §2): "MOW-E Goes Rogue", the boss; the tame pet after it; and
-// "MOW-E 2.0", the Stadium encore. A pure phase machine (no DOM, no RNG): server/crew.mjs stepMowe runs it, mower.js
-// draws bossSnap / tameSnap. The legacy daily pass above stays for its tests and for BOSS.ON = 0 (the seam golden).
+// MOW-E the boss (council round 11 #1, rebuilt by fb2-washer), the tame pet after it, and "MOW-E 2.0", the Stadium encore.
+// A pure phase machine (no DOM, no RNG): server/crew.mjs stepMowe runs it, mower.js draws bossSnap / tameSnap. The legacy daily
+// pass above stays for its tests and for BOSS.ON = 0 (the seam golden).
 //
-// Boss state (plain JSON): { kind: 'boss', phase: 'warn'|'harvest'|'hunt'|'plug'|'tamed'|'fled', t, ph, ft, cap, ... }
+// THE STORY: Corporate hands the crew a backpack pressure washer (the hand item, Ⓨ) and MOW-E, caked in gunk, goes wild. It
+// is not evil, it is stuck and panicking. The crew dodges its attacks and washes it clean; clean, it is happy and grateful (it
+// coughs up what it swallowed, then drives home a friendly mower and works for you from then on). The crew was there to help.
+//
+// Boss state (plain JSON): { kind: 'boss', phase: 'warn'|'hunt'|'tamed'|'fled', t, ph, ft, cap, gunk, ... }
 //   warn     15 s build-up in the shed (the PA, the Board countdown, the striped near lanes, speeding beeps)
-//   harvest  a serpentine along the three near lanes at 3.5 m/s, eating resting balls within 3 m (up to 40 s)
-//   hunt     from half HP (or 40 s): it hunts the nearest Rat on foot, re-aiming every 3 s, turning 120°/s
-//   plug     at HP 0 it chokes and crawls home: hold Use in the ring at its back (a tug-of-war, round 12); 10 s idle reboots it
-//   tamed    the win: it limps into the pond and sinks (s.out 'limp' → 'sink' → 'gone')
-//   fled     the loss: the 100 s cap ran out, it drives home to the shed (s.out 'home' → 'gone')
+//   hunt     the fight: gunk 1 -> 0. Each cycle is charge, laser volley, then a cough (a safe breather). Spray it to clean it.
+//   tamed    the win ("clean"): s.out 'happy' (it spins and honks) -> 'home' (it drives to its shed) -> 'gone'
+//   fled     DORMANT: nothing reaches it (you cannot fail); the loss code stays for the old tests and saves
 // Yaw: as the legacy mower and the Rats (atan2(-dx, -dz)): forward is (-sin yaw, -cos yaw).
 // =====================================================================================================================
 const D2R = Math.PI / 180;
 export const BOSS = {
   ON: 1,                    // 0: no boss and no tame pass, the legacy daily pass (the seam goldens' "boss off" run)
   CLUB: 1, STADIUM: 3,      // venue indices
-  CLUB_DAY: 3,              // Club venue day 3 (its debut, CLUB_DAY.mower), then the rematch on the next Club day
+  CLUB_DAY: 3,              // Club venue day 3: the backpack washer arrives and MOW-E goes wild (CLUB_DAY.mower)
   STADIUM_DAY: 2,           // the encore: the first Stadium day >= 2 that isn't Promotion Day
-  AT: 0.30,                 // of the shift (126 s of 420)
+  AT: 0.30,                 // of the shift: the encore's build-up (126 s of 420)
+  PACK_LEAD: 6,             // s into the Club day 3 shift: the backpack arrives, then MOW-E's build-up starts
   WARN: 15,                 // the build-up
-  CAP: 100, REBOOT_CAP: 15, // the fight's cap (from the burst), and what a reboot adds
-  LANES: [-14, -24, -36], X0: -36, X1: 56,          // the near lanes (z) and their run (x): all inside the 86 m hose
+  LANES: [-14, -24, -36], X0: -36, X1: 56,          // the near lanes (z) and their run (x): the build-up's hazard stripes, the intro's first lane
   BOX: { x0: -24, x1: 56, z0: -56, z1: -6 },        // where it may drive once out (clear of the mats, the pond, the creek, the rails)
-  HOSE: { x: 36, z: 3, r: 80 },                      // ...and never past the washer's hose (86 m, less a margin)
-  SEEK: 4, SEEK_R: 6,       // the harvest heads for the richest spot (most resting balls within 6 m), re-picked every 4 s
-  SPILL: 12,                // a flattened Rat's pocket: at most this many go in the catcher (the rest spill as ever)
+  HOSE: { x: 36, z: 3, r: 80 },                      // ...and never further than this from the washer station
+  SEEK_R: 6,                // richest(): the tame pet's spot search radius
   SHED: { x: -58, z: 4 },   // MAP.MOWER_SHED
-  POND: { x: -12, z: -78, r: 8 },   // MAP.POND (the win's cutscene; test/boss.test.mjs checks it matches)
+  POND: { x: -12, z: -78, r: 8 },   // MAP.POND (the tame pet's passes keep out of it; test/boss.test.mjs checks it matches)
   BURST: 7,                 // m/s out of the shed to the first lane
-  SPEED: 3.5,               // m/s, the harvest (a walking Rat, 4.2, keeps up)
-  EAT_R: 4,                 // m: a resting ball this close can go in the catcher (fb-mowe: it vacuums as it charges)...
-  EAT_EVERY: 0.3, GRAZE: 0.35,           // ...one every 0.6 s (council round 12 #5c: an unblocked harvest fills 30 in ~18 s; a block shrinks it)
-  CATCHER: 30,              // ...until it's full (the bag at its biggest): a win fountains at most 30 MOW-E balls (×2 each)
-  HIT_SECS: 2,              // seconds of spray that fill YOUR meter (÷ the nozzle's washRate; twice as fast while stalled)
-  // Council round 12 #1a: each Rat has their own hit meter (no shared vent). A full meter is your hit, and YOUR nozzle
-  // cools 8 s. Two or more Rats spraying it at once fill ×1.25 (crossfire). After any hit, 1 s where no meter fills.
-  // A meter unsprayed for 1 s drains 0.5/s. The harvest's bolt fires at most once every 8 s.
-  COOL_ME: 8, CROSSFIRE: 1.25, CROSS_WIN: 0.4, STAGGER_ALL: 1.0, DECAY: 0.5, DECAY_AFTER: 1, BOLT_COOL: 8,
-  REAR_COS: Math.cos(110 * D2R),   // the grille: the Rat must stand more than 110° off its nose
-  BODY_R: 1.2,              // m, added to the wand's reach
-  STAGGER: 1,               // s it stops after a hit
-  BOLT: 5.5, BOLT_SECS: 2.5,   // in the harvest a hit makes it bolt (after the stagger): the hosers must catch it again
-  RAGE: 3,                  // s it revs and turns on the crew at the hunt's start (and a reboot): no damage
-  STALL: 6, SHOVE: 4, SHOVE_MUD: 0.4, COOL: 8, CART_STOP: 3,   // a cart in front: 6 s stall, shoved 4 m aside, 8 s cooldown
-  // Round 12 #1b, by crew size [-, 1P, 2P, 3P, 4P, 5P, 6P]: HP (crewHP) and the seconds of spray a hit (meterSecs, ÷ washRate).
-  // The council's 3/4/6/7 with a 2 s meter gave 4P fights of 26–35 s (bots): per-Rat meters make the crew's damage scale
-  // with its size, so 3P+ get more pips and a bigger meter (design/round14-mowe.md has the sweep).
-  HP_BY_N: [3, 3, 4, 9, 12, 13, 14],
-  METER_BY_N: [2, 2, 2, 3, 4, 4, 4],
-  HARVEST_MAX: 40,
-  REAIM: 3, TURN: 120 * D2R,
+  EAT_R: 4,                 // m: a resting ball this close can go in the catcher (it vacuums them as it charges)...
+  EAT_EVERY: 0.3,           // ...one every 0.3 s...
+  CATCHER: 30,              // ...until it's full: a win coughs up at most 30 of them (x1.5 each)
   KNOCK_R: 1.3, KNOCK_R_SOLO: 1.0, IMMUNE: 4,
-  PLUG_IDLE: 10,
-  // Council round 12 #1c, the plug as a tug-of-war: it crawls home at 1 m/s dragging the ring; the bar fills at
-  // (holders ÷ crew online) ÷ 3 s; every 1.5 s it yanks (0.5 m, and −0.06 unless half the crew holds); nobody holding
-  // drains 0.1/s. A Rat holding in the ring walks at 2 m/s (the client's cap).
-  PULL_SECS: 3, CRAWL: 1.0, CRAWL_TURN: 25 * D2R, YANK: 1.5, YANK_LOSS: 0.06, YANK_JERK: 0.5, PULL_DRAIN: 0.1, HOLD_WALK: 2.0,
-  RING_R: 1.25, RING_BACK: 2.4, RING_SLACK: 1.0,    // the ring is 2.5 m across, 2.4 m behind its centre (+1 m of slack)
-  // The win (council round 12 #5b): the catcher bursts on the spot, every eaten ball a resting MOW-E ball worth ×2
-  // within FOUNT_R of the ring (the bell banks leftovers ×1); a gold ball per Rat (at most 5) within GOLD_R of the ring;
-  // Corporate's bounty, 10 × BV.
-  PAYX: 1.5, GOLD: 5, GOLD_R: 6, FOUNT_R: 8, BOUNTY: 10,   // council round 13 #3d: the fountain ×2 → ×1.5 (BURST_MULT)
-  CATCHER_3P: 24,           // council round 13 #3d: the catcher's cap at 3P+ (4P medians were still 14 % at ×1.5)
-  PROMO_AT: 60 / 420,       // council round 14 #4a: MOW-E 2.0 crashes Promotion Day at T−6:00 (right after the morning), so the day runs crash → Gary → Stretch
-  SETTLE: 11,               // round 14 #4b: Gary's warn waits this long after the fight ends (bossSettled), so the loss line owns its seconds (lead: 8 -> 11 gives the full ~5 s quiet)
-  LOST_SECS: 3,             // round 14 #4b: the loss line's minimum on screen (after the stamp)
-  MOWED_GAP: 20,            // round 14 #4d: "Mowed again!" at most once per this many seconds
-  STANDS_EXIT: { x: -78, z: -70 },   // ...and, lost, drives off through the left stands (it took the bunting)
-  LIMP: 6, LIMP_SECS: 8.5, HOME: 5, SINK: 3, AFTER: 30,   // the outros (m/s; the limp speeds up to reach the pond in 8.5 s)
-  ENCORE_HP: 1, ENCORE_SPEED: 1.1,
-  // Owner feedback (fb-mowe): the fight is a timed survival, not a spray fight. FIGHT_BY_N seconds [-, 1P..6P] and the
-  // crew just has to outlast MOW-E's laser rampage; no meters, no wand, no plug, no loss. A cycle is: charge at the next
-  // Rat (rev, then a straight dash at where they stood), a laser volley at the next Rat (a telegraphed aim, a locked line,
-  // then the beams), then the VENT window: it overheats, a glowing vent opens, and a golf shot through it knocks a chunk
-  // (SHAVE_BY_N seconds) off the clock. Everything ramps with the fight's progress (0..1): [from, to].
-  FIGHT_BY_N: [60, 60, 60, 65, 70, 70, 75],
-  SHAVE_BY_N: [10, 10, 10, 9, 8, 8, 7],       // a vent hit's chunk (a smaller crew shoots less, so each shot counts more)
-  VENT_T: [4.5, 3.5], VENT_R: 3.2, VENT_Y: 4.5, VENT_CAP: 2, VENT_CAP_1P: 1, VENT_TAIL: 1,   // seconds open; the shot's reach (m, m high); hits a window; the pause after the last
+  TURN: 120 * D2R,
+  RING_BACK: 2.4,           // the catcher coughs the balls up this far behind it
+  // The win: the catcher coughs everything it swallowed on the spot (a resting MOW-E ball worth x1.5, the bell banks leftovers
+  // x1); a gold ball per Rat (at most 5) as thanks; Corporate's bounty, 10 x BV.
+  PAYX: 1.5, GOLD: 5, GOLD_R: 6, FOUNT_R: 8, BOUNTY: 10,
+  CATCHER_3P: 24,           // the catcher's cap at 3P+
+  PROMO_AT: 60 / 420,       // MOW-E 2.0 crashes Promotion Day at T-6:00 (right after the morning), so the day runs crash -> Gary -> Stretch
+  SETTLE: 11,               // Gary's warn waits this long after the fight ends (bossSettled)
+  MOWED_GAP: 20,            // "Flattened again!" at most once per this many seconds
+  STANDS_EXIT: { x: -78, z: -70 },   // the dormant loss: it drives off through the left stands
+  HOME: 5, AFTER: 30,       // the outro's drive home (m/s); how long the Board keeps its banner
+  ENCORE_SPEED: 1.1,
+  // The fight (fb2-washer). GUNK_BY_N is the spray-seconds the crew needs together (x the nozzle's washRate), by crew size
+  // [-, 1P..6P]. A cycle is: charge at the next Rat (rev, then a straight dash at where they stood), a laser volley at the next
+  // Rat (a telegraphed aim, a locked line, then the beams), then a COUGH: it stands still and splutters, no attacks (a safe
+  // window to get in and spray). The attacks ramp with the fight's clock (RAMP s). You cannot fail: at SAFE_BY_N s, or the
+  // bell, MOW-E shakes the last of the gunk off by itself.
+  GUNK_BY_N: [30, 30, 45, 62, 80, 90, 100],
+  SAFE_BY_N: [120, 120, 120, 125, 130, 130, 135],
+  COUGH_T: [4, 3],
+  RAMP: 60,
+  HAPPY: 3.5,               // s it spins and honks when clean, before it drives home
   REV_T: [1.0, 0.6], REV_LOCK: 0.3, CHARGE: [6.5, 9], CHARGE_MAX: 2.4, CHARGE_OVER: 3,   // the dash locks its aim 0.3 s before it goes
   AIM_T: [1.7, 1.1], AIM_LOCK: 0.6, FIRE_T: 0.5, LASER_HALF: 0.9, LASER_LEN: 70, FAN: 0.6,   // the laser: lines show for AIM_T, the last AIM_LOCK s they stand still
   AIM_TURN: 200 * D2R, REV_TURN: 240 * D2R, INTRO_PAUSE: 1.5,
-  TIDY: 1.5,                // the bounty ×1.5 for a tidy crew (at most one knockdown each)
+  BODY_R: 1.2,              // m added to the washer's reach: MOW-E is a big target
+  TIDY: 1.5,                // the bounty x1.5 for a tidy crew (at most one knockdown each)
 };
 const lerp = (r, [a, b]) => a + (b - a) * Math.max(0, Math.min(1, r));
-export const fightSecs = n => BOSS.FIGHT_BY_N[Math.max(1, Math.min(6, Math.floor(Number(n) || 1)))];
-export const ventShave = n => BOSS.SHAVE_BY_N[Math.max(1, Math.min(6, Math.floor(Number(n) || 1)))];
+// The safety cap (s) and the spray-seconds the crew needs, by crew size.
+export const fightSecs = n => BOSS.SAFE_BY_N[Math.max(1, Math.min(6, Math.floor(Number(n) || 1)))];
+export const gunkSecs = n => BOSS.GUNK_BY_N[Math.max(1, Math.min(6, Math.floor(Number(n) || 1)))];
 // How many laser beams at this progress (0..1): 1, then 2, then 3 (a crew of 1–2 tops out at 2).
 export const beamCount = (r, n = 4) => Math.min(n <= 2 ? 2 : 3, r < 0.34 ? 1 : r < 0.67 ? 2 : 3);
 export const beamOffsets = nb => nb <= 1 ? [0] : nb === 2 ? [0, BOSS.FAN] : [-BOSS.FAN, 0, BOSS.FAN];
@@ -215,51 +195,44 @@ export const WHISTLE = { POST: { x: 31.5, z: 1.2 }, R: 2.2, CARRY: true, MIN_D: 
 export const whistleCap = n => (n | 0) <= 1 ? WHISTLE.CAP_1P : WHISTLE.CAP;
 export const BURST_MULT = BOSS.PAYX;
 
-// The centre lines (each <= 8 words) and the memo's second lines. `btn` is the Use glyph ('Ⓐ', or 'Space').
+// The centre lines (each <= 8 words) and the memo's second lines. `btn` is a button glyph ('Ⓐ', or 'Space').
 export const BOSS_LINES = {
-  // fb-mowe: the survival fight's two lines. start: once, as it comes out of the shed; vent: the first time the vent glows.
-  start: secs => `Survive ${secs} s! Shoot its glowing vent!`,
-  vent: "It's overheating! Hit the glowing vent!",
-  ventHit: (name, shave) => `${name} hit the vent! −${shave} s`,   // the feed
+  // The fight (fb2-washer). wash: once, as it comes out of the shed. cough / half: the first time each happens.
+  wash: 'Spray the gunk off MOW-E! Dodge!',
+  cough: "It's coughing! Get in and spray!",
+  half: 'Half clean! Keep spraying!',
+  needWasher: btn => `${btn}: washer out, then spray MOW-E`,    // the bottom prompt while the knife is out in the fight
+  closer: 'Get closer. Spray the gunk!',                          // the bottom prompt while the washer is out but out of range
   tidy: 'Tidy crew bonus: bounty ×1.5.',
-  loose: 'MOW-E is loose! Block it. Hose its back!',
-  hunt: 'Now it hunts. Lead it into a cart!',
-  huntSolo: 'Step aside, then hose its back!',   // council round 13 #3e: a crew of 1–2 learns the sidestep
-  plug: (btn = 'Ⓐ') => `Pull the plug! Hold ${btn} at its back!`,
-  stamp: 'MOW-E TAMED',
-  stamp2: 'MOW-E 2.0 TAMED',                     // #3c: the Promotion Day crash, won
-  lostStamp: 'MOW-E WINS',                       // #3a: the TAMED stamp's twin, red
-  lost: 'MOW-E got away. Rematch tomorrow.',     // #3a: the one line after the loss stamp
-  lostLater: 'MOW-E got away. For now.',         //      ...when tomorrow isn't a Club boss day
-  crash: 'MOW-E heard about the ceremony.',      // #3c: the crash's PA caption (pa.js 'crash')
-  crashLeft: 'MOW-E 2.0 left. It took the bunting.',   // #3c: the crash, lost (promotion still stands)
-  prompt: (btn = 'Ⓐ') => `Hold ${btn}: pull the plug`,
-  back: 'Get behind it: hose the grille',
-  eotm: 'MOW-E is Employee of the Month.',
-  regards: 'MOW-E sends his regards. Whistle at the post.',   // #5c
-  warranty: "MOW-E's warranty expired. He's yours now.",
-  kept: n => `MOW-E kept ${n} balls.`,
-  whistle: (btn = 'Ⓐ') => `${btn}: take MOW-E's whistle`,   // #5a: at the post
-  blow: (btn = 'Ⓐ') => `${btn}: whistle MOW-E here`,         // #5a: out in the field, carrying it
-  // #5c, the feed (edge text)
+  thanks: 'MOW-E is clean. It says thanks!',
+  shook: 'MOW-E shook the rest off. Thanks!',                     // the safety cap, or the bell, came first
+  stamp: 'MOW-E CLEAN',
+  stamp2: 'MOW-E 2.0 CLEAN',                     // the Promotion Day crash, won
+  lostStamp: 'MOW-E WINS',                       // DORMANT (no fail state): the stamp's red twin
+  lost: 'MOW-E got away. Rematch tomorrow.',     // DORMANT
+  lostLater: 'MOW-E got away. For now.',         // DORMANT
+  crash: 'MOW-E heard about the ceremony.',      // the crash's PA caption (pa.js 'crash')
+  crashLeft: 'MOW-E 2.0 left. It took the bunting.',   // DORMANT
+  eotm: 'MOW-E is Employee of the Month.',       // DORMANT
+  regards: 'MOW-E says thanks. Whistle at his post.',   // the memo after the win
+  warranty: "MOW-E's warranty expired. He's yours now.",       // DORMANT
+  kept: n => `MOW-E kept ${n} balls.`,           // DORMANT
+  whistle: (btn = 'Ⓐ') => `${btn}: take MOW-E's whistle`,   // at the post
+  blow: (btn = 'Ⓐ') => `${btn}: whistle MOW-E here`,         // out in the field, carrying it
+  // the feed (edge text)
   took: name => `${name} has the whistle.`,
   blew: name => `${name} whistled. MOW-E's on his way.`,
   brought: n => `MOW-E brought ${n} home.`,
-  // #3b, the report's Tomorrow line
-  eve: 'Tomorrow: MOW-E finishes its update.',
-  rematchEve: "Tomorrow: MOW-E's rematch. Grab a wand early.",   // round 14 #4e (A #10)
-  // round 14 #4d: the knockdown line, once a fight, then the short repeat (the flash and the sound carry the rest)
-  mowed: 'Mowed. It was trained on your movements.',
-  mowedAgain: 'Mowed again!',
+  coughed: n => `MOW-E coughed up ${n} ball${n === 1 ? '' : 's'}: ×${BOSS.PAYX} each.`,
+  // the report's Tomorrow line: the day the backpack arrives
+  eve: 'Tomorrow: Corporate ships a backpack washer.',
+  rematchEve: 'Tomorrow: MOW-E, again.',     // DORMANT
+  // the knockdown line, once a fight, then the short repeat (the flash and the sound carry the rest)
+  mowed: "Knocked flat. MOW-E can't see through the gunk.",
+  mowedAgain: 'Flattened again!',
 };
 
 const clampN = n => Math.max(1, Math.min(6, Math.floor(Number(n) || 1)));
-// Council round 12 #1b: HP by crew size (1P 3, 2P 4, 3P 9, 4P 12, 5P 13, 6P 14), so a 4P fight is long enough to share;
-// the hunt's speed (4.0, 4.2, 4.4, 4.6, 4.8, 5.0 m/s).
-export const crewHP = n => BOSS.HP_BY_N[clampN(n)];
-export const meterSecs = n => BOSS.METER_BY_N[clampN(n)] ?? BOSS.HIT_SECS;
-export const huntSpeed = n => [4.0, 4.0, 4.2, 4.4, 4.6, 4.8, 5.0][clampN(n)];
-
 // Is today a boss day? 'club' (the fight or its rematch), 'encore' (MOW-E 2.0) or null. st: the save's
 // { tame, lost, encore }. Never in endless, never on Promotion Day (the boss moves to the next eligible day).
 // Council round 13 #3c: a Stadium Promotion Day with the encore unplayed is MOW-E 2.0's crash.
@@ -271,10 +244,11 @@ export function bossDay({ venue, venueDay, endless = false, promo = false, st = 
   if (venue === BOSS.STADIUM && venueDay >= BOSS.STADIUM_DAY && !s.encore) return 'encore';
   return null;
 }
-// When the warn comes (s into the shift): BOSS.AT of it; the crash (Promotion Day) at PROMO_AT, after the ceremony's morning.
-export const bossAt = (shiftSecs, promo = false) => shiftSecs * (promo ? BOSS.PROMO_AT : BOSS.AT);
+// When the warn comes (s into the shift): the Club's day 3, PACK_LEAD s after the backpack arrives (the fight is the backpack's
+// debut); the Stadium's encore BOSS.AT of the shift; the crash (Promotion Day) at PROMO_AT, after the ceremony's morning.
+export const bossAt = (shiftSecs, promo = false, day = null) => promo ? shiftSecs * BOSS.PROMO_AT : day === 'club' ? Math.min(BOSS.PACK_LEAD, shiftSecs * BOSS.AT) : shiftSecs * BOSS.AT;
 // Should the boss start now? (Once a shift: `mower` is today's mower state, if any.)
-export const bossDue = ({ shiftT, shiftSecs, mower = null, ...day }) => !mower && !!bossDay(day) && shiftT >= bossAt(shiftSecs, !!day.promo);
+export const bossDue = ({ shiftT, shiftSecs, mower = null, ...day }) => !mower && !!bossDay(day) && shiftT >= bossAt(shiftSecs, !!day.promo, bossDay(day));
 // Council round 13 #3c: is today's boss the Promotion Day crash?
 export const isCrash = day => !!day.promo && bossDay(day) === 'encore';
 // Council round 13 #3f: the boss owns the screen from the warn to the stamp (builder 3's centre.js mutes the nags).
@@ -301,29 +275,19 @@ export function newBoss({ n = 4, encore = false, lost = 0, crash = false } = {})
   const k = encore ? BOSS.ENCORE_SPEED : 1;
   return {
     kind: 'boss', encore: !!encore, crash: !!(encore && crash), lostN: encore ? 0 : lost | 0, n, phase: 'warn', t: BOSS.WARN, ph: 0, ft: 0, cap: fightSecs(n), clock: 0,
-    catcher: n >= 3 ? BOSS.CATCHER_3P : BOSS.CATCHER,   // council round 13 #3d: 24 at 3P+ (the payout trim)
+    gunk: 1, washed: 0, shook: false,   // the meter (1 caked .. 0 clean) and the spray-seconds that went on it
+    catcher: n >= 3 ? BOSS.CATCHER_3P : BOSS.CATCHER,
     k, tele: encore ? 0.9 : n <= 2 ? 1.2 : 1, knockR: n === 1 ? BOSS.KNOCK_R_SOLO : BOSS.KNOCK_R,   // the encore is 10 % faster and tells 10 % less; a crew of 1–2 gets a longer tell
     x: BOSS.SHED.x, z: BOSS.SHED.z, yaw: Math.atan2(-(WP[0].x - BOSS.SHED.x), -(WP[0].z - BOSS.SHED.z)),
-    wp: 0, burst: true, eaten: 0, eatenW: 0, eatT: BOSS.EAT_EVERY, immune: {}, target: null, aim: null, last: null,
+    burst: true, eaten: 0, eatenW: 0, eatT: BOSS.EAT_EVERY, immune: {}, target: null, aim: null, last: null,
     mode: null, mt: 0, chg: 1, laser: null, nb: 1, locked: false, aimT: 0, revT: 0, cd: 0, run: 0, cspeed: 0,
-    vents: 0, ventN: 0, ventBy: {}, ventCap: BOSS.VENT_CAP, ventT: 0, shaved: 0, flash: 0,
-    ring: null, sink: 0, hits: 0, by: {}, knocks: 0, out: null, moving: false, crew: n,
+    coughs: 0, coughT: 0, flash: 0, sink: 0, by: {}, knocks: 0, out: null, moving: false, crew: n,
   };
 }
-// Round 12 #1a: is that Rat's nozzle cooling? Seconds left (0: no).
-export const coolLeft = () => 0;   // fb-mowe: no spray meters any more
 
 const fwd = s => ({ x: -Math.sin(s.yaw), z: -Math.cos(s.yaw) });
-// Is the Rat at (x, z) in its rear arc (more than 110° off its nose)?
-export function behind(s, p) {
-  const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz);
-  if (d < 0.3) return false;
-  const f = fwd(s);
-  return (f.x * dx + f.z * dz) / d < BOSS.REAR_COS;
-}
-// The plug ring: 2.4 m behind it.
+// Where the catcher coughs its balls up: behind it.
 export const ringOf = s => { const f = fwd(s); return { x: s.x - f.x * BOSS.RING_BACK, z: s.z - f.z * BOSS.RING_BACK }; };
-export const inRing = (s, p) => !!s?.ring && Math.hypot(p.x - s.ring.x, p.z - s.ring.z) <= BOSS.RING_R + BOSS.RING_SLACK;
 // What it may eat: a resting ground ball (not sunk, snagged, drifting, Ball No. 1, a treasure, nor a Rats-only souvenir/hazard).
 export const eatable = b => !!b && b.rest && !b.sunk && !b.creek && !b.drift && !b.drifting && !b.treasure && !b.hands && !b.cup && b.kind !== 'one' && b.kind !== 'treasure';
 const huntable = (s, r) => !!r && r.online !== false && !(r.down > 0) && !r.driving && !r.diving && !r.aloft && !((s.immune[r.id] ?? -1) > s.clock);
@@ -332,16 +296,15 @@ export const bossFighting = s => !!s && s.kind === 'boss' && s.phase === 'hunt';
 
 function setPhase(s, ph, out) {
   s.phase = ph; s.ph = 0; if (out) out.phase = ph;
-  if (ph === 'hunt') { s.target = null; s.aim = null; s.mode = 'intro'; s.mt = 0; s.last = null; s.chg = 1; }   // the fight proper (fb-mowe)
-  if (ph === 'tamed') {   // it overheats and powers down where it stands, then limps to the pond
-    s.burstAt = s.ring ? { ...s.ring } : ringOf(s);   // where the catcher bursts and the gold lands
-    const b = pondBank(s); s.limp = Math.max(BOSS.LIMP, Math.hypot(b.x - s.x, b.z - s.z) / BOSS.LIMP_SECS);   // the splash is in ~9 s
-    s.out = 'limp'; s.t = 0; s.ring = null; s.target = null; s.mode = null; s.laser = null;
+  if (ph === 'hunt') { s.target = null; s.aim = null; s.mode = 'intro'; s.mt = 0; s.last = null; s.chg = 1; }   // the fight proper
+  if (ph === 'tamed') {   // it is clean: it stops, spins happily where it stands, then drives home
+    s.burstAt = ringOf(s);   // where the catcher coughs up what it swallowed and the gold lands
+    s.gunk = 0; s.out = 'happy'; s.t = 0; s.target = null; s.mode = null; s.laser = null;
   }
-  if (ph === 'fled') { s.out = 'home'; s.t = 0; s.ring = null; s.target = null; s.stall = 0; s.stagger = 0; s.mode = null; s.laser = null; }
+  if (ph === 'fled') { s.out = 'home'; s.t = 0; s.target = null; s.mode = null; s.laser = null; }   // DORMANT: nothing calls it
 }
-// The fight is over and the crew won: it overheats and powers down (the timer ran out, or the bell came first). Never a loss.
-export function powerDown(s) { const out = { phase: null }; if (s?.kind === 'boss' && bossLive(s)) setPhase(s, 'tamed', out); return out; }
+// The fight is over without the crew finishing the wash (the bell, or a clock-out): MOW-E shakes the last of the gunk off by itself. Never a loss.
+export function powerDown(s) { const out = { phase: null }; if (s?.kind === 'boss' && bossLive(s)) { s.shook = true; setPhase(s, 'tamed', out); } return out; }
 
 // Turn toward (tx, tz) at most `turn` rad/s, then roll forward. Returns the distance left.
 function steer(s, tx, tz, speed, dt, turn = BOSS.TURN) {
@@ -370,7 +333,7 @@ const inBox = s => {
   if (d > H.r) { s.x = H.x + dx / d * H.r; s.z = H.z + dz / d * H.r; }
 };
 const inArena = b => { const B = BOSS.BOX; return b.x >= B.x0 && b.x <= B.x1 && b.z >= B.z0 && b.z <= B.z1 && Math.hypot(b.x - BOSS.HOSE.x, b.z - BOSS.HOSE.z) <= BOSS.HOSE.r; };
-// The harvest's goal: the resting ball in the arena with the most others within SEEK_R (ties: the nearest), or null.
+// The tame pet's goal: the resting ball in the arena with the most others within SEEK_R (ties: the nearest), or null.
 export function richest(s, balls, within = inArena) {
   const bs = [];
   for (const b of balls instanceof Map ? balls.values() : balls ?? []) if (eatable(b) && within(b)) bs.push(b);
@@ -384,47 +347,18 @@ export function richest(s, balls, within = inArena) {
   }
   return best ? { x: best.x, z: best.z, n: bn } : null;
 }
-// The first cart (off its cooldown) within CART_STOP in front of it.
-function blocker(s, carts) {
-  const f = fwd(s);
-  for (const c of carts ?? []) {
-    if (!c || (s.cool[c.i] ?? -1) > s.clock) continue;
-    const dx = c.x - s.x, dz = c.z - s.z;
-    if (Math.hypot(dx, dz) < BOSS.CART_STOP && f.x * dx + f.z * dz > 0) return c;
-  }
-  return null;
-}
-// The shove after a stall: the cart goes SHOVE m sideways, away from its nose line (to whichever side it sat on).
-function shoveOf(s, carts) {
-  const c = (carts ?? []).find(k => k && k.i === s.stallCart);
-  if (!c) return null;
-  const f = fwd(s), px = -f.z, pz = f.x;   // a perpendicular
-  const side = px * (c.x - s.x) + pz * (c.z - s.z) >= 0 ? 1 : -1;
-  return { i: c.i, dx: px * side * BOSS.SHOVE, dz: pz * side * BOSS.SHOVE };
-}
-function pickPrey(s, rats) {
-  let best = null, bd = Infinity;
-  for (const r of rats) { if (!huntable(s, r)) continue; const d = Math.hypot(r.x - s.x, r.z - s.z); if (d < bd) { bd = d; best = r; } }
-  return best;
-}
-const pondBank = s => {
-  const P = BOSS.POND, dx = s.x - P.x, dz = s.z - P.z, d = Math.hypot(dx, dz) || 1;
-  return { x: P.x + dx / d * (P.r - 1.5), z: P.z + dz / d * (P.r - 1.5) };
-};
 
-// The vent (fb-mowe): after each laser volley MOW-E overheats and a glowing vent opens for VENT_T s. A golf shot
-// (ball b, shot by Rat `by`) through it, within VENT_R m and under VENT_Y m high, knocks shave seconds off the clock.
-// Each Rat counts once a window and the window takes VENT_CAP hits (1 solo). Returns null (a miss) or
-// { shave, left, phase, ventDone } (phase: 'tamed' when that chunk was the rest of the clock).
-export function ventOpen(s) { return !!s && s.kind === 'boss' && s.phase === 'hunt' && s.mode === 'vent' && (s.ventN ?? 0) < (s.ventCap ?? BOSS.VENT_CAP); }
-export function ventHit(s, b, by) {
-  if (!ventOpen(s) || !b || by == null || s.ventBy[by]) return null;
-  if (Math.hypot(b.x - s.x, b.z - s.z) > BOSS.VENT_R || (b.y ?? 0) > BOSS.VENT_Y) return null;
-  s.ventBy[by] = true; s.ventN++; s.hits++; s.by[by] = (s.by[by] ?? 0) + 1; s.flash = 0.6;
-  const shave = ventShave(s.n); s.ft = Math.min(s.cap, s.ft + shave); s.shaved += shave;
-  const out = { shave, left: Math.max(0, s.cap - s.ft), phase: null, ventDone: s.ventN >= s.ventCap };
-  if (s.ft >= s.cap) setPhase(s, 'tamed', out);
-  else if (out.ventDone) s.mt = Math.max(s.mt, s.ventT - BOSS.VENT_TAIL);   // the vent clunks shut a beat later
+// The wash: `amount` spray-seconds (already x the nozzle's washRate) land on MOW-E's gunk, by Rat `by`. The meter is
+// amount / gunkSecs(crew). Returns null when nothing could be washed (not in the fight), else
+// { gunk, before, half (the meter just crossed 50 %), phase ('tamed' when that was the last of it) }.
+export function washGunk(s, amount, by = null) {
+  if (!bossFighting(s) || !(amount > 0)) return null;
+  const before = s.gunk;
+  s.gunk = Math.max(0, s.gunk - amount / gunkSecs(s.n));
+  s.washed += amount; s.flash = 0.3;
+  if (by != null) s.by[by] = (s.by[by] ?? 0) + amount;
+  const out = { gunk: s.gunk, before, half: before > 0.5 && s.gunk <= 0.5, phase: null };
+  if (s.gunk <= 1e-6) setPhase(s, 'tamed', out);
   return out;
 }
 // Can that Rat be a target? (Everyone on foot and standing: the crew takes turns.)
@@ -437,7 +371,7 @@ export function nextTarget(s, rats) {
   return null;
 }
 const turnTo = (s, x, z, rate, dt) => { let dy = Math.atan2(-(x - s.x), -(z - s.z)) - s.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); s.yaw += Math.max(-rate * dt, Math.min(rate * dt, dy)); };
-const progress = s => Math.max(0, Math.min(1, s.ft / s.cap));
+const progress = s => Math.max(0, Math.min(1, s.ft / BOSS.RAMP));   // how hard the attacks are (0..1): the fight's clock
 // A laser beam's world yaw list: the locked yaw plus its fan offsets.
 export const laserYaws = (yaw, nb) => beamOffsets(nb).map(o => yaw + o);
 // Is (px, pz) inside a beam from (s.x, s.z) along yaw psi?
@@ -462,19 +396,20 @@ function enter(s, mode, rats, out) {
     s.laser = { st: 0, yaws: laserYaws(s.yaw, s.nb), lock: false };
   }
   if (mode === 'fire') { s.laser = { st: 1, yaws: laserYaws(s.yaw, s.nb), lock: true }; out.fire = true; }
-  if (mode === 'vent') {
-    s.target = null; out.target = null; s.aim = null; s.vents++;
-    s.ventN = 0; s.ventBy = {}; s.ventCap = s.n <= 1 ? BOSS.VENT_CAP_1P : BOSS.VENT_CAP; s.ventT = lerp(r, BOSS.VENT_T) * (s.n <= 2 ? 1.15 : 1); out.vent = true;
+  if (mode === 'cough') {   // the breather: no target, no attacks, a few seconds of splutter
+    s.target = null; out.target = null; s.aim = null; s.coughs++;
+    s.coughT = lerp(r, BOSS.COUGH_T) * (s.n <= 2 ? 1.15 : 1); out.cough = true;
   }
 }
 
 // One tick. ctx: { balls (Map or array), rats: [{ id, x, z, down, driving, diving, aloft, online }], weigh: b => pay weight }.
 // Mutates the boss only; returns what the crew applies:
 //   eaten [ids] (delete them), knocked [ids] (the pocket goes in the catcher, then knockDown), phase (a change),
-//   target (a new target; null: none; undefined: no change), aimStart / fire / vent (a laser telegraph began, it fired,
-//   the vent opened), sunk (the win's pond), home (a loss reached the shed).
+//   target (a new target; null: none; undefined: no change), aimStart / fire / cough (a laser telegraph began, it fired,
+//   the breather began), home (the happy MOW-E reached its shed).
+// The washing itself comes in from outside: washGunk().
 export function stepBoss(s, dt, ctx = {}) {
-  const out = { eaten: [], knocked: [], phase: null, shove: null, honk: false, target: undefined, reboot: false, sunk: false, home: false, yank: false, aimStart: false, fire: false, vent: false };
+  const out = { eaten: [], knocked: [], phase: null, target: undefined, home: false, aimStart: false, fire: false, cough: false };
   if (!s || s.kind !== 'boss') return out;
   s.clock += dt;
   const rats = ctx.rats ?? [];
@@ -485,16 +420,14 @@ export function stepBoss(s, dt, ctx = {}) {
   }
   if (s.phase === 'tamed' || s.phase === 'fled') {
     s.t += dt;
-    // The pond event (and its PA) is the splash, the moment it reaches the bank.
-    if (s.out === 'limp') { if (driveTo(s, pondBank(s), s.limp ?? BOSS.LIMP, dt, 0.4)) { s.out = 'sink'; s.splashT = s.t; out.sunk = true; } }
-    else if (s.out === 'sink') { s.moving = false; s.sink = Math.min(1, s.sink + dt / BOSS.SINK); if (s.sink >= 1) { s.out = 'gone'; s.goneT = s.t; } }
-    else if (s.out === 'home' && driveTo(s, s.crash ? BOSS.STANDS_EXIT : BOSS.SHED, BOSS.HOME, dt, 0.8)) { s.out = 'gone'; s.goneT = s.t; out.home = true; }   // round 13 #3c: the crash leaves through the stands
+    if (s.out === 'happy') { s.moving = false; if (s.t >= BOSS.HAPPY) { s.out = 'home'; out.joyEnd = true; } }   // it spins and honks (the client), then heads for the shed
+    else if (s.out === 'home' && driveTo(s, s.crash && s.phase === 'fled' ? BOSS.STANDS_EXIT : BOSS.SHED, BOSS.HOME, dt, 0.8)) { s.out = 'gone'; s.goneT = s.t; out.home = true; }
     return out;
   }
-  // the fight: the clock always runs, and when it runs out MOW-E overheats and powers down
+  // the fight: the safety clock runs, and when it runs out MOW-E shakes the last of the gunk off itself
   s.ft += dt; s.ph += dt; s.mt += dt;
   if (s.flash > 0) s.flash = Math.max(0, s.flash - dt);
-  if (s.ft >= s.cap) { setPhase(s, 'tamed', out); return out; }
+  if (s.ft >= s.cap) { s.shook = true; setPhase(s, 'tamed', out); return out; }
   const r = progress(s);
   s.moving = false;
   switch (s.mode) {
@@ -532,17 +465,17 @@ export function stepBoss(s, dt, ctx = {}) {
         if (!huntable(s, p) || out.knocked.includes(p.id)) continue;
         if (s.laser.yaws.some(psi => inBeam(s, psi, p))) { out.knocked.push(p.id); s.knocks++; s.immune[p.id] = s.clock + BOSS.IMMUNE; }
       }
-      if (s.mt >= BOSS.FIRE_T) { s.chg = r >= 0.5 && s.n >= 3 ? 2 : 1; enter(s, 'vent', rats, out); }
+      if (s.mt >= BOSS.FIRE_T) { s.chg = r >= 0.5 && s.n >= 3 ? 2 : 1; enter(s, 'cough', rats, out); }
       break;
     }
-    case 'vent': {
-      if (s.mt >= s.ventT) enter(s, 'rev', rats, out);
+    case 'cough': {
+      if (s.mt >= s.coughT) enter(s, 'rev', rats, out);
       break;
     }
   }
-  // Eat: the nearest resting ball within EAT_R, one every EAT_EVERY s (it never banks a backlog); not while it vents.
+  // Eat: the nearest resting ball within EAT_R, one every EAT_EVERY s (it never banks a backlog); not while it coughs.
   s.eatT = Math.min(BOSS.EAT_EVERY, (s.eatT ?? BOSS.EAT_EVERY) + dt);
-  if (s.mode !== 'vent' && s.eaten < (s.catcher ?? BOSS.CATCHER)) {
+  if (s.mode !== 'cough' && s.eaten < (s.catcher ?? BOSS.CATCHER)) {
     const bs = ctx.balls instanceof Map ? ctx.balls.values() : ctx.balls ?? [];
     let best = null, bd = Infinity;
     for (const b of bs) {
@@ -560,49 +493,47 @@ export function stepBoss(s, dt, ctx = {}) {
   return out;
 }
 
-// The win's payout (§2.2): every eaten ball (spilled pockets included) ×2, as weight; five gold balls; the bounty.
-// fb-mowe: a tidy crew (at most one knockdown a Rat) earns the bounty ×1.5.
+// The win's payout: every swallowed ball (spilled pockets included) x1.5, as weight; gold balls; the bounty.
+// A tidy crew (at most one knockdown a Rat) earns the bounty x1.5.
 export const tidy = s => !!s && (s.knocks ?? 0) <= (s.n ?? 1);
 export const bossPayout = s => ({ n: (s?.eaten ?? 0) * BOSS.PAYX, w: (s?.eatenW ?? 0) * BOSS.PAYX, gold: Math.min(BOSS.GOLD, s?.n ?? BOSS.GOLD), bounty: BOSS.BOUNTY * (tidy(s) ? BOSS.TIDY : 1), tidy: tidy(s) });
 
-const pips = (hp, max) => '■'.repeat(Math.max(0, hp)) + '□'.repeat(Math.max(0, max - hp));
 const mmss = t => { const k = Math.max(0, Math.ceil(t)); return `${Math.floor(k / 60)}:${String(k % 60).padStart(2, '0')}`; };
-// What the clients see.
+// The gunk meter as a whole percent, rounded UP to the next 5 (so the Board and the HUD change at most 20 times a fight).
+export const gunkPct = g => Math.max(0, Math.min(100, Math.ceil(Math.max(0, Math.min(1, g ?? 0)) * 20 - 1e-9) * 5));
+// What the clients see. gunk is the meter above MOW-E (1 caked .. 0 clean).
 export function bossSnap(s) {
   if (!s || s.kind !== 'boss') return null;
   const fight = bossFighting(s), r2 = v => Math.round(v * 100) / 100;
   return { kind: 'boss', encore: s.encore, phase: s.phase, t: s.t, x: s.x, z: s.z, yaw: s.yaw, eaten: s.eaten,
-    mode: fight ? s.mode : null, target: s.target, ring: s.ring, sink: s.sink, out: s.out, crew: s.crew,
-    left: Math.max(0, s.cap - s.ft), shaved: s.shaved, hits: s.hits, moving: s.moving, final: !!s.final,
+    mode: fight ? s.mode : null, target: s.target, out: s.out, crew: s.crew, gunk: r2(s.gunk ?? 1), moving: s.moving, shook: !!s.shook,
     laser: fight && s.laser ? { st: s.laser.st, lock: s.laser.lock, yaws: s.laser.yaws.map(r2) } : null,   // the beams' world yaws (forward is (-sin, -cos))
-    vent: ventOpen(s), venting: fight && s.mode === 'vent', ventLeft: fight && s.mode === 'vent' ? r2(Math.max(0, s.ventT - s.mt)) : 0, flash: s.flash > 0,
-    open: ventOpen(s), rage: fight && (s.mode === 'rev' || s.mode === 'aim'), rev: fight && s.mode === 'rev' && s.mt > (s.revT ?? 0) - 0.5,
+    cough: fight && s.mode === 'cough', wet: s.flash > 0,   // the breather; a Rat's spray is landing on it
+    rage: fight && (s.mode === 'rev' || s.mode === 'aim'), rev: fight && s.mode === 'rev' && s.mt > (s.revT ?? 0) - 0.5,
     crash: !!s.crash, lostN: s.lostN ?? 0 };
 }
-// Round 12 #5a: the boss morning, from the bell to the warn: the Board's update bar and the near lanes' stripes.
-// shiftT: seconds into the shift. Returns { kind: 'update', pct } until the warn, else null.
-// Council round 13 #3c: promo (the crash): the bar runs to PROMO_AT and the Board reads PROMOTION DAY · MOW-E 2.0 UPDATE.
+// The boss morning before the warn. Only the Promotion Day crash has one now: the Board's arrival bar and the near lanes'
+// stripes, from the bell to the warn (the Club's day 3 starts with the backpack, not a bar).
+// shiftT: seconds into the shift. Returns { kind: 'update', pct, crash } until the warn, else null.
 export function updateSnap(day, shiftT, shiftSecs, promo = false) {
-  if (!day || !(shiftSecs > 0)) return null;
-  const at = bossAt(shiftSecs, promo);
-  return shiftT < at ? { kind: 'update', pct: Math.max(0, Math.min(1, shiftT / at)), ...(promo ? { crash: true } : {}) } : null;
+  if (!day || !promo || !(shiftSecs > 0)) return null;
+  const at = bossAt(shiftSecs, true, day);
+  return shiftT < at ? { kind: 'update', pct: Math.max(0, Math.min(1, shiftT / at)), crash: true } : null;
 }
 export const updateBoard = u => {
-  const k = Math.max(0, Math.min(1, u?.pct ?? 0));
-  if (u?.crash) { const n = Math.min(3, Math.floor(k * 3 + 0.5)); return `PROMOTION DAY · MOW-E 2.0 UPDATE ${'▓'.repeat(n)}${'░'.repeat(3 - n)}`; }
-  const n = Math.min(4, Math.floor(k * 4 + 0.5));
-  return `MOW-E UPDATE ${'▓'.repeat(n)}${'░'.repeat(4 - n)} ${Math.floor(k * 100)} %`;
+  const k = Math.max(0, Math.min(1, u?.pct ?? 0)), n = Math.min(3, Math.floor(k * 3 + 0.5));
+  return `PROMOTION DAY · MOW-E 2.0 ARRIVING ${'▓'.repeat(n)}${'░'.repeat(3 - n)}`;
 };
-// The Board's banner. The encore's jumbotron is the HP bar.
+// The Board's banner: the gunk meter is the fight's whole score.
 export function bossBoard(s) {
   if (!s || s.kind !== 'boss') return null;
   const name = s.encore ? 'MOW-E 2.0' : 'MOW-E';
   const after = s.out !== 'gone' || s.t - (s.goneT ?? 0) < BOSS.AFTER;
   switch (s.phase) {
-    case 'warn': return `${name} · ROGUE · ${mmss(s.t)}`;
-    case 'hunt': return `${name} · ${(s.vent ?? ventOpen(s)) ? 'VENT OPEN' : 'SURVIVE'} · ${mmss(s.left ?? s.cap - s.ft)}`;   // the countdown (fb-mowe)
-    case 'tamed': return after ? `${name} TAMED` : null;
-    case 'fled': return after ? (s.encore ? 'MOW-E 2.0 WINS' : s.final ? 'MOW-E WINS · WARRANTY EXPIRED' : 'MOW-E WINS · REMATCH NEXT CLUB DAY') : s.encore || s.final ? null : scoreBoard(s.lostN ?? 1);
+    case 'warn': return `${name} · GUNKED UP · ${mmss(s.t)}`;
+    case 'hunt': return `${name} · GUNK ${gunkPct(s.gunk)} %${(s.cough ?? s.mode === 'cough') ? ' · COUGHING' : ''}`;
+    case 'tamed': return after ? `${name} CLEAN` : null;
+    case 'fled': return after ? (s.encore ? 'MOW-E 2.0 WINS' : s.final ? 'MOW-E WINS · WARRANTY EXPIRED' : 'MOW-E WINS · REMATCH NEXT CLUB DAY') : s.encore || s.final ? null : scoreBoard(s.lostN ?? 1);   // DORMANT: nothing reaches 'fled'
     default: return null;
   }
 }
@@ -628,23 +559,12 @@ export const stampText = ({ won = true, encore = false } = {}) => won ? (encore 
 export function moweRow(r) {
   if (!r) return null;
   const name = r.encore ? 'MOW-E 2.0' : 'MOW-E';
-  if (r.won) return `${name}: tamed · ${r.n ?? 0} balls · ${r.gold ?? 0} gold`;
+  if (r.won) return `${name}: washed clean · ${r.n ?? 0} balls coughed up · ${r.gold ?? 0} gold`;
   return `${name}: got away · kept ${r.kept ?? 0} balls · ${r.encore ? 'took the bunting' : r.rematch ? 'rematch tomorrow' : r.final ? 'warranty expired' : 'for now'}`;
 }
 // #3b: the report's Tomorrow line for MOW-E, ahead of Gary's: the boss eve and the rematch eve. next: bossDay() for
 // tomorrow (its venueDay + 1, promo false: a Promotion Day's line replaces this one at the bell); st: the save's mowe.
 export const moweEve = (next, st) => next === 'club' ? ((st?.lost ?? 0) > 0 ? BOSS_LINES.rematchEve : BOSS_LINES.eve) : null;
-
-// ---- council round 13 #3e: teach the sidestep -----------------------------------------------------------------------
-// Which way to dodge: perpendicular to its heading, toward the side the Rat is already on (+1: its right, i.e. the
-// direction (-fwd.z, fwd.x)... see sidestep()). Returns the world-space unit vector to step along.
-export function sidestep(s, p) {
-  const f = fwd(s), px = -f.z, pz = f.x;   // a perpendicular to the heading
-  const k = px * (p.x - s.x) + pz * (p.z - s.z) >= 0 ? 1 : -1;
-  return { x: px * k, z: pz * k };
-}
-// The re-aim's tell: the rev puff comes REV s before each 3 s re-aim in the hunt.
-export const REV = 0.5;
 
 // ---- the tame pet ---------------------------------------------------------------------------------------------------
 // Which tame pass is due now (0 or 1), or -1. k: the passes already made this shift.
@@ -755,9 +675,11 @@ export const moweSnap = s => !s ? null : s.kind === 'boss' ? bossSnap(s) : s.kin
 export const moweBoard = s => !s ? null : s.kind === 'boss' ? bossBoard(s) : s.kind === 'tame' ? tameBoard(s) : s.kind === 'update' ? updateBoard(s) : mowerBoard(s);
 
 // The save's `mowe`: { tame, lost (0–2), encore, memo? } (an old save: untamed, no losses, no encore).
-const MEMOS = [BOSS_LINES.eotm, BOSS_LINES.regards, BOSS_LINES.warranty];
+const MEMOS = [BOSS_LINES.eotm, BOSS_LINES.regards, BOSS_LINES.warranty];   // the old regards line is dropped on load: a save's memo is just a one-time greeting
 export function cleanMowe(o) {
   const lost = Math.max(0, Math.min(2, Math.floor(Number(o?.lost) || 0)));
   const memo = MEMOS.includes(o?.memo) ? o.memo : null;
-  return { tame: o?.tame === true || lost >= 2, lost, encore: o?.encore === true, ...(o?.beat === true ? { beat: true } : {}), ...(memo ? { memo } : {}) };   // beat: won since Gary's last Club verdict
+  const tame = o?.tame === true || lost >= 2, encore = o?.encore === true;
+  return { tame, lost, encore, ...(o?.pack === true || tame || encore ? { pack: true } : {}),   // pack: the crew owns the backpack washer (a crew past MOW-E always does)
+    ...(o?.beat === true ? { beat: true } : {}), ...(memo ? { memo } : {}) };   // beat: won since Gary's last Club verdict
 }

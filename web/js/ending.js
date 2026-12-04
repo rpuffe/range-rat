@@ -230,7 +230,7 @@ export function createEnding({ scene, root, camera }) {
       <div class="tot"><span>Days worked</span><b>${stats.days ?? 0}</b></div>
       <div class="tot"><span>Balls banked</span><b>${stats.banked ?? 0}</b></div>
       <div class="tot"><span>Commendations</span><b>${stats.commendations ?? 0}</b></div>
-      <div class="tot"><span>Daily targets hit</span><b>${stats.quotas ?? 0}</b></div>
+      <div class="tot"><span>Quotas hit</span><b>${stats.quotas ?? 0}</b></div>
       <div class="zero">Balls Outstanding: 0.</div>
     </div>
     <div class="row"><button type="button" id="clock-in">Clock in tomorrow</button></div>`;

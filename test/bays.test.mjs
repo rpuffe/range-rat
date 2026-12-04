@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BASE_LINE, WING_X, LINE_LEN, BUILD, BUILD_ROW, baseMats, buildTier, builtMats, builtUpper, migrateBays,
-  matIndex, fixtureBuilt, syncBayFixtures, WING_WALK_X, LINE_Z, WALK_Z } from '../web/js/bays.js';
+  matIndex, fixtureBuilt, syncBayFixtures, WING_WALK_X } from '../web/js/bays.js';
 import { LINE, MATS, BAYS, activeMats, activeUpper, SHOP_BY_ID, FIXTURES, WASH, SIM } from '../web/js/sim.js';
 import { MAP } from '../web/js/map.js';
 import { leaveRoute, arriveRoute, UPPER, matOfShot, PLAY_Z } from '../web/js/customers.js';
@@ -86,13 +86,13 @@ test('the line: the old ten unchanged, the wing west of the left crew bay, clear
   for (const x of WING_X) {
     assert.ok(x < leftBay - 4, `wing mat ${x} clears the crew bay`);
     assert.ok(x - 2 > MAP.MOWER_SHED.x + 2, 'and the mower shed');
-    assert.ok(Math.hypot(x - MAP.LIFT.x, LINE_Z - MAP.LIFT.z) > MAP.LIFT.r + 2.5, 'and the Lift');
+    assert.ok(Math.hypot(x - MAP.LIFT.x, 0 - MAP.LIFT.z) > MAP.LIFT.r + 2.5, 'and the Lift');
     assert.ok(x > SIM.FIELD.xMin + 10, 'inside the nets');
   }
   for (let k = 1; k < WING_X.length; k++) assert.equal(WING_X[k - 1] - WING_X[k], 4, '4 m apart like the old line');
   // A wing customer walks out along the walkway to WING_WALK_X before cutting to the gate (not through the stairs).
   const r = leaveRoute(LINE_LEN - 1);
-  assert.deepEqual(r.P[2], [WING_WALK_X, WALK_Z]);
+  assert.deepEqual(r.P[2], [WING_WALK_X, 2.2]);
   assert.ok(WING_WALK_X > -24.55 + 0.45, 'east of the Tiered stairs');
   assert.ok(!leaveRoute(3).P.some(p => p[0] === WING_WALK_X), 'the old line walks out as before');
   assert.ok(arriveRoute(LINE_LEN - 1).tA > 0);
@@ -155,5 +155,5 @@ test('one tip, once, when a tier goes up (8 words or fewer), pointing at the new
   assert.equal(nextHint({ ...base, baysFresh: true }), 'bays');
   assert.equal(nextHint({ ...base, baysFresh: false }), null, 'an old save migrating to tier 2 says nothing');
   assert.equal(nextHint({ ...base, seen: [...base.seen, 'bays'], baysFresh: true }), null, 'once ever');
-  assert.deepEqual(tipTarget('bays', { nMats: 12 }), { x: LINE[11].x, z: LINE_Z, y: 1.6, s: 1 });
+  assert.deepEqual(tipTarget('bays', { nMats: 12 }), { x: LINE[11].x, z: 0, y: 1.6, s: 1 });
 });

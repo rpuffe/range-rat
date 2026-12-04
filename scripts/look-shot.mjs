@@ -88,7 +88,7 @@ for (let i = 0; i < 100; i++) { try { const r = await http('GET', `http://127.0.
 let code = 0;
 try {
   const file = JSON.parse(readFileSync(join(ROOT, 'server', 'presets', `${preset}.json`), 'utf8'));
-  const made = await http('POST', base + '/api/dev/crew', { name: 'Look', save: { ...file.save, up: { ...file.save.up, cart: 1 } } });
+  const made = await http('POST', base + '/api/dev/crew', { name: 'Look', save: { ...file.save, ...(opt('--plus-day') ? { day: file.save.day + 1, venueDay: file.save.venueDay + 1 } : {}), up: { ...file.save.up, cart: 1 } } });   // --plus-day: the next day of the preset (fb2-washer: Club day 3 from club2)
   const seat = { code: made.json.code, p: made.json.p, k: made.json.k };
   const t = await http('PUT', `http://127.0.0.1:${cport}/json/new?about:blank`);
   const page = await cdp(t.json.webSocketDebuggerUrl);

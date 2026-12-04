@@ -2,26 +2,21 @@
 // shown during the legacy pass's warning. Low-poly primitives, no assets. Rules live in mowe.js; this only draws the
 // snapshot the server sends (mowe.js moweSnap: the legacy pass, the boss or the tame pet).
 //
-// Council round 11 #1 (builder 1), the boss ("MOW-E Goes Rogue", MOW-E 2.0) adds, all built once and hidden:
-//   the catcher bag at its back (0.4 → 1.2 with eaten / CATCHER), the emissive grille (glows red while it can be hit,
-//   pulses while stalled, dark while venting), the beacon red (amber when choked or tame), headlights, the three near
-//   lanes' hazard stripes (one InstancedMesh), the red scan line to its target (one Line), the plug ring (one
-//   InstancedMesh of ticks, a gold sweep for the pull), a shed door that rattles, and the sink. Smoke puffs use the
-//   shared confetti pool, tinted. At most +3 draw calls while a boss is live (the stripes show in the build-up, the scan
-//   line in the hunt, the ring at the plug: never together).
-// Council round 12 (builder 1) adds: the boss morning's stripes (an 'update' snapshot), the amber shed-side edge pulses in
-// the warn, the grille glow by the fullest meter, your crosshair meter ring (DOM), the plug ring's yank jerk and creak,
-// the pond chevron, and the MOW-E post by the return (one small mesh group; the whistle).
-// It also plays the boss's sound (sfx.js moweEngine, bossLoop, the beeps, the cough, the gurgle), the red screen-edge
-// pulse when it hunts you, and the MOW-E TAMED stamp (a say.js STAMP item's show / hide).
+// The boss ("MOW-E is gunked up", fb2-washer) adds, all built once and hidden: the catcher bag at its back (0.4 -> 1.2 with what it
+// swallowed), the emissive grille (red while it rages, dull while it coughs), the beacon, headlights, the three near lanes' hazard
+// stripes (one InstancedMesh), the laser's red strips, the red scan line to its target (one Line), a shed door that rattles, and
+// THE GUNK: one InstancedMesh of brown blobs whose count follows the meter (one draw call) and a small billboard bar above it
+// (the same meter, readable from across the field). Smoke puffs use the shared confetti pool, tinted. It plays the boss's sound
+// (sfx.js moweEngine, bossLoop, the beeps, the cough, the zap, the splat of a chunk coming off, the clean jingle), the red
+// screen-edge pulse when it hunts you, and the MOW-E CLEAN stamp (a say.js STAMP item's show / hide).
 import * as THREE from 'three';
-import { MOWER, BOSS, BOSS_LINES, WHISTLE, sidestep } from './mowe.js';
+import { MOWER, BOSS, BOSS_LINES, WHISTLE, gunkPct } from './mowe.js';
 import * as SFX from './sfx.js';
 import { MODEL_FILES, loadModel, fitBox, flatten, robotTint, swapIn } from './models.js';
 
 const SMOKE = 0x8a8a8a, BLACK = 0x3a3a3a;   // smoke: the confetti pool's paper, tinted (a few, rising)
 
-export function createMower({ scene, confetti = null }) {
+export function createMower({ scene, confetti = null, camera = null }) {
   const root = new THREE.Group(); root.name = 'mower'; root.visible = false; scene.add(root);
   const mat = (c, extra) => new THREE.MeshLambertMaterial({ color: c, ...extra });
   const add = (parent, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
@@ -122,17 +117,43 @@ export function createMower({ scene, confetti = null }) {
   { const m4 = new THREE.Matrix4(); BOSS.LANES.forEach((z, i) => { m4.makeTranslation((BOSS.X0 + BOSS.X1) / 2, 0.045, z); hazLanes.setMatrixAt(i, m4); }); }
   hazLanes.visible = false; hazLanes.renderOrder = 2; hazLanes.frustumCulled = false; scene.add(hazLanes);
 
-  // fb-mowe: the laser. Up to three flat red strips along the ground (the real danger zone: BOSS.LASER_HALF each side), thin and
-// pulsing while it aims, solid when the aim locks, white-hot when it fires; and the vent: a glowing hatch on its back under a
-// tall orange light pillar, shown for the few seconds a golf shot through it knocks time off the clock. 4 meshes, hidden unless used.
+  // The laser: up to three flat red strips along the ground (the real danger zone: BOSS.LASER_HALF each side), thin and pulsing
+// while it aims, solid when the aim locks, white-hot when it fires. 3 meshes, hidden unless used.
 const beamMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
 const beams = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 1), beamMat); m.visible = false; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); return m; });
-const ventMat = new THREE.MeshBasicMaterial({ color: 0xffa020, transparent: true, opacity: 0.9 });
-const ventHatch = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.3, 1.1), ventMat); ventHatch.position.set(0, 1.55, 0.35); ventHatch.visible = false; root.add(ventHatch);
-const pillarMat = new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending });
-const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.6, 14, 14, 1, true), pillarMat); pillar.position.y = 7; pillar.visible = false; pillar.frustumCulled = false; root.add(pillar);
-// The countdown, top centre (DOM, rewritten only when the text changes): 'MOW-E 1:05', orange 'VENT OPEN' while the vent glows.
-let clockEl = null, clockTxt = '', clockVent = false;
+// THE GUNK: blobs stuck to its body (one InstancedMesh; the count follows the meter, so they pop off as it gets clean) and a bar
+// above it (a dark backing plane and a sludge-coloured fill that shrinks from the right), turned to face the camera.
+const GUNK_N = 16;
+const gunkMat = new THREE.MeshLambertMaterial({ color: 0x5d5324 });
+const gunkBlobs = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), gunkMat, GUNK_N);
+{ const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  for (let i = 0; i < GUNK_N; i++) {   // a fixed, deterministic scatter over the hood, the sides and the nose
+    const a = i * 2.39996, rr = 0.55 + 0.45 * ((i * 0.618) % 1), sz = 0.2 + 0.16 * ((i * 0.37) % 1);
+    v.set(Math.cos(a) * rr * 1.05, 0.7 + 0.8 * ((i * 0.43) % 1), Math.sin(a) * rr * 1.1);
+    sc.set(sz * 1.3, sz * 0.8, sz * 1.3); m4.compose(v, q, sc); gunkBlobs.setMatrixAt(i, m4);
+  } }
+gunkBlobs.instanceMatrix.needsUpdate = true; gunkBlobs.count = 0; gunkBlobs.visible = false; gunkBlobs.frustumCulled = false; body.add(gunkBlobs);
+const barBack = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.34), new THREE.MeshBasicMaterial({ color: 0x1b1b24, transparent: true, opacity: 0.85, depthWrite: false }));
+const barFillGeo = new THREE.PlaneGeometry(2.2, 0.2); barFillGeo.translate(1.1, 0, 0);   // anchored at its left end: the fill scales from there
+const barFillMat = new THREE.MeshBasicMaterial({ color: 0x8a7a2a, depthWrite: false });
+const barFill = new THREE.Mesh(barFillGeo, barFillMat); barFill.position.set(-1.1, 0, 0.01);
+const bar = new THREE.Group(); bar.add(barBack, barFill); bar.visible = false; bar.renderOrder = 4; scene.add(bar);
+barBack.renderOrder = 4; barFill.renderOrder = 5;
+let barK = -1;
+const gunkBarTick = (on, gunk, cough) => {
+  if (bar.visible !== on) bar.visible = on;
+  if (gunkBlobs.visible !== on) gunkBlobs.visible = on;
+  if (!on) { barK = -1; return; }
+  const k = Math.round(gunk * 100);
+  if (k !== barK) {
+    barK = k; barFill.scale.x = Math.max(0.001, k / 100);
+    gunkBlobs.count = gunk <= 0 ? 0 : Math.max(1, Math.ceil(gunk * GUNK_N));
+    barFillMat.color.setHex(k > 66 ? 0x8a7a2a : k > 33 ? 0x9aa63a : 0x5fd08a);   // sludge -> lime -> clean green
+  }
+  barBack.material.color.setHex(cough ? 0x16603c : 0x1b1b24);
+};
+// The countdown's replacement, top centre (DOM, rewritten only when the text changes, at most 20 times a fight): 'MOW-E · GUNK 65 %'.
+let clockEl = null, clockTxt = '', clockCough = false;
 const clockDom = () => {
   if (clockEl || typeof document === 'undefined') return clockEl;
   clockEl = document.createElement('div'); clockEl.id = 'mowe-clock';
@@ -141,26 +162,14 @@ const clockDom = () => {
   document.body.appendChild(clockEl);
   return clockEl;
 };
-const mmss = k => `${Math.floor(k / 60)}:${String(k % 60).padStart(2, '0')}`;
 function clockTick() {
   const on = snap?.kind === 'boss' && snap.phase === 'hunt';
   if (!on) { if (clockEl && clockEl.style.opacity !== '0') clockEl.style.opacity = '0'; return; }
   if (!clockDom()) return;
-  const txt = `${snap.encore ? 'MOW-E 2.0' : 'MOW-E'}  ${mmss(Math.max(0, Math.ceil(snap.left ?? 0)))}${snap.vent ? '  VENT OPEN' : ''}`;
+  const txt = `${snap.encore ? 'MOW-E 2.0' : 'MOW-E'} · GUNK ${gunkPct(snap.gunk)} %${snap.cough ? ' · COUGHING' : ''}`;
   if (txt !== clockTxt) { clockTxt = txt; clockEl.textContent = txt; }
-  if (snap.vent !== clockVent) { clockVent = !!snap.vent; clockEl.style.background = clockVent ? 'rgba(255,140,20,.92)' : 'rgba(30,30,44,.74)'; }
+  if (!!snap.cough !== clockCough) { clockCough = !!snap.cough; clockEl.style.background = clockCough ? 'rgba(30,140,90,.92)' : 'rgba(30,30,44,.74)'; }
   if (clockEl.style.opacity !== '1') clockEl.style.opacity = '1';
-}
-// A hit drops the clock: a floating '−9 s' off the countdown (Web Animations, once per hit).
-function clockDrop(shave) {
-  if (!clockDom() || !clockEl.animate) return;
-  const f = document.createElement('div');
-  f.textContent = `−${shave} s`;
-  f.style.cssText = 'position:fixed;left:50%;top:128px;z-index:29;pointer-events:none;font:900 clamp(30px,5vw,60px)/1 system-ui,sans-serif;color:#7dff9a;text-shadow:0 3px 0 rgba(0,0,0,.55);transform:translateX(-50%)';
-  document.body.appendChild(f);
-  const a = f.animate([{ opacity: 1, transform: 'translateX(-50%) scale(1.5)' }, { opacity: 1, transform: 'translateX(-50%) scale(1)', offset: 0.2 }, { opacity: 0, transform: 'translateX(-50%) translateY(-24px)' }], { duration: 1500, easing: 'ease-out' });
-  a.onfinish = () => f.remove();
-  clockEl.animate([{ background: 'rgba(60,200,100,.95)' }, { background: clockVent ? 'rgba(255,140,20,.92)' : 'rgba(30,30,44,.74)' }], { duration: 700 });
 }
 function beamsTick(t) {
   const L = snap?.kind === 'boss' && snap.phase === 'hunt' ? snap.laser : null;
@@ -178,23 +187,6 @@ function beamsTick(t) {
   const scanGeo = new THREE.BufferGeometry(); scanGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
   const scanMat = new THREE.LineBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.85, depthTest: false });
   const scan = new THREE.Line(scanGeo, scanMat); scan.visible = false; scan.frustumCulled = false; scan.renderOrder = 3; scene.add(scan);
-
-  // The plug ring: 2.5 m across, ticks (the huddle ring's look) and a gold sweep for the pull. One InstancedMesh.
-  const T = 24, step = Math.PI * 2 / T;
-  const tickGeo = new THREE.RingGeometry(BOSS.RING_R - 0.22, BOSS.RING_R, 3, 1, 0, step * 0.86).rotateX(-Math.PI / 2);
-  const ring = new THREE.InstancedMesh(tickGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), T * 2);
-  ring.visible = false; ring.frustumCulled = false; ring.renderOrder = 2; scene.add(ring);
-  const PALE = new THREE.Color(0xf4f1ea), GOLD = new THREE.Color(0xffc34d);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), o0 = new THREE.Vector3(), sc = new THREE.Vector3();
-  const tick = (i, k, s) => { q.setFromAxisAngle(up, -k * step + Math.PI / 2); sc.setScalar(s); m4.compose(o0, q, sc); ring.setMatrixAt(i, m4); };
-  for (let i = 0; i < T * 2; i++) { tick(i, i % T, i < T ? 1 : 0); ring.setColorAt(i, i < T ? PALE : GOLD); }
-  ring.instanceMatrix.needsUpdate = true;
-  let ringGold = -1;
-  const ringFill = k => {   // show k of the T gold ticks
-    if (k === ringGold) return; ringGold = k;
-    for (let i = 0; i < T; i++) tick(T + i, i, i < k ? 0.8 : 0);
-    ring.instanceMatrix.needsUpdate = true;
-  };
 
   // The shed door: a quad on the shed's front that rattles through the build-up.
   const door = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.2), mat(0x8a8f98, { side: THREE.DoubleSide }));
@@ -220,11 +212,7 @@ function beamsTick(t) {
     document.body.appendChild(edge);
     return edge;
   };
-  // Council round 13 #3e: the first hunt of a fight, the red edge pulses only on the side to dodge toward (perpendicular
-  // to its heading, mowe.js sidestep), so the counter reads as "step aside", not "run".
-  let teach = false, taught = false, teachSide = '', lastRev = false, slamT = -1;
-  const RED = { left: 'linear-gradient(to right,rgba(230,30,30,.9),rgba(230,30,30,0) 26%)', right: 'linear-gradient(to left,rgba(230,30,30,.9),rgba(230,30,30,0) 26%)',
-    top: 'linear-gradient(to bottom,rgba(230,30,30,.9),rgba(230,30,30,0) 26%)', bottom: 'linear-gradient(to top,rgba(230,30,30,.9),rgba(230,30,30,0) 26%)' };
+  let lastRev = false, slamT = -1;
 
   // Round 12 #5a: the warn's amber edge, on the side of the screen facing the shed (DOM, no draw call).
   let amber = null, amberSide = '';
@@ -239,29 +227,6 @@ function beamsTick(t) {
     top: 'linear-gradient(to bottom,rgba(255,170,30,.85),rgba(255,170,30,0) 22%)', bottom: 'linear-gradient(to top,rgba(255,170,30,.85),rgba(255,170,30,0) 22%)' };
   // Which screen edge faces (x, z) from a Rat at p (p.yaw: forward is (-sin, -cos)); a: the bearing off its nose (+: left).
   const sideOf = (p, x, z) => { let a = Math.atan2(-(x - p.x), -(z - p.z)) - (p.yaw ?? 0); a = Math.atan2(Math.sin(a), Math.cos(a)); return { a, side: Math.abs(a) < Math.PI / 4 ? 'top' : Math.abs(a) > Math.PI * 3 / 4 ? 'bottom' : a > 0 ? 'left' : 'right' }; };
-  // Round 12 #5b: the pond chevron (2 s, after the stamp), pointing at MOW-E on the way to the pond.
-  let chev = null, chevT = 0, tamedAt = -1;
-  const chevEl = () => {
-    if (chev || typeof document === 'undefined') return chev;
-    chev = document.createElement('div'); chev.id = 'mowe-chevron'; chev.textContent = '➤';
-    chev.style.cssText = 'position:fixed;left:50%;top:50%;z-index:31;pointer-events:none;opacity:0;font:900 64px/1 system-ui,sans-serif;color:#ffc34d;text-shadow:0 0 8px rgba(0,0,0,.7);transition:opacity .2s';
-    document.body.appendChild(chev);
-    return chev;
-  };
-  // Round 12 #1a: your meter ring round the crosshair (an SVG circle; grey and emptying while your nozzle cools).
-  let ringEl = null, ringArc = null, ringShown = false, ringK = -1, ringGrey = null, meterFill = 0;
-  const RING_C = 2 * Math.PI * 15;
-  const meterEl = () => {
-    if (ringEl || typeof document === 'undefined') return ringEl;
-    const NS = 'http://www.w3.org/2000/svg';
-    ringEl = document.createElementNS(NS, 'svg'); ringEl.id = 'mowe-meter'; ringEl.setAttribute('viewBox', '0 0 36 36');
-    ringEl.style.cssText = 'position:fixed;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none;z-index:29;opacity:0;transform:rotate(-90deg);transition:opacity .15s';
-    const bg = document.createElementNS(NS, 'circle'); bg.setAttribute('cx', '18'); bg.setAttribute('cy', '18'); bg.setAttribute('r', '15'); bg.setAttribute('fill', 'none'); bg.setAttribute('stroke', 'rgba(0,0,0,.35)'); bg.setAttribute('stroke-width', '3');
-    ringArc = document.createElementNS(NS, 'circle'); ringArc.setAttribute('cx', '18'); ringArc.setAttribute('cy', '18'); ringArc.setAttribute('r', '15'); ringArc.setAttribute('fill', 'none'); ringArc.setAttribute('stroke-width', '3');
-    ringArc.setAttribute('stroke-dasharray', String(RING_C)); ringArc.setAttribute('stroke-dashoffset', String(RING_C));
-    ringEl.append(bg, ringArc); document.body.appendChild(ringEl);
-    return ringEl;
-  };
   // The MOW-E post by the return (round 12 #5d): a white post, an FHI-blue plate and a little whistle. Shown on pet days.
   const post = new THREE.Group(); post.position.set(WHISTLE.POST.x, 0, WHISTLE.POST.z); post.visible = false; scene.add(post);
   add(post, new THREE.BoxGeometry(0.14, 1.3, 0.14), white, 0, 0.65, 0);
@@ -277,19 +242,7 @@ function beamsTick(t) {
   let engine = null, loop = null, beepT = 0;
   const stopSound = (fade = false) => { engine?.stop(); engine = null; if (loop) { loop.stop(fade); loop = null; } };
 
-  let snap = null, tgt = { x: 0, z: 0, yaw: 0 }, spin = 0, meId = null, hunted = false, smokeT = 0, jerkT = 0, creakT = 0, postOn = false;
-  // Your meter ring: drawn from the snapshot's meters[me] ([fill, cooling s]), eased between snapshots.
-  function meterTick(dt, me) {
-    const mine = snap?.kind === 'boss' && (snap.phase === 'harvest' || snap.phase === 'hunt') && me?.wand ? snap.meters?.[meId] ?? [0, 0] : null;
-    if (!mine) { if (ringShown && ringEl) { ringEl.style.opacity = '0'; ringShown = false; } return; }
-    if (!meterEl()) return;
-    if (!ringShown) { ringEl.style.opacity = '1'; ringShown = true; }
-    const grey = mine[1] > 0, goal = grey ? mine[1] / BOSS.COOL_ME : mine[0];
-    meterFill += (goal - meterFill) * Math.min(1, dt * 12);
-    const k = Math.round(meterFill * 100);
-    if (k !== ringK) { ringK = k; ringArc.setAttribute('stroke-dashoffset', (RING_C * (1 - k / 100)).toFixed(1)); }
-    if (grey !== ringGrey) { ringGrey = grey; ringArc.setAttribute('stroke', grey ? '#9a9a9a' : '#ffd24a'); }
-  }
+  let snap = null, tgt = { x: 0, z: 0, yaw: 0 }, spin = 0, meId = null, hunted = false, smokeT = 0, postOn = false, lastGunk = 1, splatT = 0, happyT = 0, joyT = 0;
   let scanTarget = () => null;
   const cur = { x: 0, z: 0, yaw: 0 };
   const isBoss = () => snap?.kind === 'boss';
@@ -308,9 +261,9 @@ function beamsTick(t) {
       const was = snap; snap = s || null; meId = me;
       const upd = snap?.kind === 'update';   // round 12 #5a: the boss morning before the warn: only the near lanes' stripes
       if (!snap || upd) {
-        root.visible = false; decal.visible = false; hazLanes.visible = upd; scan.visible = false; ring.visible = false; door.visible = false;
+        root.visible = false; decal.visible = false; hazLanes.visible = upd; scan.visible = false; door.visible = false;
         for (const b of beams) b.visible = false;
-        ventHatch.visible = pillar.visible = false;
+        gunkBarTick(false, 0, false);
         for (const c of cones) c.visible = false;
         if (edge) edge.style.opacity = '0';
         if (amber) amber.style.opacity = '0';
@@ -329,47 +282,34 @@ function beamsTick(t) {
       for (const l of lamps) l.visible = boss;
       hazLanes.visible = boss && snap.phase === 'warn';
       if (amber && !(boss && snap.phase === 'warn')) amber.style.opacity = '0';
-      if (boss && snap.phase === 'tamed' && was?.phase !== 'tamed') tamedAt = 0;   // the chevron's clock
       door.visible = boss && (snap.phase === 'warn' || (snap.phase === 'fled' && !snap.crash));   // round 13 #3a: up while it drives home, then it slams
-      if (boss && snap.phase === 'warn') taught = false;   // round 13 #3e: the sidestep is taught the first hunt of each fight
-      ring.visible = boss && snap.phase === 'plug' && !!snap.ring;
-      if (ring.visible) { ring.position.set(snap.ring.x, 0.07, snap.ring.z); ringFill(Math.round((snap.plug ?? 0) * T)); }
       scan.visible = boss && snap.phase === 'hunt' && snap.target != null && (snap.mode === 'rev' || snap.mode === 'charge');   // the charge's lock-on (the laser draws its own strips)
-      ventHatch.visible = pillar.visible = boss && !!snap.vent;
+      gunkBarTick(boss && snap.phase === 'hunt', snap.gunk ?? 0, !!snap.cough);
+      if (boss && snap.phase === 'hunt') { if (snap.gunk < lastGunk - 0.019 && (splatT = performance.now()) && was?.kind === 'boss') SFX.gunkSplat?.(); lastGunk = snap.gunk; } else lastGunk = 1;   // a chunk came off: a wet slap
       flag.material = tame ? flagWhite : blue; flagMark.visible = !tame;
       const wasHunted = hunted;
       hunted = boss && snap.phase === 'hunt' && snap.target != null && snap.target === meId;
-      if (hunted && !wasHunted && !taught) teach = true;
-      if (!hunted && teach) { teach = false; taught = true; }
       if (edgeEl() && !hunted) edge.style.opacity = '0';
-      if (edge && hunted !== wasHunted) { edge.style.boxShadow = teach ? 'none' : EDGE_ALL; if (!teach) edge.style.background = 'none'; teachSide = ''; }
       tgt.x = snap.x; tgt.z = snap.z; tgt.yaw = snap.yaw ?? -Math.PI / 2;   // in place: no per-frame allocation
       if (!was || was.kind !== snap.kind) { cur.x = tgt.x; cur.z = tgt.z; cur.yaw = tgt.yaw; }
       // sound: the boss loop through the fight (it stops dead on a win and fades on a loss), the engine while it runs
-      const fighting = boss && (snap.phase === 'harvest' || snap.phase === 'hunt' || snap.phase === 'plug');
+      const fighting = boss && snap.phase === 'hunt';
       const droning = boss && snap.phase === 'warn';   // round 12 #5a: the loop's low drone under the warn's beeps
-      if (fighting || droning) { loop ??= SFX.bossLoop(); loop.set(snap.phase); if (snap.phase === 'plug') loop.pull?.(snap.plug ?? 0); }
+      if (fighting || droning) { loop ??= SFX.bossLoop(); loop.set(snap.phase); }
       else if (loop) { loop.stop(!(boss && snap.phase === 'tamed')); loop = null; }
-      const engineOn = root.visible && (boss ? snap.out !== 'sink' : true);
+      const engineOn = root.visible;
       if (engineOn) engine ??= SFX.moweEngine();
       else if (engine) { engine.stop(); engine = null; }
     },
-    // Server events the view reacts to (main.js passes them on): hits, shoves, the plug, the pond.
+    // Server events the view reacts to (main.js passes them on): the laser, the cough, the whistle, the clean.
     event(e) {
-      if (e.t === 'moweHit') { smoke(14); engine?.cough(); if (e.by === meId) SFX.sputter?.(); }   // round 12: your nozzle cools (a hiss)
-      else if (e.t === 'moweShove') { SFX.horn('mower'); setTimeout(() => SFX.horn('mower'), 260); setTimeout(() => SFX.horn('mower'), 520); }
-      else if (e.t === 'mower' && e.phase === 'plug') { smoke(18, BLACK, 4); engine?.choke(); }
-      else if (e.t === 'mower' && e.phase === 'tamed') engine?.unplug();
-      else if (e.t === 'mower' && e.phase === 'pond') SFX.gurgle();
-      else if (e.t === 'mower' && e.phase === 'home' && !e.encore) SFX.slam?.();   // round 13 #3a: the shed door slams
+      if (e.t === 'mower' && e.phase === 'tamed') { engine?.unplug(); SFX.cleanJingle?.(); happyT = 0; joyT = 0; }   // clean: the engine settles, a jingle
       else if (e.t === 'moweTarget' && e.id != null && e.id === meId) SFX.horn('mower');   // a beep: it's after you
       else if (e.t === 'moweLaser' && e.st === 'fire') SFX.zap?.();
-      else if (e.t === 'moweVent') { smoke(14, SMOKE, 4); engine?.cough?.(); }
-      else if (e.t === 'moweVentHit') { SFX.ventClonk?.(); smoke(10, BLACK, 3); engine?.cough?.(); clockDrop(e.shave); }
-      else if (e.t === 'moweYank') { jerkT = 0.18; SFX.creak?.(e.plug ?? 0, true); }   // round 12 #1c: the lurch
+      else if (e.t === 'moweCough') { smoke(14, SMOKE, 4); engine?.cough?.(); }   // the breather: a splutter of smoke
       else if (e.t === 'moweWhistle') SFX.whistle?.();
     },
-    // The MOW-E TAMED stamp (say.js STAMP): the bell's stamp's look, its own element (board.js is another builder's).
+    // The MOW-E CLEAN stamp (say.js STAMP): the bell's stamp's look, its own element (board.js is another builder's).
     // Council round 13 #3a: lost: its twin, solid red ("MOW-E WINS"), tilted the other way.
     stamp(on, text = BOSS_LINES.stamp, lost = false) {
       if (typeof document === 'undefined') return;
@@ -398,12 +338,9 @@ function beamsTick(t) {
     // Round 12 #5d: the MOW-E post shows on a pet day (crew snapshot moweWhistle > 0). Round 13 #5a: the whistle hangs on
     // it while it's there (onPost), or on a mate's lanyard (carrier: their id; you carry yours out of view).
     setPost(on, onPost = on, carrier = null) { postOn = !!on; postWhistle.visible = !!onPost; whistleBy = carrier; },
-    // Is my nozzle cooling (the spray sputters grey)?
-    cooling() { return snap?.kind === 'boss' && (snap.meters?.[meId]?.[1] ?? 0) > 0; },
     // Where the scan line points: fn(id) → { x, z } of that Rat (main.js knows where everyone is).
     setTargets(fn) { scanTarget = fn; },
     tick(dt, t = 0, ear = null) {
-      meterTick(dt, ear);
       clockTick(); beamsTick(t);
       if (post.visible !== postOn) post.visible = postOn;
       { const cp = whistleBy != null ? scanTarget(whistleBy) : null;   // round 13 #5a: a mate's lanyard
@@ -415,14 +352,16 @@ function beamsTick(t) {
       const k = Math.min(1, dt * 8);
       cur.x += (tgt.x - cur.x) * k; cur.z += (tgt.z - cur.z) * k;
       let dy = tgt.yaw - cur.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); cur.yaw += dy * k;
-      const sinking = boss && snap.phase === 'tamed' && (snap.out === 'sink' || snap.out === 'gone');
-      const sink = sinking ? snap.sink ?? 0 : 0;
-      root.position.set(cur.x, -1.9 * sink, cur.z); root.rotation.set(-0.35 * sink, cur.yaw, 0, 'YXZ');   // nose first into the pond
+      const happy = boss && snap.phase === 'tamed' && snap.out === 'happy';   // clean: it spins on the spot and hops
+      if (happy) happyT += dt; else if (!boss || snap.phase !== 'tamed') happyT = 0;
+      root.position.set(cur.x, happy ? Math.abs(Math.sin(happyT * 7)) * 0.35 : 0, cur.z); root.rotation.set(0, cur.yaw + (happy ? happyT * 6 : 0), 0, 'YXZ');
+      if (bar.visible) { bar.position.set(cur.x, 3.3, cur.z); if (camera) bar.quaternion.copy(camera.quaternion); }
+      if (happy && confetti && (joyT -= dt) <= 0) { joyT = 0.35; confetti.burst(cur.x, 1.8, cur.z, { n: 6, secs: 1.2, speed: 2.2, up: 4, tint: 0xffd23f }); }   // sparkles
       const moving = boss || snap.kind === 'tame' ? !!snap.moving : snap.phase === 'drive' && !snap.blocked;
-      spin += dt * (moving ? 40 : snap.phase === 'warn' || (boss && (snap.stall || snap.rage)) ? 8 : 0);
+      spin += dt * (moving ? 40 : snap.phase === 'warn' || (boss && snap.rage) || (boss && snap.out === 'happy') ? 8 : 0);
       for (const b of blades) b.rotation.y = spin;
       flag.rotation.y = Math.sin(t * 6) * 0.35;
-      const choked = boss && (snap.phase === 'plug' || snap.phase === 'tamed');
+      const choked = boss && snap.phase === 'tamed';   // clean (amber beacon: it is calm)
       beaconMat.color.setHex(snap.kind === 'tame' || choked ? 0xffa21a : 0xff2a1a);
       beacon.visible = Math.sin(t * (boss && !choked ? 16 : 10)) > -0.2;
       if (eye) {   // the robot's eye and wheels (models pilot): the eye holds on its target, or sweeps; amber when choked or tame
@@ -435,16 +374,15 @@ function beamsTick(t) {
         if (moving) roll += dt * 7;
         for (const r of robotWheels) r.w.rotation.x = r.x0 + roll;
       }
-      body.position.y = moving ? Math.sin(t * 40) * 0.01 : boss && (snap.stall || snap.rage) ? Math.sin(t * 60) * 0.02 : 0;
+      body.position.y = moving ? Math.sin(t * 40) * 0.01 : boss && snap.rage ? Math.sin(t * 60) * 0.02 : 0;
       if (decal.visible) decalMat.opacity = snap.phase === 'warn' ? 0.35 + 0.25 * (0.5 + 0.5 * Math.sin(t * 8)) : 0.3;
       if (boss) {
         const s = 0.4 + 0.8 * Math.min(1, (snap.eaten ?? 0) / BOSS.CATCHER);
         bag.scale.set(0.8 + 0.2 * s, s, s);
-        // Round 12 #1a: the glow follows the fullest meter on it (a hit coming pulses); dark in the 1 s after a hit.
-        const full = snap.full ?? 0;
-        grilleMat.emissiveIntensity = choked || snap.venting && !snap.vent ? 0.05 : snap.vent ? 1.4 + 0.6 * Math.abs(Math.sin(t * 10)) : 0.35 + (snap.rage ? 0.5 * Math.abs(Math.sin(t * 14)) : 0);
-        if (snap.vent) { ventMat.opacity = 0.65 + 0.35 * Math.abs(Math.sin(t * 9)); pillarMat.opacity = 0.2 + 0.12 * Math.abs(Math.sin(t * 6)); ventHatch.scale.setScalar(1 + 0.12 * Math.sin(t * 12)); }
-        if (snap.venting && (smokeT -= dt) <= 0) { smokeT = 0.35; smoke(3, snap.vent ? SMOKE : BLACK, 3); }   // it steams while it overheats
+        // The grille glows red while it rages (rev, aim), dull while it coughs or is clean.
+        grilleMat.emissiveIntensity = choked || snap.cough ? 0.05 : 0.35 + (snap.rage ? 0.5 * Math.abs(Math.sin(t * 14)) : 0);
+        if (snap.cough && (smokeT -= dt) <= 0) { smokeT = 0.35; smoke(3, SMOKE, 3); }   // it splutters while it coughs
+        else if (snap.wet && !snap.cough && (smokeT -= dt) <= 0) { smokeT = 0.3; smoke(2, 0x5d5324, 2); }   // flecks of gunk fly off where it is sprayed
         // Round 12 #5a: three amber pulses, 2 s apart, on the screen edge facing the shed (the warn's first 6 s).
         if (snap.phase === 'warn' && ear && amberEl()) {
           const age = BOSS.WARN - (snap.t ?? 0), ph = age % 2, on = age < 6 && ph < 0.9;
@@ -452,20 +390,6 @@ function beamsTick(t) {
           if (sd !== amberSide) { amberSide = sd; amber.style.background = AMBER[sd]; }
           amber.style.opacity = on ? (Math.sin(ph / 0.9 * Math.PI) * 0.95).toFixed(2) : '0';
         }
-        // Round 12 #5b: the chevron, 2 s from the stamp's end, pointing at it on its way to the pond.
-        if (tamedAt >= 0) {
-          tamedAt += dt;
-          const on = tamedAt >= 3 && tamedAt < 5 && !!ear && chevEl();
-          if (on) {
-            const { a } = sideOf(ear, cur.x, cur.z), sx = -Math.sin(a), sy = -Math.cos(a), r = 0.36 * Math.min(innerWidth, innerHeight);
-            chev.style.transform = `translate(-50%,-50%) translate(${(sx * r).toFixed(0)}px,${(sy * r).toFixed(0)}px) rotate(${(Math.atan2(sy, sx) * 180 / Math.PI).toFixed(0)}deg)`;
-            chev.style.opacity = '1';
-          } else if (chev) chev.style.opacity = '0';
-          if (tamedAt >= 5) tamedAt = -1;
-        }
-        // Round 12 #1c: the plug's creak rises with the bar while anyone holds; the ring jerks on a yank.
-        if (snap.phase === 'plug' && (snap.holders ?? 0) > 0 && (creakT -= dt) <= 0) { creakT = 0.55; SFX.creak?.(snap.plug ?? 0, false); }
-        if (ring.visible && jerkT > 0) { jerkT = Math.max(0, jerkT - dt); ring.position.x = (snap.ring?.x ?? ring.position.x) + Math.sin(t * 90) * 0.12 * jerkT / 0.18; }
         if (hazLanes.visible) hazMat.opacity = 0.3 + 0.3 * (0.5 + 0.5 * Math.sin(t * 8));
         if (door.visible) door.rotation.x = snap.phase === 'warn' ? Math.sin(t * 38) * 0.05 * (1 + (1 - (snap.t ?? 0) / BOSS.WARN) * 2) : 0;
         if (scan.visible) {
@@ -473,12 +397,8 @@ function beamsTick(t) {
           if (tp) { a[0] = cur.x; a[1] = 1.4; a[2] = cur.z; a[3] = tp.x; a[4] = 1.0; a[5] = tp.z; scanGeo.attributes.position.needsUpdate = true; scanMat.opacity = 0.55 + 0.4 * Math.abs(Math.sin(t * 7)); }
           else scan.visible = false;
         }
-        if (edge && hunted && teach && ear) {   // round 13 #3e: the dodge side only (no per-frame allocation: sideOf's tiny object aside)
-          const v = sidestep(snap, ear), sd = sideOf(ear, ear.x + v.x * 4, ear.z + v.z * 4).side;
-          if (sd !== teachSide) { teachSide = sd; edge.style.background = RED[sd]; }
-        }
         if (edge && hunted) edge.style.opacity = String(0.55 + 0.45 * Math.abs(Math.sin(t * 6)));
-        // Round 13 #3e, the tell: a rev puff (two smoke sprites) just before each 3 s re-aim.
+        // The tell: a rev puff (two smoke sprites) just before each charge.
         if (!!snap.rev !== lastRev) { lastRev = !!snap.rev; if (lastRev) { smoke(2, BLACK, 4); engine?.cough?.(); } }
         // Round 13 #3a: lost, it drives home with the catcher rattling; the roller door is up, then slams down behind it.
         if (snap.phase === 'fled') {
@@ -493,8 +413,6 @@ function beamsTick(t) {
           const u = 1 - Math.max(0, snap.t ?? 0) / BOSS.WARN, gap = 2.0 - 1.6 * u;
           if ((beepT -= dt) <= 0) { beepT = gap; SFX.horn('mower'); }
         } else beepT = 0;
-        if (snap.phase === 'plug' && (smokeT -= dt) <= 0) { smokeT = 0.8; smoke(4, BLACK, 3); }
-        if (snap.phase === 'tamed' && snap.out === 'limp' && (smokeT -= dt) <= 0) { smokeT = 0.7; smoke(6, SMOKE, 2); }
       }
       // the engine: louder near the listener (ear: { x, z }), pitch with how hard it's working
       if (engine) {

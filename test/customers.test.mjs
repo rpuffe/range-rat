@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CUST, bucketFor, GATE, APPROACH_Z, ENTRANCE_PATH, arriveRoute, arriveDur, leaveDur, custPos, newMat, stepMat, matReady, shoot, openShift, matWire } from '../web/js/customers.js';
 import { MATS, mulberry32 } from '../web/js/sim.js';
-import { TEE_Z } from '../web/js/bays.js';
 
 const run = (mat, from, to, ctx, step = 0.25) => {
   const ev = [];
@@ -36,7 +35,7 @@ test('custPos is pure and starts at the gate, grabs a bucket, ends at the mat', 
     assert.equal(g.act, 'grab'); assert.equal(g.carry, false);
     assert.equal(custPos(c, 100 + r.tA + CUST.GRAB - 0.1).carry, true);
     const end = custPos(c, 100 + arriveDur(i) + 5);
-    assert.ok(Math.abs(end.x - (MATS[i].x - CUST.PLAY_DX)) < 1e-9 && Math.abs(end.z - TEE_Z) < 1e-9);
+    assert.ok(Math.abs(end.x - (MATS[i].x - CUST.PLAY_DX)) < 1e-9 && Math.abs(end.z - -0.4) < 1e-9);
     assert.equal(end.carry, true);
   }
 });
@@ -57,7 +56,7 @@ test('walking speed is 1.3 m/s and positions are continuous', () => {
 test('a held arrival waits at the walkway, not on the mat', () => {
   const c = { mat: 2, st: 'arrive', t0: 0, hold: true };
   const p = custPos(c, 500);
-  assert.equal(p.act, 'wait'); assert.ok(Math.abs(p.z - APPROACH_Z) < 1e-9); assert.equal(p.carry, true);
+  assert.equal(p.act, 'wait'); assert.ok(Math.abs(p.z - 2.2) < 1e-9); assert.equal(p.carry, true);
 });
 
 test('playing, sulking and leaving positions', () => {
@@ -66,7 +65,7 @@ test('playing, sulking and leaving positions', () => {
   assert.equal(custPos({ mat: 4, st: 'playing', t0: 10 }, 20).act, 'play');
   assert.equal(custPos({ mat: 4, st: 'sulk', t0: 10 }, 11).act, 'sulk');
   const L = { mat: 4, st: 'leave', t0: 10 };
-  const s = custPos(L, 10); assert.equal(s.x, sx); assert.equal(s.z, TEE_Z);
+  const s = custPos(L, 10); assert.equal(s.x, sx); assert.equal(s.z, -0.4);
   assert.equal(custPos(L, 10 + leaveDur(4) - 1).done, false);
   const e = custPos(L, 10 + leaveDur(4) + 1);
   assert.equal(e.done, true); assert.deepEqual([e.x, e.z], [-3, 20]);
@@ -264,7 +263,7 @@ test('round 10 #3: upper bays seat 2 / 4 / 6 (from the middle out); they climb t
   const s0 = upperLaunch({ x: 2 }, r1, 0), s4 = upperLaunch({ x: 2 }, r2, 4);
   assert.equal(r1(), r2()); assert.equal(s0.vy, s4.vy);
   assert.ok(Math.abs(Math.atan2(s4.vx, -s4.vz) / Math.atan2(s0.vx, -s0.vz) - 1.6) < 1e-9);
-  assert.equal(matOfShot(s0.x, s0.y, s0.z), UPPER.FROM + 3); assert.equal(matOfShot(-18, 0.1, TEE_Z), 0);
+  assert.equal(matOfShot(s0.x, s0.y, s0.z), UPPER.FROM + 3); assert.equal(matOfShot(-18, 0.1, -0.4), 0);
   // the fall: gone at once, nobody for ~20 s
   const m = newMat(i); m.st = 'playing'; m.cust = 7; m.balls = 9;
   assert.deepEqual(fellOff(m, 100, 20).map(e => e.why), ['fell']);

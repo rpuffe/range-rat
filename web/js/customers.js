@@ -26,7 +26,7 @@
 
 import { LINE as MATS, UPPER_BAYS } from './sim.js';   // round 11 (bays.js): the whole line, the new wing too
 import { BASKET_POINT } from './layout.js';
-import { WING_WALK_X, TEE_Z, WALK_Z } from './bays.js';
+import { WING_WALK_X } from './bays.js';
 
 export const CUST = {
   WALK: 1.3,              // m/s
@@ -83,8 +83,8 @@ export const bucketFor = venue => (venue ?? 0) >= 1 ? CUST.BUCKET_CLUB : CUST.BU
 export const GATE = { x: -3, z: 9.5 };
 export const ENTRANCE_PATH = [[-12, 35.5], [-12, 31], [-3, 31], [-3, 20], [-3, 9.5], [-3, 5.5], [8, 5.5], [18, 5.5], [BASKET_POINT.x, BASKET_POINT.z]];
 export const STAND_POINT = BASKET_POINT;              // end of the path: at the basket by the dispenser, facing the machine
-export const APPROACH_Z = WALK_Z;                        // the walkway behind the golfers
-export const PLAY_Z = TEE_Z;                           // a golfer's feet z at the mat (the ball sits here)
+export const APPROACH_Z = 2.2;                         // the walkway behind the golfers
+export const PLAY_Z = -0.4;                            // a golfer's feet z at the mat (the ball sits here)
 export const EXIT_POINT = { x: -3, z: 20 };           // walkers despawn here, out through the gate
 
 const polyLen = pts => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; };

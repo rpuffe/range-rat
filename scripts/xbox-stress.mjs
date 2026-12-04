@@ -21,6 +21,9 @@
 //   club4p     A 4-player Club shift (club4): this seat walks the range picking up while 3 bot seats
 //              (scripts/bots/pt11a-seats.mjs) join over the real HTTP/SSE API and play.
 //   endless    A busy endless day (endless.json): the seat walks laps of the range.
+//   washer     Club day 3 (club2 + a day): the backpack arrives, MOW-E is gunked up. With the backpack the seat takes the washer
+//              (Y), faces MOW-E at 3 m and sprays it the whole stretch (spray particles, gunk blobs), swinging the knife
+//              at a bot every 2 s when it is the hand item; on code with no backpack it just walks the range.
 //   mowe       MOW-E 2.0's Promotion Day crash at the Stadium (stadiumPromo): it comes in ~60 s, the clock starts then.
 //
 // What it watches, per scenario:
@@ -49,7 +52,7 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const args = process.argv.slice(2);
 const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
 const flag = k => args.includes(k);
-const ALL = ['cart-muni', 'cart-club', 'club4p', 'endless', 'mowe'];
+const ALL = ['cart-muni', 'cart-club', 'club4p', 'endless', 'mowe', 'washer'];
 const ONLY = (opt('--scenarios') ?? ALL.join(',')).split(',').filter(s => ALL.includes(s));
 const SECS = Number(opt('--secs', '60'));
 const THROTTLE = Number(opt('--throttle', '6'));
@@ -137,7 +140,7 @@ async function startBrowser() {
   profileDir = mkdtempSync(join(tmpdir(), 'rr-stress-'));
   browser = spawn(exe, [`--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, '--no-first-run', '--no-default-browser-check', `--window-size=${VW},${VH}`,
     '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
-    '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11', '--enable-precise-memory-info',
+    '--disable-features=CalculateNativeWinOcclusion', '--disable-extensions', '--disable-sync', '--disable-component-extensions-with-background-pages', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11', '--enable-precise-memory-info',
     ...(flag('--headful') ? [] : ['--headless=new']), 'about:blank'], { stdio: 'ignore' });
   for (let i = 0; i < 100; i++) { try { const r = await http('GET', `http://127.0.0.1:${port}/json/version`); if (r.json) return port; } catch {} await sleep(100); }
   throw new Error('the browser did not open its debugging port');
@@ -206,6 +209,8 @@ async function openPage(cdpPort, preset, tweak = s => s) {
   const made = await http('POST', base + '/api/dev/crew', { name: 'Stress', save });
   if (made.status !== 200) throw new Error(`/api/dev/crew: ${made.status} (is RR_DEV set on the server?)`);
   const seat = { code: made.json.code, p: made.json.p, k: made.json.k };
+  // Edge's first-run tabs (sync prompt, extension promos) take the front and hide our page: close every other page target.
+  for (const o of (await http('GET', `http://127.0.0.1:${cdpPort}/json/list`).catch(() => ({ json: [] }))).json ?? []) if (o.type === 'page' && !/^about:blank$/.test(o.url)) await http('GET', `http://127.0.0.1:${cdpPort}/json/close/${o.id}`).catch(() => {});
   const t = await http('PUT', `http://127.0.0.1:${cdpPort}/json/new?about:blank`);
   const page = await cdp(t.json.webSocketDebuggerUrl);
   const ev0 = [];   // CDP-side events: exceptions, console errors, a crashed renderer
@@ -222,7 +227,7 @@ async function openPage(cdpPort, preset, tweak = s => s) {
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { sessionStorage.setItem('range-rat.seat', ${JSON.stringify(JSON.stringify(seat))}); } catch {}` });
   const g = GRAPHICS === 'xbox' ? 'auto' : GRAPHICS;
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('rangerat.settings.v1', ${JSON.stringify(JSON.stringify({ graphics: g }))}); } catch {}` });
-  await page.send('Page.bringToFront');
+  await page.send('Page.bringToFront'); await page.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
   await page.send('Page.navigate', { url: `${base}/?debug&perf` });
   const ev = async (expr, timeout = 30000) => {
     const r = await Promise.race([page.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true, timeout }),
@@ -265,6 +270,16 @@ const SCEN = {
     await b.ev('__walkLoop([[-10, -20], [10, -45], [25, -20], [0, -5]]), true');
   } },
   endless: { preset: 'endless', async setup(b) { await b.ev('__walkLoop([[-20, -15], [20, -40], [30, -10], [-5, -60], [0, -5]]), true'); } },
+  washer: { preset: 'club2', tweak: s => ({ ...s, day: s.day + 1, venueDay: s.venueDay + 1 }), async setup(b) {
+    const on = await b.waitFor("!!(rr.crew.mower && rr.crew.mower.kind === 'boss' && rr.crew.mower.phase !== 'warn')", 240, 500);
+    if (!on) return 'MOW-E never came';
+    if (!await b.ev('!!rr.crew.pack')) { await b.ev('__walkLoop([[-10, -20], [10, -35], [20, -15]]), true'); return 'no backpack on this code: walking'; }
+    await b.ev("rr.link.act({ t: 'hand' }), true");
+    await b.ev(`(() => { clearInterval(window.__wa); window.__wa = setInterval(() => { const m = rr.crew.mower, me = rr.me; if (!m) return;
+      const dx = m.x - me.x, dz = m.z - me.z, d = Math.hypot(dx, dz); me.yaw = Math.atan2(-dx, -dz); me.pitch = -0.1;
+      if (d > 3.5) { const s = Math.min(d - 3, 6 * 0.05); me.x += dx / d * s; me.z += dz / d * s; }
+      if (!rr.crew.players.find(p => p.id === me.id)?.wand) { rr.link.act({ t: 'hand' }); } else rr.pressAct(); }, 50); })(), true`);
+  } },
   mowe: { preset: 'stadiumPromo', async setup(b) {
     const on = await b.waitFor("!!(rr.crew.mower && rr.crew.mower.kind === 'boss' && rr.crew.mower.phase !== 'warn')", 240, 500);
     await b.ev('__walkLoop([[-10, -20], [10, -35], [20, -15]]), true');

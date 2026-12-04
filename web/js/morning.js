@@ -6,7 +6,6 @@
 import { FIXTURE_BY_ID, FRIES, POND, SIM, BUCKETS, BAYS } from './sim.js';
 import { GOALS, dealGoal, dealLine } from './goals.js';   // council round 10 #1: the goal card joins the deal
 import { MAP } from './map.js';
-import { LINE_Z } from './bays.js';
 import { FILL_POINT } from './layout.js';
 import { bossLive } from './mowe.js';   // council round 11 8.5: the deal stands down while the boss is live
 
@@ -47,7 +46,7 @@ export const MORNING_AT = {
   basket: { x: FILL_POINT.x, z: FILL_POINT.z, y: 2.2 },
   sign: { x: FIXTURE_BY_ID.sign.x, z: FIXTURE_BY_ID.sign.z, y: 3.4 },
   stand: { x: SIM.STAND.x, z: SIM.STAND.z, y: 2.6 },
-  mats: { x: 0, z: LINE_Z, y: 2.2 },
+  mats: { x: 0, z: 0, y: 2.2 },
   fries: { x: FRIES.SHED.x, z: FRIES.SHED.z, y: 2.6 },
   pond: { x: POND.DOCK.x, z: POND.DOCK.z, y: 2.2 },
   deck: { x: FRIES.SHED.x, z: FRIES.SHED.z, y: 2.6 },   // the beer comes from the kitchen
@@ -121,7 +120,7 @@ export const morningJobs = v => morningPool(v.venue ?? 0).filter(id => morningSh
 
 // Council round 11 8.5 (C #4): at the game's climax and during the boss, nobody is told to fill the basket. The morning
 // deal, the day's suggestions and their re-deals stand down while Ball No. 1 is down, carried or in the huddle, and
-// while MOW-E's boss fight is live (warn → plug). Gary's own lines are never stood down (he never visits then).
+// while MOW-E's boss fight is live (warn → the happy outro). Gary's own lines are never stood down (he never visits then).
 export const LB_LIVE = ['down', 'carried', 'huddle'];
 export const standDown = ({ lastBucket = null, mower = null } = {}) => LB_LIVE.includes(lastBucket?.phase) || bossLive(mower);
 

@@ -18,8 +18,8 @@ import { LANDMARK_ROW } from './landmarks.js';   // council round 13 #4a (builde
 import { SPRUCE_ROW } from './spruce.js';   // pacing lane: Spruce up, a visible cash sink (council-upkeep.md #5)
 import { CABIN_ROW } from './cabin.js';   // pacing lane: the Rat Cabin's silly toys
 import { clubOpen, clubDayLabel } from './clubdays.js';   // round 11 (builder "feel"): stagger the Club, one idea a day   // endless (round 7 #9): the Owner's projects
-import { ARMOUR, HARDHAT_ROW, MATTRESS_ROW, SUIT_ROW, armourOf } from './armourrules.js';   // fb2-armour: hats and mattresses, one knockdown rule
-import { BUILD_ROW, WING_X, builtMats, builtUpper, LINE_Z, TEE_Z } from './bays.js';   // round 11 (owner): Build more bays
+import { ARMOUR, HARDHAT_ROW, MATTRESS_ROW, armourOf } from './armourrules.js';   // fb2-armour: hats and mattresses, one knockdown rule
+import { BUILD_ROW, WING_X, builtMats, builtUpper } from './bays.js';   // round 11 (owner): Build more bays
 
 export const SIM = {
   G: 9.81,
@@ -73,7 +73,7 @@ export const CART = {
 
 // Crew bays: two mats of the crew's own, either side of the customers.
 // You hit the balls you're carrying, so swinging never makes money from nothing.
-export const BAYS = [{ x: 23, z: LINE_Z }, { x: -23, z: LINE_Z }];
+export const BAYS = [{ x: 23, z: 0 }, { x: -23, z: 0 }];
 export const BAY_REACH = 1.4;
 export const atBay = p => BAYS.some(b => Math.hypot(p.x - b.x, p.z - b.z) < BAY_REACH);
 
@@ -151,7 +151,7 @@ export const shiftSecsFor = day => (day <= 1 ? 240 : day === 2 ? 360 : 420);
 export function launch(mat, rng, { beginner = false } = {}) {
   const speed = (16 + rng() * 22) * (beginner ? 0.7 : 1), loft = 0.25 + rng() * 0.35, aim = (rng() - 0.5) * 0.35;
   const h = speed * Math.cos(loft);
-  return { x: mat.x, y: 0.1, z: TEE_Z, vx: Math.sin(aim) * h, vy: speed * Math.sin(loft), vz: -Math.cos(aim) * h };
+  return { x: mat.x, y: 0.1, z: -0.4, vx: Math.sin(aim) * h, vy: speed * Math.sin(loft), vz: -Math.cos(aim) * h };
 }
 
 // Balls knocked out of a player's hands: a little pop up and outward.
@@ -236,7 +236,7 @@ export const SHOP = [
     // Owner feedback (carts lane): the second cart opens at the Range Club (level 2), priced for the Club's cash, not the Stadium's.
     { name: 'A second cart', cost: 15000, minVenue: 1, desc: 'Another caged cart with wide reels, parked beside the first. One laps for the crowd, one harvests. Each pings on its own.' },
     // Council round 10 §D: an undriven cart laps the Ping Track itself (half credit); hold Ⓨ at it to harvest.
-    { name: 'Autopilot', cost: 250000, minVenue: 3, desc: 'An empty cart drives the Ping Track by itself. Ping it from a bay. Hold the cart button (LB or F) at it to send it harvesting.' },
+    { name: 'Autopilot', cost: 250000, minVenue: 3, desc: 'An empty cart drives the Ping Track by itself. Ping it from a bay. Hold Ⓨ at it to send it harvesting.' },
   ] },
   // Owner feedback (carts lane): "an atv/duck option which will let it go over the river then over the pond". Crew-wide, bought
   // once for every cart; the row appears once the crew owns a cart (`needs`).
@@ -286,7 +286,7 @@ export const SHOP = [
   // power-washing truck (Stadium, $300,000) is a later build: its tier is not in the shop yet.
   { id: 'wand', title: 'Pressure washer', minDay: 2, tiers: [
     { name: 'Garden-hose nozzle', desc: 'It sprays. Mostly forward.' },
-    { name: 'Fan nozzle', cost: 40, minDay: 2, desc: 'Cleans 1.5× as fast. Same tiny engine.' },
+    { name: 'Fan nozzle', cost: 40, minDay: 2, desc: 'Cleans 1.5× as fast. A wider spray. Same tiny engine.' },
     { name: 'Turbo nozzle', cost: 150, minDay: 4, desc: 'Cleans twice as fast and reaches 9 m. Corporate approved this nozzle after a brief incident.' },
     { name: 'Foam cannon', cost: 20000, minVenue: 2, desc: 'Foams every fixture in a 2 m cone at once. Sweep a row of mats in one pass.' },
   ] },
@@ -328,7 +328,6 @@ export const SHOP = [
   ] },
   HARDHAT_ROW,   // fb2-armour: at most half your balls dropped, a quick get-up (armourrules.js)
   MATTRESS_ROW,  // fb2-armour: a mattress taped on, Club on; the first hit every 12 s does nothing
-  SUIT_ROW,      // fb2-knight: suits of armour, Tiered on, needs the mattress; the first hit every 6 s does nothing
 ];
 export const SHOP_BY_ID = Object.fromEntries(SHOP.map(i => [i.id, i]));
 export const HELPER_NAMES = ['Kyle', 'Madison', 'Tanner', 'Brayden'];
@@ -404,7 +403,7 @@ export function perks(up = {}) {
     swingGapMult: [1, 0.8, 0.645, 0.5][up.ads ?? 0],
     walk: SIM.WALK * (1 + 0.15 * (up.shoes ?? 0)),
     knockSecs: up.hardhat ? SIM.HARDHAT_SECS : SIM.KNOCK_SECS,
-    armour: armourOf(up),                          // fb2-armour: { hat, mattress, suit }, read by Crew.knockDown (armourHit)
+    armour: armourOf(up),                          // fb2-armour: { hat, mattress }, read by Crew.knockDown (armourHit)
     cart: up.cart ?? 0,
     carts: [0, 1, 1, 2, 2][up.cart ?? 0],               // how many carts the crew owns (tier 3: the fleet)
     cartCap: [0, 150, 300, 300, 300][up.cart ?? 0],   // owner playtest 3 §5.3: half the hopper, a fast unload
@@ -591,7 +590,7 @@ export const upkeepCeiling = ({ pond = null, fries = null, kpi = null }) => 1 + 
 export const FIXTURES = [
   { id: 'sign', x: 14, z: 11, r: 1.8 },
   { id: 'stand', x: SIM.STAND.x, z: SIM.STAND.z, r: 1.6 },   // the ball return (customers see it from the mats)
-  ...LINE.map(m => ({ id: `mat${m.i}`, x: m.x, z: LINE_Z, r: 1.1 })),   // round 11: the wing too (only BUILT mats hold mud, bays.js)
+  ...LINE.map(m => ({ id: `mat${m.i}`, x: m.x, z: 0, r: 1.1 })),   // round 11: the wing too (only BUILT mats hold mud, bays.js)
 ];
 export const FIXTURE_BY_ID = Object.fromEntries(FIXTURES.map(f => [f.id, f]));
 
@@ -613,7 +612,7 @@ export const CLEANUP = 120;
 export const MAT_NIGHT_CAP = 0.6;
 // Owner playtest 3 §3.3: the bucket basket by the dispenser. Empty every morning; the crew fills it by hand at the
 // Muni (hold Ⓐ, two chutes); the SHOP `filler` row adds one every SLOW_SECS (the Muni's old filler) or MACHINE_SECS (the Club).
-export const BUCKETS = { BASKET: 12, BALLS: 30, FILL_SECS: 1.5, CHUTES: 2, MACHINE_SECS: 10, SLOW_SECS: 20, WAIT: 25 };
+export const BUCKETS = { BASKET: 12, BALLS: 30, BALLS_CLUB: 40, FILL_SECS: 1.5, CHUTES: 2, MACHINE_SECS: 10, SLOW_SECS: 20, WAIT: 25 };
 export const machineSecs = tier => [0, BUCKETS.SLOW_SECS, BUCKETS.MACHINE_SECS][Math.max(0, Math.min(2, tier | 0))];
 // Council round 6 #2: from Tiered on, the bell's review also needs the venue gauge at or above this.
 // The Muni and the Club have no gauge (kpi null), so their rule is unchanged.
@@ -697,10 +696,10 @@ export const pondClarity = sunk => Math.max(0, 1 - sunk / POND.CLEAR_AT);
 // A lead ball: lofted to land in the pond, from the customer's mat.
 export function leadLaunch(mat, rng) {
   const tx = POND.x + (rng() - 0.5) * POND.r, tz = POND.z + (rng() - 0.5) * POND.r;
-  const dx = tx - mat.x, dz = tz - TEE_Z, d = Math.hypot(dx, dz), loft = 0.6;
+  const dx = tx - mat.x, dz = tz - (-0.4), d = Math.hypot(dx, dz), loft = 0.6;
   const speed = Math.sqrt(d * SIM.G / Math.sin(2 * loft));
   const h = speed * Math.cos(loft);
-  return { x: mat.x, y: 0.1, z: TEE_Z, vx: dx / d * h, vy: speed * Math.sin(loft), vz: dz / d * h };
+  return { x: mat.x, y: 0.1, z: -0.4, vx: dx / d * h, vy: speed * Math.sin(loft), vz: dz / d * h };
 }
 
 // Gary from Regional's Walkthrough (council round 1, #2). From day 3: a warning

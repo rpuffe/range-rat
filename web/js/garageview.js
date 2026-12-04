@@ -29,11 +29,6 @@ function shedParts() {
   b(w, 0.8, 0.3, 0, 3.1, -hd + 0.15, 0x1d4d2f);   // the header beam: the sign board
   // roof: a shallow pitch, high at the front, with a deep eave over the bay
   b(w + 0.8, 0.18, d + 1.2, 0, 3.55, -0.1, ROOF, { rx: 0.12 });
-  // map review R16: a tall striped mast with a red-and-gold pennant at the back-right corner, so the shed can be picked out from the
-  // field over the Board and the tube (merged into this mesh: no extra draw call)
-  for (let i = 0; i < 6; i++) cyl(0.1, 1.2, hw - 0.5, 3.6 + i * 1.2, hd - 0.5, i % 2 ? 0xfff8ec : RED, 8);
-  P.push({ g: new THREE.SphereGeometry(0.22, 8, 6), x: hw - 0.5, y: 10.95, z: hd - 0.5, color: 0xf2c230 });
-  b(1.8, 0.9, 0.06, hw - 1.45, 10.15, hd - 0.5, RED); b(1.8, 0.22, 0.07, hw - 1.45, 10.15, hd - 0.5, 0xf2c230);
   // pegboard and tools on the back wall
   b(3.2, 1.3, 0.05, -2.2, 1.9, hd - 0.23, 0x3b5a6b);
   const toolCols = [0xe0b030, 0xc0392b, 0xdfe3e6, 0x27ae60];

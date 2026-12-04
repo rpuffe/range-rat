@@ -6,7 +6,7 @@ import { CROWD, gateAt, newLap, stepLap, stepSentiment, bump, pingDelta, newWind
   REQ, SECTIONS, reqDue, reqSection, inSection, souvPay, reqCrowd, reqMiss,
   autoCeil, bumpAuto, ROBOT_LINE, STRETCH, stretchDue, reqPaused, stretchSections, stretchPay, stretchCrowd, reqRot } from '../../web/js/stadium.js';
 import { AUTO, newAuto, stepAutopilot, nextMode } from '../../web/js/autopilot.js';
-import { bossLive } from '../../web/js/mowe.js';
+import { BOSS, bossLive, bossSettled } from '../../web/js/mowe.js';
 import { LANDMARK, hasLandmark, FIREWORKS, GRAND_SLAM } from '../../web/js/landmarks.js';   // council round 13 #4 (builder 2): Stretch fireworks   // council round 11 §2.7: MOW-E 2.0, the encore (builder 1)
 
 // Council round 11 §2.7: while MOW-E 2.0 is a live boss the crowd doesn't drain; each hit +HIT; a win fills it.
@@ -133,7 +133,7 @@ function stretch(crew, st, dt) {
     return;
   }
   // loop 11 (A M3): Gary's visit (his warn and his drive) holds it too: one ask at a time on the crash day
-  const busy = !!st.req || bossLive(crew.mower?.kind === 'boss' ? crew.mower : null) || crew.gary?.phase === 'warn' || crew.gary?.phase === 'drive';
+  const busy = !!st.req || bossLive(crew.mower?.kind === 'boss' ? crew.mower : null) || !bossSettled(crew.mower?.kind === 'boss' ? crew.mower : null, BOSS.SETTLE + 1) || crew.gary?.phase === 'warn' || crew.gary?.phase === 'drive';
   if (!stretchDue({ left: crew.shiftSecs - crew.shiftT, done: st.stretchDone, busy })) return;
   st.stretchDone = true;
   const fw = hasLandmark(crew.up, LANDMARK.FIREWORKS);                // council round 13 #4: one more section

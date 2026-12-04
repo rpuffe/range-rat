@@ -21,13 +21,6 @@ test("the shop's primary is its first affordable Buy; otherwise the first target
   assert.equal(primaryOf([], 'store'), null);
 });
 
-test('wave 2: in the shop modal a tile you cannot afford is skipped; nothing affordable focuses Back ([data-primary])', () => {
-  const poor = el('BUTTON', { buy: 'cart', 'aria-disabled': 'true' }), ok = el('BUTTON', { buy: 'shoes' }), back = el('BUTTON', { id: 'store-close', 'data-primary': '' });
-  assert.equal(primaryOf([poor, ok, back], 'store'), ok);
-  assert.equal(primaryOf([poor, back], 'store'), back);
-  assert.equal(primaryOf([poor], 'store'), poor, 'nothing else: the first tile (Ⓐ on it does nothing)');
-});
-
 test('a re-render keeps the focused data-buy', () => {
   const old = el('BUTTON', { buy: 'shoes' }), r = root([old]);
   const memo = focusMemo(old, r);
