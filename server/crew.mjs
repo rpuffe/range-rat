@@ -7,6 +7,7 @@
 // features) and design/council-round2.md (promotion, the PA, the ball washer,
 // grime, Ready Up, the ledger, records, the venues, the Last Bucket).
 
+import { armourHit } from '../web/js/armourrules.js';   // fb2-armour: what a hit costs (hats, mattresses), for every source of hits
 import { atFieldReturn } from '../web/js/layout.js';   // council round 10 §C: the field ball returns
 import crypto from 'node:crypto';
 import { migrateBays, syncBayFixtures, fixtureBuilt, matIndex, BASE_LINE } from '../web/js/bays.js';   // round 11 (owner): Build more bays
@@ -2582,18 +2583,28 @@ export class Crew {
     }
   }
 
+  // fb2-armour: EVERY hit (ball, cart, Gary, MOW-E, the washer's knife) comes through here, and armourHit decides what it costs.
+  // A mattress BOING is not a knockdown at all: no fall, no spill, no mud, no stat. Returns the armourHit result.
   knockDown(p, by = null) {
-    p.down = this.perks.knockSecs;
+    const ar = this.perks.armour ?? {};
+    const hit = armourHit({ carried: p.pocket, hat: !!ar.hat, mattress: !!ar.mattress, lastSaveT: p.matSaveT, now: this.now() / 1000 });
+    if (hit.saved) {
+      if (!hit.quiet) { p.matSaveT = hit.lastSaveT; this.dirty = true; this.events.push({ t: 'knock', id: p.id, by, armour: 'boing' }); }
+      return hit;
+    }
+    p.down = hit.downSecs;
     if (p.helper) p.target = null;
     this.stats.knockdowns++; this.dirty = true;
     if (p.shift) p.shift.knockdowns++;
-    this.events.push({ t: 'knock', id: p.id, by });
-    // Whatever you were carrying goes everywhere.
-    for (const s of spill(p.x, p.z, p.pocket, this.rng)) this.addBall(s);
-    p.pocket = 0; p.pocketW = 0;
+    this.events.push({ t: 'knock', id: p.id, by, armour: hit.kind, ...(hit.lose ? { lost: hit.lose } : {}) });
+    // What you were carrying goes everywhere: all of it bare, half in a hard hat, a quarter in a mattress.
+    const keepW = p.pocket > 0 ? (p.pocketW ?? p.pocket) * hit.keep / p.pocket : 0;
+    for (const s of spill(p.x, p.z, hit.lose, this.rng)) this.addBall(s);
+    p.pocket = hit.keep; p.pocketW = keepW;
     if (p.one) this.dropOne(p, 0.4);   // Ball No. 1 drops at your feet. It doesn't fly.
     if (!p.helper) this.addGrime(p, 1);   // you landed in the mud
     this.mods.call('knockDown', p, by);
+    return hit;
   }
 
   // Ball No. 1 leaves your hands at rest beside you, or on the dock if that's in the pond: a diver can't

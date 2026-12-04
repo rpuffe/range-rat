@@ -203,6 +203,13 @@ const hardHatGeo = () => cached('hardhat', () => merge([
   cyl(0.17, 0.17, 0.014, 14, 0, 0.158, 0.015, 0xf0b800),
   paint(new THREE.BoxGeometry(0.03, 0.03, 0.26).translate(0, 0.292, 0.004), 0xf0b800),
 ]));
+// fb2-armour: the crew's mattress (the Mattresses upgrade): two ticking-striped slabs, one on the chest and one on the back, and
+// a band of grey duct tape round the lot. One merged mesh; the same geometry on every Rat. 'rig' is the rigged model's own units.
+const mattressGeo = (rig) => cached(rig ? 'mattressR' : 'mattress', () => {
+  const k = rig ? 1.9 : 1, W = 0.46 * k, H = 0.5 * k, T = 0.07 * k, Z = (rig ? 0.5 : 0.205), Y = (rig ? 0.05 : 0.22);
+  const slab = z => [paint(new THREE.BoxGeometry(W, H, T).translate(0, Y, z), 0xeae6da), paint(new THREE.BoxGeometry(W * 0.2, H + 0.002, T + 0.004).translate(-W * 0.3, Y, z), 0x4a6fa5), paint(new THREE.BoxGeometry(W * 0.2, H + 0.002, T + 0.004).translate(W * 0.3, Y, z), 0x4a6fa5)];
+  return merge([...slab(Z), ...slab(-Z), paint(new THREE.BoxGeometry(W + 0.01, 0.05 * k, 2 * Z + T + 0.01).translate(0, Y + 0.05 * k, 0), 0x9a9da3)]);
+});
 // The Range Rat vest alone: the torso's orange band and its tape stripe, a shell round the rigged body.
 // In the rigged model's own units (4.82 tall), centred on its Torso bone: the safety vest as a shell round its waist and chest.
 const vestRigGeo = (vest) => cached(`vestR|${vest}`, () => lathe([[0.4, -0.62], [0.42, -0.3], [0.44, 0.05], [0.46, 0.3], [0.44, 0.46]], [-0.4, -0.22], (x, y) => (y > -0.4 && y < -0.22 ? VEST_TAPE : vest), 14));
@@ -295,6 +302,7 @@ export function buildPerson(opts = {}) {
   const head = new THREE.Group(); head.position.set(0, D.sY + 0.06, 0.01); torso.add(head);
   const headMesh = mk(headGeo(skin, hairStyle, hair, hatStyle, hatCol), head);
   const hardHat = mk(hardHatGeo(), head); hardHat.visible = false;   // classic / procedural people; the rig gets its own on the Head bone (setHardHat)
+  const mattress = mk(mattressGeo(false), torso); mattress.visible = false;   // fb2-armour
   const mkArm = s => ({
     up: mk(upperGeo(shirt), torso), fo: mk(foreGeo(skin, sleeve), torso),
     UA: D.UA, FA: D.FA, shoulder: new THREE.Vector3(s * D.sX, D.sY, 0),
@@ -326,6 +334,21 @@ export function buildPerson(opts = {}) {
           m.scale.setScalar(1.12 * K); m.position.y = -0.03 * K; this.rigHard = m;
         }
         this.rigHard.visible = on;
+      }
+    },
+    // fb2-armour: the Mattresses upgrade, taped front and back (the rig carries its own on the Torso bone).
+    setMattress(on) {
+      on = !!on;
+      if (this.mat === on) return;
+      this.mat = on;
+      mattress.visible = on && !this.puppet;
+      if (this.puppet) {
+        if (!this.rigMat) {
+          const pup = this.puppet;
+          const m = pup.attach('Torso', new THREE.Mesh(mattressGeo(true), sharedMat()));
+          this.rigMat = m;
+        }
+        this.rigMat.visible = on;
       }
     },
     setCarry(kind) {
@@ -371,6 +394,7 @@ function swapRig(p) {
     hat.scale.setScalar(1.1 * K); hat.position.y = -0.03 * K;   // the rigged head is a little bigger
     p.hatLift = (k = 0) => { hat.position.y = (-0.03 + 0.1 * k) * K; hat.rotation.x = -0.35 * k; };
   }
+  if (p.mat) p.setMattress(false), p.mat = false, p.setMattress(true);   // fb2-armour: asked for before the rig loaded
   if (p.hard) p.setHardHat(false), p.hard = false, p.setHardHat(true);   // a hat asked for before the rig loaded
   if (s.staff) { const v = pup.attach('Torso', new THREE.Mesh(vestRigGeo(s.vest), sharedMat())); v.scale.set(1.12, 1, 0.86); v.position.z = 0.05; p.parts.vest = v; }
   if (p.anim.mode) applyPose(p, p.anim.cur);

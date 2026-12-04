@@ -31,8 +31,8 @@ const names = Array.from({ length: N }, (_, i) => 'Rat' + i);
 // A Muni graduate (what the council ladder walks into the Club with), by crew size.
 const SAVES = {
   grad: { v: 5, day: 6, venue: 1, venueDay: 0, pendingReveal: 1, cash: N >= 3 ? 3200 : 1200, commendations: 4,
-    up: N >= 3 ? { gear: 3, washer: 2, wand: 2, ads: 3, shoes: 3, hardhat: 1, helpers: 4, cart: 2, returns: 1, shed: 1 }
-      : { gear: 3, washer: 2, wand: 2, ads: 3, shoes: 2, hardhat: 1, helpers: 2, cart: 1, returns: 1, bays: 1, shed: 1 } },
+    up: N >= 3 ? { gear: 3, washer: 2, wand: 2, ads: 3, shoes: 3, hardhat: 1, mattress: 1, helpers: 4, cart: 2, returns: 1, shed: 1 }
+      : { gear: 3, washer: 2, wand: 2, ads: 3, shoes: 2, hardhat: 1, mattress: 1, helpers: 2, cart: 1, returns: 1, bays: 1, shed: 1 } },
 };
 const crew = new Crew('BOTB', startSave() ?? SAVES[START], { now: () => t * 1000, seed: SEED });
 const rats = names.map(n => { const p = crew.join(n); crew.connect(p); return p; });

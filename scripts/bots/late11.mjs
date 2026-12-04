@@ -28,7 +28,7 @@ if (process.env.SW) SJ.SOUV.W = +process.env.SW;
 const job = { souv: 0, relays: 0, bagged: 0, sprays: 0 };
 const ST = S.SIM.STAND;
 let t = 0;
-const UP = { shoes: 3, hardhat: 1, helpers: 4, ads: 3, washer: 3, cart: 2, shed: 3, amen: 2, pond: 2, gutters: 1, gear: 3, wand: 2, bucket: 1, returns: 2, bays: 1 };
+const UP = { shoes: 3, hardhat: 1, mattress: 1, helpers: 4, ads: 3, washer: 3, cart: 2, shed: 3, amen: 2, pond: 2, gutters: 1, gear: 3, wand: 2, bucket: 1, returns: 2, bays: 1 };
 const START = startSave() ?? (process.env.START ? JSON.parse(process.env.START) : { v: 5, day: 14, venue: 3, venueDay: 0, cash: +(process.env.CASH ?? (N === 1 ? 400000 : 900000)), outstanding: 713366000, reviews: 0, commendations: 6, pendingReveal: 3, up: UP, diveByName: Object.fromEntries(Array.from({ length: N }, (_, i) => ['Rat' + i, 2])) });
 const crew = new Crew('SIMC', START, { now: () => t * 1000, seed: SEED });
 const rats = [];

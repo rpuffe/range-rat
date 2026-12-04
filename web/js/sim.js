@@ -18,6 +18,7 @@ import { LANDMARK_ROW } from './landmarks.js';   // council round 13 #4a (builde
 import { SPRUCE_ROW } from './spruce.js';   // pacing lane: Spruce up, a visible cash sink (council-upkeep.md #5)
 import { CABIN_ROW } from './cabin.js';   // pacing lane: the Rat Cabin's silly toys
 import { clubOpen, clubDayLabel } from './clubdays.js';   // round 11 (builder "feel"): stagger the Club, one idea a day   // endless (round 7 #9): the Owner's projects
+import { ARMOUR, HARDHAT_ROW, MATTRESS_ROW, armourOf } from './armourrules.js';   // fb2-armour: hats and mattresses, one knockdown rule
 import { BUILD_ROW, WING_X, builtMats, builtUpper } from './bays.js';   // round 11 (owner): Build more bays
 
 export const SIM = {
@@ -41,8 +42,8 @@ export const SIM = {
   MAX_BALLS: 800,      // when the field is this full, customers wait for a clean mat
   HELPER_WALK: 3.4,    // m/s, hired help is in no hurry
   SHIFT_SECS: 420,     // one day: opening to sunset
-  KNOCK_SECS: 2.2,
-  HARDHAT_SECS: 1,     // with the Hard hats upgrade (fb-gary: one number, shown in the shop and used for the knockdown)     // flat on your back after a ball hit
+  KNOCK_SECS: ARMOUR.KNOCK_SECS,
+  HARDHAT_SECS: ARMOUR.HAT_SECS,   // fb2-armour: one number (armourrules.js), shown in the shop and used for the knockdown
   HIT_R: 0.45,         // m, a player's body radius for ball hits
   HIT_H: 1.9,          // m, a player's height for ball hits
   HIT_MIN_SPEED: 5,    // m/s, slower balls just bump your shoes
@@ -325,10 +326,8 @@ export const SHOP = [
     { name: 'Running shoes', cost: 45, desc: 'Everyone walks 30% faster and sprints even longer.' },
     { name: 'Carbon spikes', cost: 120, desc: 'Everyone walks 45% faster and sprints for ages.' },
   ] },
-  { id: 'hardhat', title: 'Hard hats', tiers: [
-    { name: 'No hats', desc: `A ball hit floors you for ${SIM.KNOCK_SECS} seconds.` },
-    { name: 'Hard hats for everyone', cost: 35, desc: `Hard hats: back up in ${SIM.HARDHAT_SECS} s, not ${SIM.KNOCK_SECS}. Goes CLONK.` },
-  ] },
+  HARDHAT_ROW,   // fb2-armour: at most half your balls dropped, a quick get-up (armourrules.js)
+  MATTRESS_ROW,  // fb2-armour: a mattress taped on, Club on; the first hit every 12 s does nothing
 ];
 export const SHOP_BY_ID = Object.fromEntries(SHOP.map(i => [i.id, i]));
 export const HELPER_NAMES = ['Kyle', 'Madison', 'Tanner', 'Brayden'];
@@ -404,6 +403,7 @@ export function perks(up = {}) {
     swingGapMult: [1, 0.8, 0.645, 0.5][up.ads ?? 0],
     walk: SIM.WALK * (1 + 0.15 * (up.shoes ?? 0)),
     knockSecs: up.hardhat ? SIM.HARDHAT_SECS : SIM.KNOCK_SECS,
+    armour: armourOf(up),                          // fb2-armour: { hat, mattress }, read by Crew.knockDown (armourHit)
     cart: up.cart ?? 0,
     carts: [0, 1, 1, 2, 2][up.cart ?? 0],               // how many carts the crew owns (tier 3: the fleet)
     cartCap: [0, 150, 300, 300, 300][up.cart ?? 0],   // owner playtest 3 §5.3: half the hopper, a fast unload

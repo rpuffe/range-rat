@@ -188,6 +188,15 @@ export function clonk() {
   burst(c, { dur: 0.015, vol: 0.18, type: 'highpass', f: 3000 });
 }
 
+// fb2-armour: BOING, a ball (or a cart) off a mattress: a spring that wobbles up then down.
+export function boing() {
+  const c = live();
+  if (!c) return;
+  tone(c, { freq: 180, endFreq: 520, dur: 0.14, vol: 0.2, attack: 0.002 });
+  tone(c, { freq: 520, endFreq: 150, t: 0.14, dur: 0.22, vol: 0.18, attack: 0.002 });
+  tone(c, { freq: 260, endFreq: 330, t: 0.3, dur: 0.12, vol: 0.1, attack: 0.002 });
+}
+
 // Coin blip: two quick rising notes; a third, fuller chord for big sums.
 export function cash(n = 1) {
   const c = live();
