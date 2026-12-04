@@ -85,7 +85,7 @@ export default {
     const bootMat = new THREE.MeshLambertMaterial({ vertexColors: true, color: bootHex(0) });
     const myBoots = [new THREE.Mesh(bootGeo(), bootMat), new THREE.Mesh(bootGeo(), bootMat)];
     for (const b of myBoots) { b.visible = false; b.scale.setScalar(1.15); root.add(b); }
-    let bootLv = -1;
+    let bootLv = -1, bootSh = -1;
     const showBoots = (on, me) => {
       if (myBoots[0].visible !== on) for (const b of myBoots) b.visible = on;
       if (!on) return;
