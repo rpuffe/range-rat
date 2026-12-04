@@ -51,4 +51,4 @@ call counts are meaningful here; the perf lane owns frame-rate measurement.
 (`rr.shotCam(camera)` in main.js's frame, one optional call) places the camera for overview shots.
 
 ## Left / notes
-- Map-expert handoff (`design/map-review.md`) and the carts lane's shed position: see the end of this file if folded in.
+- `design/map-review.md` (the map expert's handoff) was not on origin/main when I shipped, so none of its items were folded in. The carts shed (GARAGE.SHED, x 28.5-37.5, z 10-15.5, outside the fence) was checked: nothing of mine is in it.
