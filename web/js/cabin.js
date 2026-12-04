@@ -12,10 +12,10 @@ export const CABIN = { HATS: 1, RADIO: 2, MASCOT: 3, FLAG: 4 };
 export const CABIN_ROW = {
   id: 'cabin', title: 'Rat Cabin', minDay: 3, tiers: [
     { name: 'No cabin', desc: 'The break room is a bucket.' },
-    { name: 'Hat stand', cost: 120, minDay: 3, desc: 'A stand of silly hats by the gate. Click or RT tosses one. Nobody has ever caught one.' },
+    { name: 'Hat stand', cost: 120, minDay: 3, desc: 'A stand of silly hats in Rat Corner. Click or RT tosses one. Nobody has ever caught one.' },
     { name: 'Radio', cost: 300, minDay: 3, desc: 'A tinny radio on a crate. Click or RT plays a tune. Not the same one.' },
     { name: 'Mascot', cost: 800, minDay: 4, desc: 'Dimples the foam gopher. High-five him. He has been waiting.' },
-    { name: 'Flag pole', cost: 2_500, minVenue: 1, desc: 'A flag pole in the yard. Click or RT runs the pennant up. Pride, mostly.' },
+    { name: 'Flag pole', cost: 2_500, minVenue: 1, desc: 'A flag pole in Rat Corner. Click or RT runs the pennant up. Pride, mostly.' },
   ],
 };
 export const cabinTier = up => Math.max(0, Math.min(CABIN_ROW.tiers.length - 1, (up?.cabin ?? 0) | 0));

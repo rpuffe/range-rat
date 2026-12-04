@@ -20,7 +20,7 @@ export const SPRUCE_ROW = {
     { name: 'Bunting', cost: 350, minDay: 3, desc: 'Flags over the fence. Nobody knows what the occasion is.' },
     { name: 'Flower beds', cost: 900, minDay: 4, desc: 'Planters along the fence. The members will say something about them.' },
     { name: 'Lamp posts', cost: 4_000, minVenue: 1, desc: 'A lit path from the lot to the gate. The cars park straighter now.' },
-    { name: 'The fountain', cost: 8_000, minVenue: 1, desc: 'A fountain in the yard. It does nothing but spurt. Members photograph it.' },
+    { name: 'The fountain', cost: 8_000, minVenue: 1, desc: 'A fountain in Rat Corner. It does nothing but spurt. Members photograph it.' },
   ],
 };
 export const spruceTier = up => Math.max(0, Math.min(SPRUCE_ROW.tiers.length - 1, (up?.spruce ?? 0) | 0));
