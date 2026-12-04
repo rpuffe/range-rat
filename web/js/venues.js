@@ -6,7 +6,7 @@
 // `parts` (createVenues(...).parts): the Tiered deck, both Stadium stands and crowds, the jumbotron, the Lift car.
 import * as THREE from 'three';
 import { MAP } from './map.js';
-import { SIGN_BY_ID, yawOf, tagSign } from './signs.js';
+import { SIGN_BY_ID, yawOf, tagSign, JUMBO } from './signs.js';
 import { LINE_Z } from './bays.js';   // the mat line's z (the Club's awning and dividers follow it)
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
 
@@ -203,7 +203,7 @@ export function createVenues(scene) {
       // draws on it unmirrored.
       const back = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 6), new THREE.MeshBasicMaterial({ color: 0x0a0c12 }));
       back.position.set(0, 12.8, -0.31); back.rotation.y = yawOf(SIGN_BY_ID.jumbo.normal); j.add(tagSign(back, 'jumbo'));
-      j.position.set(26, 0, 14); g.add(j);
+      j.position.set(JUMBO.x, 0, JUMBO.z); g.add(j);   // map review R4: behind the repair shed (signs.js JUMBO)
       live.jumbo = j;
     },
     county() {

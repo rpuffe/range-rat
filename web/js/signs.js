@@ -12,6 +12,9 @@
 import { SIM, MATS, LINE, WASHER, FRIES, FIXTURE_BY_ID, POND, BANK } from './sim.js';
 import { MAP } from './map.js';
 import { LINE_Z } from './bays.js';   // the mat line's z (bays.js)
+// The Stadium jumbotron's frame (venues.js): legs at x ± LEG, 0.6 m deep. Map review R4: it stood at z 14, and its right leg
+// came down through the repair shed's roof (garagerules.js GARAGE.SHED, z 11.4..15.4); at z 16.2 it stands just behind it.
+export const JUMBO = { x: BANK.x, z: 16.2, LEG: 5.4, D: 0.6 };   // no further back: the promotion reveal camera stands at z 22
 
 export const yawOf = n => Math.atan2(n.x, n.z);
 export const facing = yaw => ({ x: Math.sin(yaw), y: 0, z: Math.cos(yaw) });
@@ -92,8 +95,8 @@ export const SIGNS = [
   // The LOST & FOUND plaque on the glass case by the pond (scuba.js), from the Club: read walking down from the yard.
   { id: 'lostfound', file: 'scuba.js', from: 1, pos: { x: POND.DOCK.x + 3.4, y: 0.25, z: POND.DOCK.z + 1.2 + 0.35 }, normal: NORTH,
     viewers: [at(POND.DOCK.x + 3.4, POND.DOCK.z + 6.5), at(0, -50)] },
-  // The Stadium jumbotron, behind the stand.
-  { id: 'jumbo', file: 'venues.js', from: 3, pos: { x: BANK.x, y: 12.8, z: 14 - 0.31 }, normal: SOUTH,
+  // The Stadium jumbotron, behind the stand (JUMBO: map review R4 moved it back to clear the repair shed).
+  { id: 'jumbo', file: 'venues.js', from: 3, pos: { x: JUMBO.x, y: 12.8, z: JUMBO.z - 0.31 }, normal: SOUTH,
     viewers: ['standFront', 'track', 'fieldBack'] },
   // COUNTY LINE, out past the left kerb.
   { id: 'county', file: 'venues.js', from: 4, pos: { x: -118.9, y: 2.6, z: -30 }, normal: { x: 1, y: 0, z: 0 },

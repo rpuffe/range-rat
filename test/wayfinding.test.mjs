@@ -53,3 +53,15 @@ test('R3: the shed stands clear of the field edge, the wing bays and the Lift, a
   // The shed is scenery: cartBlocked is unchanged around it (the seam goldens pin cartBlocked at venues 0-1).
   for (let x = S.x0; x <= S.x1; x += 0.5) for (let z = S.z0; z <= S.z1; z += 0.5) assert.equal(cartBlocked(x, z, CLUB), false);
 });
+
+test('R4: the Stadium jumbotron\'s frame stands clear of the repair shed (and its eave)', async () => {
+  const { JUMBO, SIGN_BY_ID } = await import('../web/js/signs.js');
+  const { GARAGE } = await import('../web/js/garagerules.js');
+  const S = GARAGE.SHED, EAVE = 0.7, BACK = 0.1;   // the eave is on the open front (-z); a hair of trim at the back
+  const shed = { x0: S.x - S.w / 2, x1: S.x + S.w / 2, z0: S.z - S.d / 2 - EAVE, z1: S.z + S.d / 2 + BACK };
+  for (const dx of [-JUMBO.LEG, 0, JUMBO.LEG]) {
+    const x = JUMBO.x + dx, inX = x + 0.2 > shed.x0 && x - 0.2 < shed.x1;
+    assert.ok(!inX || JUMBO.z - JUMBO.D / 2 > shed.z1, `leg at x ${x} clears the shed`);
+  }
+  assert.equal(SIGN_BY_ID.jumbo.pos.z, JUMBO.z - 0.31, 'the screen moves with the frame');
+});
