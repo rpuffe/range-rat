@@ -116,3 +116,21 @@ test('main.js: the four hooks are live calls, and fun.js stays off the DOM and a
   const tick = f.slice(f.indexOf('function tick(dt, st)'));
   assert.doesNotMatch(tick.slice(0, tick.indexOf('\n  }\n')), /new |\{ \.\.\.|\[\]|=> \{/, 'no allocation in the frame tick');
 });
+
+test('yard numbers (map review R15): one per yard, on both faces of its sign and on its own lawn, clear of the pool', async () => {
+  const { MAP } = await import('../web/js/map.js');
+  const { YARD_NUMS, yardNumberSpots } = await import('../web/js/yardnumrules.js');
+  const Y = MAP.YARDS, edges = [Y.zMax, ...Y.FENCES, Y.zMin], spots = yardNumberSpots(Y);
+  assert.deepEqual(spots.map(s => s.n), [1, 2, 3, 4]);
+  const hw = YARD_NUMS.LAWN.H * 0.67 / 2, hl = YARD_NUMS.LAWN.H / 2;   // the number lies along x (H) and across z (0.67 H)
+  spots.forEach((s, i) => {
+    assert.ok(s.lawn.z + hw < edges[i] && s.lawn.z - hw > edges[i + 1], `yard ${s.n}: its number is between its own fences`);
+    assert.ok(s.sign.z < edges[i] && s.sign.z > edges[i + 1], `yard ${s.n}: its sign is in its own yard`);
+    assert.ok(s.lawn.x - hl > Y.xMin && s.lawn.x + hl < Y.xMax, 'on the lawn, clear of the kerb and the net');
+    const px = Math.max(Math.abs(s.lawn.x - Y.POOL.x) - hl, 0), pz = Math.max(Math.abs(s.lawn.z - Y.POOL.z) - hw, 0);
+    assert.ok(Math.hypot(px, pz) > Y.POOL.r, `yard ${s.n}: clear of the paddling pool`);
+    const gx = Math.max(Math.abs(s.lawn.x - Y.GNOME.x) - hl, 0), gz = Math.max(Math.abs(s.lawn.z - Y.GNOME.z) - hw, 0);
+    assert.ok(Math.hypot(gx, gz) > 0.5, `yard ${s.n}: clear of the Gnome`);
+  });
+  assert.match(src('views/county.js'), /^\s+addYardNumbers\(statics, Y\);\r?\n\s+mergeStatic\(statics\);/m, 'added before the merge, so the numbers cost two draws');
+});
