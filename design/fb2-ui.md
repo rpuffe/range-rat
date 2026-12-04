@@ -60,7 +60,9 @@ lobby → D-pad → Shop → Ⓐ opens → RB through every page → Ⓐ buys �
 report → D-pad → Shop → Ⓐ → RB through every page → LB → Ⓑ back to the report. On every page: no element in the modal
 has `scrollHeight > clientHeight`, no tile or Owned line is clipped, the panel is inside the 5% safe area, and the
 report's columns have `scrollHeight <= clientHeight`. Run at 1280×720 and 1920×1080, at 100% and 150% text, on the
-club2 preset and on endless (the most rows: Range runs to two pages). All pass.
+club2 preset and on endless (the most rows: Range runs to two pages). All pass. Keyboard only (CDP key events, no
+mouse): Tab opens, E / Q page, the arrows move focus, Enter buys (focus moves to the next tile when the bought row
+maxes out), Esc closes back to the Shop button without opening the pause menu.
 
 Shots: `fb2-ui-before-report-{720,1080}.jpg`, `fb2-ui-before-shop-{720,1080}.jpg`, `fb2-ui-after-report-{720,1080}.jpg`,
 `fb2-ui-after-report-shop-{720,1080}.jpg`, `fb2-ui-after-lobby-shop-{720,1080}.jpg`, `fb2-ui-after-store-{720,1080}.jpg`,
