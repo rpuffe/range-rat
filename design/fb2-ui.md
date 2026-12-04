@@ -114,6 +114,11 @@ where layout and style are the slow part, the saving is the layout and recalc co
 now in `:root`), the focus ring, spacing and the safe area, pad hints, menu behaviour, the HUD rules. The input lane's
 `design/controls.md` agrees: LB / RB page tabs, Q / E on the keyboard.
 
+## The input lane's Controls screen
+
+Checked against the guide in headless Edge: it fits at 1280×720 and 1920×1080 (no element scrolls), pages with LB / RB
+and Q / E, has the pause card's flat scrim, and uses the same key-cap pad hints. Nothing to change.
+
 ## Notes for other lanes
 - New HUD text: write it through `H` (`hudset.js`) in `main.js`, never `el.textContent = …` in a per-frame path.
 - A new card that could outgrow the screen: page it (shop) or give it a `createFit` (report).
@@ -121,4 +126,5 @@ now in `:root`), the focus ring, spacing and the safe area, pad hints, menu beha
 
 ## Commits
 - `600abaa` UI style guide.
-- (this commit) the shop modal, the report fit, the HUD pass.
+- `204776f` the shop modal, the report fit, the HUD pass.
+- `5017f5f` the keyboard check; (this commit) the Controls screen check and the commit list.
