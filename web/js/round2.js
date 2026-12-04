@@ -151,9 +151,6 @@ export function setupRound2(ctx) {
     const c = crew();
     switch (e.t) {
       case 'pa': if (e.id === 'last' && finaleUp) lastWaits = true; else pa.say(e.id); break;   // playthrough 4 C3: the last line waits for the $∞ digits
-      case 'kit':
-        if (e.id === me.id) toast(e.level >= 2 ? 'New Hire Kit: a bucket. Not your name.' : 'New Hire Kit: a sticky hand-me-down tube.', 3.5);
-        break;
       case 'washed':
         washer.washed(Math.min(10, e.n));
         if (e.by === me.id) SFX.cash(e.n);

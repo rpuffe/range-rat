@@ -286,7 +286,7 @@ export const SHOP = [
   // power-washing truck (Stadium, $300,000) is a later build: its tier is not in the shop yet.
   { id: 'wand', title: 'Pressure washer', minDay: 2, tiers: [
     { name: 'Garden-hose nozzle', desc: 'It sprays. Mostly forward.' },
-    { name: 'Fan nozzle', cost: 40, minDay: 2, desc: 'Cleans 1.5× as fast. A wider spray. Same tiny engine.' },
+    { name: 'Fan nozzle', cost: 40, minDay: 2, desc: 'Cleans 1.5× as fast. Same tiny engine.' },
     { name: 'Turbo nozzle', cost: 150, minDay: 4, desc: 'Cleans twice as fast and reaches 9 m. Corporate approved this nozzle after a brief incident.' },
     { name: 'Foam cannon', cost: 20000, minVenue: 2, desc: 'Foams every fixture in a 2 m cone at once. Sweep a row of mats in one pass.' },
   ] },
@@ -612,7 +612,7 @@ export const CLEANUP = 120;
 export const MAT_NIGHT_CAP = 0.6;
 // Owner playtest 3 §3.3: the bucket basket by the dispenser. Empty every morning; the crew fills it by hand at the
 // Muni (hold Ⓐ, two chutes); the SHOP `filler` row adds one every SLOW_SECS (the Muni's old filler) or MACHINE_SECS (the Club).
-export const BUCKETS = { BASKET: 12, BALLS: 30, BALLS_CLUB: 40, FILL_SECS: 1.5, CHUTES: 2, MACHINE_SECS: 10, SLOW_SECS: 20, WAIT: 25 };
+export const BUCKETS = { BASKET: 12, BALLS: 30, FILL_SECS: 1.5, CHUTES: 2, MACHINE_SECS: 10, SLOW_SECS: 20, WAIT: 25 };
 export const machineSecs = tier => [0, BUCKETS.SLOW_SECS, BUCKETS.MACHINE_SECS][Math.max(0, Math.min(2, tier | 0))];
 // Council round 6 #2: from Tiered on, the bell's review also needs the venue gauge at or above this.
 // The Muni and the Club have no gauge (kpi null), so their rule is unchanged.

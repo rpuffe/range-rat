@@ -967,12 +967,12 @@ test('PA: big lines (venue reveals, one, last, endless) bypass the cap and the g
   crew.startShift();
   crew.flush();
   assert.equal(crew.pa('record'), true);
-  for (const id of ['club', 'tiered', 'stadium', 'county', 'orbital', 'one', 'last', 'endless']) {
+  for (const id of ['club', 'tiered', 'county', 'orbital', 'one', 'last', 'endless']) {
     assert.equal(crew.pa(id), true, id);
   }
   assert.equal(crew.paShift, 1, 'big lines do not count');
   assert.equal(crew.pa('jackpot'), false, 'the ordinary gap still applies from the record line');
-  assert.equal(paIds(crew).length, 9);
+  assert.equal(paIds(crew).length, 8);
 });
 
 test('PA: a repeatable line with a chance is thinned after its first time', () => {

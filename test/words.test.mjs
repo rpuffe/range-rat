@@ -88,10 +88,10 @@ test('nothing writes the centre elements directly any more: no textBusy, toastQu
 
 // ---- council round 12, builder 2 (venues): the Stretch and the inspection ALERTs, the hazard tip, the card's tomorrow line
 import { stretchAlert as b2StretchAlert, ROBOT_LINE as b2Robot } from '../web/js/stadium.js';
-import { inspectAlert as b2InspectAlert, INSPECT_MEMO as b2InspectMemo } from '../web/js/county.js';
+import { INSPECT_MEMO as b2InspectMemo } from '../web/js/county.js';
 import { HINTS as b2Hints } from '../web/js/settings.js';
 test('round 12 builder 2: the Stretch and inspection ALERTs, the robot line, the hazard tip are 8 words or fewer', () => {
-  assert.deepEqual(over([['stretch2', b2StretchAlert(2)], ['stretch3', b2StretchAlert(3)], ['inspect', b2InspectAlert], ['robot', b2Robot],
+  assert.deepEqual(over([['stretch2', b2StretchAlert(2)], ['stretch3', b2StretchAlert(3)], ['robot', b2Robot],
     ['inspectMemo', b2InspectMemo], ['hazard.kb', b2Hints.hazard.kb], ['hazard.pad', b2Hints.hazard.pad]]), []);
 });
 
@@ -141,7 +141,7 @@ test('round 13 builder 2: the Tournament, landmark, inspector and poach lines ar
   const { stretchAlert } = await import('../web/js/stadium.js');
   const O = await import('../web/js/owner.js');
   assert.deepEqual(over([['flight1', T.FLIGHT_ALERT[0]], ['flight2', T.FLIGHT_ALERT[1]], ['bonus', T.BONUS_ALERT], ['clean', T.CLEAN_LINE],
-    ['claim', T.CLAIM_LINE], ['memo', T.TOURNEY_MEMO], ['carry', T.carryLine(2)], ['bell', LM.BELL_PROMPT], ['bellWait', LM.BELL_WAIT],
+    ['claim', T.CLAIM_LINE], ['memo', T.TOURNEY_MEMO], ['carry', T.carryLine(2)], ['bell', LM.BELL_PROMPT],
     ['retainer', LM.INSPECTOR_MEMO], ['star', LM.STAR_LINE], ['inspectFar', inspectAlertAt(-40, -90)], ['inspectNear', inspectAlertAt(11.3, -42.2)],
     ['stretch4', stretchAlert(4)], ['poach', O.POACH_FEED], ['hustle', O.HUSTLE_HINT]]), []);
 });

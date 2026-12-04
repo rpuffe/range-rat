@@ -117,14 +117,13 @@ test('§3.3 the Bucket machine adds one every 10 s up to 12; the crew\'s basket 
   a.x = FILL_POINT.x; a.z = FILL_POINT.z;
 });
 
-test('§3.3 the crew: hold Use at the fill point, a third Rat gets fillbusy, the snapshot carries basket and filling', () => {
+test('§3.3 the crew: hold Use at the fill point, a third Rat is refused, the snapshot carries basket and filling', () => {
   const { crew, rats, run } = makeCrew({ day: 3 }, 3);
   crew.startShift();
   for (const m of crew.mats) m.next = 1e9;
   for (const p of rats) { p.x = FILL_POINT.x; p.z = FILL_POINT.z; }
   crew.flush();
   for (const p of rats) crew.input(p, { a: [{ t: 'fill', on: true }] });
-  assert.ok(crew.events.some(e => e.t === 'fillbusy' && e.id === rats[2].id));
   assert.equal(crew.snapshot().filling.length, 2);
   run(1.55);
   assert.equal(crew.snapshot().basket, 2);

@@ -88,8 +88,8 @@ const HUDDLE_R = 8, HUDDLE_IDLE_MS = 20_000, HUDDLE_HOLD = 3.0;   // the huddle 
 // What a ping on the cage pays out, and how often.
 export const PING_PRIZES = [['jackpot', 0.4], ['boost', 0.3], ['mult', 0.3]];
 // PA lines that ignore the per-shift cap and the gap (venue reveals and the ending).
-const PA_BIG = new Set(['club', 'tiered', 'stadium', 'county', 'orbital', 'one', 'last', 'endless']);
-const DEBUT_PA = { glow: 'glow', square: 'square', gold: 'gold', lead: 'lead', splitter: 'splitter', bouncy: 'bouncy' };
+const PA_BIG = new Set(['club', 'tiered', 'county', 'orbital', 'one', 'last', 'endless']);
+const DEBUT_PA = { glow: 'glow' };   // sweep: only Last Call's glow keeps a PA line; the other kinds are told by the memo and the float
 
 export const newCode = () => Array.from(crypto.randomBytes(CODE_LEN), b => CODE_CHARS[b % CODE_CHARS.length]).join('');
 export const validCode = c => typeof c === 'string' && c.length === CODE_LEN && [...c].every(ch => CODE_CHARS.includes(ch));
@@ -593,11 +593,10 @@ export class Crew {
     this.bank(n, p.id, null, w);
   }
 
-  // Owner playtest 3 §3.3: start or stop filling buckets at the dispenser. A third Rat gets 'fillbusy' (the prompt).
+  // Owner playtest 3 §3.3: start or stop filling buckets at the dispenser (a third Rat is simply refused).
   fillInput(p, on) {
     if (on && (this.phase !== 'shift' || p.down > 0 || this.driving(p) || p.diving)) return;
-    const r = holdFill(this.basket, p.id, on, p);
-    if (r === 'busy') this.events.push({ t: 'fillbusy', id: p.id });
+    holdFill(this.basket, p.id, on, p);
     this.dirty = true;
   }
 
@@ -841,7 +840,6 @@ export class Crew {
     const early = Math.max(0, Math.round(this.shiftSecs - this.shiftT));
     this.clockOut.clear();
     this.shiftT = this.shiftSecs;
-    this.events.push({ t: 'clockedout', early });
     this.earlyBell = early;
     this.endShift();
     return true;
@@ -870,7 +868,6 @@ export class Crew {
     p.x = c.x - Math.cos(c.yaw) * 1.4; p.z = c.z + Math.sin(c.yaw) * 1.4;
     if (!this.mods.first('clamp', p)) clampToField(p, this.world());
     p.yaw = c.yaw; p.movedAt = this.now();
-    this.events.push({ t: 'unboard', by: p.id });
     return true;
   }
 
@@ -1478,7 +1475,7 @@ export class Crew {
   contractInput(p, i) {
     if (this.phase !== 'report' || !this.endless || !this.offers) return;
     const k = Math.floor(Number(i));
-    if (k >= 0 && k < this.offers.length) { this.contractPick = k; this.dirty = true; this.events.push({ t: 'contract', by: p.id, i: k }); }
+    if (k >= 0 && k < this.offers.length) { this.contractPick = k; this.dirty = true; }
   }
   // The overnight locker: a Rat's hat or vest (theirs, by name), or the crew's cart paint. Only what the stars unlocked.
   lookInput(p, part, id) {
@@ -2584,12 +2581,11 @@ export class Crew {
       const d = c.driver && this.players.get(c.driver);
       if (c.driver && (!d || (d.online === 0 && now - d.seenAt > DRIVER_GRACE_MS))) { c.driver = null; c.v = 0; }
       // Pull up to the stand and the hopper empties itself.
-      // Owner playtest 3 §5.3: the hopper tips over CART.UNLOAD_SECS ('tip' for the animation); the bank lands at the end.
+      // Owner playtest 3 §5.3: the hopper tips over CART.UNLOAD_SECS (c.tipT, the snapshot's c.tip, drives the animation); the bank lands at the end.
       if (c.tipT > 0) { if ((c.tipT -= dt) <= 1e-9) this.unloadCart(c); }
       else if (c.load > 0 && Math.hypot(c.x - SIM.STAND.x, c.z - SIM.STAND.z) < SIM.STAND_REACH + 2.5) {
         c.tipT = CART.UNLOAD_SECS; this.dirty = true;
         if (c.auto) c.mud = 0;   // playthrough 5 C5: an autopilot cart rinses itself at the return each tip
-        this.events.push({ t: 'tip', cart: c.i, secs: CART.UNLOAD_SECS });
       }
     }
 
@@ -2709,7 +2705,7 @@ export class Crew {
     this.goalScan();   // round 10 #1: the review's tick (no reward), then the report reads the card
     // Round 11: SPOTLESS RANGE: nothing left out there after the cleanup (from day 2, when there is one) pays a bonus.
     const spotless = !ending && this.day >= LAST_CALL.FROM_DAY ? spotlessBonus({ left: this.ballsLeft(), launched: this.stats.launched ?? 0, reward: rewardFor(this.valueNow().bv, this.venue, this.onlineCount()) }) : null;
-    if (spotless) { this.cash = cents(this.cash + spotless.cash); this.stats.spotless = spotless.cash; this.events.push({ t: 'spotlessRange', ...spotless }); }
+    if (spotless) { this.cash = cents(this.cash + spotless.cash); this.stats.spotless = spotless.cash; }
     // Crew records (from day 3).
     let record = null;
     const dayCash = cents(this.stats.cash - onePay);

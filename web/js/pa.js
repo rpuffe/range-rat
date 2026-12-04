@@ -6,11 +6,6 @@ export const PA_LINES = {
   welcome: { line: 'Good morning, Range Rats. Corporate pays per ball. Corporate is always counting.', caption: 'Good morning, Range Rats. Corporate is counting.' },
   promoday: { line: 'Regional has seen enough. The franchise agreement is signed. Please do not frame it.', caption: 'Promotion Day passed. Signed on the spot.' },   // round 11
   glow: { line: 'Last call. The balls are now glowing. This is a lighting decision, not a medical one.', caption: 'Last call. The balls are glowing.' },
-  square: { line: 'Corporate has introduced a square ball. It does not roll. Neither does Corporate.', caption: 'A square ball. It does not roll.' },
-  gold: { line: 'A gold ball has been hit. It belongs to Corporate. You may hold it briefly.', caption: 'A gold ball. It belongs to Corporate.' },
-  lead: { line: 'Corporate has sourced a heavier ball. The pond is now a department.', caption: 'A heavier ball. The pond is a department.' },
-  splitter: { line: 'A ball has divided into three. Corporate considers this growth.', caption: 'A ball divided into three. Growth.' },
-  bouncy: { line: 'The members have requested a livelier ball. Please do not chase it. It can tell.', caption: 'A livelier ball. Do not chase it.' },
   gary: { line: 'Gary from Regional is on site. Look busy. Then be busy.', caption: 'Gary from Regional is on site.' },
   poach: { line: 'Site 13 has lost a regular. To you. Corporate calls this market share.', caption: 'Site 13 lost a regular. To you.' },   // council round 14 #5b (builder 3): the poach morning's card
   garyIntro: { line: 'This is Gary. Gary is the Regional Manager. Gary has a clipboard, and Gary is not afraid to use it.', caption: 'Gary. Regional Manager. He has a clipboard.' },   // owner playtest 3 §6.1: the drive-by, once ever
@@ -30,7 +25,6 @@ export const PA_LINES = {
   deck: { line: 'A guest has left the Upper Deck by the fastest available route. Corporate reminds you that beer is not a ladder.', caption: 'A guest fell. Beer is not a ladder.' },
   tiered: { line: 'Corporate has discovered the word experiential. Please be experiential.', caption: 'Please be experiential.' },
   fleet: { line: 'You now operate more carts than Corporate has parking. That is a you problem.', caption: 'More carts than parking. A you problem.' },
-  stadium: { line: 'Your Ball Value is now on a jumbotron. Please wave. Please keep picking up.', caption: 'Your Ball Value is on a jumbotron.' },
   drones: { line: 'Corporate has deployed drones. They are not watching you. They are watching the balls. Mostly.', caption: 'Drones deployed. They watch the balls. Mostly.' },
   county: { line: 'Fairway Holdings has acquired the county. Please do not hit the county.', caption: 'Fairway Holdings owns the county now.' },
   orbital: { line: 'Earth has been fully retrieved. Please look up.', caption: 'Earth is fully retrieved. Please look up.' },

@@ -42,7 +42,6 @@ test('clock out: refused until the card is done; solo rings the bell at once, th
   act(crew, a, { t: 'clockout', on: true });
   assert.equal(crew.phase, 'report', 'the bell rang');
   const ev = crew.flush().ev;
-  assert.ok(ev.some(e => e.t === 'clockedout' && e.early > 500));
   assert.ok(ev.some(e => e.t === 'quota'), 'the review ran (the stamp)');
   assert.ok(crew.report.early > 500 && crew.report.promo.ready, 'the report says so, and the promotion is there to sign');
 });

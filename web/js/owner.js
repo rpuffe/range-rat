@@ -145,7 +145,6 @@ export function streakLine(res) {
 // ---- crew colours ----------------------------------------------------------------------------------------------
 // One stripe a Rat, in join order (the snapshot's player order), at most 6. Hex strings or numbers.
 export const crewStripes = players => (players ?? []).map(p => p?.color).filter(c => c != null && c !== '').slice(0, 6);
-export const STATUE_PA = 'statue';
 
 // ---- council round 12 #8 (builder 3): Site 13, the live endless rival --------------------------------------------
 // From endless day 2 the Board races Site 13: "SITE 13 $41.8M (est.)" under your total. Their number climbs through

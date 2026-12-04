@@ -899,11 +899,11 @@ function onEvent(e) {
     case 'crash': if (cartViews[e.cart ?? 0]) cartViews[e.cart ?? 0].flash = 0.6; SFX.bonk?.(0.6); break;
     case 'served':
       if (e.item === 'beer' && e.quality !== 'burnt') beersPoured++;
-      if (e.by === me.id && e.n) toast(`+${e.n} for Fry Satisfaction`, 1.5);
+      if (e.by === me.id && e.n) toast(`+${e.n} in the fryer`, 1.5);
       if (e.by === me.id && e.float) kitchen.payoff(e.float);   // playthrough 5 B12: the SERVED card shows the payoff
       break;
     case 'fries':
-      if (e.by === me.id) { SFX.scoop(); toast(`A basket of fries (${e.stock}/${FRIES.MAX})`, 1.2, 'fries'); }
+      if (e.by === me.id) { SFX.scoop(); toast(`Fryer: ${e.stock}/${FRIES.MAX}`, 1.2, 'fries'); }
       break;
     case 'debut':   // council round 11 #3: the morning memo said it; the first ball only floats "NEW ×1.5" (no memo)
       SFX.jackpot();
@@ -931,15 +931,15 @@ function onEvent(e) {
       SFX.bell?.();
       sayer.bell();   // the bell lock: queued toasts drop, PA cards and memos wait for the report to close
       setTimeout(() => {
-        const st = { ...e, why: e.why ?? (e.idle ? 'Missed: nothing was banked today.' : 'Missed: Upkeep under the target.') };
+        const st = { ...e, why: e.why ?? (e.idle ? 'Missed: nothing was banked today.' : 'Missed: not clean enough.') };
         say('STAMP', e.hit ? 'APPROVED' : `DENIED. ${st.why}`, { data: { show: () => { board.stamp(st, { low: perf.low }); (e.hit ? SFX.jackpot : SFX.trombone)?.(); } } });
       }, 450);
       break;
     case 'spotless':
       SFX.jackpot();
       toast(e.target && !/^cart\d?$/.test(e.target)
-        ? `Spotless ${e.target.startsWith('mat') ? 'mat' : e.target}! Curb Appeal is up`
-        : 'Spotless! The cart pays full price again.', 3);   // owner playtest 3 §1.4: the one price
+        ? `Spotless ${e.target.startsWith('mat') ? 'mat' : e.target}! The range is cleaner.`
+        : 'Spotless cart! The range is cleaner.', 3);   // owner playtest 3 §1.4: the one price
       // §1.3: "+$0.05 a ball" over the fixture, green, for the hoser only (world text; the others see its pip turn green).
       if (e.gain && e.by === me.id && FIXTURE_BY_ID[e.target]) board.floatText(FIXTURE_BY_ID[e.target].x, 2.2, FIXTURE_BY_ID[e.target].z, gainText(e.gain), '#6fd36f');
       break;
