@@ -1481,7 +1481,8 @@ function pressAct(fromPad = false) {
   if (canCan()) { releaseMouse(); keys.clear(); garage.open({ can: true }); return; }
   if (playing() && crew.fries?.open && atShed(me) && !me.wand) { openKitchen(); return; }
   if (me.wand && playing() && me.down <= 0) {   // §7.1: on a pad, Ⓐ with the wand picks up a ball in reach and sprays otherwise
-    if (fromPad && wandA({ ballNear: !!nearestBall(), room: carrying() < gp.pocket }) === 'pick') { act(); return 'pick'; }
+    const boots = me.pitch < BOOTS.LOOK_DOWN && (me.grime ?? 0) > 0;   // fb2 qa: looking down with muddy boots rinses them (the prompt says so), even with a ball in reach
+    if (fromPad && !boots && wandA({ ballNear: !!nearestBall(), room: carrying() < gp.pocket }) === 'pick') { act(); return 'pick'; }
     spraying = true; return;
   }
   if (playing() && r2?.press(fromPad)) return;           // the ball washer crank (the pad latches it)
