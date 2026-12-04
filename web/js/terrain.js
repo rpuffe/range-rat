@@ -14,6 +14,7 @@ import { SIGN_BY_ID, yawOf, tagSign } from './signs.js';
 import { LOW_WATER } from './lookrules.js';
 import { MAP, creekPoint, creekLength, inPondArea } from './map.js';
 import { CREEK_DIVE } from './dive.js';
+import { crossingMarkers, MARKER, MOWER_SHED_BOX } from './wayfinding.js';   // map review R2, R3: baked into the bridges and the props
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
 
 const TAU = Math.PI * 2;
@@ -279,6 +280,15 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
       }
     }
   }
+  // Map review R2 (wayfinding.js): striped gateposts with a pennant at every crossing, so the crossings read from the yard.
+  // Cart bridges: red and white, an orange pennant; foot crossings: shorter, blue and white, a white pennant. Baked here.
+  for (const m of crossingMarkers()) {
+    const cart = m.kind === 'cart', bands = cart ? 5 : 4, bh = m.h / bands, P = MARKER.PENNANT;
+    for (let i = 0; i < bands; i++) fixed.cyl(0.09, 0.1, bh, 6, i % 2 ? (cart ? 0xd9382b : 0x2f6fc4) : 0xf4f1e8, [m.x, bh * (i + 0.5), m.z]);
+    fixed.add(new THREE.SphereGeometry(0.14, 6, 4), 0xe6b422, [m.x, m.h + 0.08, m.z]);
+    const ax = Math.cos(m.yaw), az = -Math.sin(m.yaw);   // the pennant flies along the span (local +X), off the pole
+    fixed.box(P.W, P.H, 0.03, cart ? 0xf28a1b : 0xf4f1e8, [m.x + ax * (P.W / 2 + 0.08), m.h - P.H / 2 - 0.1, m.z + az * (P.W / 2 + 0.08)], [0, m.yaw, 0]);
+  }
   const bridgeMesh = fixed.build(); bridgeMesh.name = 'bridges'; root.add(bridgeMesh);
   const rd = railsDry.build(); rd.name = 'rails-dry'; dry.add(rd);
   const rw = railsWet.build(); rw.name = 'rails-wet'; wet.add(rw);
@@ -317,6 +327,22 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
     }
     props.cyl(0.05, 0.05, 0.75, 5, 0x44403a, [X + 1.0, 2.0, Z + 0.3]);                 // exhaust
     props.box(1.0, 0.04, 0.5, 0x5f7f50, [X - 0.7, 0.66, Z], null);                      // a sagging mudguard line, mostly
+  }
+  {
+    // Map review R3 (wayfinding.js MOWER_SHED_BOX): MOW-E's shed, open to the east, where mower.js hangs its rattling
+    // door. Walls, a roof with an overhang, a concrete floor, and a hazard stripe over the doorway. Baked here.
+    const S = MOWER_SHED_BOX, D = S.DOOR, cx = (S.x0 + S.x1) / 2, cz = (S.z0 + S.z1) / 2, W = S.x1 - S.x0, L = S.z1 - S.z0, T = 0.15;
+    const wall = 0x6f7f6a, trim = 0xe8e2d0, roof = 0x8a5a38;
+    const dz0 = MAP.MOWER_SHED.z - D.W / 2, dz1 = MAP.MOWER_SHED.z + D.W / 2;
+    props.box(W + 0.4, 0.08, L + 0.4, 0x8d8f96, [cx, 0.04, cz]);                                   // the floor slab
+    props.box(T, S.H, L, wall, [S.x0 + T / 2, S.H / 2, cz]);                                      // the back wall (west)
+    for (const z of [S.z0 + T / 2, S.z1 - T / 2]) props.box(W, S.H, T, wall, [cx, S.H / 2, z]);  // the side walls
+    props.box(T, S.H, dz0 - S.z0, wall, [S.x1 - T / 2, S.H / 2, (S.z0 + dz0) / 2]);              // the front, either side of the door
+    props.box(T, S.H, S.z1 - dz1, wall, [S.x1 - T / 2, S.H / 2, (dz1 + S.z1) / 2]);
+    props.box(T, S.H - D.H, D.W, wall, [S.x1 - T / 2, (S.H + D.H) / 2, MAP.MOWER_SHED.z]);       // over the door
+    for (let i = 0; i < 6; i++) props.box(0.04, 0.22, D.W / 6, i % 2 ? 0x1c1a18 : 0xf2c230, [S.x1 + 0.03, D.H + 0.14, dz0 + D.W / 6 * (i + 0.5)]);
+    for (const z of [dz0, dz1]) props.box(0.12, D.H, 0.12, trim, [S.x1 + 0.02, D.H / 2, z]);      // the door posts
+    props.box(W + 0.8, 0.12, L + 0.8, roof, [cx, S.H + 0.06, cz], [0, 0, -0.08]);                 // the roof, falling to the east
   }
   const propMesh = props.build(); propMesh.name = 'rock-and-tractor'; root.add(propMesh);
 
