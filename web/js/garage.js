@@ -2,9 +2,12 @@
 // canvas, fed by main.js (handlePointer / handleKey / stepPad, and tick(dt) a frame).
 //   GAS    hold Ⓐ to pump. The pressure needle swings; flow doubles while it is in the green. Any Rat on the pump adds to
 //          the same tank, so a crew of four fills it in a few seconds. The pump clicks off at full.
+//   CAN    the same pump, into a gas can (open({ can: true }), onCan): when a cart has run dry, a Rat fills the can here,
+//          carries it to the cart and pours it in (main.js, one press). The can holds GARAGE.CAN_FILL of a tank.
 //   FIX    tap Ⓐ as the wrench passes the green: a clean turn tightens a bolt, a slipped one still helps a little.
 // Reports go to the server in small rate-limited chunks:
 //   onGas({ cart, secs, sweet })      seconds held, and the part of them in the green
+//   onCan({ secs, sweet })            the same, into the can
 //   onFix({ cart, q: 'good'|'ok' })   one bolt turned
 // state(): the live snapshot ({ carts, garage }); the overlay reads the cart's fuel and wear from it.
 // No top-level DOM access: built lazily on first open().
@@ -32,7 +35,7 @@ function text(c, s, x, y, size, col = INK, align = 'center', maxW) {
   if (maxW) c.fillText(s, x, y, maxW); else c.fillText(s, x, y);
 }
 
-export function createGarage({ root, onGas, onFix, onMend, onPay, onSound, state } = {}) {
+export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound, state } = {}) {
   let opened = false, built = false, wrapEl = null, cv = null, c = null;
   let S = null;                       // { stage: 'menu'|'gas'|'fix'|'done', cart, jobs, t, ... }
   let sel = 0;
@@ -42,7 +45,7 @@ export function createGarage({ root, onGas, onFix, onMend, onPay, onSound, state
   const cartNow = () => state?.()?.carts?.find(k => k.i === S.cart) ?? null;
 
   function begin(stage) {
-    S.stage = stage; S.st = 0; S.pump = 0; S.acc = 0; S.sweet = 0; S.local = S.stage === 'fix' ? wearOf(cartNow()) : S.stage === 'mfix' ? (state?.()?.broken?.hits ?? 0) : fuelOf(cartNow()); S.shown = S.local;
+    S.stage = stage; S.st = 0; S.pump = 0; S.acc = 0; S.sweet = 0; S.local = S.stage === 'fix' ? wearOf(cartNow()) : S.stage === 'mfix' ? (state?.()?.broken?.hits ?? 0) : S.can ? 0 : fuelOf(cartNow()); S.shown = S.local;
     S.lock = 0.25; S.msg = ''; S.flash = 0; S.bolts = 0; S.lastQ = null; S.wasHeld = false;
   }
   const cashNow = () => state?.()?.cash ?? 0;
@@ -140,15 +143,15 @@ export function createGarage({ root, onGas, onFix, onMend, onPay, onSound, state
     S.t += dt; S.st += dt; S.lock = Math.max(0, S.lock - dt); S.flash = Math.max(0, S.flash - dt);
     const cart = cartNow();
     if (S.stage === 'gas') {
-      const srv = fuelOf(cart);
+      const srv = S.can ? 0 : fuelOf(cart);
       if (isHeld() && S.lock <= 0 && S.local < 1) {
-        const g = inGreen(), amt = dt * (g ? GARAGE.SWEET_X : 1) / GARAGE.FILL_SECS;
+        const g = inGreen(), amt = dt * (g ? GARAGE.SWEET_X : 1) / GARAGE.FILL_SECS / (S.can ? GARAGE.CAN_FILL : 1);
         S.local = Math.min(1, Math.max(S.local, srv) + amt); S.pump += dt; S.acc += dt; if (g) { S.sweet += dt; S.sweetAcc = (S.sweetAcc ?? 0) + dt; }
         if (S.acc >= REPORT_EVERY) { flush(); }
         if (Math.floor(S.t * 8) !== Math.floor((S.t - dt) * 8)) snd('pour');
       } else { if (S.acc > 0) flush(); S.local = Math.max(S.local, srv); }
       S.shown += (S.local - S.shown) * Math.min(1, dt * 12);
-      if (S.local >= 0.999) { flush(); S.jobs.gas = false; finish(S.sweet / Math.max(0.01, S.pump) >= GARAGE.PERFECT_SWEET && S.pump >= GARAGE.PERFECT_MIN * GARAGE.FILL_SECS * 0.5 ? 'perfect' : 'full'); }
+      if (S.local >= 0.999) { flush(); S.jobs.gas = false; finish(S.can ? 'can' : S.sweet / Math.max(0.01, S.pump) >= GARAGE.PERFECT_SWEET && S.pump >= GARAGE.PERFECT_MIN * GARAGE.FILL_SECS * 0.5 ? 'perfect' : 'full'); }
     } else if (S.stage === 'mfix' || S.stage === 'paid') {
       const b = state?.()?.broken;
       if (!b) finish('fixed');   // fixed by a mate, by the clock, or by the fee
@@ -160,7 +163,8 @@ export function createGarage({ root, onGas, onFix, onMend, onPay, onSound, state
   }
   function flush() {
     if (S.acc <= 0) return;
-    try { onGas && onGas({ cart: S.cart, secs: +S.acc.toFixed(3), sweet: +Math.min(S.acc, S.sweetAcc ?? 0).toFixed(3) }); } catch { /* the server decides */ }
+    const rep = { secs: +S.acc.toFixed(3), sweet: +Math.min(S.acc, S.sweetAcc ?? 0).toFixed(3) };
+    try { if (S.can) onCan && onCan(rep); else onGas && onGas({ cart: S.cart, ...rep }); } catch { /* the server decides */ }
     S.acc = 0; S.sweetAcc = 0;
   }
 
@@ -190,7 +194,7 @@ export function createGarage({ root, onGas, onFix, onMend, onPay, onSound, state
   function drawMenu() {
     text(c, S.jobs.mach ? `THE ${S.mach.label.toUpperCase()} IS DOWN` : 'WHAT NEEDS DOING?', 22, 34, 36, ACCENT, 'left');
     const cart = cartNow();
-    const cards = S.jobs.mach ? [['WRENCH', '3 TURNS', true], ['FIX NOW', S.mach.cost == null ? '' : `$${S.mach.cost}`, S.mach.cost != null && cashNow() >= S.mach.cost]] : [['GAS', `${Math.round(fuelOf(cart) * 100)}% FULL`, S.jobs.gas], ['FIX', `${Math.round(wearOf(cart) * 100)}% WORN`, S.jobs.fix]];
+    const cards = S.jobs.mach ? [['WRENCH', '3 TURNS', true], ['FIX NOW', S.mach.cost == null ? '' : `$${S.mach.cost}`, S.mach.cost != null && cashNow() >= S.mach.cost]] : [['GAS', `${Math.round(fuelOf(cart) * 100)}% FULL`, S.jobs.gas], ['FIX', wearTone(wearOf(cart)) === 'ok' ? 'LIKE NEW' : wearTone(wearOf(cart)) === 'worn' ? 'DENTED' : 'BEAT UP', S.jobs.fix]];
     cards.forEach(([name, sub, on], i) => {
       const x = CARD.x(i), y = CARD.y, hot = i === sel;
       c.fillStyle = hot ? 'rgba(255,179,71,0.25)' : 'rgba(255,255,255,0.08)'; rrect(c, x, y, CARD.w, CARD.h, 18); c.fill();
@@ -200,11 +204,18 @@ export function createGarage({ root, onGas, onFix, onMend, onPay, onSound, state
       text(c, on ? sub : S.jobs.mach ? sub || 'NOT ENOUGH' : 'ALL GOOD', x + CARD.w / 2, y + 190, 20, on ? GREEN : DIM);
     });
   }
+  function drawCan(x, y) {
+    c.fillStyle = '#d8352a'; rrect(c, x + 40, y - 20, 130, 150, 16); c.fill();
+    c.fillStyle = '#9c231b'; c.fillRect(x + 56, y + 70, 98, 10); c.fillRect(x + 56, y + 96, 98, 10);
+    c.fillStyle = '#d8352a'; rrect(c, x + 60, y - 50, 70, 40, 10); c.fill();
+    c.fillStyle = '#1d1d1f'; c.fillRect(x + 170, y - 10, 36, 10); c.fillRect(x + 196, y - 34, 10, 34);
+    text(c, 'GAS', x + 105, y + 30, 34, INK);
+  }
   function drawGas() {
     const cart = cartNow();
-    text(c, 'FILL THE TANK', 22, 34, 36, ACCENT, 'left');
-    drawCart(80, 130, wearTone(wearOf(cart)));
-    drawGauge(500, 80, 70, 200, S.shown, `${Math.round(S.shown * 100)}%`);
+    text(c, S.can ? 'FILL THE GAS CAN' : 'FILL THE TANK', 22, 34, 36, ACCENT, 'left');
+    if (S.can) drawCan(80, 160); else drawCart(80, 130, wearTone(wearOf(cart)));
+    drawGauge(500, 80, 70, 200, S.shown, S.can ? 'CAN' : `${Math.round(S.shown * 100)}%`);
     drawBar(320, needle(), GREEN_BAND, isHeld() ? (inGreen() ? 'DOUBLE FLOW' : 'PUMPING') : 'HOLD TO PUMP');
     if (isHeld() && S.local < 1) { c.strokeStyle = inGreen() ? GREEN : INK; c.lineWidth = 8; c.beginPath(); c.moveTo(330, 150); c.quadraticCurveTo(420, 120, 500, 150); c.stroke(); }
   }
@@ -219,13 +230,14 @@ export function createGarage({ root, onGas, onFix, onMend, onPay, onSound, state
     void cart;
   }
   function drawDone() {
-    text(c, S.kind === 'fixed' ? (S.jobs.mach ? 'BACK IN BUSINESS' : 'ALL TIGHT') : S.kind === 'perfect' ? 'PERFECT FILL' : 'FULL TANK', 320, 150, 52, S.kind === 'perfect' ? ACCENT : GREEN);
+    text(c, S.kind === 'fixed' ? (S.jobs.mach ? 'BACK IN BUSINESS' : 'ALL TIGHT') : S.kind === 'perfect' ? 'PERFECT FILL' : S.kind === 'can' ? 'CAN FULL' : 'FULL TANK', 320, 150, 52, S.kind === 'perfect' ? ACCENT : GREEN);
+    if (S.kind === 'can') text(c, 'CARRY IT TO THE DRY CART', 320, 215, 28, INK);
     if (S.kind === 'perfect') text(c, `TURBO ${GARAGE.PERFECT_BOOST} S`, 320, 215, 28, INK);
     text(c, S.joke, 320, 280, 20, DIM, 'center', 600);
   }
   function hint() {
     if (S.stage === 'menu') return 'Left / Right to choose · A to start · B to leave';
-    if (S.stage === 'gas') return 'Hold A to pump · stay in the green · B to leave';
+    if (S.stage === 'gas') return S.can ? 'Hold A to fill the can · stay in the green · B to leave' : 'Hold A to pump · stay in the green · B to leave';
     if (S.stage === 'fix' || S.stage === 'mfix') return 'Tap A when the wrench hits the green · B to leave';
     return 'A to continue';
   }
@@ -254,7 +266,7 @@ export function createGarage({ root, onGas, onFix, onMend, onPay, onSound, state
   // open({ cart: index, gas: bool, fix: bool }): the jobs this cart needs right now.
   function open(opts = {}) {
     if (!built) build();
-    S = { t: 0, st: 0, lock: 0.25, cart: opts.cart | 0, jobs: { gas: !!opts.gas, fix: !!opts.fix }, stage: 'menu' };
+    S = { t: 0, st: 0, lock: 0.25, cart: opts.cart | 0, jobs: { gas: !!opts.gas || !!opts.can, fix: !!opts.fix && !opts.can }, stage: 'menu', can: !!opts.can };
     if (opts.machine) { S.jobs = { mach: true }; S.mach = { id: opts.machine, label: opts.label ?? 'machine', cost: opts.cost ?? null }; }
     else if (!S.jobs.gas && !S.jobs.fix) S.jobs.gas = true;
     opened = true; wrapEl.style.display = 'flex';

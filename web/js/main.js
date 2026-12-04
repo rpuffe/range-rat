@@ -36,8 +36,9 @@ import { createScenery } from './scenery.js';
 import { createKitchen } from './kitchen.js';
 import { createGarage } from './garage.js';   // the machine shop: the pump and the wrench (garagerules.js)
 import { createGarageView } from './garageview.js';
+import { createCartWear } from './cartwear.js';   // gas gauge, dents and smoke on the cart itself (fb2 carts)
 import { BREAK_AT, BREAK_LINES, atMachine } from './breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
-import { GARAGE, GARAGE_LINES, atPump, cartAtPump, cartToServe, fuelOf, wearOf, fuelState, cartSpeedMul, wearTone } from './garagerules.js';
+import { GARAGE, GARAGE_LINES, atPump, cartAtPump, cartToServe, cartToPour, anyDry, fuelOf, wearOf, fuelState, cartSpeedMul, wearTone } from './garagerules.js';
 import { createMower } from './mower.js';
 import { dressCart } from './cartmodel.js';
 import { dressGaryFigure, tickGaryFigure } from './garyfig.js';   // design/assets-people.md: the rigged Gary in his cart
@@ -672,6 +673,7 @@ function addMate(p) {
   scene.add(g);
   others.set(p.id, { g, body, person, tag, gear: null, gearLevel: -1, helper: !!p.helper, lookKey: lookKeyOf(p), to: { x: p.x, z: p.z, yaw: p.yaw }, down: 0, last: { x: p.x, z: p.z } });
 }
+let canGeo = null, canMat = null;
 // What a crewmate is carrying: the bucket and tube are held; the push picker rolls ahead.
 function setMateGear(o, level) {
   if (o.gearLevel === level) return;
@@ -877,7 +879,9 @@ function onEvent(e) {
       SFX.cash(1);
       if (e.perfect && e.by === me.id) toast(GARAGE_LINES.perfect, 2.5, 'garage');
       break;
-    case 'fixed': SFX.cash(1); break;
+    case 'fixed': SFX.cash(1); if (e.by === me.id) toast(GARAGE_LINES.fixed, 2.5, 'garage'); break;
+    case 'canned': SFX.cash(1); if (e.by === me.id) toast(GARAGE_LINES.canned, 3, 'garage'); break;
+    case 'poured': SFX.scoop(); if (e.by === me.id) toast(GARAGE_LINES.poured, 3, 'garage'); break;
     case 'break': if (crew.phase === 'shift') { SFX.bonk?.(0.5); toast(BREAK_LINES[e.machine] ?? 'A machine is down!', 3, 'break'); } break;   // one centre line; the smoke and the prompt say the rest
     case 'mended': SFX.cash(1); if (e.by === me.id) toast(BREAK_LINES.fixed, 2, 'break'); break;
     case 'crash': if (cartViews[e.cart ?? 0]) cartViews[e.cart ?? 0].flash = 0.6; SFX.bonk?.(0.6); break;
@@ -1028,6 +1032,7 @@ function applySnapshot(s) {
   bayLine.update(s, r2?.venueParts);   // round 11 (owner): only the built bays exist; a new one looks fresh for its first day
   const mine = s.players.find(p => p.id === me.id);
   if (mine && !me.placed) { me.x = mine.x; me.z = mine.z; me.yaw = mine.yaw; me.pitch = (s.venue ?? 0) >= SPAWN_PITCH.VENUE_FROM ? SPAWN_PITCH.FROM : 0; me.placed = true; spawnT = s.phase === 'shift' ? 0 : Infinity; }   // clocked in at the yard (round 13 #6: the pitch eases down at venues ≥ 1)
+  me.can = !!mine?.can;   // carrying a full gas can
   me.gear = mine?.gear ?? 0; if (!!mine?.wand && !me.wand) wandAt = performance.now(); me.wand = !!mine?.wand;   // the wand's full prompt runs 3 s from here
   me.diving = !!mine?.diving; me.creek = !!mine?.creek; me.dive = mine?.dive ?? 0; me.air = mine?.air ?? diveTiers(me.dive).air; me.bag = mine?.bag ?? 0; me.treasure = mine?.treasure ?? null;
   { // the Lost & Found case and the treasure glinting in the Deep End
@@ -1080,6 +1085,8 @@ function applySnapshot(s) {
     o.to = { x: p.x, z: p.z, yaw: p.yaw }; o.down = p.down;
     o.g.visible = (p.online || p.down > 0) && !p.diving && !(s.carts ?? [s.cart]).some(c => c?.driver === p.id);   // drivers are drawn in their cart; divers are the boil
     setMateGear(o, p.helper ? 1 : p.wand ? 'wand' : p.gear ?? 0);
+    if (p.can && !o.canMesh) { o.canMesh = new THREE.Mesh(canGeo ??= new THREE.BoxGeometry(0.22, 0.3, 0.12), canMat ??= lambert(0xd8352a)); o.canMesh.position.set(0.42, 0.55, 0.1); o.body.add(o.canMesh); }   // a mate's gas can, in hand
+    if (o.canMesh) o.canMesh.visible = !!p.can;
   }
   for (const id of [...others.keys()]) if (!seen.has(id)) removeMate(id);
   renderRoster();
@@ -1102,6 +1109,7 @@ function applyCarts(list) {
       v = cartViews[i] = buildCart();
       v.pose = Object.assign(i ? {} : cartPose, { x: c.x, z: c.z, yaw: c.yaw, v: 0 });
     }
+    if (!v.wear) v.wear = createCartWear(v);
     setReels(v, my.cartReel);
     const d = c.driver && crew.players.find(p => p.id === c.driver);
     v.driver.visible = !!d;
@@ -1311,6 +1319,7 @@ const garage = createGarage({
   root: document.body,
   state: () => crew,
   onGas: ({ cart, secs, sweet }) => link?.act({ t: 'gas', cart, secs, sweet }),
+  onCan: ({ secs, sweet }) => link?.act({ t: 'can', secs, sweet }),   // the same pump, into a gas can
   onFix: ({ cart, q }) => link?.act({ t: 'fix', cart, q }),
   onMend: ({ q }) => link?.act({ t: 'mend', q }),   // a broken machine: one wrench turn
   onPay: () => link?.act({ t: 'mendpay' }),         // ...or pay to skip
@@ -1318,6 +1327,9 @@ const garage = createGarage({
 });
 const garageJobs = c => ({ gas: !!crew.garage?.gas && fuelOf(c) < 0.999, fix: !!crew.garage?.repair && !crew.broken && wearOf(c) >= GARAGE.WEAR_MIN });   // one repair loop at a time: the cart's wrench waits while a machine is down
 const garageCart = () => (driving() ? (cartAtPump(crewCarts()[myCartIdx()]) ? crewCarts()[myCartIdx()] : null) : atPump(me) ? cartToServe(crewCarts().filter(c => !c.driver || c.driver === me.id)) : null);
+// The gas can (garagerules.js): a cart has run dry, so a Rat on foot fills a can at the pump, carries it over and pours it in.
+const canPour = () => playing() && crew.phase === 'shift' && me.down <= 0 && !me.diving && !me.wand && !driving() && !!me.can && !!crew.garage?.gas && !!cartToPour(me, crewCarts());
+const canCan = () => playing() && crew.phase === 'shift' && me.down <= 0 && !me.diving && !me.wand && !driving() && !me.can && !!crew.garage?.gas && atPump(me) && anyDry(crewCarts());
 const canGarage = () => { if (!playing() || crew.phase !== 'shift' || me.down > 0 || me.diving || me.wand || !crew.garage?.open) return false; const c = garageCart(); if (!c) return false; const j = garageJobs(c); return j.gas || j.fix; };
 // A broken machine (breakdownrules.js): the same overlay, the same wrench, plus the pay-to-skip card.
 let garageMach = null;
@@ -1383,7 +1395,9 @@ function pressAct(fromPad = false) {
   if (fromPad && r2?.unlatch()) return;                  // a latched crank or pump: this tap lets go
   if (playing() && me.down <= 0 && views?.use(fromPad)) return; // a venue view's own use (grab debris, ...)
   if (canMend()) { openMend(); return; }
+  if (canPour()) { link.act({ t: 'pour' }); return; }
   if (canGarage()) { openGarage(); return; }
+  if (canCan()) { releaseMouse(); keys.clear(); garage.open({ can: true }); return; }
   if (playing() && crew.fries?.open && atShed(me) && !me.wand) { openKitchen(); return; }
   if (playing() && dockOpen(me) && !me.diving && crew.players.some(p => p.diving && p.id !== me.id)) { pumping = true; r2?.pumpBegin(fromPad); return; }   // round2.js cranks (mouse or right stick) and sends {t:'pump', turns}
   if (me.wand && playing() && me.down <= 0) {   // §7.1: on a pad, Ⓐ with the wand picks up a ball in reach and sprays otherwise
@@ -1414,8 +1428,10 @@ function driveCart(dt, px, py, lt, rt) {
   const steer = Math.max(-1, Math.min(1, (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + px));
   const i = myCartIdx(), c = crewCarts()[i], P = cartViews[i]?.pose;
   if (!c || !P) return;
-  const vmax = my.cartSpeed * cartSpeedMul(c, crew.garage) * ((c.boost ?? 0) > 0 ? CART.BOOST : 1) * cartSpeedAt(P.x, P.z, world());   // a low tank slows it, empty limps, wear rattles (garagerules.js)   // x1.3 on the Ping Track
-  stepCart(P, throttle, steer, dt, vmax, world());
+  const vmax = my.cartSpeed * cartSpeedMul(c, crew.garage) * ((c.boost ?? 0) > 0 ? CART.BOOST : 1) * cartSpeedAt(P.x, P.z, world());   // a low tank slows it, empty stops it, wear slows it a little (garagerules.js)   // x1.3 on the Ping Track
+  const dry = vmax <= 0;   // out of gas: the cart does not move at all (not even in reverse); a gas can gets it going
+  stepCart(P, dry ? 0 : throttle, steer, dt, vmax, world());
+  if (dry) P.v = 0;
   me.x = P.x; me.z = P.z;
   // The gang reels scoop whatever they roll over.
   const room = my.cartCap - (c.load ?? 0) - pendingCart.size;
@@ -1795,9 +1811,13 @@ function pollPad(dt) {
 // ---------------------------------------------------------------- HUD
 // Your own feedback: a TOAST in the queue (3 s to live: stale feedback is dropped, never shown late). `key` updates in place.
 // The low-tank and rattle warnings: one centre line each time my cart crosses a line (garagerules.js GARAGE_LINES).
-const fuelSeen = { fuel: 'ok', rough: false };
+const fuelSeen = { fuel: 'ok', rough: false, dry: false };
 function fuelWatch() {
   const c = driving() ? crewCarts()[myCartIdx()] : null;
+  // A Rat on foot hears about a dry cart once (the driver gets the empty line below; the red can flag over the cart says where).
+  const dry = !!crew.garage?.gas && crew.phase === 'shift' && anyDry(crewCarts());
+  if (dry && !fuelSeen.dry && !driving() && !me.can) toast(GARAGE_LINES.stalled, 3, 'fuel');
+  fuelSeen.dry = dry;
   if (!c || !crew.garage || crew.phase !== 'shift') { fuelSeen.fuel = 'ok'; return; }
   const fs = crew.garage.gas ? fuelState(fuelOf(c)) : 'ok';
   if (fs !== fuelSeen.fuel) { if (fs === 'low') toast(GARAGE_LINES.low, 2.5, 'fuel'); else if (fs === 'empty') toast(GARAGE_LINES.empty, 2.5, 'fuel'); fuelSeen.fuel = fs; }
@@ -1976,10 +1996,12 @@ function hud(dt = 0) {
     : atFieldRet(me) && (carrying() > 0 || me.treasure) ? `${ibtn}  Send them home`   // council round 10 §C (3 words)
     : dockOpen(me) ? 'Walk into the pond to dive for sunk balls'
     : canMend() ? `${btn}: fix the ${BREAK_AT[crew.broken.machine].label}`
+    : canPour() ? `${btn}: pour the gas into the cart`
     : canGarage() ? `${btn}: ${garageJobs(garageCart()).gas ? 'fill up' : 'repair'} the cart`
+    : canCan() ? `${btn}: fill a gas can`
     : atShed(me) && crew.fries?.open ? `${btn}: kitchen · fries ${crew.fries.stock}/${crew.fries.max}`
     : atShed(me) && (crew.up?.shed ?? 0) >= 1 ? 'The snack shed is boarded up'   // owner notes: no shed in the world until it opens (stations.js)
-    : driving() && crew.garage?.gas && fuelOf(mc) < GARAGE.LOW ? `Low on gas · ${Math.round(fuelOf(mc) * 100)}% · garage by the shed`
+    : driving() && crew.garage?.gas && fuelOf(mc) < GARAGE.LOW ? `Low on gas · ${Math.round(fuelOf(mc) * 100)}% · fill up at the shed pump`
     : driving() ? (load >= my.cartCap ? 'Hopper full: drive to the ball return' : `${pad ? 'RT/LT drive · stick steer' : 'W/S drive · A/D steer'} · ${cbtn} get out`)
     : atStand(me) && n ? `${ibtn}  Drop ${n} in the bucket`
     : me.wand ? pad ? performance.now() - wandAt < 3000 ? `RT spray · ${btn} pick up · ${ibtn} put it back` : 'RT spray'   // §7.1
@@ -1990,6 +2012,7 @@ function hud(dt = 0) {
     : nearCart() ? `${cbtn}  Drive the cart`
     : atBay(me) && crew.phase === 'shift' ? (me.pocket > 0 ? `${pad ? 'Pull back, push through' : 'Flick'} to swing · ${(crew.venue ?? 0) >= 2 ? 'land it in a green' : 'hit the cart'} (${me.pocket})` : `${pad ? 'Pull back, push through' : 'Flick'} to swing · land close to a flag`)
     : n < cap && !gp.scoop && nearestBall() ? `${btn}  Pick up`
+    : me.can ? 'Carrying gas · take it to the dry cart'
     : n >= cap ? 'Full: head to the ball return' : '';
   { // playthrough 5: the clock-out button (the server offers it once the card is done)
     const co = $('clockout'), offer = crew.clockOut && playing() ? crew.clockOut : null;
@@ -2217,6 +2240,7 @@ function frameBody(now) {
     v.g.rotation.y = P.yaw;
     const spin = mine ? P.v : 0;
     for (const r of v.reels.children) r.rotation.x -= spin * dt / 0.26;
+    v.wear?.update(fuelOf(c), wearOf(c), !!crew.garage?.gas, !!crew.garage?.repair); v.wear?.tick(sceneT);   // gauge, dents, smoke: a no-op until a bucket changes
     v.fill.scale.y = Math.max(0.001, Math.min(1, ((c.load ?? 0) + (mine ? pendingCart.size : 0)) / Math.max(1, my.cartCap)) * 0.45);
     v.fill.position.y = v.fill.scale.y / 2;   // in the tipper's frame (its hinge is at y 0.8)
     // §5.3: c.tip counts the 1.5 s tip down; the hopper swings up and back over it (eased, so the 10 Hz snapshot reads smooth).

@@ -1,9 +1,11 @@
 // The machine shop (owner feedback "shop" lane): gas, repairs and the electric carts. Pure rules: no THREE, no DOM, no
 // sim.js import (server/crew.mjs, main.js and garage.js's overlay all read these numbers; test/garage.test.mjs pins them).
 //
-//   Level 1 (the Muni), late: from GAS_FROM_DAY the carts burn gas and the pump opens beside the cart park. A tank lasts
-//     most of a shift of steady driving and is full every morning. A low tank slows the cart, an empty one LIMPS at half
-//     speed (never stops: it is never a softlock, and the pump is on the way to the return anyway).
+//   Level 1 (the Muni), late: from GAS_FROM_DAY the carts burn gas and the repair shed opens behind the cart park, with a
+//     pump out front. A full tank is a shift of steady driving, which is about a day of normal driving: one fill a day. The
+//     tank carries over the night but never starts a morning under MORNING_MIN. A low tank slows the cart; an EMPTY one
+//     STOPS. Then a Rat fills a gas can at the pump (a short hold-A minigame), carries it over and pours it in (one press,
+//     POUR of a tank: enough to drive to the pump). It is never a softlock: the can is free and the pump is always in reach.
 //   Level 2 (the Club on): carts take wear from crashes and from running over people; the same shop repairs it.
 //   The crew-wide "Electric carts" upgrade (up.electric): no gas, no pump minigame. The shop keeps only repairs.
 //
@@ -11,15 +13,20 @@
 // new carts). The minigame is the kitchen's style: the client plays it, the server takes small rate-limited reports.
 
 export const GARAGE = {
-  AT: { x: 33, z: 7.2 },     // the pump island, inside the walkable field, between the two cart spots (x 31, 35 at z 10): a parked cart is already in reach
+  AT: { x: 33, z: 10.3 },    // the pump: between the two cart spots (x 31, 35 at z 10), at the shed's open front. A Rat at the field's back edge (z 9) reaches it
+  SHED: { x: 33, z: 13.4, w: 9, d: 4 },   // the repair shed's footprint (centre, width in x, depth in z): open front faces -z, onto the cart park
   REACH: 2.6,                // m, a Rat on foot this close to the pump can work it
-  CART_R: 5.5,               // m, the cart being served must be parked this close to the pump
+  CART_R: 5.5,               // m, the cart being served must be parked this close to the pump (the bay behind it counts)
+  CAN_R: 3.2,                // m, a Rat holding the gas can pours it into a cart this close
+  CAN_FILL: 0.4,             // a can holds this much of a tank (the Rat fills it in about 2.4 s of pumping)
+  POUR: 0.4,                 // what a pour adds: plenty to get to the pump
+  MORNING_MIN: 0.6,          // the tank never starts a day under this
   GAS_FROM_DAY: 6,           // the Muni's day the pump opens ("late in level 1")
   REPAIR_FROM_VENUE: 1,      // the Club: carts wear, the shop repairs
   // gas
-  BURN_SHIFT: 0.8,           // a full tank is this share of the shift of steady driving (a fun break, never a chore tax)
+  BURN_SHIFT: 1.0,           // a full tank is this share of the shift of steady driving: about a day of normal driving, so one fill a day
   LOW: 0.25,                 // under this the cart slows (and the gauge goes amber)
-  LIMP: 0.5,                 // the empty cart's speed factor: it limps home, it never stops
+  LIMP: 0.4,                 // the speed factor just before the tank runs dry (it sputters); at empty the cart stops
   MOVING: 0.5,               // m/s, slower than this and the engine just idles (no burn)
   FILL_SECS: 6,              // one Rat on the pump, empty to full, holding with the needle off the green
   SWEET_X: 2,                // the green band doubles the flow
@@ -58,7 +65,17 @@ export const fullTankSecs = shiftSecs => Math.max(1, shiftSecs * GARAGE.BURN_SHI
 // The tank after `secs` of driving at `v` m/s.
 export const burn = (fuel, secs, v, shiftSecs) => (v > GARAGE.MOVING ? clamp(fuel - secs / fullTankSecs(shiftSecs), 0, 1) : fuel);
 // The speed factor from fuel alone: 1 down to LOW, then easing to LIMP at empty.
-export const fuelSpeed = fuel => { const f = clamp(fuel, 0, 1); return f >= GARAGE.LOW ? 1 : GARAGE.LIMP + (1 - GARAGE.LIMP) * (f / GARAGE.LOW); };
+// Empty is 0: the cart stops (a gas can gets it going again).
+export const fuelSpeed = fuel => { const f = clamp(fuel, 0, 1); return f <= 0.001 ? 0 : f >= GARAGE.LOW ? 1 : GARAGE.LIMP + (1 - GARAGE.LIMP) * (f / GARAGE.LOW); };
+export const morningFuel = fuel => Math.max(fuelOf({ fuel }), GARAGE.MORNING_MIN);
+export const pour = fuel => clamp(fuel + GARAGE.POUR, 0, 1);
+// A stalled cart: gas is on and the tank is dry.
+export const stalled = (c, w) => gasOpen(w) && fuelOf(c) <= 0.001;
+// How much of a can one pump report fills (0..1 of the can): the same flow as the pump, over a smaller vessel.
+export const canFlow = (secs, sweet, since) => gasFlow(secs, sweet, since) / GARAGE.CAN_FILL;
+// Wear and fuel as drawn on the cart itself (cartwear.js): coarse buckets, so the view only changes when one flips.
+export const fuelBucket = fuel => { const f = clamp(fuel, 0, 1); return f <= 0.001 ? 0 : f < GARAGE.LOW ? 1 : f < 0.5 ? 2 : f < 0.8 ? 3 : 4; };
+export const wearBucket = wear => { const w = clamp(wear, 0, 1); return w < GARAGE.WEAR_MIN ? 0 : w < 0.15 ? 1 : w < 0.35 ? 2 : w < 0.6 ? 3 : 4; };
 export const wearSpeed = wear => 1 - GARAGE.WEAR_SPEED * clamp(wear, 0, 1);
 // Everything that scales a cart's top speed: g = { gas, repair } (the snapshot's garage flags), c = the cart.
 export const cartSpeedMul = (c, g) => (g?.gas ? fuelSpeed(fuelOf(c)) : 1) * (g?.repair ? wearSpeed(wearOf(c)) : 1);
@@ -103,16 +120,31 @@ export function cartToServe(carts) {
   return best;
 }
 
+// A Rat on foot with the can: the nearest cart that can take a pour (under half a tank), within CAN_R of them.
+export function cartToPour(p, carts) {
+  let best = null, bd = Infinity;
+  for (const c of carts ?? []) { if (fuelOf(c) >= 0.5) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < GARAGE.CAN_R && d < bd) { best = c; bd = d; } }
+  return best;
+}
+// Does the crew have a stalled cart a can could help? (the pump offers a can only then)
+export const anyDry = carts => (carts ?? []).some(c => fuelOf(c) <= 0.001);   // (the client knows gas is on from the snapshot's garage flags)
+export const needsCan = (carts, w) => gasOpen(w) && anyDry(carts);
+
 // ---- words (centre lines: 8 words or fewer, test/words.test.mjs) -------------------
 export const GARAGE_LINES = {
-  low: 'Tank is low. Garage is by the shed.',
-  empty: 'Out of gas. Limping to the garage.',
+  low: 'Low on gas. The shed has a pump.',
+  empty: 'Dry! Fill a gas can at the shed.',
+  stalled: 'Cart out of gas. Fill a can.',
+  canned: 'Can full. Pour it into the cart.',
+  poured: 'Gas in. Drive it to the pump.',
   perfect: 'Perfect fill. Turbo for ten seconds.',
-  rough: 'Cart is rattling. Visit the garage.',
+  rough: 'Cart is rough. Fix it at the shed.',
+  fixed: 'Cart fixed. Good as new.',
   electric: 'Electric carts. No more gas.',
 };
 // The pump card's joke lines, by grade.
 export const GARAGE_JOKES = {
+  can: ['Handle with care. And a funnel.', 'A very small tank on a stick.', 'Do not smoke near the can.'],
   full: ['Corporate thanks you for the gas.', 'The cart has been fed. It is content.', 'Fuel logged. Receipt lost.'],
   perfect: ['Not a drop spilled. Regional wept.', 'A textbook fill. Noted.', 'The needle approves.'],
   fixed: ['Good as used.', 'Bolts torqued to feelings.', 'It rattles less. Legally.'],

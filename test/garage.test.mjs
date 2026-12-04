@@ -29,17 +29,18 @@ test('a full tank lasts most of a shift of steady driving; a stopped cart burns 
   assert.equal(G.burn(0.5, 10, 0.1, shift), 0.5);
 });
 
-test('a low tank slows the cart, an empty one limps and never stops', () => {
+test('a low tank slows the cart, an empty one stops (a can gets it going)', () => {
   assert.equal(G.fuelSpeed(1), 1);
   assert.equal(G.fuelSpeed(GARAGE.LOW), 1);
   assert.ok(G.fuelSpeed(GARAGE.LOW / 2) < 1 && G.fuelSpeed(GARAGE.LOW / 2) > GARAGE.LIMP);
-  assert.equal(G.fuelSpeed(0), GARAGE.LIMP);
-  assert.ok(GARAGE.LIMP >= 0.4, 'never a softlock');
+  assert.equal(G.fuelSpeed(0), 0, 'fb2 carts: empty stops the cart');
+  assert.ok(G.fuelSpeed(0.01) >= GARAGE.LIMP, 'it sputters until the last drop');
   assert.equal(G.fuelState(0), 'empty'); assert.equal(G.fuelState(0.1), 'low'); assert.equal(G.fuelState(0.9), 'ok');
   // electric (no gas flag) ignores fuel; a cart with no fuel field is full
   assert.equal(G.cartSpeedMul({ fuel: 0 }, { gas: false, repair: false }), 1);
   assert.equal(G.cartSpeedMul({}, { gas: true, repair: true }), 1);
-  assert.equal(G.cartSpeedMul({ fuel: 0, wear: 1 }, { gas: true, repair: true }), GARAGE.LIMP * (1 - GARAGE.WEAR_SPEED));
+  assert.equal(G.cartSpeedMul({ fuel: 0, wear: 1 }, { gas: true, repair: true }), 0);
+  assert.equal(G.cartSpeedMul({ fuel: 0.01, wear: 1 }, { gas: true, repair: true }), G.fuelSpeed(0.01) * (1 - GARAGE.WEAR_SPEED));
 });
 
 test('the pump: flow is capped by elapsed time, the green doubles it, four Rats fill four times as fast', () => {
@@ -135,7 +136,7 @@ test('the Club: driving burns gas, the pump fills it, a perfect fill turbos the 
   assert.ok(boost >= GARAGE.PERFECT_BOOST - 1, 'a perfect fill turbos the cart');
 });
 
-test('an empty tank limps: the cart still moves, at about half speed', () => {
+test('an empty tank stops the cart dead; a pour gets it going', () => {
   const dash = fuel => {
     const { crew, p, run } = makeCrew({ up: { cart: 1 }, venue: 1, day: 8, venueDay: 1 });
     p.x = crew.cart.x; p.z = crew.cart.z; act(crew, p, { t: 'board' });
@@ -144,9 +145,10 @@ test('an empty tank limps: the cart still moves, at about half speed', () => {
     for (let i = 0; i < 8; i++) { run(0.25); crew.input(p, { cart: { x: crew.cart.x - 8, z: crew.cart.z, yaw: crew.cart.yaw } }); crew.cart.fuel = fuel; }
     return x0 - crew.cart.x;
   };
-  const full = dash(1), empty = dash(0);
-  assert.ok(empty > 5, 'the empty cart still limps (' + empty.toFixed(1) + ' m)');
-  assert.ok(empty < full * 0.8, 'but slower than a full one (' + empty.toFixed(1) + ' vs ' + full.toFixed(1) + ')');
+  const full = dash(1), empty = dash(0), poured = dash(G.pour(0));
+  assert.ok(full > 8, 'a full tank drives (' + full.toFixed(1) + ' m)');
+  assert.ok(empty < 0.01, 'an empty cart does not move (' + empty.toFixed(2) + ' m)');
+  assert.ok(poured > 8, 'a pour gets it going again');
 });
 
 test('electric carts burn no gas and refuse the pump; the shop still repairs', () => {
@@ -186,9 +188,71 @@ test('the Muni never wears carts', () => {
   assert.equal(crew.cart.wear ?? 0, 0);
 });
 
-test('a new shift fills the tank', () => {
+test('a new shift tops the tank up to the morning minimum, no further', () => {
   const { crew } = makeCrew({ up: { cart: 1 }, venue: 1, day: 8, venueDay: 1 });
   crew.cart.fuel = 0.1;
   crew.phase = 'report'; crew.startShift();
-  assert.equal(crew.cart.fuel, 1);
+  assert.equal(crew.cart.fuel, GARAGE.MORNING_MIN);
+  crew.cart.fuel = 0.9; crew.phase = 'report'; crew.startShift();
+  assert.equal(crew.cart.fuel, 0.9, 'a fuller tank carries over');
+});
+
+// ---- fb2 carts: the gas can, once-a-day gas, the on-cart buckets ---------------------------------
+test('one fill a day: a full tank is about a shift of steady driving, and the buckets are coarse', () => {
+  assert.ok(GARAGE.BURN_SHIFT >= 0.9 && GARAGE.BURN_SHIFT <= 1.3);
+  assert.equal(G.morningFuel(0.1), GARAGE.MORNING_MIN); assert.equal(G.morningFuel(0.95), 0.95); assert.equal(G.morningFuel(undefined), 1);
+  assert.deepEqual([0, 0.1, 0.4, 0.7, 1].map(G.fuelBucket), [0, 1, 2, 3, 4]);
+  assert.deepEqual([0, 0.1, 0.3, 0.5, 0.9].map(G.wearBucket), [0, 1, 2, 3, 4]);
+  assert.equal(G.stalled({ fuel: 0 }, { venue: 1 }), true);
+  assert.equal(G.stalled({ fuel: 0 }, { venue: 1, electric: true }), false, 'electric carts never stall');
+  assert.equal(G.stalled({}, { venue: 1 }), false);
+});
+
+test('the gas can: fill it at the pump while a cart is dry, carry it, pour it, drive on', () => {
+  const { crew, p, run } = makeCrew({ up: { cart: 1 }, venue: 1, day: 8, venueDay: 1 });
+  const c = crew.cart;
+  // no dry cart: the pump offers no can
+  p.x = GARAGE.AT.x; p.z = GARAGE.AT.z - 1; run(0.5);
+  assert.equal(crew.canInput(p, { secs: 1, sweet: 0 }), false);
+  c.fuel = 0; c.x = 20; c.z = 4;
+  run(0.5);
+  assert.equal(crew.canInput(p, { secs: 0.4, sweet: 0 }), true, 'a dry cart: the can is on offer');
+  for (let i = 0; i < 20 && !p.can; i++) { run(0.5); crew.canInput(p, { secs: 0.5, sweet: 0.5 }); }
+  assert.equal(p.can, true);
+  assert.ok(crew.events.some(e => e.t === 'canned'));
+  assert.equal(crew.snapshot().players[0].can, 1);
+  // too far to pour
+  assert.equal(crew.pourInput(p), false);
+  p.x = c.x + 1; p.z = c.z;
+  assert.equal(crew.pourInput(p), true);
+  assert.equal(p.can, false);
+  assert.equal(c.fuel, GARAGE.POUR);
+  assert.equal(crew.pourInput(p), false, 'the can is empty now');
+  // and the cart goes: a dry one did not
+  c.fuel = 0; const x0 = c.x; p.x = c.x; p.z = c.z; act(crew, p, { t: 'board' });
+  run(0.25); crew.input(p, { cart: { x: c.x - 6, z: c.z, yaw: c.yaw } });
+  assert.equal(c.x, x0, 'out of gas: it does not move');
+});
+
+test('a Rat cannot fill a second can or fill one from the cart', () => {
+  const { crew, p, run } = makeCrew({ up: { cart: 1 }, venue: 1, day: 8, venueDay: 1 });
+  crew.cart.fuel = 0; crew.cart.x = 20; crew.cart.z = 4;
+  p.x = GARAGE.AT.x; p.z = GARAGE.AT.z - 1; p.can = true; run(0.5);
+  assert.equal(crew.canInput(p, { secs: 1, sweet: 1 }), false);
+});
+
+test('electric crews have no cans and never stall', () => {
+  const { crew, p, run } = makeCrew({ up: { cart: 1, electric: 1 }, venue: 1, day: 8, venueDay: 1 });
+  crew.cart.fuel = 0; p.x = GARAGE.AT.x; p.z = GARAGE.AT.z - 1; run(0.5);
+  assert.equal(crew.canInput(p, { secs: 1, sweet: 1 }), false);
+  assert.equal(G.stalled(crew.cart, crew.garageWorld()), false);
+});
+
+test('fixing a cart makes it shiny: the mud goes too', () => {
+  const { crew, p, run } = makeCrew({ up: { cart: 1 }, venue: 1, day: 8, venueDay: 1 });
+  p.x = crew.cart.x; p.z = crew.cart.z; act(crew, p, { t: 'board' });
+  crew.cart.wear = 0.05; crew.cart.mud = 0.8;
+  driveTo(crew, p, run, GARAGE.AT.x + 1, GARAGE.AT.z + 3);
+  for (let i = 0; i < 10 && crew.cart.wear > 0; i++) { run(0.5); crew.fixInput(p, { cart: 0, q: 'good' }); }
+  assert.equal(crew.cart.wear, 0); assert.equal(crew.cart.mud, 0);
 });

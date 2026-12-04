@@ -21,7 +21,7 @@ import { VenueHooks, MODULES } from './venues/index.mjs';
 import { tourneyEve } from './venues/tourney.mjs';   // council round 14 #3b (builder 3's hand-off): the Tournament's eve line
 import { RUSH_EVE } from '../web/js/goldrush.js';      // council round 14 #1 (builder 2's hand-off): the Gold Rush's eve line
 import { endingReadyFrom, ENDING_READY_SECS } from '../web/js/dayend.js';   // council round 14 6.7 (builder 4): the end card's hold
-import { GARAGE, gasOpen, repairOpen, garageOpen, fuelOf, wearOf, burn, cartSpeedMul, gasFlow, perfectFill, addWear, fixAmount, atPump, cartAtPump } from '../web/js/garagerules.js';   // the machine shop (gas, repairs, electric carts)
+import { GARAGE, gasOpen, repairOpen, garageOpen, fuelOf, wearOf, burn, cartSpeedMul, gasFlow, perfectFill, addWear, fixAmount, atPump, cartAtPump, morningFuel, pour, stalled, needsCan, cartToPour, canFlow } from '../web/js/garagerules.js';   // the machine shop (gas, repairs, electric carts)
 import { BREAK, breakable, rollAt, pickMachine, breakdownDue, newBreak, mend, breakTick, breakLeft, skipCost, skipPrice, atMachine, BREAK_AT } from '../web/js/breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
 import { halfLapPose } from '../web/js/autopilot.js';   // playthrough 5 C6
 import { debrisLeft } from './venues/orbit.mjs';
@@ -524,6 +524,8 @@ export class Crew {
       else if (a?.t === 'mendpay') this.mendPay(p);     // ...or pay to skip
       else if (a?.t === 'gas') this.gasInput(p, a);   // the machine shop's pump (garagerules.js)
       else if (a?.t === 'fix') this.fixInput(p, a);   // ...and its wrench (the Club on)
+      else if (a?.t === 'can') this.canInput(p, a);   // the gas can: fill it at the pump...
+      else if (a?.t === 'pour') this.pourInput(p);    // ...and pour it into a dry cart
       else if (a?.t === 'swing') this.swing(p, a);
       else if (a?.t === 'wand') this.toggleWand(p);
       else if (a?.t === 'wash') this.wash(p, a.secs, a.target);
@@ -873,9 +875,9 @@ export class Crew {
     const c = this.cartOf(p);
     if (!c || !pose || !Number.isFinite(pose.x) || !Number.isFinite(pose.z)) return;
     const dt = Math.min(1, Math.max(0.05, (now - c.movedAt) / 1000));
-    const gw = this.garageWorld(), gmul = cartSpeedMul(c, { gas: gasOpen(gw), repair: repairOpen(gw) });   // a low tank slows it, an empty one limps (never stops); wear rattles it
+    const gw = this.garageWorld(), gmul = cartSpeedMul(c, { gas: gasOpen(gw), repair: repairOpen(gw) });   // a low tank slows it, an empty one stops it (a gas can gets it going); wear slows it a little
     const vmax = this.perks.cartSpeed * gmul * (c.boostT > 0 ? CART.BOOST : 1) * cartSpeedAt(c.x, c.z, this.world()) * (cartAfloat(c.x, c.z, this.world()) ? CART.WATER_MUL : 1);   // x1.3 on the Ping Track; paddling afloat
-    const max = vmax * 1.3 * dt + 0.6;
+    const max = stalled(c, gw) ? 0 : vmax * 1.3 * dt + 0.6;   // a dry tank: the cart does not move at all
     let dx = pose.x - c.x, dz = pose.z - c.z;
     const d = Math.hypot(dx, dz);
     if (d > max) { dx *= max / d; dz *= max / d; }
@@ -983,6 +985,29 @@ export class Crew {
     }
     return true;
   }
+  // The gas can: the same pump report, into the Rat's own can ({ secs, sweet }). Only while some cart is out of gas, only at the
+  // pump, one can each. A full can is carried (p.can) until it is poured.
+  canInput(p, a) {
+    const gw = this.garageWorld();
+    if (this.phase !== 'shift' || !gasOpen(gw) || p.down > 0 || p.diving || this.driving(p) || !atPump(p) || p.can || !needsCan(this.carts, gw)) return false;
+    const now = this.now(), since = (now - (p.gasAt ?? now - 1000)) / 1000;
+    if (since > 4) p.canAmt = 0;   // a new can
+    p.gasAt = now;
+    const add = canFlow(a.secs, a.sweet, since);
+    if (!(add > 0)) return false;
+    p.canAmt = Math.min(1, (p.canAmt ?? 0) + add); this.dirty = true;
+    if (p.canAmt >= 0.999) { p.can = true; p.canAmt = 0; this.events.push({ t: 'canned', by: p.id }); }
+    return true;
+  }
+  // Pour the can into the nearest cart that is under half a tank, within reach of a Rat on foot.
+  pourInput(p) {
+    const gw = this.garageWorld();
+    if (this.phase !== 'shift' || !gasOpen(gw) || !p.can || p.down > 0 || p.diving || this.driving(p)) return false;
+    const c = cartToPour(p, this.carts); if (!c) return false;
+    c.fuel = pour(fuelOf(c)); p.can = false; this.dirty = true;
+    this.events.push({ t: 'poured', by: p.id, cart: c.i });
+    return true;
+  }
   // The wrench: a Rat reports { cart, q: 'good' | 'ok' } for one bolt turned.
   fixInput(p, a) {
     const gw = this.garageWorld(), c = this.carts.find(k => k.i === (a.cart | 0));
@@ -991,7 +1016,7 @@ export class Crew {
     const now = this.now(); if (now - (p.fixAt ?? 0) < GARAGE.FIX_GAP * 1000) return false;
     const amt = fixAmount(a.q), w = wearOf(c); if (!amt || w <= 0) return false;
     p.fixAt = now; c.wear = Math.max(0, +(w - amt).toFixed(3)); this.dirty = true;
-    if (c.wear < GARAGE.WEAR_MIN) { c.wear = 0; this.events.push({ t: 'fixed', by: p.id, cart: c.i }); }
+    if (c.wear < GARAGE.WEAR_MIN) { c.wear = 0; c.mud = 0; this.events.push({ t: 'fixed', by: p.id, cart: c.i }); }   // fixed is shiny: the mud goes too
     return true;
   }
 
@@ -1350,7 +1375,8 @@ export class Crew {
     this.events.push({ t: 'memo', day: this.day, target: this.quota ? this.quotaPct() : null, text: memoLine1,
       flavor: second.line ?? '', quiet: (this.day === 1 && !!this.todo) || lbAM, ...(storyAM ? { story: true } : {}), ...(second.today ? { today: second.today } : {}), ...(opening.length ? { kinds: opening } : {}) });
     if (isPromotionDay(this)) { const m = this.events.at(-1); m.text = PROMO_DAY.MEMO; m.promoDay = true; }   // round 11: the memo's one line
-    for (const c of this.carts) { c.boostT = 0; c.fuel = 1; if (!c.driver) Object.assign(c, c.i ? CART.PARK2 : CART.PARK, { v: 0 }); }
+    for (const p of this.players.values()) { p.can = false; p.canAmt = 0; }   // the gas can is a one-day thing
+    for (const c of this.carts) { c.boostT = 0; c.fuel = morningFuel(c.fuel); if (!c.driver) Object.assign(c, c.i ? CART.PARK2 : CART.PARK, { v: 0 }); }
     // Playthrough 5 C6: with autopilot, the second cart starts on the Ping Track half a lap from the first (no lockstep).
     if (this.perks.autopilot && this.venue >= MAP.TRACK.FROM && this.carts[1] && !this.carts[1].driver) Object.assign(this.carts[1], halfLapPose(CART.PARK));
     this.syncBays(true);   // round 11 (bays.js): only built bays carry mud (the crew size is known now)
@@ -2796,7 +2822,7 @@ export class Crew {
       mult: this.mult, venue: this.venue, venueDay: this.venueDay, endless: this.endless, ...(this.test ? { test: true } : {}),   // round 11: skip-ahead test crew
       players: [...this.players.values()].map(p => ({
         id: p.id, name: p.name, color: p.color, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(3),
-        pocket: p.pocket, down: +p.down.toFixed(2), online: p.online > 0, gear: p.gear, wand: p.wand,
+        pocket: p.pocket, down: +p.down.toFixed(2), online: p.online > 0, gear: p.gear, wand: p.wand, ...(p.can ? { can: 1 } : {}),
         spray: !!p.wand && now - p.washAt < 400,   // owner notes: mates see your spray (wash acts land every 250 ms)
         diving: p.diving, ...(p.creekDiving ? { creek: true } : {}), air: +p.air.toFixed(1), bag: p.bag, pumping: p.pumping, dive: p.dive, treasure: p.treasure, grime: p.grime, one: p.one,
         ready: this.ready.has(p.id), signed: this.signed.has(p.id), ...(this.looks[p.name] ? { look: this.looks[p.name] } : {}), ...(this.clockOut?.has(p.id) ? { clockOut: true } : {}),
