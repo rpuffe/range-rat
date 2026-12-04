@@ -698,3 +698,47 @@ export function chant() {
   }
   for (const t of [1.5, 1.75]) burst(c, { t, dur: 0.05, vol: 0.18, type: 'bandpass', f: 1800, q: 1.2 });
 }
+
+// ---- wave 3, the fun lane (funrules.js decides; fun.js calls these) ----
+// The till: a cash-drawer clunk and a bell, then the notes funrules.buyChime picked ([Hz, start s, length s]).
+export function till({ notes = [], vol = 0.1 } = {}) {
+  const c = live();
+  if (!c) return;
+  burst(c, { dur: 0.06, vol: vol * 0.9, type: 'lowpass', f: 900, q: 0.8 });
+  for (const [f, t, d] of notes) { tone(c, { freq: f, type: 'triangle', t, dur: d, vol }); tone(c, { freq: f * 2.01, t, dur: d * 0.6, vol: vol * 0.25 }); }
+}
+// The retriever tube's click: a short bright tick.
+export function tubeClick() {
+  const c = live();
+  if (!c) return;
+  burst(c, { dur: 0.018, vol: 0.05, type: 'highpass', f: 3500 + Math.random() * 800, q: 2 });
+}
+// A ball into a range bucket: a hollow plunk.
+export function plunk() {
+  const c = live();
+  if (!c) return;
+  tone(c, { freq: 420 + Math.random() * 60, endFreq: 260, type: 'sine', dur: 0.09, vol: 0.06 });
+  burst(c, { dur: 0.02, vol: 0.025, type: 'bandpass', f: 1800, q: 2 });
+}
+// The range-issue loafers: a rubbery squeak, up then down.
+export function squeak() {
+  const c = live();
+  if (!c) return;
+  const f = 1500 + Math.random() * 400;
+  tone(c, { freq: f, endFreq: f * 1.35, type: 'sawtooth', dur: 0.07, vol: 0.018 });
+  tone(c, { freq: f * 1.3, endFreq: f * 0.9, type: 'sawtooth', t: 0.07, dur: 0.08, vol: 0.014 });
+}
+// The hop: a soft whump on landing.
+export function land() {
+  const c = live();
+  if (!c) return;
+  tone(c, { freq: 140, endFreq: 70, type: 'sine', dur: 0.12, vol: 0.09 });
+  burst(c, { dur: 0.05, vol: 0.03, type: 'lowpass', f: 700, q: 0.7 });
+}
+// A sprint's first step: a whoosh that is higher and quicker on better shoes (tier 0-3).
+export function dash(tier = 0) {
+  const c = live();
+  if (!c) return;
+  const k = Math.max(0, Math.min(3, tier | 0));
+  burst(c, { dur: 0.22 - k * 0.03, vol: 0.035 + k * 0.008, type: 'bandpass', f: 500 + k * 250, fEnd: 1600 + k * 600, q: 1.2, attack: 0.03 });
+}

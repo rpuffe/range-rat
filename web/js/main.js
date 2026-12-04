@@ -40,6 +40,7 @@ import * as SFX from './sfx.js';
 import { createSweep } from './sweep.js';
 import { worldVday } from './clubdays.js';   // round 11: stagger the Club, one idea a day   // round 11 (builder "feel", expert #4): picking juice
 import { createBoard } from './board.js';
+import { createFun } from './fun.js';                                                   // wave 3, the fun lane: feel wins (design/fb3-fun.md)
 import { sharedConfetti, confettiCount } from './confetti.js';   // round 6: one pooled confetti Points, shared (#3 bell, #5 huddle)
 import * as AMB from './ambience.js';
 import * as SET from './settings.js';
@@ -246,6 +247,8 @@ scene.getObjectByName('scenery')?.traverse(o => { if (!rightNet && o.isMesh && !
 
 // The Board (Ball Value, KPIs, quota, Balls Outstanding) and the ball silo: the bank, on the old stand's spot.
 const confetti = sharedConfetti(scene);
+const fun = createFun({ scene, camera, confetti, SFX, meId: () => me.id, crew: () => crew, low: () => perf.low, reduceMotion: () => SET.get().reduceMotion });
+const funSt = { x: 0, z: 0, foot: false, sprinting: false, driving: false, turbo: false, block: false, moving: false };   // fun.tick's frame state, reused
 const board = createBoard(scene, { x: BANK.x, z: BANK.z + 1.2, onCross: d => { if (d === 'up') SFX.cash(1); }, minGap: perf.low ? 0.5 : 0 });   // the perf lane: Low redraws the Board at most 2 a second   // round 6 #3: the target ding
 // The pipe from the return to the silo (through the washer once it's bought), and the customers' basket.
 const ballReturn = createBallReturn(scene, { pool: detailFor(perf.profile).pipeBalls });
@@ -750,6 +753,7 @@ function onEvent(e) {
   views?.onEvent(e);
   if (e.t === 'story') storyCard.add(e.id);   // round 12: once per crew, the server decides when
   feelEvent(e);
+  fun.event(e);   // wave 3: the till, the goal's confetti, the haul's coins
   if (e.t === 'deckFall') onDeckFall(e);   // council round 10 #4: the Deck Cam (views/deck.js plays the fall)
   if (e.t === 'tube' && e.at) { fieldReturns.thunk(); fieldReturns.whoosh(e.at, e.n ?? 8, camera.position); }   // round 11: the batch whooshes home   // council round 10 §C: a pocket went in a field return
   if (e.t === 'auto') { if (e.by === me.id) toast(e.mode === 'harvest' ? 'Autopilot: harvesting.' : 'Autopilot: lapping the Track.', 2); else feed(`${nameOf(e.by)} set the cart to ${e.mode}`); }
@@ -1525,7 +1529,7 @@ function grab(b) {
   b.hidden = true; pending.add(b.id);
   // Round 11 (sweep.js): ×N by the crosshair, the climbing blip. Not for pond-dive grabs: they go to the dive bag, which
   // the server's sweep doesn't count, so the ×N would show a bonus that is never paid.
-  if (!b.sunk && !me.diving) sweep.pick(performance.now() / 1000);
+  if (!b.sunk && !me.diving) { sweep.pick(performance.now() / 1000); fun.pick(); }   // wave 3: the tube clicks, the bucket plunks
   link.act(b.sunk ? { t: 'pickup', ball: b.id, pond: true } : { t: 'pickup', ball: b.id });
 }
 // The push picker scoops up whatever you roll over, no button needed.
@@ -2343,7 +2347,7 @@ function frameBody(now) {
     const aHeld = keys.has('Space') || !!pad?.down[BTN.A];
     inputHooks.floatUp = wet && playing() && me.down <= 0 && !drivingNow && aHeld;
     const can = playing() && !wet && me.down <= 0 && !drivingNow && !r2?.capturing() && !views?.capturing() && !deckCam.on && !r2?.cctvOn && !r2?.revealing && swing.state.phase === 'idle';
-    stepJump(jmp, dt, jumpPress, can); jumpPress = false;
+    fun.hop(stepJump(jmp, dt, jumpPress, can)); jumpPress = false;
   }
   if (!drivingNow && playing() && me.down <= 0 && !r2?.capturing() && !views?.capturing() && !deckCam.on) {   // the Deck Cam: you stand still
     let fx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + px;
@@ -2482,6 +2486,9 @@ function frameBody(now) {
     { const tilt = SET.get().reduceMotion ? 0.3 : 1; camera.rotation.set(me.pitch + fall * 1.1 * tilt, me.yaw, fall * 0.6 * tilt, 'YXZ'); }
   }
 
+  funSt.x = me.x; funSt.z = me.z; funSt.sprinting = sprinting; funSt.driving = drivingNow; funSt.turbo = drivingNow && (crewCarts()[myCartIdx()]?.boost ?? 0) > 0;
+  funSt.foot = !drivingNow && !!playing() && me.down <= 0 && !me.diving && !wetPond(me) && !creekDiving(me); funSt.block = !!r2?.cctvOn || !!r2?.revealing || deckCam.on;
+  fun.tick(dt, funSt);   // wave 3: the sprint's wider view, the hop's dip, the dash, the loafers' squeak, the coins
   if (scuba.group.visible) {
     const tier = diveTiers(me.dive);
     cave.tick(now / 1000);
