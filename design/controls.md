@@ -1,0 +1,86 @@
+# Controls: the one button map (fb2 input lane)
+
+Source of truth in code: `web/js/bindings.js` (every on-screen hint and the Controls screen are generated from it).
+This file is the contract other lanes build against. If you add a binding, add a row to `bindings.js` (it feeds the
+Controls screen and the hints) and mention it here.
+
+Hints follow the **last device used**: `body.pad` is on after any pad input and off after any key or mouse input.
+Static HTML uses `<span class="kb">..</span><span class="gp">..</span>`; JS strings call `btn('use')` from `bindings.js`.
+
+## On foot
+
+| Action | Xbox pad | Keyboard / mouse |
+|---|---|---|
+| Move | Left stick | WASD |
+| Look | Right stick | Mouse (arrow keys without a mouse) |
+| Sprint | Click left stick (L3) | Shift (hold) |
+| **Jump** | **A** | **Space** |
+| **Use** (hold): pick up a ball, spray the washer, crank, plug, chat, fill, whistle, toys | **RT** | **Left click** |
+| Interact: bank at the stand, feed a tube or field return, haul the bag, ride a venue lift | X | E |
+| **Hand item** (empty / knife, washer once owned, back round) | **Y** | **Q** |
+| Cart: tap to get in or out; hold at a cart for autopilot, away from one for drones, at the Clock-out prompt to clock out | **LB** | F |
+| Swing at a crew bay | Right stick: pull back, push through (RT held = power swing) | Mouse: drag back and flick |
+| Let go of a latched crank / cancel a swing | B | (click again) |
+| Shop | D-pad up | Tab |
+| Corporate CCTV | D-pad down | C |
+| Controls screen | View | H |
+| Pause menu | Menu | Esc |
+
+## Cart (driving)
+
+| Action | Xbox pad | Keyboard |
+|---|---|---|
+| Gas / brake and reverse | RT / LT | W / S |
+| Steer | Left stick | A / D |
+| Get out | LB | F |
+| Shop, pause | D-pad up, Menu | Tab, Esc |
+
+Jump is off while driving. Use is off (nothing to use).
+
+## Swimming and diving (pond, creek, cave)
+
+| Action | Xbox pad | Keyboard / mouse |
+|---|---|---|
+| Move, look | Left / right stick | WASD, mouse |
+| **Float up** | **A** (hold) | **Space** (hold) |
+| Grab a ball or treasure | RT | Left click |
+| Send the bag up / haul it (hold) | X | E |
+| Pump air (on the dock, to a diver) | tap RT, then circle either stick | hold click, circle the mouse |
+
+No jumping while swimming: A floats you up. The dive lane reads `inputHooks.floatUp` (`web/js/inputhooks.js`),
+which main.js sets true each frame while in water and A / Space is held. The input lane owns the binding only.
+
+## Menus, the shop and the report
+
+| Action | Xbox pad | Keyboard / mouse |
+|---|---|---|
+| Move focus | D-pad or left stick | Tab / arrow keys / mouse |
+| Confirm | A | Enter / Space / click |
+| Back, close, fold the shop | B | Esc |
+| **Page tabs** (shop, Controls screen, any tabbed card) | **LB / RB** | **Q / E** (also Left / Right on the Controls screen) |
+| Ready / Next shift (on the report) | Y | Enter |
+| Close the pause menu | Menu or B | Esc |
+
+The ui lane implements LB / RB paging in the shop; use `pageStep(event|pad)` from `bindings.js` if you need
+the same pairing elsewhere (returns -1 / 0 / +1).
+
+## Modals (kitchen, garage minigames)
+
+Unchanged: A / Space / Enter is the action, B / Esc leaves, as those cards say on screen.
+
+## Hooks left for other lanes
+
+- `inputHooks.cycleHand` (washer lane): set to a function; Y / Q calls it. Unset, Y / Q does the old
+  grab-or-stow-the-wand at the station.
+- `inputHooks.floatUp` (dive lane): read-only boolean, true while A / Space is held in water.
+- Jump: `web/js/jump.js` (pure), synced as `jy` on the move message (see `design/fb2-input.md`).
+
+## What moved, and why
+
+| Was | Now | Why |
+|---|---|---|
+| A = use (pick up, spray, plug, chat, fill, whistle, toys) | RT (pad) / click (keys) | A is jump (owner). RT already sprayed the washer and is the "do it" trigger. |
+| Space = use on the keyboard | Space = jump; click = use | Conventional keys. |
+| Y = cart in/out, hold for autopilot, drones, clock-out | LB | Y is the hand item (owner). |
+| Wand grab/stow on X | Y (cycle); X keeps it only until the washer lane lands | Y is the hand item. |
+| A = flag in CCTV | unchanged (the overlay owns the pad) | |
