@@ -1,5 +1,5 @@
 // Headless Edge screenshots for the look lane (owner feedback: dusk balls, Low-tier water and sign).
-//   node scripts/look-shot.mjs --preset muni3 --graphics low --k 0.85 --view cart|pond|sign|eval --out design/shots/x.jpg [--eval "js"]
+//   node scripts/look-shot.mjs [--up JSON] --preset muni3 --graphics low --k 0.85 --view cart|pond|sign|eval --out design/shots/x.jpg [--eval "js"]
 // Starts its own RR_DEV server on a free port, makes a crew from a preset, pins the sky to shift fraction k.
 import { spawn } from 'node:child_process';
 import { request } from 'node:http';
@@ -88,7 +88,7 @@ for (let i = 0; i < 100; i++) { try { const r = await http('GET', `http://127.0.
 let code = 0;
 try {
   const file = JSON.parse(readFileSync(join(ROOT, 'server', 'presets', `${preset}.json`), 'utf8'));
-  const made = await http('POST', base + '/api/dev/crew', { name: 'Look', save: { ...file.save, ...(opt('--plus-day') ? { day: file.save.day + 1, venueDay: file.save.venueDay + 1 } : {}), up: { ...file.save.up, cart: 1 } } });   // --plus-day: the next day of the preset (fb2-washer: Club day 3 from club2)
+  const made = await http('POST', base + '/api/dev/crew', { name: 'Look', save: { ...file.save, ...(opt('--plus-day') ? { day: file.save.day + 1, venueDay: file.save.venueDay + 1 } : {}), up: { ...file.save.up, cart: 1, ...JSON.parse(opt('--up', '{}')) } } });   // fb3-vis: --up '{"gutters":1}' adds upgrades   // --plus-day: the next day of the preset (fb2-washer: Club day 3 from club2)
   const seat = { code: made.json.code, p: made.json.p, k: made.json.k };
   const t = await http('PUT', `http://127.0.0.1:${cport}/json/new?about:blank`);
   const page = await cdp(t.json.webSocketDebuggerUrl);

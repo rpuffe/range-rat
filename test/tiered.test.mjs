@@ -205,7 +205,7 @@ test('playtest 2: a crew swing sails over the teenagers walking past the bays', 
 // Council round 7 #1: linked gutters.
 test('round 7 #1: the row text; drainsAll and guttersDrain split at Tiered', () => {
   assert.equal(GUTTERS.LINKED_VENUE, 2);
-  assert.equal(GUTTERS_ROW.tiers[1].desc, 'Linked pipes under every green. A TARGET drains all three cups.');
+  assert.equal(GUTTERS_ROW.tiers[1].desc, 'Cyan pipes link the three greens. A TARGET drains all three cups. From the Stadium on they drain on their own too.');
   assert.equal(GUTTERS_ROW.tiers[1].cost, 50000);
   assert.equal(drainsAll({ gutters: 1 }, 2), true);
   assert.equal(drainsAll({}, 2), false);

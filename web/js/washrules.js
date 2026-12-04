@@ -42,9 +42,13 @@ export function mudStep(acc, moved, rate) {
   return { acc: a, layers };
 }
 // The boots' colour for a grime level: yellow wellies (0) to caked brown (3). Returns a 0xRRGGBB number.
-export function bootHex(level) {
-  const t = Math.max(0, Math.min(BOOTS.LAYERS, Number(level) || 0)) / BOOTS.LAYERS;
-  const ch = s => { const a = (BOOTS.CLEAN_HEX >> s) & 255, b = (BOOTS.MUD_HEX >> s) & 255; return Math.round(a + (b - a) * t); };
+// fb3-vis: the Crew shoes row (up.shoes) shows as the clean colour: yellow wellies, white sneakers, hot-pink running
+// shoes, cyan carbon spikes. Mud still browns them the same way.
+export const SHOE_HEX = Object.freeze([BOOTS.CLEAN_HEX, 0xf4f4f4, 0xff4fa0, 0x2ad4ff]);
+export const shoeHex = shoes => SHOE_HEX[Math.max(0, Math.min(SHOE_HEX.length - 1, Number(shoes) | 0))];
+export function bootHex(level, shoes = 0) {
+  const t = Math.max(0, Math.min(BOOTS.LAYERS, Number(level) || 0)) / BOOTS.LAYERS, clean = shoeHex(shoes);
+  const ch = s => { const a = (clean >> s) & 255, b = (BOOTS.MUD_HEX >> s) & 255; return Math.round(a + (b - a) * t); };
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 // Does a Rat leave a print? Only a muddy one, and only while walking on the ground.

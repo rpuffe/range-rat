@@ -47,7 +47,7 @@ export const GUTTERS = { PER_SEC: 1, FROM_TIER: 1, LINKED_VENUE: 2 };
 export const GUTTERS_ROW = {
   id: 'gutters', title: 'Ball-return gutters', minVenue: 2, tiers: [
     { name: 'Cups fill up', desc: 'Balls that roll into a Target Green stay there until somebody empties the cup.' },
-    { name: 'Ball-return gutters', cost: 50000, desc: 'Linked pipes under every green. A TARGET drains all three cups.' },
+    { name: 'Ball-return gutters', cost: 50000, desc: 'Cyan pipes link the three greens. A TARGET drains all three cups. From the Stadium on they drain on their own too.' },
   ],
 };
 export const hasGutters = up => ((up?.gutters ?? 0) | 0) >= GUTTERS.FROM_TIER;

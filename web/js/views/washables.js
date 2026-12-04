@@ -89,7 +89,8 @@ export default {
     const showBoots = (on, me) => {
       if (myBoots[0].visible !== on) for (const b of myBoots) b.visible = on;
       if (!on) return;
-      if (me.grime !== bootLv) { bootLv = me.grime ?? 0; bootMat.color.setHex(bootHex(bootLv)); }
+      const sh = ctx.crew?.()?.up?.shoes ?? 0;   // fb3-vis: the Crew shoes colour
+      if (me.grime !== bootLv || sh !== bootSh) { bootLv = me.grime ?? 0; bootSh = sh; bootMat.color.setHex(bootHex(bootLv, sh)); }
       const f = 0.85, s = 0.16;   // ahead and either side, in metres, along my yaw (yaw 0 looks down -z)
       const sx = Math.sin(me.yaw), cz = Math.cos(me.yaw);
       for (let i = 0; i < 2; i++) {

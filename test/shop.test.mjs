@@ -230,7 +230,7 @@ test('§5.1 the pressure washer row: fan (day 2), turbo (day 4), foam cannon (Ti
   assert.equal(SHOP_BY_ID.amen.tiers.length, 2);
   assert.equal(nextPrice('amen', {}, 1, 0, 1), 8000);
   assert.equal(perks({ amen: 1 }).covered, true);
-  assert.equal(SHOP_BY_ID.amen.tiers[1].desc, 'Mats scuff half as fast. The members approve.');
+  assert.equal(SHOP_BY_ID.amen.tiers[1].desc, 'A roof goes on over the bays. Mats scuff half as fast. The members approve.');
 });
 
 test('§5.2 carrying gear and shoes are crew rows at the crew price', async () => {

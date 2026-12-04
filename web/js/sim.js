@@ -253,7 +253,7 @@ export const SHOP = [
   // The breakdown event (breakdownrules.js, design/council-upkeep.md): a crew-wide opt-out. One purchase, nothing breaks.
   { id: 'service', title: 'Service plan', minVenue: 1, tiers: [
     { name: 'Pay as you go', desc: 'Now and then a machine breaks. A wrench fixes it, or it fixes itself.' },
-    { name: 'Service plan', cost: 6000, desc: 'Nothing breaks. The mechanic waves.' },
+    { name: 'Service plan', cost: 6000, desc: 'Nothing breaks. A SERVICE PLAN plaque goes up on the repair shed.' },
   ] },
   { id: 'shed', title: 'Kitchen', minVenue: 1, tiers: [
     { name: 'Boarded up', desc: 'The old kitchen. Something smells like fryer oil.' },
@@ -300,7 +300,7 @@ export const SHOP = [
   // Owner playtest 3 §5.1: the turbo nozzle moved to the wand row; amenities keep one tier (saves migrate in crew.mjs).
   { id: 'amen', title: 'Club amenities', minVenue: 1, tiers: [
     { name: 'None', desc: 'The members have noticed.' },
-    { name: 'Covered bays', cost: 8000, desc: 'Mats scuff half as fast. The members approve.' },
+    { name: 'Covered bays', cost: 8000, desc: 'A roof goes on over the bays. Mats scuff half as fast. The members approve.' },
   ] },
   DIVE_ROW,    // personal: the dive gear ladder (Scuba v2), kept by name as diveByName
   POND_ROW,    // crew: the pneumatic ball tube and the pond pump

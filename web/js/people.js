@@ -234,6 +234,15 @@ const hardHatGeo = () => cached('hardhat', () => merge([
   cyl(0.17, 0.17, 0.014, 14, 0, 0.158, 0.015, 0xf0b800),
   paint(new THREE.BoxGeometry(0.03, 0.03, 0.26).translate(0, 0.292, 0.004), 0xf0b800),
 ]));
+// fb3-vis: your dive gear row (personal, p.dive) as a dive mask pushed up on the forehead, its frame by tier: yellow scuba,
+// teal twin tanks, orange scooter. One small merged mesh, cached per tier.
+const MASK_HEX = [0, 0xf2c230, 0x22b3a6, 0xff7a1a];
+const maskGeo = tier => cached('mask' + tier, () => merge([
+  paint(new THREE.BoxGeometry(0.19, 0.085, 0.03).translate(0, 0.135, 0.118), MASK_HEX[tier]),
+  paint(new THREE.BoxGeometry(0.16, 0.06, 0.012).translate(0, 0.135, 0.136), 0x1b2a33),
+  paint(new THREE.TorusGeometry(0.14, 0.009, 4, 16).rotateX(Math.PI / 2).translate(0, 0.135, 0.0), 0x222222),
+  cyl(0.012, 0.012, 0.2, 6, 0.1, 0.2, 0.09, MASK_HEX[tier]),
+]));
 // fb2-armour: the crew's mattress (the Mattresses upgrade): two ticking-striped slabs, one on the chest and one on the back, and
 // a band of grey duct tape round the lot. One merged mesh; the same geometry on every Rat. 'rig' is the rigged model's own units.
 const mattressGeo = (rig) => cached(rig ? 'mattressR' : 'mattress', () => {
@@ -423,6 +432,20 @@ function buildPersonNow(opts) {
         this.rigHard.visible = on && !this.suit;
       }
     },
+    // fb3-vis: the dive gear row (personal): a mask up on the forehead, coloured by tier (0: none).
+    setDive(tier) {
+      tier = Math.max(0, Math.min(3, tier | 0));
+      if (this.diveT === tier) return;
+      this.diveT = tier;
+      if (!this.mask && tier) { this.mask = new THREE.Mesh(maskGeo(tier), sharedMat()); head.add(this.mask); }
+      if (this.mask) { if (tier) this.mask.geometry = maskGeo(tier); this.mask.visible = tier > 0 && !this.puppet; }
+      if (this.puppet && tier) {
+        const K = 1 / this.puppet.scale;
+        if (!this.rigMask) { this.rigMask = this.puppet.attach('Head', new THREE.Mesh(maskGeo(tier), sharedMat())); this.rigMask.scale.setScalar(1.12 * K); this.rigMask.position.y = -0.03 * K; }
+        this.rigMask.geometry = maskGeo(tier);
+      }
+      if (this.rigMask) this.rigMask.visible = tier > 0;
+    },
     // fb2-armour: the Mattresses upgrade, taped front and back (the rig carries its own on the Torso bone).
     setMattress(on) {
       on = !!on;
@@ -465,15 +488,17 @@ function buildPersonNow(opts) {
     },
     // fb2-washables: the boots show the Rat's grime (0..3): yellow wellies to caked brown. On the Low tier a clean Rat wears none
     // (the shoes are merged in already): only muddy boots are drawn, so a clean crew pays no extra draw calls.
-    setBoots(level, always = !opts.low) {
+    setBoots(level, always = !opts.low, shoes = this.shoes ?? 0) {
       level = Math.max(0, Math.min(3, level | 0));
       const show = always || level > 0;
-      if (this.bootLv === level && this.bootShow === show) return;
-      this.bootLv = level; this.bootShow = show;
-      bootMat.color.setHex(bootHex(level));
+      if (this.bootLv === level && this.bootShow === show && this.bootShoes === shoes) return;
+      this.bootLv = level; this.bootShow = show; this.bootShoes = shoes;
+      bootMat.color.setHex(bootHex(level, shoes));
       for (const b of bootsP) b.visible = show && !this.puppet;
       if (this.puppet) this.rigBootsOn(show);
     },
+    // fb3-vis: the Crew shoes row recolours the boots' clean colour (washrules.js SHOE_HEX).
+    setShoes(tier) { tier = tier | 0; if (this.shoes === tier) return; this.shoes = tier; if (this.bootLv != null) this.setBoots(this.bootLv, this.bootShow || !opts.low, tier); },
     rigBootsOn(show) {
       const pup = this.puppet;
       if (!this.rigBoots) {
@@ -527,6 +552,7 @@ function swapRig(p) {
   if (p.suit) p.setSuit(false), p.suit = false, p.setSuit(true);   // fb2-knight: asked for before the rig loaded
   if (p.mat) p.setMattress(false), p.mat = false, p.setMattress(true);   // fb2-armour: asked for before the rig loaded
   if (p.hard) p.setHardHat(false), p.hard = false, p.setHardHat(true);   // a hat asked for before the rig loaded
+  if (p.diveT) { const t = p.diveT; p.diveT = 0; p.setDive(t); }   // fb3-vis: a dive mask asked for before the rig loaded
   if (p.bootShow) p.rigBootsOn(true);   // fb2-washables: boots asked for before the rig loaded
   if (s.staff) { const v = pup.attach('Torso', new THREE.Mesh(vestRigGeo(s.vest), sharedMat())); v.scale.set(1.12, 1, 0.86); v.position.z = 0.05; p.parts.vest = v; }
   if (p.anim.mode) applyPose(p, p.anim.cur);

@@ -1140,7 +1140,7 @@ function applySnapshot(s) {
     if (p.can && !o.canMesh) { o.canMesh = new THREE.Mesh(canGeo ??= new THREE.BoxGeometry(0.22, 0.3, 0.12), canMat ??= lambert(0xd8352a)); o.canMesh.position.set(0.42, 0.55, 0.1); o.body.add(o.canMesh); }   // a mate's gas can, in hand
     if (o.canMesh) o.canMesh.visible = !!p.can;
     o.person.setPack(!!s.pack && !p.helper);   // fb2-washer: the backpack washer shows on every Rat
-    if (!p.helper) o.person.setBoots(p.grime ?? 0);   // fb2-washables: their boots, yellow to caked brown
+    if (!p.helper) { o.person.setShoes(s.up?.shoes ?? 0); o.person.setDive(p.dive ?? 0); o.person.setBoots(p.grime ?? 0); }   // fb2-washables: their boots, yellow to caked brown; fb3-vis: the shoes row's colour
   }
   for (const id of [...others.keys()]) if (!seen.has(id)) removeMate(id);
   renderRoster();

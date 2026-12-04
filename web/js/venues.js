@@ -86,9 +86,12 @@ export function createVenues(scene) {
       // Council round 12, 4a: the awning's underside is in the sun's shade; a little emissive keeps it green, not black.
       const green = TEX.mat('paint', 0x1d6b3a, { world: 1.5, emissive: 0x123a22 }), white = lambert(0xf4f1e8), dark = lambert(0x3a2f26);
       // awning over the mat line: roof on 6 posts (back row, behind the mats)
-      g.add(box(47, 0.25, 3.2, green, 0, 3.1, LINE_Z));
-      g.add(box(47, 0.5, 0.12, white, 0, 2.85, LINE_Z - 1.55));            // front valance
+      // fb3-vis: the roof and valance are the Club amenities row (Covered bays, up.amen): bare posts and a beam until it is
+      // bought (live.setCovered, views/upgrades.js), so the purchase shows.
+      const cover = [box(47, 0.25, 3.2, green, 0, 3.1, LINE_Z), box(47, 0.5, 0.12, white, 0, 2.85, LINE_Z - 1.55)];   // roof, front valance
+      g.add(...cover);
       const posts = []; for (let i = 0; i < 6; i++) posts.push([-22 + i * 8.8, 1.5, LINE_Z + 1.45, 0.18, 3, 0.18]);
+      posts.push([0, 3.0, LINE_Z + 1.45, 44.2, 0.16, 0.16]);   // fb3-vis: the beam along the post tops (the frame without its roof)
       g.add(boxes(posts, TEX.mat('metal', 0xe8e2d0, { world: 1 }), true));
       // white dividers between the mats (mats at x -18..18 step 4; dividers at +-2 offsets)
       // Round 11 (bays.js): in build order, so the drawn count follows the bays built: the old ten's eleven, then the new
@@ -101,6 +104,9 @@ export function createVenues(scene) {
       const wRoof = box(1, 0.25, 3.2, green, 0, 3.1, LINE_Z), wVal = box(1, 0.5, 0.12, white, 0, 2.85, LINE_Z - 1.55);
       const wPost = box(0.18, 3, 0.18, TEX.mat('metal', 0xe8e2d0, { world: 1 }), 0, 1.5, LINE_Z + 1.45);
       wing.add(wRoof, wVal, wPost);
+      cover.push(wRoof, wVal);
+      live.setCovered = on => { live.covered = !!on; for (const m of cover) m.visible = live.covered; };
+      live.setCovered(live.covered ?? true);
       live.setBays = n => {
         n = Math.max(0, n | 0);
         dvm.count = n <= 10 ? Math.min(11, n + 1) : Math.min(dv.length, n + 2);

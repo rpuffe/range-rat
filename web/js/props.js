@@ -24,6 +24,7 @@ import { detailFor, emit, wetStep, sagPoints, rollAngle, gaugeAngle, ease, throt
 import { createStations, findStations, REVEAL } from './stations.js';   // owner notes: the washer and shed appear when they matter
 import { sharedConfetti, confettiCount } from './confetti.js';
 import { MUD, SURF, mudField, mudSurface, paintClean, matAt, matUV, cameClean } from './mud.js';
+import { NOZZLE } from './upgradevis.js';   // fb3-vis: the wand nozzle by tier
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
 
 const TAU = Math.PI * 2;
@@ -482,7 +483,8 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
     add(g, new THREE.TorusGeometry(0.045, 0.006, 6, 12, Math.PI), darkSteel, 0.32, 0.86, -0.27, { ry: Math.PI / 2, rz: Math.PI });
     add(g, new THREE.CylinderGeometry(0.02, 0.02, 0.07, 10), brass, 0.32, 0.9, -0.12, { rx: Math.PI / 2 });   // hose coupling
     add(g, new THREE.CylinderGeometry(0.016, 0.016, 0.12, 8), rubber, 0.32, 1.0, -0.42, { rx: Math.PI / 2 }); // lance guard
-    add(g, new THREE.CylinderGeometry(0.03, 0.03, 0.04, 10), red, 0.32, 1.0, -1.16, { rx: Math.PI / 2 });     // quick-connect nozzle
+    wand.nozzle = add(g, new THREE.CylinderGeometry(0.03, 0.03, 0.04, 10), red.clone(), 0.32, 1.0, -1.16, { rx: Math.PI / 2 });     // quick-connect nozzle (fb3-vis: its own material, tinted by the wand row)
+    wand.nozzleTier = -1;
     const coneMat = new THREE.MeshBasicMaterial({ color: 0xe6f6ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.6, 16, 1, true).translate(0, -0.8, 0).rotateX(Math.PI / 2), coneMat);
     cone.position.set(0.32, 1.0, -1.23); cone.visible = false; g.add(cone);
@@ -1065,6 +1067,10 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
       wand.cone.visible = wand.recoil > 0.05;
       wand.coneMat.opacity = wand.recoil * (0.1 + Math.random() * 0.05);
       const foamK = (st.up?.wand ?? 0) >= 3 ? 2.4 : 1;   // owner playtest 3 §5.1: the foam cannon's cone is wide (builder 4)
+      if (wand.nozzle && wand.nozzleTier !== (st.up?.wand ?? 0)) {   // fb3-vis: the nozzle shows the wand row (upgradevis.js)
+        wand.nozzleTier = st.up?.wand ?? 0; const k = NOZZLE[Math.min(NOZZLE.length - 1, wand.nozzleTier)];
+        wand.nozzle.material.color.setHex(k.c); wand.nozzle.scale.set(k.r, k.l, k.r);
+      }
       wand.cone.scale.set((0.8 + Math.random() * 0.3) * foamK, 1, (0.8 + Math.random() * 0.3) * foamK);
       // The nozzle tip in the world (owner notes: the spray must come out of the nozzle): main.js's 'nozzleTip'.
       if (wand.tipObj) wand.tipObj.getWorldPosition(wand.tip); else { tmp.set(0.32, 1.0, -1.23); wg.updateWorldMatrix(true, false); wg.localToWorld(wand.tip.copy(tmp)); }
