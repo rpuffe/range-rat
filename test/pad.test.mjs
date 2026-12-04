@@ -59,7 +59,7 @@ test('the game never calls exitFullscreen (web/js, a source scan)', () => {
 
 test('main.js: View no longer opens the shop, and R3 no longer sprints', () => {
   const src = readFileSync(new URL('../web/js/main.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /pressed\[BTN\.VIEW\]/);
+  assert.doesNotMatch(src, /pressed\[BTN\.VIEW\][^\n]*toggleStore/);   // fb2 input: View now opens the Controls screen, never the shop
   assert.doesNotMatch(src, /pressed\[BTN\.RS\]/);
   assert.doesNotMatch(src, /document\.exitPointerLock\?\.\(\); (keys|focus)/, 'cards release the pointer through releaseMouse()');
 });

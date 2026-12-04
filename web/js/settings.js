@@ -64,29 +64,32 @@ export function set(patch, storage) {
 }
 
 // ---- first-time hints: each shown once ever per browser -------------------------
+import { btn } from './bindings.js';
+// fb2 input: the button names come from bindings.js, so a tip can't name a button the game doesn't have.
+const K = id => btn(id, 'key'), P = id => btn(id, 'pad');
 export const HINTS = Object.freeze({
   // Playthrough 4 A16: shop, sprint and bv are 8 words or fewer, and only on the Muni's days 1-2 (EARLY_HINTS).
-  shop: { kb: 'Tab opens the shop. The range keeps going.', pad: 'D-pad up: the shop. The range keeps going.' },
+  shop: { kb: `${K('shop')} opens the shop. The range keeps going.`, pad: 'D-pad up: the shop. The range keeps going.' },
   sprint: { kb: 'Hold Shift to sprint. It costs stamina.', pad: 'Click the left stick to sprint. Costs stamina.' },
-  cctv: { kb: 'Press C for Corporate CCTV.', pad: 'D-pad down for Corporate CCTV.' },
-  wand: { kb: 'The sign is filthy. Grab the pressure washer by the cart bay: E.', pad: 'The sign is filthy. Grab the pressure washer by the cart bay: Ⓧ.' },
-  bank: { kb: 'Full. The ball return pays per ball: E there.', pad: 'Full. The ball return pays per ball: Ⓧ there.' },
+  cctv: { kb: `Press ${K('cctv')} for Corporate CCTV.`, pad: 'D-pad down for Corporate CCTV.' },
+  wand: { kb: `The sign is filthy. Grab the pressure washer by the cart bay: ${K('hand')}.`, pad: `The sign is filthy. Grab the pressure washer by the cart bay: ${P('hand')}.` },
+  bank: { kb: `Full. The ball return pays per ball: ${K('interact')} there.`, pad: `Full. The ball return pays per ball: ${P('interact')} there.` },
   // Owner notes (2026-11-24): one tip per new thing, 8 words or fewer; crank and dive fold in "it just appeared".
-  crank: { kb: 'Ball washer: hold Click at handle, circle mouse.', pad: 'Ball washer: tap Ⓐ at handle, circle stick.' },
-  dive: { kb: 'Dive in. Hold Space to float up.', pad: 'Dive in. Hold Ⓐ to float up.' },
-  mud: { kb: 'Muddy mat? E: pressure washer. Hold Click: spray.', pad: 'Muddy mat? Ⓧ: pressure washer. Hold Ⓐ: spray.' },
-  shed: { kb: 'Snack shed open! Click at the counter: kitchen.', pad: 'Snack shed open! Ⓐ at the counter: kitchen.' },
-  cart: { kb: 'New cart! F gets in. W/S drives.', pad: 'New cart! Ⓨ gets in. RT/LT drives.' },
-  tube: { kb: 'Red box on the dock: E feeds balls.', pad: 'Red box on the dock: Ⓧ feeds balls.' },
+  crank: { kb: `Ball washer: hold ${K('use')} at handle, circle mouse.`, pad: `Ball washer: tap ${P('use')} at handle, circle stick.` },
+  dive: { kb: `Dive in. Hold ${K('jump')} to float up.`, pad: `Dive in. Hold ${P('jump')} to float up.` },
+  mud: { kb: `Muddy mat? ${K('hand')}: pressure washer. Hold ${K('use')}: spray.`, pad: `Muddy mat? ${P('hand')}: pressure washer. Hold ${P('use')}: spray.` },
+  shed: { kb: `Snack shed open! ${K('use')} at the counter: kitchen.`, pad: `Snack shed open! ${P('use')} at the counter: kitchen.` },
+  cart: { kb: `New cart! ${K('cart')} gets in. W/S drives.`, pad: `New cart! ${P('cart')} gets in. RT/LT drives.` },
+  tube: { kb: `Red box on the dock: ${K('interact')} feeds balls.`, pad: `Red box on the dock: ${P('interact')} feeds balls.` },
   gutters: { kb: 'Gutters linked: one TARGET drains all three cups.', pad: 'Gutters linked: one TARGET drains all three cups.' },
-  lift: { kb: 'The Lift: E on the platform rides up.', pad: 'The Lift: Ⓧ on the platform rides up.' },
+  lift: { kb: `The Lift: ${K('interact')} on the platform rides up.`, pad: `The Lift: ${P('interact')} on the platform rides up.` },
   bv: { kb: 'A ball pays more the cleaner it is.', pad: 'A ball pays more the cleaner it is.' },   // owner playtest 3 §1.2
   deck: { kb: 'Fill their orders. Rounds count double.', pad: 'Fill their orders. Rounds count double.' },   // council round 7 #8
   creek: { kb: 'The creek is divable now. Float downstream.', pad: 'The creek is divable now. Float downstream.' },   // council round 10 #5
   green: { kb: 'Land a crew ball on a green: Hustle.', pad: 'Land a crew ball on a green: Hustle.' },   // council round 10 #6 (builder 2)
-  drones: { kb: 'Drones! Hold F on foot: "Drones, here!"', pad: 'Drones! Hold Ⓨ on foot: "Drones, here!"' },   // playthrough 5 C4
+  drones: { kb: `Drones! Hold ${K('cart')} on foot: "Drones, here!"`, pad: `Drones! Hold ${P('cart')} on foot: "Drones, here!"` },   // playthrough 5 C4
   souvenir: { kb: 'Pink souvenir balls: carry them to the crowd rail.', pad: 'Pink souvenir balls: carry them to the crowd rail.' },   // round 11 (expert #9)
-  hazard: { kb: 'Green hazard: hold Click to spray, then bag.', pad: 'Green hazard: hold RT to spray, then bag.', again: true },   // council round 12 #7c: the tip names the button (padbind.js: RT with the wand)   // round 11 (expert #9); council round 11 #2: re-arms after a hazard DENIED
+  hazard: { kb: `Green hazard: hold ${K('use')} to spray, then bag.`, pad: `Green hazard: hold ${P('use')} to spray, then bag.`, again: true },   // council round 12 #7c: the tip names the button (padbind.js: RT with the wand)   // round 11 (expert #9); council round 11 #2: re-arms after a hazard DENIED
   bays: { kb: 'New bays built. More golfers, more mud.', pad: 'New bays built. More golfers, more mud.' },                 // round 11 (owner): Build more bays
 });
 // Context-driven hints (council round 4, §4.2): fires when its condition holds, once ever.

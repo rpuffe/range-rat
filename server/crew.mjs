@@ -8,6 +8,7 @@
 // grime, Ready Up, the ledger, records, the venues, the Last Bucket).
 
 import { armourHit } from '../web/js/armourrules.js';   // fb2-armour: what a hit costs (hats, mattresses), for every source of hits
+import { JUMP } from '../web/js/jump.js';   // fb2 input: the hop's height ceiling
 import { atFieldReturn } from '../web/js/layout.js';   // council round 10 §C: the field ball returns
 import crypto from 'node:crypto';
 import { migrateBays, syncBayFixtures, fixtureBuilt, matIndex, BASE_LINE } from '../web/js/bays.js';   // round 11 (owner): Build more bays
@@ -492,7 +493,7 @@ export class Crew {
     const now = this.now();
     p.seenAt = now; this.lastActive = now;
     const denied = [];
-    if (this.driving(p)) this.driveTo(p, msg.cart, now);
+    if (this.driving(p)) { this.driveTo(p, msg.cart, now); p.jy = 0; }
     else if (Number.isFinite(msg.x) && Number.isFinite(msg.z) && p.down <= 0) {
       // Trust the reported position up to a generous walking speed.
       const dt = Math.min(1, Math.max(0.05, (now - p.movedAt) / 1000));
@@ -502,6 +503,7 @@ export class Crew {
       if (d > max) { dx *= max / d; dz *= max / d; }
       p.x += dx; p.z += dz;
       if (!this.mods.first('clamp', p)) clampToField(p, this.world());
+      p.jy = Number.isFinite(msg.jy) && !p.diving ? Math.min(JUMP.MAX, Math.max(0, msg.jy)) : 0;   // fb2 input: the hop is cosmetic; clamped, never in water
       p.movedAt = now;
     }
     if (Number.isFinite(msg.yaw) && !this.driving(p)) p.yaw = msg.yaw;
@@ -2831,7 +2833,7 @@ export class Crew {
       phase: this.phase, day: this.day, shiftT: Math.round(this.shiftT * 10) / 10, shiftSecs: this.shiftSecs, cash: this.cash,
       mult: this.mult, venue: this.venue, venueDay: this.venueDay, endless: this.endless, ...(this.test ? { test: true } : {}),   // round 11: skip-ahead test crew
       players: [...this.players.values()].map(p => ({
-        id: p.id, name: p.name, color: p.color, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(3),
+        id: p.id, name: p.name, color: p.color, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(3), ...(p.jy > 0.005 && p.down <= 0 ? { jy: +p.jy.toFixed(2) } : {}),
         pocket: p.pocket, down: +p.down.toFixed(2), online: p.online > 0, gear: p.gear, wand: p.wand, ...(p.can ? { can: 1 } : {}),
         spray: !!p.wand && now - p.washAt < 400,   // owner notes: mates see your spray (wash acts land every 250 ms)
         diving: p.diving, ...(p.creekDiving ? { creek: true } : {}), air: +p.air.toFixed(1), bag: p.bag, dive: p.dive, treasure: p.treasure, grime: p.grime, one: p.one,

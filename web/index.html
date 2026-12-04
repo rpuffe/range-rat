@@ -14,7 +14,7 @@
 
   .card { position: fixed; inset: 0; z-index: 80; display: grid; place-content: center; text-align: center; gap: 0.9em; padding: 16px;
     background: linear-gradient(rgba(30, 28, 56, 0.35), rgba(30, 28, 56, 0.78)); }
-  #pause, #settings { background: rgba(14, 12, 24, 0.86); }
+  #pause, #settings, #controls { background: rgba(14, 12, 24, 0.86); }
   .card h1 { margin: 0; font-size: 3.2em; letter-spacing: 0.02em; text-shadow: 0 0.08em 0.3em #0008; }
   .card h2 { margin: 0; font-size: 1.6em; }
   .card p { margin: 0; color: var(--dim); }
@@ -193,8 +193,9 @@
     <button id="join" class="quiet">Join</button>
   </div>
   <p id="join-error" role="alert"></p>
-  <p class="keys kb">WASD move · Mouse look · Click pick up · E bank · Esc pause</p>
-  <p class="keys gp">Left stick move · Right stick look · Ⓐ pick up · Ⓧ bank · ☰ pause</p>
+  <p class="keys kb" id="title-kb"></p>
+  <p class="keys gp" id="title-gp"></p>
+  <div class="row"><button id="controls-open-title" class="quiet" type="button">Controls</button></div>
 </div>
 
 <div id="hud" class="hidden">
@@ -207,7 +208,7 @@
   <div id="swinghud"></div>
   <div id="stamina" class="hidden"><div></div></div>
   <div id="air" class="hidden"><div></div></div>
-  <div id="storehint"><span class="kb">Tab</span><span class="gp">D-pad ↑</span> store · <span class="kb">Shift</span><span class="gp">click L</span> sprint</div>
+  <div id="storehint"><span class="kb" id="storehint-kb"></span><span class="gp" id="storehint-gp"></span></div>
   <div id="net"></div>
   <button id="clockout" class="hidden" type="button" tabindex="-1"></button>
 </div>
@@ -246,10 +247,11 @@
   <h1>Paused</h1>
   <p>The range keeps going without you. It's a shared range.</p>
   <p class="crew-save">Crew code <b class="crew-code-text"></b>: this is your save. Come back with it.</p>
-  <div class="row"><button id="resume" data-primary>Back to work</button><button id="settings-open" class="quiet">Settings</button><button id="pace-copy" class="quiet hidden">Copy pace log</button><button id="leave" class="quiet">Leave crew</button></div>
+  <div class="row"><button id="resume" data-primary>Back to work</button><button id="settings-open" class="quiet">Settings</button><button id="controls-open" class="quiet">Controls</button><button id="pace-copy" class="quiet hidden">Copy pace log</button><button id="leave" class="quiet">Leave crew</button></div>
 </div>
 
 <div id="settings" class="card hidden"></div>
+<div id="controls" class="card hidden"></div>
 
 <div id="memo" class="hidden" role="status" aria-live="polite">
   <div class="memo-head"><span class="dimples">●</span> FAIRWAY HOLDINGS INTERNATIONAL · INTEROFFICE MEMO</div>

@@ -11,7 +11,7 @@ export const RT_SPRAY = Object.freeze({ ON: 0.35, OFF: 0.2 });
 export function padBindings(pad, s = {}) {
   if (!pad) return { sprint: false, rtSpray: false };
   const sprint = !!pad.pressed?.[BTN.LS];
-  const can = !!s.wand && !s.driving && !s.cctv;
+  const can = !!s.wand && !s.driving && !s.cctv && !s.hold;   // hold: this RT press already picked a ball up (fb2 input)
   const rt = pad.rt ?? 0;
   const rtSpray = can && (s.rtSpray ? rt >= RT_SPRAY.OFF : rt > RT_SPRAY.ON);
   return { sprint, rtSpray };

@@ -11,6 +11,7 @@ import { streakLine, rivalLine, rivalWeekLine } from './owner.js';              
 import { showPromo, promoPanelHtml, cardHeadline, nextGate } from './promopanel.js';   // council round 10 #1: the goal card (round 7 #10.1: the headline)
 import { cardHtml, doneToast } from './goals.js';
 import { createWasher, createCrank } from './washer.js';
+import { btn as btnOf } from './bindings.js';   // fb2 input
 import { washerPrompt } from './hoppertext.js';   // round 11: the hopper counts in plain words
 import { siloFill } from './basket.js';   // round 11: the silo's fill (the washer's chute drops to it)
 import { createVenues, paintSign } from './venues.js';
@@ -413,7 +414,7 @@ export function setupRound2(ctx) {
   // The Last Bucket: one persistent line that says where Ball No. 1 is and who the stand is waiting for.
   let lbKey = '';
   function lastBucketBanner() {
-    const glyph = document.body.classList.contains('pad') ? 'Ⓐ' : 'SPACE';
+    const glyph = btnOf('use', document.body.classList.contains('pad') ? 'pad' : 'key').toUpperCase();   // fb2 input: RT / CLICK
     const html = lastBucketLine(crew(), me.id, glyph, SIM.STAND);   // huddlerules.js: "HOLD Ⓐ TOGETHER · 3 / 4" once at the stand
     if (html === lbKey) return;
     lbKey = html;
