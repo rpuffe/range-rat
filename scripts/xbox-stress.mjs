@@ -99,6 +99,7 @@ function wsConnect(url) {
         }
       });
       sock.on('close', () => ws.onclose?.());
+      sock.on('error', () => {});   // a page closing resets its socket: not a test failure
       resolve(ws);
     });
     req.end();
@@ -143,10 +144,17 @@ async function startBrowser() {
   profileDir = mkdtempSync(join(tmpdir(), 'rr-stress-'));
   browser = spawn(exe, [`--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, '--no-first-run', '--no-default-browser-check', `--window-size=${VW},${VH}`,
     '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
-    '--disable-features=CalculateNativeWinOcclusion', '--disable-extensions', '--disable-sync', '--disable-component-extensions-with-background-pages', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11', '--enable-precise-memory-info',
-    ...(flag('--headful') ? [] : ['--headless=new']), 'about:blank'], { stdio: 'ignore' });
-  for (let i = 0; i < 100; i++) { try { const r = await http('GET', `http://127.0.0.1:${port}/json/version`); if (r.json) return port; } catch {} await sleep(100); }
-  throw new Error('the browser did not open its debugging port');
+    '--disable-extensions', '--disable-sync', '--disable-component-extensions-with-background-pages',
+    '--ignore-gpu-blocklist', '--enable-gpu', '--disable-features=CalculateNativeWinOcclusion', '--use-angle=d3d11', '--enable-precise-memory-info',
+    ...(flag('--headful') ? [] : [opt('--headless-mode') ? '--headless=' + opt('--headless-mode') : '--headless=new']), 'about:blank'], { stdio: 'ignore' });
+  for (let i = 0; i < 100; i++) { try { const r = await http('GET', `http://127.0.0.1:${port}/json/version`); if (r.json) break; } catch {} await sleep(100); }
+  // The first tab a fresh headless browser opens over its start page can stay hidden (no rAF): open and close one first.
+  const warm = await http('PUT', `http://127.0.0.1:${port}/json/new?about:blank`).catch(() => null);
+  if (!warm?.json) throw new Error('the browser did not open its debugging port');
+  await sleep(300);
+  for (const x of (await http('GET', `http://127.0.0.1:${port}/json/list`)).json ?? []) if (x.type === 'page') await http('GET', `http://127.0.0.1:${port}/json/close/${x.id}`).catch(() => {});
+  await sleep(300);
+  return port;
 }
 
 // ---------------------------------------------------------------- in-page instrumentation (before any game script)
@@ -158,6 +166,8 @@ const INSTRUMENT = `(() => {
   // webglcontextlost doesn't bubble, but the capture phase still runs through window
   addEventListener('webglcontextlost', () => { S.lost++; push('contextlost', 'WebGL context lost'); }, true);
   addEventListener('webglcontextrestored', () => { S.restored++; }, true);
+  S.vis = [[+(performance.now() / 1000).toFixed(1), document.visibilityState]];
+  document.addEventListener('visibilitychange', () => S.vis.push([+(performance.now() / 1000).toFixed(1), document.visibilityState]));
   let prev = 0;
   const f = t => { if (prev && S.rec) S.frames.push(t - prev); prev = t; S.lastFrame = performance.now(); requestAnimationFrame(f); };
   requestAnimationFrame(f);
@@ -220,9 +230,11 @@ async function openPage(cdpPort, preset, tweak = s => s) {
   const made = await http('POST', base + '/api/dev/crew', { name: 'Stress', save });
   if (made.status !== 200) throw new Error(`/api/dev/crew: ${made.status} (is RR_DEV set on the server?)`);
   const seat = { code: made.json.code, p: made.json.p, k: made.json.k };
-  // Edge's first-run tabs (sync prompt, extension promos) take the front and hide our page: close every other page target.
-  for (const o of (await http('GET', `http://127.0.0.1:${cdpPort}/json/list`).catch(() => ({ json: [] }))).json ?? []) if (o.type === 'page' && !/^about:blank$/.test(o.url)) await http('GET', `http://127.0.0.1:${cdpPort}/json/close/${o.id}`).catch(() => {});
-  const t = await http('PUT', `http://127.0.0.1:${cdpPort}/json/new?about:blank`);
+  // each scenario in its own new window: a tab opened over another can stay hidden in headless (no rAF at all)
+  const bv = await http('GET', `http://127.0.0.1:${cdpPort}/json/version`), bws = await cdp(bv.json.webSocketDebuggerUrl);
+  const { targetId } = await bws.send('Target.createTarget', { url: 'about:blank', newWindow: true, background: false });
+  bws.close();
+  const t = { json: (await http('GET', `http://127.0.0.1:${cdpPort}/json/list`)).json.find(x => x.id === targetId) };
   const page = await cdp(t.json.webSocketDebuggerUrl);
   const ev0 = [];   // CDP-side events: exceptions, console errors, a crashed renderer
   page.on(m => {
@@ -249,6 +261,8 @@ async function openPage(cdpPort, preset, tweak = s => s) {
   let ready = false;
   for (let i = 0; i < 1200 && !ready; i++) { try { ready = await ev('!!(window.rr && window.rr.crew && window.rr.crew.phase && window.rr.renderer)'); } catch {} if (!ready) await sleep(100); }
   if (!ready) throw new Error('the client never came up (window.rr / rr.renderer missing after 120 s)');
+  // a headless tab can come up hidden (no rAF at all): front it again until the page says it is visible
+  for (let i = 0; i < 20 && await ev('document.hidden').catch(() => true); i++) { await page.send('Page.bringToFront'); await page.send('Page.setWebLifecycleState', { state: 'active' }).catch(() => {}); await page.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {}); await http('GET', `http://127.0.0.1:${cdpPort}/json/activate/${t.json.id}`).catch(() => {}); await sleep(250); }
   await ev(AUTOPILOT);
   const waitFor = async (expr, secs, every = 250) => { const t0 = Date.now(); while (Date.now() - t0 < secs * 1000) { const v = await ev(expr).catch(() => null); if (v) return v; await sleep(every); } return null; };
   const close = async () => { page.close(); await http('GET', `http://127.0.0.1:${cdpPort}/json/close/${t.json.id}`).catch(() => {}); };
@@ -379,6 +393,9 @@ try {
   await startServer();
   const port = await startBrowser();
   log(`server ${base}; ${VW}x${VH}, CPU ${THROTTLE}x, graphics ${GRAPHICS}, UA ${UA_MODE}; ${SECS} s each: ${ONLY.join(' ')}`);
+  // A fresh headless Edge hides its first game page ~7 s in (document.hidden, no rAF at all, every frame number 0); later
+  // pages are fine. Load one throwaway page and keep it until that happens (12 s at most).
+  try { const w = await openPage(port, 'muni3'); await w.waitFor('document.hidden', 12, 500); await w.close(); } catch (e) { log('warm-up page failed', e.message); }
   for (const name of ONLY) {
     log(`scenario ${name}`);
     try {
