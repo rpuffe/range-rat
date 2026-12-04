@@ -1187,6 +1187,7 @@ function applyCarts(list) {
 let shopKey = '';
 const shopView = createShopView({ root: $('store'), esc: s => esc(s) });
 createFit(document.querySelector('#report > .split'), { watch: $('report') });
+createFit($('settings')); createFit($('pause'));   // fb2 qa: at 150% text both cards ran past the 720p safe area (settings scrolled 1008 > 720): fit them like the report
 function renderShop() {
   if (!storeOpen) return;
   const size = Math.max(1, crew.players.filter(p => p.online).length);   // the server prices by Rats online
@@ -1782,6 +1783,7 @@ function openSettings(on) {
   $('settings').classList.toggle('hidden', !on);
   $('pause').classList.toggle('hidden', on || !paused);
   if (on) { SET.render($('settings'), { onBack: () => openSettings(false) }); focusFirst($('settings')); }
+  else if (paused) $('settings-open').focus();   // fb2 qa: B hands focus back to the Settings button
   else focusFirst($('pause'));
 }
 // The Controls screen (controlsui.js, from bindings.js): from the title card, the pause menu, View or H.
@@ -1794,8 +1796,10 @@ function openControls(on) {
     if (el.classList.contains('hidden')) return;
     el.classList.add('hidden');
     const back = controlsBack; controlsBack = null;
-    if (back === 'pause') { $('pause').classList.remove('hidden'); focusFirst($('pause')); }
-    else if (back === 'title') { $('title').classList.remove('hidden'); focusFirst($('title')); }
+    // fb2 qa: B hands focus back to the button that opened the Controls screen (design/ui-style.md); on the title
+    // this also keeps focus off the name box (focusing it on Xbox opens the system keyboard)
+    if (back === 'pause') { $('pause').classList.remove('hidden'); $('controls-open').focus(); }
+    else if (back === 'title') { $('title').classList.remove('hidden'); $('controls-open-title').focus(); }
     else if (back === 'play') pause(false);
     return;
   }

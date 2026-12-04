@@ -15,10 +15,10 @@ const RIGHT = ['RT', 'RB', 'Y', 'X', 'B', 'A', 'RS', 'MENU'];
 const CHIP = { A: '#3fb950', B: '#e5534b', X: '#4c8dff', Y: '#e8c23a' };
 
 const CSS = `
-#controls { background: rgba(14, 12, 24, 0.92); overflow: hidden; font-size: calc(clamp(11px, 2vh, 24px) * var(--ts, 1)); gap: 0.5em; place-content: center; }
+#controls { background: rgba(14, 12, 24, 0.92); overflow: hidden; font-size: min(calc(clamp(14px, 2.5vh, 30px) * var(--ts, 1)), 2.55vh); gap: 0.5em; place-content: center; }   /* fb2 qa: was 2vh (tabs 11.5 px at 720p, under the 0.8em floor); capped at 2.55vh so 125 / 150% text still fits */
 #controls h1 { font-size: 2em; }
 #controls .cx-tabs { display: flex; gap: 0.4em; justify-content: center; align-items: center; flex-wrap: wrap; }
-#controls .cx-tabs button { font-size: 0.8em; padding: 0.3em 0.8em; }
+#controls .cx-tabs button { font-size: 0.9em; padding: 0.3em 0.8em; }
 #controls .cx-tabs button[aria-selected="true"] { background: var(--accent); color: #2a1d10; }
 #controls .cx-tabs span { color: var(--dim); font-size: 0.8em; }
 #controls .cx-body { display: grid; grid-template-columns: 1fr minmax(0, 30em) 1fr; gap: 0.8em; align-items: center; width: min(96vw, 66em); margin: 0 auto; }
@@ -37,7 +37,7 @@ const CSS = `
 #controls .cx-keys h3 { margin: 0 0 0.3em; font-size: 1.05em; color: var(--accent); }
 #controls .cx-keys .cx-row { margin-bottom: 0.25em; justify-content: space-between; }
 #controls kbd { font: inherit; font-weight: 800; background: #d9d3c8; color: #1b1308; border-radius: 0.35em; padding: 0 0.45em; white-space: nowrap; }
-#controls .cx-foot { font-size: 0.8em; }
+#controls .cx-foot { font-size: 0.85em; }
 @media (max-aspect-ratio: 1/1) { #controls .cx-body { grid-template-columns: 1fr; } #controls .cx-keys { grid-template-columns: 1fr 1fr; } }
 `;
 let styled = false;

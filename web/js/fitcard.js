@@ -21,7 +21,7 @@ export function createFit(el, { watch = el, min = FIT_MIN, step = FIT_STEP } = {
   }
   const later = () => { if (!raf) raf = requestAnimationFrame(run); };
   new MutationObserver(later).observe(el, { childList: true, subtree: true, characterData: true });
-  if (watch !== el) new MutationObserver(later).observe(watch, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(later).observe(watch, { attributes: true, attributeFilter: ['class'] });   // fb2 qa: also when watch is el (a card that shows by its own class)
   addEventListener('resize', later);
   return { run: later };
 }

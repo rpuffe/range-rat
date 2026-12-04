@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
 <title>Range Rat</title>
 <style>
   :root { --ink: #fff8ec; --dim: #e8d6bd; --panel: rgba(28, 22, 40, 0.82); --accent: #ffb347; --bad: #ff8a7a; --good: #6fcf7c; --gold: #ffd34a;
@@ -16,6 +17,8 @@
   .card { position: fixed; inset: 0; z-index: 80; display: grid; place-content: center; text-align: center; gap: 0.9em; padding: 16px;
     background: linear-gradient(rgba(30, 28, 56, 0.35), rgba(30, 28, 56, 0.78)); }
   #pause, #settings, #controls { background: rgba(14, 12, 24, 0.86); }
+  #pause, #settings { padding: var(--safe-y) var(--safe-x); font-size: calc(var(--fit, 1) * 1em); }   /* fb2 qa: inside the TV safe area, and fitcard.js steps the text down at 150% text (main.js) */
+  #title { font-size: min(1em, 2.4vh); }   /* fb2 qa: at 150% text the title card ran 847 px tall at 720p and scrolled; cap it by height */
   .card h1 { margin: 0; font-size: 3.2em; letter-spacing: 0.02em; text-shadow: 0 0.08em 0.3em #0008; }
   .card h2 { margin: 0; font-size: 1.6em; }
   .card p { margin: 0; color: var(--dim); }
