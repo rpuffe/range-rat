@@ -136,6 +136,7 @@ async function devApi(req, res, parts) {
   for (let i = 0; i < 20 && !code; i++) { const c = newCode(); if (!crews.has(c) && !(await store.load(c))) code = c; }
   if (!code) return send(res, 503, { error: 'Could not find a free crew code.' });
   const c = { crew: new Crew(code, save, { shiftSecs: SHIFT_SECS }), subs: new Set(), savedAt: Date.now() };
+  if (body.freeGas === true) c.crew.freeGas = true;   // recs #2: the stress bot's long drives (a tank is a third of a shift now)
   crews.set(code, c);
   const p = c.crew.join(body.name);
   saveCrew(c);

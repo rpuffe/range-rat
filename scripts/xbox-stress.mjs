@@ -231,7 +231,7 @@ window.__gpu = () => { const r = window.rr?.renderer; if (!r) return null; const
 async function openPage(cdpPort, preset, tweak = s => s) {
   const file = JSON.parse(readFileSync(join(ROOT, 'server', 'presets', `${preset}.json`), 'utf8'));
   const save = tweak(structuredClone(file.save));
-  const made = await http('POST', base + '/api/dev/crew', { name: 'Stress', save });
+  const made = await http('POST', base + '/api/dev/crew', { name: 'Stress', save, freeGas: true });   // recs #2: a tank is a third of a shift; the drive bot never refuels
   if (made.status !== 200) throw new Error(`/api/dev/crew: ${made.status} (is RR_DEV set on the server?)`);
   const seat = { code: made.json.code, p: made.json.p, k: made.json.k };
   // each scenario in its own new window: a tab opened over another can stay hidden in headless (no rAF at all)

@@ -957,7 +957,7 @@ export class Crew {
   // Driving burns gas (steady driving only); a blocked cart at speed is a crash.
   wearAndFuel(c, dt, blocked, speed, now) {
     const gw = this.garageWorld();
-    if (gasOpen(gw)) {
+    if (gasOpen(gw) && !this.freeGas) {   // freeGas: dev crews only (server.mjs /api/dev/crew), for the stress bot
       const f = fuelOf(c), after = burn(f, dt, c.v, this.shiftSecs);
       if (after !== f) { c.fuel = after; if (Math.floor(f * 20) !== Math.floor(after * 20)) this.dirty = true; }
     }
