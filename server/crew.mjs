@@ -228,7 +228,8 @@ export class Crew {
     this.goals = this.endless ? null : v5 ? cleanCard(save?.goals, this.venue) : save ? migrateV4(save) : null;
     this.goalsToday = []; this.goalSeen = new WeakSet(); this.garyBack = false; this.strayIds = null;
     this.washables = createWashables();   // fb2-washer: the registry of things the backpack washer can clean (washables.js)
-    this.moweSt = cleanMowe(save?.mowe); if (this.venue >= 2) this.moweSt.pack = true;   // a crew past the Club always has the backpack; this.moweMemo = this.moweSt.memo ?? null; delete this.moweSt.memo;   // council round 11 #1 (builder 1): { tame, lost, encore }
+    this.moweSt = cleanMowe(save?.mowe); this.moweMemo = this.moweSt.memo ?? null; delete this.moweSt.memo;   // council round 11 #1 (builder 1): { tame, encore, pack, beat }
+    if (this.venue >= 2) this.moweSt.pack = true;   // fb2-washer: a crew past the Club always has the backpack
     this.records = { cash: Number(save?.records?.cash) || 0, banked: int(save?.records?.banked, 0, 1e9), day: int(save?.records?.day, 0, 1e6) };
     { const c = cleanCurve(save?.records?.curve); if (c) this.records.curve = c; }   // round 7 #9: the record's own pace
     { const y = cleanYesterday(save?.records?.yesterday); if (y) this.records.yesterday = y; const st = int(save?.records?.streak, 0, 1e6); if (st) this.records.streak = st; const o = cleanOwner(save?.records?.owner); if (o) this.records.owner = o;
@@ -2106,7 +2107,7 @@ export class Crew {
     for (const id of r.knocked) {
       const p = this.players.get(id);
       if (!p || p.down > 0) continue;
-      this.knockDown(p, 'mower');   // the shared knockdown (armour, pocket spill): nothing here touches p.down or p.pocket this.stats.runOver++;
+      this.knockDown(p, 'mower'); this.stats.runOver++;   // the shared knockdown (armour, pocket spill): nothing here touches p.down or p.pocket
       p.shift.mowed = (p.shift.mowed ?? 0) + 1;
     }
     if (r.aimStart) this.events.push({ t: 'moweLaser', st: 'aim', x: m.x, z: m.z });   // the telegraph (a beep for the targeted Rat)
