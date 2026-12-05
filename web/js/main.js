@@ -1469,7 +1469,7 @@ function pressAct(fromPad = false) {
   if (canFill()) { filling = true; link.act({ t: 'fill', on: true }); return; }
   if (fromPad && r2?.unlatch()) return;                  // a latched crank: this tap lets go
   if (playing() && me.diving && me.down <= 0 && !driving() && !creekDiving(me)) {   // fb2-dive: under the pond, a tap grabs what is in reach; held (or with nothing in reach) you float up
-    swimHeld = true; swimT = 0; swimGrabbed = !afloatNow && diveTarget();
+    swimHeld = true; swimT = 0; swimGrabbed = afloatNow ? chestNear() || treasureNear() : diveTarget();   // fb3-rev: floating, the chest and the treasure still open (the prompt offers them; the server allows it), loose balls wait
     if (swimGrabbed) act();
     return;
   }
@@ -1486,7 +1486,7 @@ function pressAct(fromPad = false) {
   }
   if (playing() && r2?.press(fromPad)) return;           // the ball washer crank (the pad latches it)
   if (playing() && me.down <= 0 && canSwing()) return;   // the swing module handles the bay
-  if (!fromPad && canSlash() && !nearestBall() && knifeSlash()) return;   // fb2-washer: Click / Space with nothing in reach swings the knife (a pad uses RT)
+  if (canSlash() && !nearestBall() && knifeSlash()) return;   // fb2-washer: Click or RT with nothing else to do swings the knife (fb3-rev: the pad comes here too, so a pick-up, crank or pump press is never also a swing)
   act();
 }
 function releaseAct(fromPad = false) {
@@ -1859,7 +1859,7 @@ function trackMenu(root) {
 }
 
 const jmp = newJump();   // my hop: jmp.y is the height above the ground (cosmetic; the ground rules never change)
-let pad = null, navHeld = 0, rtSpray = false, rtPick = false, rtKnifeWas = false;   // rtPick: this RT press picked a ball up with the wand (so it doesn't also spray)
+let pad = null, navHeld = 0, rtSpray = false, rtPick = false;   // rtPick: this RT press picked a ball up with the wand (so it doesn't also spray)
 const padlog = createPadlog(new URLSearchParams(location.search).has('padlog'));
 // Edge on Xbox starts every page in mouse mode (a virtual cursor): say it's a gamepad, and keep saying so (padmode.js).
 const padMode = createEmulationKeeper({ nav: navigator, targets: [window, document] });
@@ -1930,7 +1930,6 @@ function pollPad(dt) {
   if (pad.pressed[BTN.DOWN] && !r2?.cctvOn) r2?.toggleCCTV();
   const pb = padBindings(pad, { wand: me.wand, driving: driving(), cctv: !!r2?.cctvOn, rtSpray, hold: rtPick });   // §7.1-7.2 (padbind.js)
   rtSpray = pb.rtSpray;
-  { const rtKnife = (pad.rt ?? 0) > 0.5; if (rtKnife && !rtKnifeWas && !rtPick) knifeSlash(); rtKnifeWas = rtKnife; }   // fb2-washer: RT swings the knife when it is out
   if (pb.sprint) padSprint = true;
   if (swing.enabled) swing.stepPad(pad, dt, performance.now());
   else if (!driving() && !r2?.capturing() && !views?.lockLook()) {
@@ -2133,7 +2132,7 @@ function hud(dt = 0) {
     : me.down > 0 ? 'Seeing stars…'
     : canWhistle() ? BOSS_LINES.whistle(btn)   // council round 12 #5d; round 13 #5a: take it
     : canBlowWhistle() ? BOSS_LINES.blow(btn)   // round 13 #5a: blow it here
-    : bossFighting(crew.mower) && me.pack && !me.wand ? BOSS_LINES.needWasher(hbtn)   // fb2-washer: how to start washing
+    : bossFighting(crew.mower) && me.pack && !me.wand && !driving() && !me.diving ? BOSS_LINES.needWasher(hbtn)   // fb3-rev: Y does nothing in a cart or the pond   // fb2-washer: how to start washing
     : bossFighting(crew.mower) && me.wand && Math.hypot(crew.mower.x - me.x, crew.mower.z - me.z) > (my.washReach ?? WASH.RANGE) + 1.5 + BOSS.BODY_R ? BOSS_LINES.closer
     : crew.lastBucket?.phase === 'huddle' ? ''          // round 6 #5: the banner says HOLD Ⓐ TOGETHER (one text)
     : me.one ? ''   // the Last Bucket banner says it
@@ -2466,7 +2465,7 @@ function frameBody(now) {
       const afl = buoyStep(swimS, floatHeld(), dt, floorEye(me.x, me.z, eyeY), topEye(me.x, me.z));
       diveEye = swimS.y + (afl ? Math.sin(now / 420) * 0.025 : 0);
       if (afl !== afloatNow) { afloatNow = afl; link?.act({ t: 'float', on: afl }); }
-    } else { diveEye = null; if (afloatNow) { afloatNow = false; } }
+    } else { diveEye = null; if (afloatNow) { afloatNow = false; link?.act({ t: 'float', on: false }); } }   // fb3-rev: the server keeps a float request until you are under, so out of the water it is cleared
     camera.position.set(me.x, creek ? CREEK_DIVE.BED + CREEK_DIVE.EYE : under ? diveEye : EYE - fall * (EYE - 0.25) + jmp.y, me.z);
     if (crew.phase === 'lobby' && (crew.venue ?? 0) >= 2) camera.position.z += 6;   // council round 11 8.15 (C #9): the lobby view clears the deck's pillars
     if (under !== !!scene.userData.under) {    // murky green, a flashlight, the surface overhead

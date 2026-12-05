@@ -43,3 +43,42 @@ after the fix, red on both original lines.
   60acf977 / e6d9d4ed again). The presets were not regenerated. `make-presets` moves every preset, muni3 included, and
   MOW-E never plays there, so they were already stale from other lanes' work. That is left for whoever next changes
   prices or goals.
+
+## 3. Review of the diff by area (three read-only reviewers on disjoint areas, then each finding re-checked here)
+
+Confirmed and fixed (test/rev3.test.mjs unless noted):
+- **#3 A crew promoted past the Club untamed had no backpack until a reload.** The "venue 2+ always has the pack" rule
+  only ran in the constructor; promote() never set it, and no boss day comes at Tiered to grant it. Fix: promote() sets
+  it silently, the same as a reload does. Judgement call: no 'pack' ALERT on promotion morning (the reveal owns the centre
+  text), matching the reload path.
+- **#4 A cart over a standing mattress or suit wearer counted a run-over and cart wear on every 20 Hz packet** (one knock,
+  runOver 7, wear 0.28 instead of 0.04). The run-over loop only skips Rats who are down, and armour keeps them standing.
+  Fix: cart and Gary count (and the cart wears) only when the hit actually put the Rat down. MOW-E is unchanged: its
+  immunity window already limits it to one hit.
+- **#5 Float up held as you step into the pond was dropped.** The client's eye starts at the top, so it sends
+  `float on` in the same message as the step in. The server sets `diving` later, in the pond tick, so `afloat` stayed
+  false and never got re-sent. Result: "Catching your breath" on screen while the air drained. Fix: the server keeps the
+  request (`p.floatOn`) and applies it when you go under. The client now sends `float off` when it leaves the water, so
+  the request never goes stale.
+- **#6 Pad RT with the knife out did two things at once.** RT picked a ball up (or fed a chute, pumped gas, cranked or
+  swung at a bay) and also swung the knife. Only the wand pickup returned 'pick', so the separate RT-edge knife fired
+  after every other Use and could flatten a mate in front. design/controls.md says the knife swings only with nothing in
+  reach. Fix: the pad goes through pressAct's guarded swing, the same as the keyboard; the RT-edge call is gone. The
+  test is source-level and pins a single call site, after every other Use.
+- **The chest (and treasure) prompt showed while floating, but the press did nothing.** pressAct skipped every grab
+  while afloat, though the server allows both and the dive doc's shot shows the chest opened while floating. Fix: when
+  afloat, a press opens the chest or takes the treasure; loose balls still wait (the server refuses them while afloat).
+  Traced, not unit-tested (main.js).
+- **During the MOW-E fight the prompt said "Ⓨ: washer out" while you were driving or diving,** where Y does nothing; it
+  also hid the cart's drive line. Fix: that line is skipped in a cart or in the water. Traced.
+
+Confirmed, NOT fixed (needs a design call or another lane's area):
+- **Mates never show the knife.** main.js setMateGear shows it only at gear 0, but the pack exists only from the Club,
+  where gear is at least 2 (the bucket floor). So a mate's knife swing animates a hidden mesh. The people rig has one
+  carry slot (bucket or knife), so showing it is a visual call for the vis/people owner.
+- **The gas can overlay closes the frame after it opens when no cart is parked at the pump** (garage.open({can:true}) is
+  closed by the per-frame `!garageCart()` check, and garageCart only sees carts within 5.5 m of the pump). With one cart
+  that has run dry in the field, the can cannot be filled. A runtime bug in the garage flow; handed to the run lane to
+  reproduce in Edge, since it needs the overlay.
+- **The MOW-E gunk splat sound never plays for a solo crew on the base nozzle** (one flush removes 0.0083 per snapshot,
+  under the 0.019 threshold). Audio polish, low value.
