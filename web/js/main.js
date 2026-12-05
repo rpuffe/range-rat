@@ -1040,7 +1040,9 @@ function rallyLine(e) {
 // and a driverless cart roll into one "+$1,240 · 31" over the stand every 2 s; other Rats' big banks go to the feed.
 // Council round 13 #2b: no pops while a priority 0–1 centre item, the hush or a story card is up; at most 2 up; one
 // source's pops within 1.5 s merge into "+$51.98 ×7".
-const popsHidden = () => worldTextHidden({ centreUp: !!sayer.centre.up(), story: storyCard.up, hushing: !!r2?.hushing });   // hotfix round 10 A H1: any centre item
+// wave 3 run lane: his bubble is up and he is ahead of the camera (within ~37 deg): no allocation, a few multiplies
+const garyAhead = () => { if (!garyView?.bubble?.sprite.visible) return false; const e = camera.matrixWorld.elements, fx = -e[8], fz = -e[10], dx = garyPose.x - camera.position.x, dz = garyPose.z - camera.position.z; return fx * dx + fz * dz > 0.8 * Math.hypot(fx, fz) * Math.hypot(dx, dz); };
+const popsHidden = () => worldTextHidden({ centreUp: !!sayer.centre.up() || sayer.centre.fading, story: storyCard.up, hushing: !!r2?.hushing, garyBubble: garyAhead() });   // hotfix round 10 A H1: any centre item (wave 3: its fade, and Gary's bubble)
 const payRoll = createRoller(({ cash, n }) => { if (!popsHidden()) board.floatText(SIM.STAND.x, 2.4, SIM.STAND.z, `+${money(cash)} · ${n}`, '#ffd54a'); });
 // Council round 14 6.5 (A #5, builder 4): your own banks pop by the cash HUD (top left), counting up, and never claim
 // the centre (no own-bank toast, no world float over you). payfloat.js createHudPop; drawn by a short rAF loop that
@@ -2571,7 +2573,7 @@ function frameBody(now) {
     // when a Rat first comes within 8 m.
     if (garySays && !garySays.near && Math.hypot(garyPose.x - me.x, garyPose.z - me.z) < 8) { garySays.near = true; garySays.pop = 0.5; }
     { const k = 2.6 * (1 + 0.25 * Math.sin(Math.PI * Math.min(1, (garySays?.pop ?? 0) / 0.5))); if (garySays?.pop > 0) garySays.pop = Math.max(0, garySays.pop - dt); garyView.bubble.sprite.scale.set(k, k * 64 / 512, 1); }   // textSprite's 2.6 × 64/512
-    garyView.bubble.sprite.visible = garyBubbleShown({ chatting: !!ch, ending: garyView.bubbleEnd > 0, says: !!garySays, centreUp: !!sayer.centre.up() });   // hotfix round 10 A H2
+    garyView.bubble.sprite.visible = garyBubbleShown({ chatting: !!ch, ending: garyView.bubbleEnd > 0, says: !!garySays, centreUp: !!sayer.centre.up() || sayer.centre.fading });   // hotfix round 10 A H2; wave 3 run lane: and while the last one fades out (the sweep caught his hello over the fading "Gary's coming")
     if (garyView.bubble.sprite.visible) {   // playthrough 5 A7: in chat reach (1-2.5 m) a bubble at 3.15 m sat off the top of the screen
       const d = Math.hypot(garyPose.x - camera.position.x, garyPose.z - camera.position.z);
       garyView.bubble.sprite.position.y = Math.max(2.3, Math.min(3.15, camera.position.y + 0.45 * d));   // ≤ ~29° above level

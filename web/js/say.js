@@ -299,7 +299,7 @@ export function createSay({ $ = id => document.getElementById(id), dev = false, 
     // Round 13 #2: the arbiter, for the writers that aren't say() lines (centre.js request / release / up / busy).
     centre: {
       request: wrap(o => model.centre.request(o)), release: wrap(id => model.centre.release(id)),
-      up: () => model.centre.up(), busy: pri => model.centre.busy(pri), get quiet() { return model.centre.quiet; },
+      up: () => model.centre.up(), busy: pri => model.centre.busy(pri), get quiet() { return model.centre.quiet; }, get fading() { return model.centre.fading; },
       quietFor: s => model.quietFor(s),
     },
   };
