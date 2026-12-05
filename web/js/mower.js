@@ -10,7 +10,8 @@
 // (sfx.js moweEngine, bossLoop, the beeps, the cough, the zap, the splat of a chunk coming off, the clean jingle), the red
 // screen-edge pulse when it hunts you, and the MOW-E CLEAN stamp (a say.js STAMP item's show / hide).
 import * as THREE from 'three';
-import { BOSS, BOSS_LINES, WHISTLE, gunkPct } from './mowe.js';
+import { BOSS, BOSS_LINES, WHISTLE } from './mowe.js';
+import { bossBarTick } from './bossbar.js';
 import * as SFX from './sfx.js';
 import { MODEL_FILES, loadModel, fitBox, flatten, robotTint, swapIn } from './models.js';
 
@@ -143,25 +144,8 @@ const gunkBarTick = (on, gunk, cough) => {
   }
   barBack.material.color.setHex(cough ? 0x16603c : 0x1b1b24);
 };
-// The countdown's replacement, top centre (DOM, rewritten only when the text changes, at most 20 times a fight): 'MOW-E · GUNK 65 %'.
-let clockEl = null, clockTxt = '', clockCough = false;
-const clockDom = () => {
-  if (clockEl || typeof document === 'undefined') return clockEl;
-  clockEl = document.createElement('div'); clockEl.id = 'mowe-clock';
-  clockEl.style.cssText = 'position:fixed;left:50%;top:74px;transform:translateX(-50%);z-index:28;pointer-events:none;padding:4px 18px;border-radius:14px;white-space:nowrap;'
-    + 'font:900 clamp(22px,3.2vw,38px)/1.15 system-ui,sans-serif;letter-spacing:.05em;color:#fff;background:rgba(30,30,44,.74);text-shadow:0 2px 0 rgba(0,0,0,.45);opacity:0;transition:opacity .2s,background .2s';
-  document.body.appendChild(clockEl);
-  return clockEl;
-};
-function clockTick() {
-  const on = snap?.kind === 'boss' && snap.phase === 'hunt';
-  if (!on) { if (clockEl && clockEl.style.opacity !== '0') clockEl.style.opacity = '0'; return; }
-  if (!clockDom()) return;
-  const txt = `${snap.encore ? 'MOW-E 2.0' : 'MOW-E'} · GUNK ${gunkPct(snap.gunk)} %${snap.cough ? ' · COUGHING' : ''}`;
-  if (txt !== clockTxt) { clockTxt = txt; clockEl.textContent = txt; }
-  if (!!snap.cough !== clockCough) { clockCough = !!snap.cough; clockEl.style.background = clockCough ? 'rgba(30,140,90,.92)' : 'rgba(30,30,44,.74)'; }
-  if (clockEl.style.opacity !== '1') clockEl.style.opacity = '1';
-}
+// The boss bar, top centre: bossbar.js (owner: a giant Fallout-style health meter).
+function clockTick() { bossBarTick(snap); }
 function beamsTick(t) {
   const L = snap?.kind === 'boss' && snap.phase === 'hunt' ? snap.laser : null;
   for (let i = 0; i < beams.length; i++) {
