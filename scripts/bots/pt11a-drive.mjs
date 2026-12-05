@@ -74,7 +74,6 @@ const http = (method, url, body) => new Promise((resolve, reject) => {
   });
   req.on('error', reject); if (data) req.write(data); req.end();
 });
-const freePort = () => new Promise(r => { const s = createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 
 const base = opt('--base'), cdpPort = +opt('--cdp', '9611'), ctlPort = +opt('--ctl', '7611'), profile = opt('--profile');
 const exe = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
