@@ -22,7 +22,7 @@ import { VenueHooks, MODULES } from './venues/index.mjs';
 import { tourneyEve } from './venues/tourney.mjs';   // council round 14 #3b (builder 3's hand-off): the Tournament's eve line
 import { RUSH_EVE } from '../web/js/goldrush.js';      // council round 14 #1 (builder 2's hand-off): the Gold Rush's eve line
 import { endingReadyFrom, ENDING_READY_SECS } from '../web/js/dayend.js';   // council round 14 6.7 (builder 4): the end card's hold
-import { GARAGE, gasOpen, repairOpen, garageOpen, fuelOf, wearOf, burn, cartSpeedMul, gasFlow, perfectFill, addWear, fixAmount, atPump, cartAtPump, morningFuel, pour, stalled, needsCan, cartToPour, canFlow } from '../web/js/garagerules.js';   // the machine shop (gas, repairs, electric carts)
+import { GARAGE, gasOpen, repairOpen, garageOpen, fuelOf, wearOf, burn, cartSpeedMul, gasFlow, perfectFill, addWear, fixAmount, atPump, cartAtPump, morningFuel, pour, stalled, needsCan, cartToPour, canFlow, bounced } from '../web/js/garagerules.js';   // the machine shop (gas, repairs, electric carts)
 import { BREAK, breakable, rollAt, pickMachine, breakdownDue, newBreak, mend, breakTick, breakLeft, skipCost, skipPrice, atMachine, BREAK_AT } from '../web/js/breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
 import { halfLapPose } from '../web/js/autopilot.js';   // playthrough 5 C6
 import { debrisLeft } from './venues/orbit.mjs';
@@ -901,9 +901,14 @@ export class Crew {
       c.x = nx; c.z = nz;
     }
     keepInField(c, 6);
+    // Wave 3 run lane: the driver's own model (sim.js stepCart) never steps into a blocked cell (it bounces back off the
+    // pond, the creek, the rock or the fence), so the sweep above never saw `blocked` and no real crash ever dented a cart.
+    // A cart that was fast, has all but stopped, and has something solid just ahead of its old nose crashed.
+    const vWas = c.v, yawWas = c.yaw, vNow = Math.min(d, max) / dt;
+    const bump = !blocked && bounced(vWas, vNow, cartBlocked(c.x - Math.sin(yawWas) * GARAGE.CRASH_PROBE, c.z - Math.cos(yawWas) * GARAGE.CRASH_PROBE, w));
     if (Number.isFinite(pose.yaw)) c.yaw = pose.yaw;
-    c.v = Math.min(d, max) / dt;
-    this.wearAndFuel(c, dt, blocked, d / dt, now);
+    c.v = vNow;
+    this.wearAndFuel(c, dt, blocked || bump, bump ? vWas : d / dt, now);
     c.mud = Math.min(1, c.mud + Math.min(d, max) * WASH.MUD_PER_M);   // the field is wet
     c.movedAt = now;
     p.x = c.x; p.z = c.z; p.yaw = c.yaw;

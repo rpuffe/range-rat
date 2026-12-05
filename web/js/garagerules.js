@@ -42,6 +42,7 @@ export const GARAGE = {
   CRASH_SPEED: 4,            // m/s: a blocked cart faster than this is a crash
   CRASH_WEAR: 0.08,          // per crash (one a second at most)
   CRASH_GAP: 1,              // s
+  CRASH_PROBE: 0.8,          // m ahead of a stopped cart's nose: blocked there means it hit something (bounced)
   RUNOVER_WEAR: 0.04,        // per Rat or helper the cart runs over
   SHOVE_WEAR: 0.1,           // MOW-E shoves a cart
   FIX_GOOD: 0.125,           // a clean wrench turn (eight of them clear a full wear)
@@ -103,6 +104,10 @@ export function wearFor(kind, v = 0) {
   return 0;
 }
 export const addWear = (wear, kind, v = 0) => r3(clamp(wear + wearFor(kind, v), 0, 1));
+// A bounce (wave 3 run lane): the driver's cart model never enters a blocked cell, it stops dead in front of it. So the
+// server calls it a crash when a cart going faster than CRASH_SPEED drops under half that speed with a blocked cell
+// CRASH_PROBE m ahead of its nose (aheadBlocked).
+export const bounced = (vWas, vNow, aheadBlocked) => vWas > GARAGE.CRASH_SPEED && vNow < vWas * 0.5 && !!aheadBlocked;
 export const fixAmount = q => (q === 'good' ? GARAGE.FIX_GOOD : q === 'ok' ? GARAGE.FIX_OK : 0);
 export const fixWear = (wear, q) => r3(clamp(wear - fixAmount(q), 0, 1));
 export const wearTone = wear => (wear < GARAGE.WEAR_MIN ? 'ok' : wear < 0.5 ? 'worn' : 'rough');
@@ -147,6 +152,14 @@ export const GARAGE_LINES = {
   fixed: 'Cart fixed. Good as new.',
   electric: 'Electric carts. No more gas.',
 };
+// The driver's tank prompt (main.js): null when the tank is fine. A dry cart cannot drive to the pump (stalled: it does
+// not move), so dry says get out and fetch a can, like the 'empty' toast; low still points at the pump. `out` is the
+// get-out button's label (F / LB). Wave 3 run lane: the dry cart used to read "Low on gas · 0% · fill up at the shed pump".
+export function tankPrompt(fuel, out) {
+  if (fuel <= 0.001) return `Out of gas · ${out} out, fill a can`;
+  if (fuel < GARAGE.LOW) return `Low on gas · ${Math.round(fuel * 100)}% · fill up at the shed pump`;
+  return null;
+}
 // The pump card's joke lines, by grade.
 export const GARAGE_JOKES = {
   can: ['Handle with care. And a funnel.', 'A very small tank on a stick.', 'Do not smoke near the can.'],

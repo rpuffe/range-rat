@@ -51,7 +51,7 @@ import { createGarage } from './garage.js';   // the machine shop: the pump and 
 import { createGarageView } from './garageview.js';
 import { createCartWear } from './cartwear.js';   // gas gauge, dents and smoke on the cart itself (fb2 carts)
 import { BREAK_AT, BREAK_LINES, atMachine } from './breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
-import { GARAGE, GARAGE_LINES, atPump, cartAtPump, cartToServe, cartToPour, anyDry, fuelOf, wearOf, fuelState, cartSpeedMul, wearTone } from './garagerules.js';
+import { GARAGE, GARAGE_LINES, atPump, cartAtPump, cartToServe, cartToPour, anyDry, fuelOf, wearOf, fuelState, cartSpeedMul, wearTone, tankPrompt } from './garagerules.js';
 import { createMower } from './mower.js';
 import { dressCart } from './cartmodel.js';
 import { dressGaryFigure, tickGaryFigure } from './garyfig.js';   // design/assets-people.md: the rigged Gary in his cart
@@ -2154,7 +2154,7 @@ function hud(dt = 0) {
     : canCan() ? `${btn}: fill a gas can`
     : atShed(me) && crew.fries?.open ? `${btn}: kitchen · fries ${crew.fries.stock}/${crew.fries.max}`
     : atShed(me) && (crew.up?.shed ?? 0) >= 1 ? 'The kitchen is boarded up'   // recs #5: one name, KITCHEN. Owner notes: no shed in the world until it opens (stations.js)
-    : driving() && crew.garage?.gas && fuelOf(mc) < GARAGE.LOW ? `Low on gas · ${Math.round(fuelOf(mc) * 100)}% · fill up at the shed pump`
+    : driving() && crew.garage?.gas && tankPrompt(fuelOf(mc), cbtn) ? tankPrompt(fuelOf(mc), cbtn)   // a dry cart: get out, fetch a can (wave 3 run lane)
     : driving() ? (load >= my.cartCap ? 'Hopper full: drive to the ball return' : `${pad ? 'RT/LT drive · stick steer' : 'W/S drive · A/D steer'} · ${cbtn} get out`)
     : atStand(me) && n ? `${ibtn}  Drop ${n} in the bucket`
     : me.wand && (me.grime ?? 0) > 0 && performance.now() - wandAt < 3000 ? bootsPrompt(btn)   // fb2-washables: the first seconds with the washer out and muddy boots: say how to rinse them (look down)

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Crew } from '../server/crew.mjs';
-import { perks } from '../web/js/sim.js';
+import { perks, stepCart } from '../web/js/sim.js';
 import { wordCount } from '../web/js/say.js';
 import * as G from '../web/js/garagerules.js';
 const { GARAGE } = G;
@@ -80,6 +80,18 @@ test('jobs: what a cart needs at the shop', () => {
 
 test('every centre line is 8 words or fewer', () => {
   for (const [k, s] of Object.entries(G.GARAGE_LINES)) assert.ok(wordCount(s) <= 8, k);
+});
+
+test('the driver\'s tank prompt: a dry cart says get out and fill a can (it cannot drive to the pump)', () => {
+  // wave 3 run lane: a dry cart read "Low on gas · 0% · fill up at the shed pump" while the toast said fill a can
+  assert.equal(G.tankPrompt(1, 'F'), null);
+  assert.equal(G.tankPrompt(GARAGE.LOW, 'F'), null);
+  assert.equal(G.tankPrompt(GARAGE.LOW - 0.05, 'F'), 'Low on gas · 20% · fill up at the shed pump');
+  const dry = G.tankPrompt(0, 'LB');
+  assert.match(dry, /LB out, fill a can/);
+  assert.doesNotMatch(dry, /pump/);
+  assert.ok(wordCount(dry) <= 8, dry);
+  assert.equal(G.tankPrompt(0.001, 'F'), G.tankPrompt(0, 'F'), 'the stall threshold (stalled() / fuelState) is dry too');
 });
 
 test('perks: up.electric is the crew-wide flag', () => {
@@ -165,6 +177,36 @@ test('electric carts burn no gas and refuse the pump; the shop still repairs', (
   driveTo(crew, p, run, GARAGE.AT.x + 1, GARAGE.AT.z + 3);
   crew.cart.fuel = 0.3;
   assert.equal(crew.gasInput(p, { cart: 0, secs: 1, sweet: 0 }), false);
+});
+
+// Wave 3 run lane: drive the cart the way the client does (sim.js stepCart, which bounces off and never enters a blocked
+// cell) and report its pose ten times a second. Ramming the pond at speed used to leave the cart like new.
+function ramWithClientModel(crew, p, run, tx, tz, secs) {
+  const c = crew.cart, P = { x: c.x, z: c.z, yaw: Math.atan2(-(tx - c.x), -(tz - c.z)), v: 0 };
+  for (let i = 0; i < secs * 20; i++) {
+    stepCart(P, 1, 0, 0.05, crew.perks.cartSpeed, crew.world());
+    if (i % 2) crew.input(p, { cart: { x: P.x, z: P.z, yaw: P.yaw } });
+    run(0.05);
+  }
+  return P;
+}
+test('crashes: a real driver ramming the pond dents the cart once per hit; braking hard in the open does not', () => {
+  assert.equal(G.bounced(GARAGE.CRASH_SPEED + 2, 0.2, true), true);
+  assert.equal(G.bounced(GARAGE.CRASH_SPEED - 0.5, 0, true), false, 'too slow');
+  assert.equal(G.bounced(GARAGE.CRASH_SPEED + 2, 0.2, false), false, 'nothing ahead: just braking');
+  assert.equal(G.bounced(8, 6, true), false, 'still moving');
+  const { crew, p, run } = makeCrew({ up: { cart: 1 }, venue: 1, day: 8, venueDay: 1 });
+  p.x = crew.cart.x; p.z = crew.cart.z; act(crew, p, { t: 'board' });
+  const seen = []; const flush = crew.flush.bind(crew); crew.flush = (...a) => { seen.push(...crew.events); return flush(...a); };
+  ramWithClientModel(crew, p, run, -12, -78, 25);   // from the cart park, straight at the pond (no duck kit: it blocks)
+  assert.equal(crew.cart.wear, GARAGE.CRASH_WEAR, 'one hit, one dent: pushing on against the shore is not more crashes');
+  assert.equal(seen.filter(e => e.t === 'crash').length + crew.events.filter(e => e.t === 'crash').length, 1);
+  // open field: full speed, then the brakes
+  const fresh = makeCrew({ up: { cart: 1 }, venue: 1, day: 8, venueDay: 1 });
+  fresh.p.x = fresh.crew.cart.x; fresh.p.z = fresh.crew.cart.z; act(fresh.crew, fresh.p, { t: 'board' });
+  const P = ramWithClientModel(fresh.crew, fresh.p, fresh.run, 20, -40, 4);
+  for (let i = 0; i < 40; i++) { stepCart(P, -1, 0, 0.05, fresh.crew.perks.cartSpeed, fresh.crew.world()); if (i % 2) fresh.crew.input(fresh.p, { cart: { x: P.x, z: P.z, yaw: P.yaw } }); fresh.run(0.05); }
+  assert.equal(fresh.crew.cart.wear ?? 0, 0);
 });
 
 test('repairs: crashes and run-overs wear the cart, the wrench clears it, rate-limited', () => {
