@@ -1414,10 +1414,10 @@ const canPour = () => playing() && crew.phase === 'shift' && me.down <= 0 && !me
 const canCan = () => playing() && crew.phase === 'shift' && me.down <= 0 && !me.diving && !me.wand && !driving() && !me.can && !!crew.garage?.gas && atPump(me) && anyDry(crewCarts());
 const canGarage = () => { if (!playing() || crew.phase !== 'shift' || me.down > 0 || me.diving || me.wand || !crew.garage?.open) return false; const c = garageCart(); if (!c) return false; const j = garageJobs(c); return j.gas || j.fix; };
 // A broken machine (breakdownrules.js): the same overlay, the same wrench, plus the pay-to-skip card.
-let garageMach = null;
+let garageMach = null, garageCan = false;   // fb3-rev: which job the overlay is on (a machine, the gas can, else a cart)
 const canMend = () => playing() && crew.phase === 'shift' && me.down <= 0 && !me.diving && !me.wand && !driving() && !!crew.broken && atMachine(me, crew.broken.machine);
-function openMend() { releaseMouse(); keys.clear(); garageMach = crew.broken.machine; garage.open({ machine: garageMach, label: BREAK_AT[garageMach].label, cost: crew.broken.cost }); }
-function openGarage() { garageMach = null; releaseMouse(); keys.clear(); const c = garageCart(), j = garageJobs(c); garage.open({ cart: c.i, gas: j.gas, fix: j.fix }); }
+function openMend() { releaseMouse(); keys.clear(); garageCan = false; garageMach = crew.broken.machine; garage.open({ machine: garageMach, label: BREAK_AT[garageMach].label, cost: crew.broken.cost }); }
+function openGarage() { garageMach = null; garageCan = false; releaseMouse(); keys.clear(); const c = garageCart(), j = garageJobs(c); garage.open({ cart: c.i, gas: j.gas, fix: j.fix }); }
 function openKitchen() { releaseMouse(); keys.clear(); kitchen.open({ menu: menuFor(crew.venue ?? 0) }); }
 // MOW-E, the Club's mower: it rakes a lane of balls into a tidy row and flattens Rats.
 loadRigs();
@@ -1477,7 +1477,7 @@ function pressAct(fromPad = false) {
   if (canMend()) { openMend(); return; }
   if (canPour()) { link.act({ t: 'pour' }); return; }
   if (canGarage()) { openGarage(); return; }
-  if (canCan()) { releaseMouse(); keys.clear(); garage.open({ can: true }); return; }
+  if (canCan()) { releaseMouse(); keys.clear(); garageMach = null; garageCan = true; garage.open({ can: true }); return; }
   if (playing() && crew.fries?.open && atShed(me) && !me.wand) { openKitchen(); return; }
   if (me.wand && playing() && me.down <= 0) {   // §7.1: on a pad, Ⓐ with the wand picks up a ball in reach and sprays otherwise
     const boots = me.pitch < BOOTS.LOOK_DOWN && (me.grime ?? 0) > 0;   // fb2 qa: looking down with muddy boots rinses them (the prompt says so), even with a ball in reach
@@ -2516,7 +2516,7 @@ function frameBody(now) {
   kitchen.tick(dt);
   if (kitchen.isOpen && (!atShed(me) || me.down > 0)) kitchen.close();
   garage.tick(dt);
-  if (garage.isOpen && ((garageMach ? !atMachine(me, garageMach) : !garageCart()) || me.down > 0)) garage.close();
+  if (garage.isOpen && ((garageCan ? !atPump(me) : garageMach ? !atMachine(me, garageMach) : !garageCart()) || me.down > 0)) garage.close();   // fb3-rev: the can needs only the pump (the dry cart is out in the field)
   garageView.show(crew.garage?.open && crew.phase !== 'lobby');
   garageView.smoke(crew.phase === 'shift' ? crew.broken?.machine ?? null : null, sceneT);
   fuelWatch();

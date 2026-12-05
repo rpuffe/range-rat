@@ -71,14 +71,15 @@ Confirmed and fixed (test/rev3.test.mjs unless noted):
   Traced, not unit-tested (main.js).
 - **During the MOW-E fight the prompt said "Ⓨ: washer out" while you were driving or diving,** where Y does nothing; it
   also hid the cart's drive line. Fix: that line is skipped in a cart or in the water. Traced.
+- **The gas can overlay closed the frame after it opened when no cart was parked at the pump.** The per-frame close
+  check used `!garageCart()` (a cart within 5.5 m of the pump), but the can is offered exactly when a cart has run dry
+  out in the field. A one-cart crew could never fill a can (the "never a softlock" promise in garagerules.js). Fix: the
+  overlay remembers it is on the can (`garageCan`) and closes only when you leave the pump. Traced; the server's
+  canInput needs no cart near.
 
 Confirmed, NOT fixed (needs a design call or another lane's area):
 - **Mates never show the knife.** main.js setMateGear shows it only at gear 0, but the pack exists only from the Club,
   where gear is at least 2 (the bucket floor). So a mate's knife swing animates a hidden mesh. The people rig has one
   carry slot (bucket or knife), so showing it is a visual call for the vis/people owner.
-- **The gas can overlay closes the frame after it opens when no cart is parked at the pump** (garage.open({can:true}) is
-  closed by the per-frame `!garageCart()` check, and garageCart only sees carts within 5.5 m of the pump). With one cart
-  that has run dry in the field, the can cannot be filled. A runtime bug in the garage flow; handed to the run lane to
-  reproduce in Edge, since it needs the overlay.
 - **The MOW-E gunk splat sound never plays for a solo crew on the base nozzle** (one flush removes 0.0083 per snapshot,
   under the 0.019 threshold). Audio polish, low value.
