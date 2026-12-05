@@ -61,7 +61,7 @@ export function setupRound2(ctx) {
   let haulOn = false, haulSecs = 0, haulSent = 0;
   let reveal = null;                // { t, venue, from: {pos, quat}, memo, title }
   let mouse = { dx: 0, dy: 0, wheel: 0, down: false, click: false };
-  let oneId = null, endingCard = null, ledgerKey = '';
+  let oneId = null, endingCard = null, ledgerKey = '', signedWas = false;
   let finaleUp = false, lastWaits = false;   // playthrough 4 C3: the $∞ flash, and the last PA held behind it
 
   // ---- council round 11 #4: the bank → the hush → the crack → the note → the $∞ finale → the end card ---------------
@@ -397,7 +397,11 @@ export function setupRound2(ctx) {
     el.innerHTML = html;
     $('sign-btn')?.addEventListener('click', () => link()?.act({ t: 'sign', on: !mine?.signed }));
     $('notyet-btn')?.addEventListener('click', () => link()?.act({ t: 'notyet' }));   // the server's decline (Builder S)
-    if (hadFocus) ($(hadFocus) ?? (gate ? $('sign-btn') : btn))?.focus();   // gone (the panel closed): the primary
+    // Wave 3 run lane: your own Sign just landed with focus on it: Ready takes the focus, so the next A / Enter readies
+    // up. It used to stay on the button (now "Unsign"), and a crew pressing A twice signed and unsigned for ever.
+    const justSigned = !!mine?.signed && !signedWas; signedWas = !!mine?.signed;
+    if (justSigned && hadFocus === 'sign-btn' && btn && !btn.disabled) btn.focus();
+    else if (hadFocus) ($(hadFocus) ?? (gate ? $('sign-btn') : btn))?.focus();   // gone (the panel closed): the primary
     else if (gate && !$('report').classList.contains('hidden') && (!$('report').contains(document.activeElement) || document.activeElement === btn)) $('sign-btn')?.focus();
   }
 
