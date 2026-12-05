@@ -55,7 +55,7 @@ which main.js sets true each frame while in water and A / Space is held. The inp
 
 | Action | Xbox pad | Keyboard / mouse |
 |---|---|---|
-| Move focus | D-pad or left stick | Tab / arrow keys / mouse |
+| Move focus | D-pad or left stick | Arrow keys / mouse (Tab opens the shop in play, so it never moves focus there) |
 | Confirm | A | Enter / Space / click |
 | Back, close, fold the shop | B | Esc |
 | **Page tabs** (shop, Controls screen, any tabbed card) | **LB / RB** | **Q / E** (also Left / Right on the Controls screen) |

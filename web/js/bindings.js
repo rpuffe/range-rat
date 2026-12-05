@@ -43,7 +43,7 @@ export const ACTIONS = [
   { id: 'grab', ctx: ['swim'], pad: 'RT', key: 'Click', label: 'Grab' },
   { id: 'send', ctx: ['swim'], pad: 'X', key: 'E', label: 'Send the bag up' },
   // menus
-  { id: 'nav', ctx: ['menu'], pad: 'DPAD', key: 'Arrows, Tab', label: 'Move focus' },
+  { id: 'nav', ctx: ['menu'], pad: 'DPAD', key: 'Arrows', label: 'Move focus' },
   { id: 'confirm', ctx: ['menu'], pad: 'A', key: 'Enter', label: 'Choose' },
   { id: 'back', ctx: ['menu'], pad: 'B', key: 'Esc', label: 'Back, close' },
   { id: 'page', ctx: ['menu'], pad: 'PAGE', key: 'Q / E', label: 'Page tabs', diagram: false },

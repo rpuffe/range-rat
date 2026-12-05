@@ -1714,6 +1714,7 @@ addEventListener('keydown', e => {
   // Round 12: a story card up (and no menu): Space / Enter next, Esc skips the beat. Nothing else sees the key.
   if (storyCard.up && !menuOpen() && ['Space', 'Enter', 'Escape'].includes(e.code)) { if (!e.repeat) (e.code === 'Escape' ? storyCard.skip() : storyCard.press()); e.preventDefault(); return; }
   if (storeOpen && shopView.handleKey(e)) { e.preventDefault(); return; }   // wave 2: Q / E page the shop, the arrows move focus
+  if (menuArrow(e)) { e.preventDefault(); return; }   // wave 3 run lane: the arrows move focus on every other card too
   SFX.unlock();
   keys.add(e.code);
   if (e.code === 'Space' && !e.repeat) jumpPress = true;   // fb2 input: Space jumps (click is Use); in water it floats you up (inputHooks.floatUp)
@@ -1849,6 +1850,19 @@ const menuRoot = () => $('endcard') ?? recap.el() ?? ['controls', 'settings', 'p
 // Owner playtest 3 §7.3: a card's primary button ([data-primary], the shop's first affordable Buy) takes focus.
 const focusPrimary = root => { if (root) primaryOf(navTargets(root), root.id)?.focus(); };
 function focusFirst(root) { if (root && !root.contains(document.activeElement)) focusPrimary(root); }
+// Wave 3 (run lane): the arrow keys move focus on a card the way the D-pad does (design/controls.md "Move focus"). Before,
+// only the shop and the Controls screen took them, so after the report's shop closed (focus back on its Shop button) a
+// keyboard had no way to Next shift: Tab toggles the shop, Enter re-opened it. The shop and the Controls screen keep
+// their own arrow handling; a focused text box or slider keeps its native arrows (typing() returns earlier).
+const ARROW_DIR = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+function menuArrow(e) {
+  const a = ARROW_DIR[e.code], root = a ? menuRoot() : null;
+  if (!root || root.id === 'store' || root.id === 'controls') return false;
+  const cur = root.contains(document.activeElement) ? document.activeElement : null;
+  const to = !cur && root.id === 'title' ? $('create') : navPick(cur, navTargets(root), a[0], a[1]);
+  if (to && to !== cur) to.focus();
+  return true;
+}
 // Whenever a different card becomes the menu root, focus its primary (not the title: its first target is the
 // name box, and focusing that on Xbox opens the system keyboard), and hold Ⓐ off for a moment (menufocus.js).
 let menuWas = null, menuAt = 0;
