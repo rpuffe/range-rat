@@ -118,18 +118,20 @@ test('GOLDEN: a whole seeded crew plays out identically at the Muni and the Club
   assert.equal(fnv(crewRun(null)), '39024192');   // layout lane: one cause, LINE_Z = -2 (0 restores 23527c9f)
   // fb-mowe (owner-directed): the Club pair re-recorded again. One cause: the MOW-E fight is now a timed survival with a laser
   // and a vent (no spray fight, no loss), so an idle seeded crew's Club day 3 plays out differently.
-  assert.equal(fnv(crewRun(CLUB_SAVE)), '60acf977');   // layout lane LINE_Z = -2, then fb2-washer: the backpack starts the gunk fight 6 s into Club day 3 (one cause each)
+  // fb3-rev: re-recorded for one cause, MOW-E's knockdowns count in stats.runOver again (30eed48 had lost the ++ to a
+  // comment; drop it and 60acf977 / e6d9d4ed come out again).
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '7078b56f');   // layout lane LINE_Z = -2, then fb2-washer: the backpack starts the gunk fight 6 s into Club day 3 (one cause each)
 });
 
 test('GOLDEN: with the creek snags off, the Club run is the pre-round-10 fingerprint', (t) => {
   SNAG.ON = 0; t.after(() => { SNAG.ON = 1; });
-  assert.equal(fnv(crewRun(CLUB_SAVE)), 'e6d9d4ed');   // layout + fb2-washer (as above)
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '3b4a45c5');   // layout + fb2-washer + fb3-rev's runOver (as above)
 });
 
 test('GOLDEN: a module that lives at venue 2+ changes nothing at venues 0-1', () => {
   const noisy = { id: 'noisy', venue: 2, kpi: () => 0, launchMod: (c, st, shot) => ({ ...shot, vx: shot.vx + 9 }), tick: c => { c.cash += 1000; } };
   assert.equal(fnv(crewRun(null, { modules: [noisy] })), '39024192');
-  assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), '60acf977');
+  assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), '7078b56f');
 });
 
 // ---- the fourth gauge ------------------------------------------------------------------------------------------------

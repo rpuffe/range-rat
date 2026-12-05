@@ -39,3 +39,7 @@ Fix: both restored as code. Tests: test/rev3.test.mjs #1 and #2 (red before, gre
 Lint: the existing test/nocodeincomments only caught a comment that ENDS in a call. Added STMT_IN_COMMENT (an `x++;`,
 a `delete x;` or a `this.x = ...;` inside a `//` comment), run over every web/js and server file: zero hits on main
 after the fix, red on both original lines.
+- test/seam.test.mjs: the Club goldens were re-recorded for one cause, the runOver count (taking out the `++` gives
+  60acf977 / e6d9d4ed again). The presets were not regenerated. `make-presets` moves every preset, muni3 included, and
+  MOW-E never plays there, so they were already stale from other lanes' work. That is left for whoever next changes
+  prices or goals.
