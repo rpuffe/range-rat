@@ -1,0 +1,328 @@
+// Range Rat: the real-flow checks (wave 3, the run lane: design/fb3-run.md). Each flow plays a feature end to end through
+// the REAL input paths (CDP key and mouse events into the page, on the listeners a keyboard and mouse reach; shop tiles
+// are clicked where they are drawn), on a headless Edge seat (or several), and asserts what a player would see.
+//
+//   reveal-mid   Muni day 4: open the shop mid-shift (Tab), click an upgrade with a range prop, close it (Esc). The beacon
+//                (window.__upgrades.beaconT) must light on its own about 3 s later, and the crew must own the tier.
+//   reveal-night Muni day 4: the shift runs out, the report's shop (Tab) buys a tier, Next shift (Enter); the beacon must
+//                light on its own early in the morning (about 6 s in).
+//   gas          Club day 4: board the cart (F), drive until the tank is dry (a short shift burns fast: the burn scales
+//                with the shift), check W no longer moves it, get out, walk to the pump, Use opens the gas can, Space
+//                pumps it full, walk to the cart, Use pours it: the cart has gas and drives again.
+//   dent         Club day 4: drive into the field's east fence until the cart is DENTED (garagerules wearTone 'worn'), park
+//                at the pump, get out, Use opens the garage, pick FIX, tap the wrench until it is LIKE NEW again; the
+//                cart's dent mesh shows while it is dented and hides after.
+//   turbo        Club day 4: a PERFECT fill at the pump (Space held only while the needle is in the green) gives TURBO;
+//                the chase cam's FOV must widen while it lasts and come back after.
+//   crew         Club day 4 with the suit of armour: three browser seats on one crew. B swings the knife at C (CLANG: no
+//                fall); A buys mid-shift and B's page sees it; C leaves and rejoins mid-shift (same seat); the shift runs
+//                out, all three press Next shift, the morning starts with everyone on.
+// Errors (page errors, console errors, "[frame] kept running after", context loss, server stderr) fail any flow.
+//
+//   node scripts/flows.mjs [--only reveal-mid,gas] [--shift 150] [--headful] [--browser <exe>]
+import { writeFileSync } from 'node:fs';
+import { sleep, startServer, startBrowser, openPage, presetSave, devCrew, joinSeat, http, down, up, tap, holdKeys, mouse, walkTo, clearCards, reportNext } from './cdpkit.mjs';
+
+const args = process.argv.slice(2);
+const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
+const flag = k => args.includes(k);
+const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'crew'];
+const ONLY = (opt('--only') ?? ALL.join(',')).split(',').filter(f => ALL.includes(f));
+const SHIFT = Number(opt('--shift', '150'));
+const log = (...a) => console.log(`[flows ${new Date().toISOString().slice(11, 19)}]`, ...a);
+let server = null, browser = null, base = null;
+
+// ---------------------------------------------------------------- helpers
+const checks = [];
+let cur = '';
+const check = (ok, what) => { checks.push({ flow: cur, ok: !!ok, what }); log(`${ok ? 'PASS' : 'FAIL'} ${cur}: ${what}`); return !!ok; };
+// Open the range from the lobby the way a keyboard player does: Enter on the focused "Open the range" (story cards: Esc).
+async function openRange(b) {
+  for (let i = 0; i < 12 && (await b.st()).phase !== 'shift'; i++) { const s = await b.st(); await tap(b, s.story ? 'Escape' : 'Enter'); await sleep(1200); }
+  if ((await b.st()).phase !== 'shift') throw new Error('Enter never opened the range: ' + JSON.stringify(await b.st()));
+  await sleep(2500); await clearCards(b);
+}
+// A mouse click where an element is drawn (its box centre), as a player's click.
+async function clickEl(b, sel) {
+  const r = await b.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
+  if (!r) return false;
+  for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await b.page.send('Input.dispatchMouseEvent', { type, x: r[0], y: r[1], button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });
+  return true;
+}
+const click = async b => { await mouse(b, 'mousePressed'); await sleep(120); await mouse(b, 'mouseReleased'); await sleep(300); };
+// In the open shop: page the tabs (E) until a buyable tile shows whose next tier has a range beacon (upgradevis revealFor).
+async function findRevealTile(b, skip = []) {
+  for (let i = 0; i < 8; i++) {
+    const id = await b.ev(`(async () => { const V = await import('/js/upgradevis.js'); const c = rr.crew, w = { venue: c.venue ?? 0, endless: !!c.endless, nMats: c.nMats ?? 10, pondOpen: !!c.pond?.unlocked };
+      for (const el of document.querySelectorAll('#store [data-buy]')) { if (el.getAttribute('aria-disabled') === 'true' || !el.classList.contains('s-buy')) continue; const id = el.dataset.buy;
+        if (${JSON.stringify(skip)}.includes(id)) continue; if (V.revealFor(id, (c.up?.[id] ?? 0) + 1, w)) return id; } return null; })()`);
+    if (id) return id;
+    await tap(b, 'KeyE'); await sleep(350);
+  }
+  return null;
+}
+const errorsOf = async b => { const st = await b.ev('({ errors: __sw.errors, lost: __sw.lost })').catch(() => ({ errors: [{ kind: 'page', msg: 'page gone' }], lost: 0 }));
+  const seen = new Set(); return [...st.errors, ...b.ev0].filter(e => { const k = e.msg.split('\n')[0].replace(/^Uncaught /, ''); if (seen.has(k)) return false; seen.add(k); return true; }).concat(st.lost ? [{ kind: 'contextlost', msg: st.lost + ' losses' }] : []); };
+async function noErrors(pages) {
+  let n = 0;
+  for (const b of pages) for (const e of await errorsOf(b)) { n++; log(`    ERR [${e.kind} @${e.step}] ${e.msg.split('\n').slice(0, 3).join(' | ')}`); }
+  const srv = server.errs.splice(0); for (const l of srv.slice(0, 8)) log('    SERVER ' + l);
+  check(n === 0 && !srv.length, `no page or server errors (${n} page, ${srv.length} server lines)`);
+}
+const myCart = `(() => { const i = rr.crew.carts.findIndex(c => c.driver === rr.me.id); if (i < 0) return null; const p = rr.cartViews[i].pose, c = rr.crew.carts[i]; return { i, x: p.x, z: p.z, fuel: c.fuel ?? 1, wear: c.wear ?? 0, boost: c.boost ?? 0 }; })()`;
+const cart0 = `(() => { const c = rr.crew.carts[0], v = rr.cartViews[0]?.pose; return c ? { x: v?.x ?? c.x, z: v?.z ?? c.z, fuel: c.fuel ?? 1, wear: c.wear ?? 0, boost: c.boost ?? 0, driver: c.driver } : null; })()`;
+async function board(b) {
+  for (let i = 0; i < 4; i++) {
+    const c = await b.ev(cart0); await walkTo(b, c.x - 1.5, c.z); await sleep(300);
+    await tap(b, 'KeyF', 100); if (await b.waitFor('rr.crew.carts.some(c => c.driver === rr.me.id)', 3)) return true;
+  }
+  return false;
+}
+// Steer the cart toward (x, z) with W / A / D held (CDP keys), until within r m or secs run out. Returns the distance left.
+async function driveTo(b, x, z, { r = 3, secs = 30, gas = 'KeyW' } = {}) {
+  const t0 = Date.now(); let held = new Set();
+  const hold = async (k, on) => { if (on === held.has(k)) return; if (on) { held.add(k); await down(b, k); } else { held.delete(k); await up(b, k); } };
+  let d = Infinity;
+  while (Date.now() - t0 < secs * 1000) {
+    const p = await b.ev(`(() => { const i = rr.crew.carts.findIndex(c => c.driver === rr.me.id); if (i < 0) return null; const P = rr.cartViews[i].pose; return [P.x, P.z, P.yaw]; })()`);
+    if (!p) break;
+    const dx = x - p[0], dz = z - p[1]; d = Math.hypot(dx, dz); if (d < r) break;
+    const fx = -Math.sin(p[2]), fz = -Math.cos(p[2]), cross = fx * dz - fz * dx, dot = fx * dx + fz * dz;
+    await hold(gas, true);
+    const steer = Math.abs(cross) / d > 0.1 || dot < 0 ? (cross > 0 ? 'KeyD' : 'KeyA') : null;
+    await hold('KeyA', steer === 'KeyA'); await hold('KeyD', steer === 'KeyD');
+    await sleep(100);
+  }
+  for (const k of [...held]) await hold(k, false);
+  return d;
+}
+
+// ---------------------------------------------------------------- the flows
+const FLOWS = {
+  async 'reveal-mid'(port) {
+    const b = await openPage(port, base, { preset: 'muni4', tier: 'low' }); const pages = [b];
+    try {
+      await openRange(b); await sleep(9000);   // past the morning's own reveal window (REVEAL.START)
+      check((await b.ev('window.__upgrades?.beaconT ?? -1')) <= 0, 'no beacon up before the buy');
+      await tap(b, 'Tab'); await sleep(700);
+      check((await b.st()).store, 'Tab opens the shop mid-shift');
+      const id = await findRevealTile(b);
+      if (!check(!!id, `a buyable tier with a range prop is on a shop tab (${id})`)) return pages;
+      const lvl0 = await b.ev(`rr.crew.up?.[${JSON.stringify(id)}] ?? 0`);
+      await clickEl(b, `#store [data-buy="${id}"]`);
+      const bought = await b.waitFor(`(rr.crew.up?.[${JSON.stringify(id)}] ?? 0) > ${lvl0}`, 4);
+      check(!!bought, `clicking the ${id} tile buys tier ${lvl0 + 1}`);
+      await tap(b, 'Escape'); const t0 = Date.now();
+      check(!(await b.st()).store, 'Esc closes the shop');
+      const lit = await b.waitFor('(window.__upgrades?.beaconT ?? 0) > 0', 10, 100); const dt = (Date.now() - t0) / 1000;
+      check(!!lit && dt >= 1.5 && dt < 6, `the beacon lights on its own ${dt.toFixed(1)} s after the buy (about 3 s)`);
+      const memo = await b.ev("document.getElementById('memo')?.textContent?.trim() ?? ''").catch(() => '');
+      log(`    memo after the beacon: "${memo}"`);
+      await sleep(8000);
+      check((await b.ev('window.__upgrades?.beaconT ?? 0')) <= 0 && !(await b.ev('rr.scene.getObjectByName("upgrades.beacon")?.visible')), 'the beacon goes out after its 7 s');
+      check((await b.ev('__centre.overlaps')) === 0, `no centre-text overlaps (${await b.ev('JSON.stringify(__centre.log.slice(0, 3))')})`);
+    } finally { await noErrors(pages); await b.close(); }
+  },
+  async 'reveal-night'(port) {
+    const b = await openPage(port, base, { preset: 'muni4', tier: 'low' }); const pages = [b];
+    try {
+      await openRange(b);
+      const left = await b.ev('rr.crew.shiftSecs - rr.crew.shiftT');
+      if (!check(left < SHIFT + 5, `the short shift (${left.toFixed(0)} s left)`)) return;
+      const ended = await b.waitFor("rr.crew.phase === 'report'", left + 40, 500);
+      if (!check(!!ended, 'the shift runs out and the report comes up')) return;
+      await sleep(3000); await clearCards(b);
+      for (let i = 0; i < 3 && !(await b.st()).store; i++) { await tap(b, 'Tab'); await sleep(800); }
+      check((await b.st()).store, 'Tab opens the overnight shop over the report');
+      const id = await findRevealTile(b);
+      if (!check(!!id, `a buyable tier with a range prop (${id})`)) return;
+      const lvl0 = await b.ev(`rr.crew.up?.[${JSON.stringify(id)}] ?? 0`);
+      await clickEl(b, `#store [data-buy="${id}"]`);
+      check(!!await b.waitFor(`(rr.crew.up?.[${JSON.stringify(id)}] ?? 0) > ${lvl0}`, 4), `clicking ${id} buys tier ${lvl0 + 1} overnight`);
+      await sleep(1500);
+      check((await b.ev('window.__upgrades?.beaconT ?? 0')) <= 0, 'no beacon on the report (it waits for the morning)');
+      await tap(b, 'Escape'); await sleep(700);
+      const pressed = await reportNext(b, 60);
+      const t0 = Date.now();
+      if (!check((await b.st()).phase === 'shift', `Next shift starts the morning (pressed ${pressed.join(' > ')})`)) return;
+      const lit = await b.waitFor('(window.__upgrades?.beaconT ?? 0) > 0', 20, 100); const dt = (Date.now() - t0) / 1000;
+      check(!!lit && dt >= 3 && dt < 12, `the beacon lights on its own ${dt.toFixed(1)} s into the morning (about 6 s)`);
+      await sleep(9000);
+      check((await b.ev('__centre.overlaps')) === 0, `no centre-text overlaps (${await b.ev('JSON.stringify(__centre.log.slice(0, 3))')})`);
+    } finally { await noErrors(pages); await b.close(); }
+  },
+  async gas(port) {
+    const b = await openPage(port, base, { preset: 'club4', tier: 'low' }); const pages = [b];
+    try {
+      await openRange(b);
+      check(await board(b), 'F boards the cart');
+      // laps of the open field until the tank is dry (W held, steering by A / D)
+      const lap = [[20, -30], [-20, -30], [-20, -15], [20, -15]];
+      const t0 = Date.now(); let k = 0, c = await b.ev(myCart);
+      while (c && c.fuel > 0.001 && Date.now() - t0 < 120000) { await driveTo(b, ...lap[k++ % lap.length], { secs: 12 }); c = await b.ev(myCart); }
+      log(`    fuel ${c?.fuel} after ${((Date.now() - t0) / 1000).toFixed(0)} s of driving`);
+      if (!check(c && c.fuel <= 0.001, 'the tank runs dry')) return;
+      const p0 = await b.ev(myCart); await holdKeys(b, ['KeyW'], 2500); const p1 = await b.ev(myCart);
+      check(Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.8, `a dry cart does not move on W (${Math.hypot(p1.x - p0.x, p1.z - p0.z).toFixed(2)} m)`);
+      const prompt = await b.ev("document.getElementById('prompt')?.textContent ?? ''"); log(`    prompt while dry: "${prompt}"`);
+      await tap(b, 'KeyF', 100); await sleep(1200);
+      check(!(await b.st()).driving, 'F gets out');
+      const dry = await b.ev(cart0);
+      await walkTo(b, 33, 9.2); await sleep(500);
+      log(`    prompt at the pump: "${await b.ev("document.getElementById('prompt')?.textContent ?? ''")}"`);
+      await click(b);
+      const open = await b.waitFor("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')", 3);
+      if (!check(!!open, 'Use at the pump opens the gas can')) return;
+      await down(b, 'Space'); const can = await b.waitFor("rr.crew.players.find(p => p.id === rr.me.id)?.can", 12, 200); await up(b, 'Space');
+      check(!!can, 'holding Space fills the can');
+      await b.waitFor("[...document.querySelectorAll('.garage-overlay')].every(e => e.style.display === 'none')", 6);
+      if ((await b.ev("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')"))) await tap(b, 'Escape');
+      await walkTo(b, dry.x - 1.6, dry.z); await sleep(500);
+      log(`    prompt at the cart: "${await b.ev("document.getElementById('prompt')?.textContent ?? ''")}"`);
+      await click(b);
+      const fueled = await b.waitFor('(rr.crew.carts[0].fuel ?? 1) > 0.1', 4);
+      check(!!fueled, `Use pours the can in (fuel ${(await b.ev(cart0)).fuel})`);
+      check(!(await b.ev("rr.crew.players.find(p => p.id === rr.me.id)?.can")), 'the can is used up');
+      check(await board(b), 'F boards it again');
+      const q0 = await b.ev(myCart); await holdKeys(b, ['KeyW'], 2500); const q1 = await b.ev(myCart);
+      check(Math.hypot(q1.x - q0.x, q1.z - q0.z) > 3, `it drives again (${Math.hypot(q1.x - q0.x, q1.z - q0.z).toFixed(1)} m)`);
+    } finally { await noErrors(pages); await b.close(); }
+  },
+  async dent(port) {
+    const b = await openPage(port, base, { preset: 'club4', tier: 'low' }); const pages = [b];
+    try {
+      await openRange(b);
+      check(await board(b), 'F boards the cart');
+      // the field's east edge is at x 64: drive into it at speed, back off, repeat, until the cart is DENTED
+      const t0 = Date.now(); let c = await b.ev(myCart);
+      // head-on into the pond's shore (a club crew without the duck kit can't drive in), then the field's east fence
+      const rams = [[[-12, -55], [-12, -78]], [[-12, -55], [-12, -78]], [[40, -40], [80, -40]], [[40, -40], [80, -40]]];
+      for (const [from, into] of rams) { if (c.wear >= 0.2 || Date.now() - t0 > 90000) break; await driveTo(b, ...from, { r: 4, secs: 15 }); await driveTo(b, ...into, { r: 1, secs: 5 }); c = await b.ev(myCart); log(`    rammed ${into}: wear ${c.wear}`); }
+      log(`    crash events heard: ${await b.ev("__sw.ev.filter(e => e.t === 'crash').length")}`);
+      const { wearTone } = await import('../web/js/garagerules.js');
+      log(`    wear ${c?.wear} (${wearTone(c?.wear ?? 0)}) after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+      if (!check(c && wearTone(c.wear) !== 'ok', `crashing dents the cart (wear ${c?.wear}, ${wearTone(c?.wear ?? 0)})`)) return;
+      const dents = () => b.ev(`(() => { let n = 0; rr.cartViews[0]?.g?.traverse?.(o => { if (o.isMesh && o.visible && o.geometry?.drawRange && o.geometry.drawRange.count < Infinity) n = Math.max(n, o.geometry.drawRange.count); }); return n; })()`);
+      const dentsOn = await dents(); log(`    dent mesh draw range: ${dentsOn} indices`);
+      const d = await driveTo(b, 33, 6.5, { r: 2.5, secs: 40 }); log(`    parked ${d.toFixed(1)} m from the pump front`);
+      await tap(b, 'KeyF', 100); await sleep(1200);
+      await walkTo(b, 33, 9.2); await sleep(500);
+      log(`    prompt at the pump: "${await b.ev("document.getElementById('prompt')?.textContent ?? ''")}"`);
+      await click(b);
+      if (!check(!!await b.waitFor("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')", 3), 'Use at the pump opens the garage')) return;
+      // a club cart that drove is also short of gas: the menu offers GAS | FIX. D picks FIX, Space takes it; then tap the wrench.
+      await sleep(400); await tap(b, 'KeyD'); await sleep(200); await tap(b, 'Space'); await sleep(500);
+      for (let i = 0; i < 40 && (await b.ev(cart0)).wear > 0; i++) { await tap(b, 'Space', 60); await sleep(450); }
+      const w = (await b.ev(cart0)).wear;
+      check(w === 0, `tapping the wrench clears the wear (${w})`);
+      await sleep(4000); if (await b.ev("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')")) await tap(b, 'Escape');
+      await sleep(600);
+      const dentsOff = await dents();
+      check(wearTone(w) === 'ok' && dentsOff < dentsOn, `the cart is LIKE NEW: the dents go (draw range ${dentsOn} -> ${dentsOff})`);
+    } finally { await noErrors(pages); await b.close(); }
+  },
+  async turbo(port) {
+    const b = await openPage(port, base, { preset: 'club4', tier: 'low' }); const pages = [b];
+    try {
+      await openRange(b);
+      check(await board(b), 'F boards the cart');
+      const lap = [[20, -30], [-20, -30], [-20, -15], [20, -15]]; let k = 0;
+      const t0 = Date.now(); let c = await b.ev(myCart);
+      while (c && c.fuel > 0.5 && Date.now() - t0 < 60000) { await driveTo(b, ...lap[k++ % lap.length], { secs: 12 }); c = await b.ev(myCart); }
+      log(`    fuel ${c?.fuel}`);
+      await driveTo(b, 33, 6.5, { r: 2.5, secs: 40 });
+      await tap(b, 'KeyF', 100); await sleep(1200); await walkTo(b, 33, 9.2); await sleep(400);
+      // the needle: 0.5 + 0.5 sin(2pi * 0.84 * t) from the moment the overlay opens (garage.js); hold Space only in the
+      // green (0.38..0.62). The page's own frame clock times it; the key events go to the game's window listeners.
+      await b.ev(`(() => { const ov = () => [...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none'); let t = -1, last = 0, held = false, n = 0;
+        const key = (type) => dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true }));
+        const f = now => { if (ov()) { if (t < 0) { t = 0; last = now; } else { t += Math.min(0.05, (now - last) / 1000); last = now; }
+            const g = Math.abs(Math.sin(t * Math.PI * 2 * 0.84)) <= 0.235 && t > 0.35; if (g !== held) { held = g; key(g ? 'keydown' : 'keyup'); } if (++n < 3000) requestAnimationFrame(f); }
+          else if (t >= 0) { if (held) key('keyup'); window.__pumped = true; } else requestAnimationFrame(f); };
+        requestAnimationFrame(f); window.__pumped = false; })(), true`);
+      const fov0 = await b.ev('rr.camera.fov');
+      await click(b);
+      const fueled = await b.waitFor("rr.crew.carts[0].fuel == null", 30, 200);
+      check(!!fueled, 'a timed pump fills the tank');
+      const boost = await b.waitFor('(rr.crew.carts[0].boost ?? 0) > 0 && rr.crew.carts[0].boost', 3, 100);
+      if (!check(!!boost, `the fill is PERFECT: TURBO ${boost} s`)) return;
+      await sleep(3500); if (await b.ev("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')")) await tap(b, 'Escape');
+      check(await board(b), 'F boards the cart');
+      await down(b, 'KeyW'); await sleep(1500);
+      const fovT = await b.ev('rr.camera.fov'); const on = await b.ev('(rr.crew.carts[0].boost ?? 0)');
+      await up(b, 'KeyW');
+      check(fovT - fov0 > 4, `TURBO widens the chase cam: fov ${fov0.toFixed(1)} -> ${fovT.toFixed(1)} (boost ${on} s left)`);
+      await b.waitFor('!(rr.crew.carts[0].boost > 0)', 15, 250); await sleep(2500);
+      const fov1 = await b.ev('rr.camera.fov');
+      check(Math.abs(fov1 - fov0) < 0.6, `and eases back after: fov ${fov1.toFixed(1)}`);
+    } finally { await noErrors(pages); await b.close(); }
+  },
+  async crew(port) {
+    const save = presetSave('club4'); save.up = { ...save.up, hardhat: 1, mattress: 1, suit: 1 }; save.cash = Math.max(save.cash, 200000);
+    const sa = await devCrew(base, save, { name: 'Ana' });
+    const sb = await joinSeat(base, sa.code, 'Bea'), sc = await joinSeat(base, sa.code, 'Cal');
+    const A = await openPage(port, base, { seat: sa, tier: 'low' }), B = await openPage(port, base, { seat: sb, tier: 'low' });
+    let C = await openPage(port, base, { seat: sc, tier: 'low' });
+    const pages = [A, B, C];
+    try {
+      check(!!await A.waitFor('rr.crew.players.filter(p => p.online).length === 3', 15), 'three seats are on the crew');
+      await openRange(A); await B.waitFor("rr.crew.phase === 'shift'", 10); await sleep(2000); await clearCards(B); await clearCards(C);
+      // B faces C at 1.2 m with the knife out, nothing in reach to pick up, and swings (a click)
+      await walkTo(C, 0, -12); await walkTo(B, 0, -10.8); await B.ev('rr.me.yaw = 0, true'); await sleep(800);
+      check((await B.st()).hand === 'knife', `B holds the knife (${(await B.st()).hand})`);
+      await B.ev('window.__knocks = []; true');
+      await C.ev(`window.__knocks = []; (() => { const s = rr.link; })(), true`);
+      await click(B); await sleep(1200);
+      const cState = await C.ev('({ down: rr.me.down ?? 0 })');
+      const heard = await C.ev(`__sw.ev.filter(e => e.t === 'knife' || e.t === 'knock').map(e => e.t + ':' + (e.armour ?? '') + ':' + (e.id === rr.me.id ? 'me' : e.id ?? '-'))`);
+      log(`    C heard: ${heard.join(', ')}`);
+      check(heard.some(h => h.startsWith('knife:') && h.endsWith(':me')), "B's knife swing lands on C (the server names C)");
+      check(heard.some(h => /^knock:(clang|suit):me$/.test(h)), 'the hit comes through the armour as a CLANG');
+      const evs = await A.ev('JSON.stringify(rr.crew.players.map(p => [p.name, p.down ?? 0]))');
+      log(`    after the swing: C down ${cState.down}, crew ${evs}`);
+      check(!(cState.down > 0), 'the suit of armour keeps C on its feet (CLANG, no fall)');
+      await sleep(7000);   // past the suit's 6 s window
+      // A buys mid-shift; B sees the crew-wide tier
+      await tap(A, 'Tab'); await sleep(700);
+      const id = await findRevealTile(A);
+      const lv = await B.ev(`rr.crew.up?.[${JSON.stringify(id)}] ?? 0`);
+      if (check(!!id, `A finds a tier to buy (${id})`)) {
+        await clickEl(A, `#store [data-buy="${id}"]`);
+        check(!!await B.waitFor(`(rr.crew.up?.[${JSON.stringify(id)}] ?? 0) > ${lv}`, 4), `B's page shows the crew-wide ${id} tier`);
+        check(!!await B.waitFor('(window.__upgrades?.beaconT ?? 0) > 0', 8, 100), "the beacon lights on B's page too");
+      }
+      await tap(A, 'Escape'); await sleep(500);
+      // C leaves mid-shift (the tab closes) and rejoins on the same seat
+      const cId = sc.p; await C.close(); await sleep(6000);
+      const offline = await A.ev(`!rr.crew.players.find(p => p.id === ${JSON.stringify(cId)})?.online`);
+      log(`    C offline on A's page after closing: ${offline}`);
+      C = await openPage(port, base, { seat: sc, tier: 'low' }); pages[2] = C;
+      check((await C.st()).phase === 'shift' && (await C.ev('rr.me.id')) === cId, 'C rejoins mid-shift on the same seat');
+      check(!!await A.waitFor(`!!rr.crew.players.find(p => p.id === ${JSON.stringify(cId)})?.online`, 5), "A's page shows C back on");
+      // the shift runs out; everyone presses Next shift
+      const left = await A.ev('rr.crew.shiftSecs - rr.crew.shiftT');
+      const ended = await A.waitFor("rr.crew.phase === 'report'", left + 40, 500);
+      if (!check(!!ended, 'the shift ends with three on the crew')) return;
+      await sleep(4000);
+      // all three at once, as a sofa crew: Sign when the card is done, then Ready (cdpkit reportNext)
+      const presses = await Promise.all([A, B, C].map(P => reportNext(P, 90)));
+      presses.forEach((p, i) => log(`    ${'ABC'[i]} pressed ${p.join(' > ')}`));
+      const ready = await A.ev('JSON.stringify({ ready: rr.crew.readyIn, phase: rr.crew.phase })'); log(`    ready state ${ready}`);
+      check(!!await A.waitFor("rr.crew.phase === 'shift'", 40, 500), 'the morning starts once the crew is ready');
+      await sleep(5000);
+      check((await A.ev('rr.crew.players.filter(p => p.online).length')) === 3, 'all three are on in the morning');
+    } finally { await noErrors(pages); for (const p of pages) await p.close().catch(() => {}); }
+  },
+};
+
+try {
+  server = await startServer({ env: { SHIFT_SECS: String(SHIFT) } }); base = server.base;
+  browser = await startBrowser({ headful: flag('--headful'), exe: opt('--browser') });
+  log(`server ${base}, shift ${SHIFT} s; flows ${ONLY.join(' ')}`);
+  try { const w = await openPage(browser.port, base, { preset: 'muni3', tier: 'low' }); await w.waitFor('document.hidden', 12, 500); await w.close(); } catch (e) { log('warm-up page failed', e.message); }
+  for (const f of ONLY) { cur = f; log(`flow ${f}`); try { await FLOWS[f](browser.port); } catch (e) { check(false, 'crashed: ' + e.message); } }
+} finally { await browser?.kill(); server?.kill(); }
+if (opt('--json')) writeFileSync(opt('--json'), JSON.stringify(checks, null, 2));
+const bad = checks.filter(c => !c.ok);
+log(`${checks.length} checks, ${bad.length} failed`);
+process.exit(bad.length ? 1 : 0);
