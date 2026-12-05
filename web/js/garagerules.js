@@ -110,6 +110,10 @@ export const addWear = (wear, kind, v = 0) => r3(clamp(wear + wearFor(kind, v), 
 export const bounced = (vWas, vNow, aheadBlocked) => vWas > GARAGE.CRASH_SPEED && vNow < vWas * 0.5 && !!aheadBlocked;
 export const fixAmount = q => (q === 'good' ? GARAGE.FIX_GOOD : q === 'ok' ? GARAGE.FIX_OK : 0);
 export const fixWear = (wear, q) => r3(clamp(wear - fixAmount(q), 0, 1));
+// One wrench turn, as the server stores it (3 decimals) and as the garage card counts it: under WEAR_MIN is sound (0).
+// Wave 3 run lane: the card did its own float sums (0.12 - 0.05 - 0.05 = 0.01999...) and called LIKE NEW while the
+// server still held 0.02, so the cart stayed DENTED with the overlay shut.
+export const fixTurn = (wear, q) => { const w = fixWear(wear, q); return w < GARAGE.WEAR_MIN ? 0 : w; };
 export const wearTone = wear => (wear < GARAGE.WEAR_MIN ? 'ok' : wear < 0.5 ? 'worn' : 'rough');
 // Recs #7 (fb2-qa UX 6): the garage card's state line for a job that needs doing is a warning, never green (green means
 // good or owned): 'warn' (amber, ui-style --accent: DENTED, a part tank) or 'bad' (--bad: BEAT UP, a tank under LOW).

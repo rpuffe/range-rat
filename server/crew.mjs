@@ -22,7 +22,7 @@ import { VenueHooks, MODULES } from './venues/index.mjs';
 import { tourneyEve } from './venues/tourney.mjs';   // council round 14 #3b (builder 3's hand-off): the Tournament's eve line
 import { RUSH_EVE } from '../web/js/goldrush.js';      // council round 14 #1 (builder 2's hand-off): the Gold Rush's eve line
 import { endingReadyFrom, ENDING_READY_SECS } from '../web/js/dayend.js';   // council round 14 6.7 (builder 4): the end card's hold
-import { GARAGE, gasOpen, repairOpen, garageOpen, fuelOf, wearOf, burn, cartSpeedMul, gasFlow, perfectFill, addWear, fixAmount, atPump, cartAtPump, morningFuel, pour, stalled, needsCan, cartToPour, canFlow, bounced } from '../web/js/garagerules.js';   // the machine shop (gas, repairs, electric carts)
+import { GARAGE, gasOpen, repairOpen, garageOpen, fuelOf, wearOf, burn, cartSpeedMul, gasFlow, perfectFill, addWear, fixAmount, atPump, cartAtPump, morningFuel, pour, stalled, needsCan, cartToPour, canFlow, bounced, fixTurn } from '../web/js/garagerules.js';   // the machine shop (gas, repairs, electric carts)
 import { BREAK, breakable, rollAt, pickMachine, breakdownDue, newBreak, mend, breakTick, breakLeft, skipCost, skipPrice, atMachine, BREAK_AT } from '../web/js/breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
 import { halfLapPose } from '../web/js/autopilot.js';   // playthrough 5 C6
 import { debrisLeft } from './venues/orbit.mjs';
@@ -1033,8 +1033,8 @@ export class Crew {
     if (!(this.cartOf(p) === c || atPump(p))) return false;
     const now = this.now(); if (now - (p.fixAt ?? 0) < GARAGE.FIX_GAP * 1000) return false;
     const amt = fixAmount(a.q), w = wearOf(c); if (!amt || w <= 0) return false;
-    p.fixAt = now; c.wear = Math.max(0, +(w - amt).toFixed(3)); this.dirty = true;
-    if (c.wear < GARAGE.WEAR_MIN) { c.wear = 0; c.mud = 0; this.events.push({ t: 'fixed', by: p.id, cart: c.i }); }   // fixed is shiny: the mud goes too
+    p.fixAt = now; c.wear = fixTurn(w, a.q); this.dirty = true;   // the garage card counts the same turn (garagerules fixTurn)
+    if (c.wear === 0) { c.mud = 0; this.events.push({ t: 'fixed', by: p.id, cart: c.i }); }   // fixed is shiny: the mud goes too
     return true;
   }
 

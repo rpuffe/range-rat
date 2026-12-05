@@ -11,7 +11,7 @@
 //   onFix({ cart, q: 'good'|'ok' })   one bolt turned
 // state(): the live snapshot ({ carts, garage }); the overlay reads the cart's fuel and wear from it.
 // No top-level DOM access: built lazily on first open().
-import { GARAGE, GARAGE_JOKES, fuelOf, wearOf, wearTone, jobTone } from './garagerules.js';
+import { GARAGE, GARAGE_JOKES, fuelOf, wearOf, wearTone, jobTone, fixTurn } from './garagerules.js';
 
 const W = 640, H = 420;
 const INK = '#fff8ec', DIM = '#e8d6bd', ACCENT = '#ffb347', GREEN = '#6fcf7c', BAD = '#ff8a7a';
@@ -86,9 +86,9 @@ export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound
       const w = wrench(), good = w >= FIX_ZONE[0] && w <= FIX_ZONE[1];
       S.lastQ = good ? 'good' : 'ok'; S.flash = 0.35; S.bolts++;
       try { onFix && onFix({ cart: S.cart, q: S.lastQ }); } catch { /* the server decides */ }
-      S.local = Math.max(0, S.local - (good ? GARAGE.FIX_GOOD : GARAGE.FIX_OK));
+      S.local = fixTurn(S.local, S.lastQ);   // the server's own sum (wave 3 run lane)
       snd(good ? 'clink' : 'chop');
-      if (S.local < GARAGE.WEAR_MIN) { S.jobs.fix = false; finish('fixed'); }
+      if (S.local === 0) { S.jobs.fix = false; finish('fixed'); }
     }
   }
   function leaveOrMenu() {

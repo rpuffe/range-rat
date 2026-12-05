@@ -227,6 +227,29 @@ test('repairs: crashes and run-overs wear the cart, the wrench clears it, rate-l
   assert.ok(crew.events.some(e => e.t === 'fixed'));
 });
 
+// Wave 3 run lane (scripts/flows.mjs dent): a cart at 0.12 wear, two slipped turns. The garage card's own float sum said
+// 0.0199... (LIKE NEW, the card shut) while the server stored 0.02 (still DENTED, the wrench put away).
+test('the garage card and the server agree on the turn that makes a cart LIKE NEW', async () => {
+  const oldCard = (w, q) => Math.max(0, w - G.fixAmount(q));
+  assert.ok(oldCard(oldCard(0.12, 'ok'), 'ok') < GARAGE.WEAR_MIN && G.fixWear(G.fixWear(0.12, 'ok'), 'ok') >= GARAGE.WEAR_MIN, 'the old sums disagreed');
+  const { crew, p, run, clock } = makeCrew({ up: { cart: 1 }, venue: 1, day: 8, venueDay: 1 });
+  p.x = crew.cart.x; p.z = crew.cart.z; act(crew, p, { t: 'board' });
+  driveTo(crew, p, run, GARAGE.AT.x + 1, GARAGE.AT.z + 3);
+  const seqs = [['ok'], ['good'], ['ok', 'good'], ['good', 'ok', 'ok']];
+  for (let w100 = 2; w100 <= 100; w100++) for (const seq of seqs) {
+    crew.cart.wear = w100 / 100; let card = crew.cart.wear;
+    for (let i = 0; i < 40 && card > 0; i++) {
+      const q = seq[i % seq.length];
+      clock.t += (GARAGE.FIX_GAP + 0.05) * 1000; assert.equal(crew.fixInput(p, { cart: 0, q }), true);   // the clock only: the shift never runs out
+      card = G.fixTurn(card, q);   // what garage.js shows
+      assert.equal(card, crew.cart.wear, `wear ${w100 / 100}, ${seq}: turn ${i + 1}`);
+    }
+    assert.equal(crew.cart.wear, 0);
+  }
+  const src = (await import('node:fs')).readFileSync(new URL('../web/js/garage.js', import.meta.url), 'utf8');
+  assert.match(src, /S\.local = fixTurn\(S\.local, S\.lastQ\)/, 'the card counts with the shared rule');
+});
+
 test('the Muni never wears carts', () => {
   const { crew, p } = makeCrew({ up: { cart: 1 }, day: 7 });
   p.x = crew.cart.x; p.z = crew.cart.z; act(crew, p, { t: 'board' });
