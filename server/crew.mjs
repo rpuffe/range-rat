@@ -514,7 +514,7 @@ export class Crew {
     if (p.wand && !this.pack && Math.hypot(p.x - WASH.STATION.x, p.z - WASH.STATION.z) > WASH.HOSE) p.wand = false;   // out of hose
     for (const a of Array.isArray(msg.a) ? msg.a.slice(0, 8) : []) {
       if (a?.t === 'pickup') { if (!(a.cart ? this.cartPickup(p, a.ball) : a.pond ? this.pondPickup(p, a.ball) : this.pickup(p, a.ball))) denied.push(a.ball); }
-      else if (a?.t === 'float') p.afloat = !!a.on && !!p.diving && !p.creekDiving;   // fb2-dive: A held underwater, up at the top: a breath, no drain
+      else if (a?.t === 'float') { p.floatOn = !!a.on; p.afloat = p.floatOn && !!p.diving && !p.creekDiving; }   // fb2-dive: A held underwater, up at the top: a breath, no drain
       else if (a?.t === 'send') this.sendBagUp(p);
       else if (a?.t === 'haul') this.haulInput(p, a);
       else if (a?.t === 'feed') this.feedTube(p);
@@ -771,6 +771,7 @@ export class Crew {
     this.totals.reviews = (this.totals.reviews ?? 0) + this.reviews;
     this.reviews = 0; this.goals = null; this.goalsToday = [];   // round 10 #1: the next venue's card prints on its first morning
     this.venue = to; this.venueDay = 0;
+    if (to >= 2) this.moweSt.pack = true;   // fb3-rev: the constructor's rule (a crew past the Club always has the backpack), now in the session too
     const before = this.outstanding;
     this.outstanding = rules.writeOff === 'rest' ? ONE_YEAR : Math.max(ONE_YEAR + 1, this.outstanding - rules.writeOff);
     this.pendingReveal = to;
@@ -910,7 +911,10 @@ export class Crew {
     if (c.v > CART.RUN_OVER_SPEED) {
       for (const o of [...this.players.values(), ...this.helpers]) {
         if (o === p || o.down > 0 || this.driving(o) || this.aloft(o)) continue;
-        if (Math.hypot(o.x - c.x, o.z - c.z) < 1.3) { this.knockDown(o, 'cart'); this.stats.runOver++; this.wearCart(c, 'runover'); }
+        if (Math.hypot(o.x - c.x, o.z - c.z) < 1.3) {
+          this.knockDown(o, 'cart');
+          if (o.down > 0) { this.stats.runOver++; this.wearCart(c, 'runover'); }   // fb3-rev: a mattress or suit leaves them standing: no run-over (or every packet would count again)
+        }
       }
     }
   }
@@ -1746,7 +1750,7 @@ export class Crew {
       creekStep(p, dt, this.world(), this.driving(p) || !!p.one);
       const wet = (inPond(p) || (p.diving && inCaveOnly(p.x, p.z)) || !!p.creekDiving) && !this.driving(p) && !p.one;
       if (wet !== p.diving) {
-        p.diving = wet; p.afloat = false;
+        p.diving = wet; p.afloat = wet && !!p.floatOn && !p.creekDiving;   // fb3-rev: a float sent in the same message as the step in counts once you are under
         const up = p.bag;
         if (!wet && p.bag > 0) {   // surfaced with the bag: it's yours to bank
           p.pocket += p.bag; p.pocketW = (p.pocketW ?? 0) + p.bagW; p.bag = 0; p.bagW = 0; p.bagKinds = [];
@@ -2006,7 +2010,7 @@ export class Crew {
         if (o.down > 0 || this.driving(o) || this.aloft(o)) continue;
         if ((g.spare ?? []).includes(o.id)) continue;   // owner playtest 3 §6.3: nor over a Rat he chatted to
         if (Math.hypot(o.x - SIM.STAND.x, o.z - SIM.STAND.z) < GARY.HUDDLE_R) continue;   // nor over anyone in the ring (round the return), on any leg (playtest round 2 #2)
-        if (Math.hypot(o.x - g.x, o.z - g.z) < 1.3) { this.knockDown(o, 'gary'); this.stats.runOver++; }
+        if (Math.hypot(o.x - g.x, o.z - g.z) < 1.3) { this.knockDown(o, 'gary'); if (o.down > 0) this.stats.runOver++; }   // fb3-rev: armour that keeps them standing is not a run-over
       }
       return;
     }
