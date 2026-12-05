@@ -34,7 +34,7 @@ import { sleep, startServer, startBrowser, openPage, presetSave, devCrew, joinSe
 const args = process.argv.slice(2);
 const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
 const flag = k => args.includes(k);
-const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'crew', 'padknife', 'boss', 'float', 'promote'];
+const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'crew', 'padknife', 'boss', 'float', 'floatgrab', 'promote'];
 const ONLY = (opt('--only') ?? ALL.join(',')).split(',').filter(f => ALL.includes(f));
 const SHIFT = Number(opt('--shift', '150'));
 const log = (...a) => console.log(`[flows ${new Date().toISOString().slice(11, 19)}]`, ...a);
@@ -318,7 +318,9 @@ const FLOWS = {
       const offline = await A.ev(`!rr.crew.players.find(p => p.id === ${JSON.stringify(cId)})?.online`);
       log(`    C offline on A's page after closing: ${offline}`);
       C = await openPage(port, base, { seat: sc, tier: 'low' }); pages[2] = C;
-      check((await C.st()).phase === 'shift' && (await C.ev('rr.me.id')) === cId, 'C rejoins mid-shift on the same seat');
+      const back = await C.waitFor(`rr.crew.phase === 'shift' && rr.me.id === ${JSON.stringify(cId)}`, 10);
+      log(`    C after reopening: ${await C.ev('JSON.stringify({ phase: rr.crew.phase, me: rr.me.id })')}`);
+      check(!!back, 'C rejoins mid-shift on the same seat');
       check(!!await A.waitFor(`!!rr.crew.players.find(p => p.id === ${JSON.stringify(cId)})?.online`, 5), "A's page shows C back on");
       // the shift runs out; everyone presses Next shift
       const left = await A.ev('rr.crew.shiftSecs - rr.crew.shiftT');
@@ -397,6 +399,25 @@ const FLOWS = {
       const breath = s.filter(x => x.p === 'Catching your breath');
       check(breath.length > 0, 'at the top the prompt says Catching your breath');
       check(s.at(-1).air >= s[0].air, `the air does not drain while you breathe (${s[0].air} -> ${s.at(-1).air})`);
+    } finally { await noErrors(pages); await b.close(); }
+  },
+  async floatgrab(port) {
+    // the card's treasure goal open: the morning's treasure roll always lands (crew.mjs rollTreasureToday)
+    const save = presetSave('club4'); save.goals.done = save.goals.done.filter(g => g !== 'treasures'); save.goals.n.treasures = 0;
+    const b = await openPage(port, base, { save, tier: 'low' }); const pages = [b];
+    try {
+      await openRange(b);
+      const tr = await b.ev('rr.crew.pond?.treasure ? { x: rr.crew.pond.treasure.x, z: rr.crew.pond.treasure.z, id: rr.crew.pond.treasure.id } : null');
+      if (!check(!!tr, `a treasure lies in the pond (${JSON.stringify(tr)})`)) return;
+      await walkTo(b, -12, -64);
+      await down(b, 'Space');   // float up as you go in, and stay at the top over the treasure
+      await walkTo(b, tr.x, tr.z); await b.waitFor('rr.me.diving', 6); await sleep(3000);
+      const prompt = await b.ev("document.getElementById('prompt')?.textContent ?? ''"); log(`    afloat over it: "${prompt}", eye ${(await b.ev('rr.camera.position.y')).toFixed(2)}`);
+      check(/Take the/.test(prompt), 'floating over the treasure, the prompt offers it');
+      await click(b);
+      const got = await b.waitFor('!!rr.crew.players.find(p => p.id === rr.me.id)?.treasure', 4);
+      await up(b, 'Space');
+      check(!!got, 'a click while floating takes it');
     } finally { await noErrors(pages); await b.close(); }
   },
   async promote(port) {

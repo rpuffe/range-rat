@@ -23,7 +23,7 @@
 //
 //   node scripts/sweep.mjs [--presets muni3,club4] [--tiers low,high] [--throttle 6] [--shift 150] [--no-night]
 //                          [--browser <exe>] [--headful] [--json out.json]
-// Exit code 1 when any run logged an error, a context loss, a failed step, an overlap, or leaked > 300 DOM nodes.
+// Exit code 1 when any run logged an error, a context loss, a failed step, an overlap, or grew more than DOM_MAX DOM nodes.
 // Zero dependencies: the WebSocket / CDP / server / browser plumbing and the input helpers are in scripts/cdpkit.mjs.
 import { readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,6 +38,9 @@ const TIERS = (opt('--tiers') ?? 'low,high').split(',').filter(t => ['low', 'hig
 const THROTTLE = Number(opt('--throttle', '6'));
 const SHIFT = Number(opt('--shift', '150'));
 const NIGHT = !flag('--no-night');
+// One run builds the shop, Controls and the report for the first time: about +300 nodes at the late venues. Repeated
+// shop / Controls / night cycles on one page are flat (stadium1: 542, 542, 546, 546; 716 x4; mornings 810, 844, 837).
+const DOM_MAX = 400;
 const log = (...a) => console.log(`[sweep ${new Date().toISOString().slice(11, 19)}]`, ...a);
 
 let base = null;
@@ -96,9 +99,18 @@ async function run(cdpPort, preset, tier) {
       return { ok: new Set(pages).size >= 4 && !z.controls && !z.paused && z.hand === hand0, why: `pages ${pages.join('>')}, closed ${!z.controls}, paused after ${z.paused}, hand ${hand0}->${z.hand}` }; });
     await step('cart', async () => { const a = await b.st(); if (!a.carts) return { skip: true, why: 'no cart owned' };
       const at = await b.ev('(() => { const c = rr.cartViews[0]?.pose; return c ? [c.x, c.z] : null; })()'); if (!at) return { ok: false, why: 'no cart view' };
-      await walkTo(b, at[0] - 1.5, at[1]); await sleep(300);
-      for (let i = 0; i < 3 && !(await b.st()).driving; i++) { await tap(b, 'KeyF', 100); await sleep(1200); }
-      if (!(await b.st()).driving) return { ok: false, why: 'F did not board the cart' };
+      await walkTo(b, 20, 5);   // back by the return first: a straight walk from the field can meet a wall (the Stadium's stands)
+      // an autopilot cart (the County on) laps on its own, faster than a walk: run after it at sprint pace (9 m/s), and
+      // press F each time it is within a step
+      await b.ev(`window.__chase = setInterval(() => { const p = rr.cartViews[0].pose, me = rr.me, dx = p.x - me.x, dz = p.z - me.z, d = Math.hypot(dx, dz);
+        if (d > 1.1) { const s = Math.min(d - 1, 0.45); me.x += dx / d * s; me.z += dz / d * s; } me.yaw = Math.atan2(-dx, -dz); }, 50), true`);
+      try {
+        for (let i = 0; i < 8 && !(await b.st()).driving; i++) {
+          await b.waitFor('(() => { const p = rr.cartViews[0].pose; return Math.hypot(p.x - rr.me.x, p.z - rr.me.z) < 1.8 && !(rr.me.down > 0); })()', 15, 100);
+          await tap(b, 'KeyF', 100); await sleep(900);
+        }
+      } finally { await b.ev('clearInterval(window.__chase), true'); }
+      if (!(await b.st()).driving) return { ok: false, why: 'F did not board the cart: ' + await b.ev("JSON.stringify({ me: [rr.me.x, rr.me.z].map(v => +v.toFixed(1)), cart0: rr.crew.carts[0] && { x: +rr.crew.carts[0].x.toFixed(1), z: +rr.crew.carts[0].z.toFixed(1), driver: rr.crew.carts[0].driver ?? null, auto: rr.crew.carts[0].auto ?? null }, prompt: document.getElementById('prompt')?.textContent })") };
       const p0 = await b.ev('(() => { const i = rr.crew.carts.findIndex(c => c.driver === rr.me.id); const p = rr.cartViews[i].pose; return [p.x, p.z]; })()');
       await holdKeys(b, ['KeyW'], 2500); await holdKeys(b, ['KeyW', 'KeyA'], 1500); await holdKeys(b, ['KeyW', 'KeyD'], 1500); await holdKeys(b, ['KeyS'], 800);
       const p1 = await b.ev('(() => { const i = rr.crew.carts.findIndex(c => c.driver === rr.me.id); if (i < 0) return null; const p = rr.cartViews[i].pose; return [p.x, p.z]; })()');
@@ -119,7 +131,11 @@ async function run(cdpPort, preset, tier) {
       // the shift runs out on its own (SHIFT_SECS); the report comes up; Enter presses Next shift; the morning starts
       const left = await b.ev('Math.max(0, (rr.crew.shiftSecs ?? 0) - (rr.crew.shiftT ?? 0))');
       if (left > SHIFT + 30) return { skip: true, why: `shift has ${left.toFixed(0)} s left (no SHIFT_SECS?)` };
-      const ended = await b.waitFor("rr.crew.phase === 'report'", left + 60, 500);
+      // the Last Bucket's finale stops the clock ("Corporate has paused the sun") until the crew brings Ball No. 1 home
+      const lb = await b.ev('rr.crew.lastBucket?.phase ?? null');
+      if (lb && lb !== 'sky' && lb !== 'done') return { skip: true, why: `the Last Bucket finale (${lb}): the clock waits for Ball No. 1` };
+      const sky = await b.ev('!!rr.crew.lastBucket') ? 90 : 0;   // the Last Bucket's sky gate holds the bell up to 90 s (crew.mjs SKY_HOLD_SECS)
+      const ended = await b.waitFor("rr.crew.phase === 'report'", left + sky + 60, 500);
       if (!ended) return { ok: false, why: 'the shift never ended: ' + JSON.stringify(await b.st()) };
       await sleep(4000);
       const day0 = (await b.st()).day;
@@ -141,7 +157,7 @@ async function run(cdpPort, preset, tier) {
     const seen = new Set();
     out.errors = [...st.errors, ...b.ev0].filter(e => { const k = e.msg.split('\n')[0].replace(/^Uncaught /, ''); if (seen.has(k)) return false; seen.add(k); return true; });
     out.lost = st.lost;
-    out.bad = out.errors.length > 0 || out.lost > 0 || out.steps.some(s => !s.ok && !s.skip) || (out.centre?.overlaps ?? 0) > 0 || (out.dom.grew ?? 0) > 300;
+    out.bad = out.errors.length > 0 || out.lost > 0 || out.steps.some(s => !s.ok && !s.skip) || (out.centre?.overlaps ?? 0) > 0 || (out.dom.grew ?? 0) > DOM_MAX;
   } finally { await b.close(); }
   return out;
 }
