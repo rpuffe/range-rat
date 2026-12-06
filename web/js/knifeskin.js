@@ -7,8 +7,11 @@
 // One copy of everything: the geometries, the two materials and their textures are made on first use and shared by the
 // first-person knife (knife.js) and every crewmate's (people.js). Same on every graphics tier (the joke has to land on
 // the Xbox): the textures are small (512 px and 256 px, about 50 KB), unlit, and the knife costs two draw calls.
+// fb4-knife2: the standard knife (stdknife.js) wears the same two materials and pictures: the plate photo in plain steel
+// greys (vertex colours, no Fade) on its blade, guard and pommel, and the leather on its grip. No new texture.
 import * as THREE from 'three';
 import { KARAMBIT, karambitGeometry, bladeT } from './karambit.js';
+import { STD, stdKnifeGeometry } from './stdknife.js';
 
 export const SKIN = {
   BLADE: '/assets/textures/karambit-blade.jpg',   // "Metal Plate" by Rob Tuytel (CC0), 512 px
@@ -16,6 +19,7 @@ export const SKIN = {
   TILE: 0.16,      // metres of blade per repeat of the plate photo (the tread diamonds come out about 1.3 cm)
   BEND: 7,         // how far the blade's flat faces' normals lean out from its middle (the fake grind the shine sweeps over)
   BLADE_LOOK: { gain: 8, floor: 0.12, keep: 0.3, lift: 0.5, glint: 0.9 },   // photoShader below
+  STEEL: { blade: 0xd3d9e0, fittings: 0x8d939b },   // fb4-knife2: the standard knife's vertex colours (blade; guard and pommel)
   GRIP_LOOK: { gain: 2.2, floor: 0.3, keep: 1, lift: 0.25, glint: 0.3 },
 };
 const FADE = [0x5b2bd6, 0xd8239a, 0xff7a1a, 0xffd23f, 0x2de2e6];
@@ -25,11 +29,12 @@ export const fadeAt = t => { const k = Math.max(0, Math.min(1, t)) * (FADE.lengt
 // Blade UVs: the photo laid flat over the claw's face (the x-y plane), so it reads as a pasted-on picture.
 export const bladeUV = (x, y) => [(x + 0.03) / SKIN.TILE, (y + 0.2) / SKIN.TILE];
 
-// Non-indexed concatenation of geometries that all carry position, normal and uv (one draw call).
+// Non-indexed concatenation of geometries that all carry position, normal and uv (one draw call); colour too when all do.
 function concat(list) {
   const gs = list.map(g => (g.index ? g.toNonIndexed() : g));
   const n = gs.reduce((s, g) => s + g.attributes.position.count, 0), out = new THREE.BufferGeometry();
-  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+  const attrs = [['position', 3], ['normal', 3], ['uv', 2], ...(gs.every(g => g.attributes.color) ? [['color', 3]] : [])];
+  for (const [name, size] of attrs) {
     const arr = new Float32Array(n * size); let o = 0;
     for (const g of gs) { arr.set(g.attributes[name].array, o); o += g.attributes[name].array.length; }
     out.setAttribute(name, new THREE.BufferAttribute(arr, size));
@@ -55,6 +60,28 @@ export function skinGeometry() {
   const gu = k.grip.attributes.uv; for (let i = 0; i < gu.count; i++) gu.setX(i, gu.getX(i) * 0.25);   // the leather unsquashed on the slim grip
   _geo = { blade, handle: concat([k.grip, k.ring]) };
   return _geo;
+}
+
+// Lean a blade's flat-face normals out from (cx, cy), the fake grind the matcap shine sweeps over.
+function bendFaces(geo, cx, cy) {
+  const p = geo.attributes.position, nrm = geo.attributes.normal, d = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    const nz = nrm.getZ(i);
+    if (Math.abs(nz) > 0.9) { d.set((p.getX(i) - cx) * SKIN.BEND, (p.getY(i) - cy) * SKIN.BEND, Math.sign(nz)).normalize(); nrm.setXYZ(i, d.x, d.y, d.z); }
+  }
+}
+const paint = (geo, hex) => { const c = new THREE.Color(hex), a = new Float32Array(geo.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) c.toArray(a, i); geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); return geo; };
+let _std = null;
+// fb4-knife2: { blade, handle } for the standard knife: blade, guard and pommel in one steel mesh (the blade material),
+// the grip on its own (the leather material). Two draw calls, like the karambit.
+export function stdGeometry() {
+  if (_std) return _std;
+  const k = stdKnifeGeometry(), uv = k.blade.attributes.uv, p = k.blade.attributes.position;
+  for (let i = 0; i < p.count; i++) { const [u, v] = bladeUV(p.getX(i), p.getY(i) - 0.25); uv.setXY(i, u, v); }
+  bendFaces(k.blade, (STD.BASE.x + STD.TIP.x) / 2, (STD.BASE.y + STD.TIP.y) / 2);
+  const gu = k.grip.attributes.uv; for (let i = 0; i < gu.count; i++) gu.setX(i, gu.getX(i) * 0.5);   // the leather round the grip, unstretched
+  _std = { blade: concat([paint(k.blade, SKIN.STEEL.blade), paint(k.guard, SKIN.STEEL.fittings), paint(k.pommel, SKIN.STEEL.fittings)]), handle: k.grip };
+  return _std;
 }
 
 // The studio "environment": a 64 px matcap drawn once. A bright sky over a dark horizon band, a floor bounce and a hot
@@ -113,6 +140,12 @@ export function skinMaterials() {
 // A new karambit: a group of two meshes (blade, handle) in karambit.js's frame, sharing the geometry and materials.
 export function skinnedKarambit() {
   const geo = skinGeometry(), mat = skinMaterials(), g = new THREE.Group();
+  g.add(new THREE.Mesh(geo.blade, mat.blade), new THREE.Mesh(geo.handle, mat.handle));
+  return g;
+}
+// fb4-knife2: a new standard knife, the same way: two meshes in stdknife.js's frame, the karambit's two materials.
+export function skinnedStdKnife() {
+  const geo = stdGeometry(), mat = skinMaterials(), g = new THREE.Group();
   g.add(new THREE.Mesh(geo.blade, mat.blade), new THREE.Mesh(geo.handle, mat.handle));
   return g;
 }

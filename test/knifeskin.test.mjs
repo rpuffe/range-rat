@@ -8,7 +8,7 @@ import { register } from 'node:module';
 const lib = f => new URL('../web/lib/' + f, import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(
   `export async function resolve(s, c, next) { return s === 'three' ? { url: ${JSON.stringify(lib('three.module.min.js'))}, shortCircuit: true } : next(s, c); }`));
-const { SKIN, skinGeometry, skinMaterials, skinnedKarambit, fadeAt } = await import('../web/js/knifeskin.js');
+const { SKIN, skinGeometry, skinMaterials, skinnedKarambit, skinnedStdKnife, stdGeometry, fadeAt } = await import('../web/js/knifeskin.js');
 const { KARAMBIT } = await import('../web/js/karambit.js');
 
 const file = url => new URL(`../web${url}`, import.meta.url);
@@ -64,4 +64,17 @@ test('every karambit shares one set of geometries and materials', () => {
   assert.equal(a.children.length, 2);
   for (let i = 0; i < 2; i++) { assert.equal(a.children[i].geometry, b.children[i].geometry); assert.equal(a.children[i].material, b.children[i].material); }
   assert.equal(a.children[0].material, m.blade); assert.equal(a.children[1].material, m.handle);
+});
+
+// fb4-knife2: the standard knife (stdknife.js) in the same skin.
+test('knife2: the standard knife is small and wears the karambit\'s two materials (no new texture, two draw calls)', () => {
+  const s = skinnedStdKnife(), k = skinnedKarambit(), m = skinMaterials();
+  assert.equal(s.children.length, 2, 'two meshes');
+  assert.equal(s.children[0].material, m.blade); assert.equal(s.children[1].material, m.handle);
+  assert.equal(s.children[0].material, k.children[0].material, 'shared with the karambit');
+  assert.equal(skinnedStdKnife().children[0].geometry, s.children[0].geometry, 'one geometry for every copy');
+  const tris = Object.values(stdGeometry()).reduce((n, g) => n + (g.index ? g.index.count : g.attributes.position.count) / 3, 0);
+  assert.ok(tris < 300, `${tris} triangles`);
+  assert.ok(stdGeometry().blade.attributes.color, 'steel vertex colours (the blade material is vertex-coloured)');
+  assert.deepEqual(Object.keys(SKIN).filter(k => typeof SKIN[k] === 'string'), ['BLADE', 'GRIP'], 'still just the two pictures');
 });

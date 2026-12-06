@@ -9,7 +9,7 @@
 //                                [--graphics auto|low|high|xbox] [--ua xbox|desktop] [--size 1920x1080]
 //                                [--url http://localhost:8094] [--browser <exe>] [--headful] [--json out.json] [--keep]
 //                                [--profile] [--trail] [--leaks] [--calls] [--shot <path prefix>] [--eval <js>] [--knife]
-//   --knife    fb4-skin: the crew owns Karambits, and after the scenario's setup this seat keeps its knife out (the hands slot;
+//   --knife    fb4-skin: the crew owns the karambit (fb4-knife2: tier 2; --knife 1 the standard knife), and after the scenario's setup this seat keeps its knife out (the hands slot;
 //              club4p's bot seats too, scripts/bots/pt11a-seats.mjs --hand hands), so the karambit's cost is in the numbers.
 //   --eval     an expression evaluated in the page at the end of each scenario; its JSON is printed.
 //   --shot     saves a JPEG of each scenario's last frame to <prefix>-<scenario>.jpg.
@@ -234,7 +234,7 @@ async function openPage(cdpPort, preset, tweak = s => s) {
   const file = JSON.parse(readFileSync(join(ROOT, 'server', 'presets', `${preset}.json`), 'utf8'));
   const save = tweak(structuredClone(file.save));
   if (opt('--up')) save.up = { ...save.up, ...JSON.parse(opt('--up')) };   // fb4-robot: e.g. --up '{"robot":1}' (an upgrade the preset lacks)
-  if (flag('--knife')) save.up = { ...save.up, knife: 1 };   // fb4-skin
+  if (flag('--knife')) { const t = Number(args[args.indexOf('--knife') + 1]); save.v = 6; save.up = { ...save.up, knife: t === 1 ? 1 : 2 }; }   // fb4-skin; fb4-knife2: the tier (a v6 save)
   const made = await http('POST', base + '/api/dev/crew', { name: 'Stress', save, freeGas: true });   // recs #2: a tank is a third of a shift; the drive bot never refuels
   if (made.status !== 200) throw new Error(`/api/dev/crew: ${made.status} (is RR_DEV set on the server?)`);
   const seat = { code: made.json.code, p: made.json.p, k: made.json.k };

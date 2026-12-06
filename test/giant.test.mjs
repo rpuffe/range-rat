@@ -192,9 +192,10 @@ test('the end card\'s Ready hold covers the longest cinematic', () => {
 
 // fb4-qa (cross-lane: the giants against the hand slots): a giant is held in both hands, so while you carry one the slot
 // stays on collection. Y / Q, 1 / 2 / 3 and the wheel do nothing: no karambit (or its x1.17 run) with a giant in your arms.
-test('server: carrying a giant locks the hand slot on collection', () => {
-  const r = room(1, { up: { knife: 1 } }), { c, ps: [a], run } = r;
-  assert.ok(c.perks.knife, 'the crew owns the Karambits');
+// fb4-knife2: both knife tiers (1 the standard knife, 2 the karambit).
+for (const knife of [1, 2]) test(`server: carrying a giant locks the hand slot on collection (knife tier ${knife})`, () => {
+  const r = room(1, { up: { knife } }), { c, ps: [a], run } = r;
+  assert.equal(c.perks.knife, knife, 'the crew owns knives');
   begin(r);
   for (let i = 0; i < 40 && !(giants(c).length === 1 && giants(c)[0].rest); i++) run(1);
   const [g] = giants(c);
@@ -207,5 +208,5 @@ test('server: carrying a giant locks the hand slot on collection', () => {
   a.x = SIM.STAND.x; a.z = SIM.STAND.z; a.movedAt = r.now() * 1000; run(0.2);
   assert.ok(!a.one, 'home');
   c.input(a, { a: [{ t: 'hand', to: 'hands' }] });
-  assert.equal(a.hand, 'hands', 'hands free again: the karambit comes out');
+  assert.equal(a.hand, 'hands', 'hands free again: the knife comes out');
 });

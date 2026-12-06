@@ -22,7 +22,7 @@ import { createFit } from './fitcard.js';                 // wave 2 (ui lane): t
 import { createEmulationKeeper, focusGuard } from './padmode.js';                      // pad lane: no Xbox Edge mouse mode
 import { createPadlog } from './padlog.js';                                            // §7.3: ?padlog
 import { garyParked, garyPlate, chatBit, CHAT_END, CHAT_FEED, SEAL_LINE } from './garyvisit.js';   // owner playtest 3 §6: Gary
-import { KNIFE, nextHand, slotKey, cleanHand, canCollect, knifeOut, knifeToggle, handSpeedMul, handShows, handLine, HAND_LINES } from './hand.js';   // fb4-tools: the hand slot (Y), the knife (fb4 answers: R3 / V)
+import { KNIFE, nextHand, slotKey, cleanHand, canCollect, knifeOut, knifeToggle, handSpeedMul, handShows, handLine, knifeName, HAND_LINES } from './hand.js';   // fb4-tools: the hand slot (Y), the knife (fb4 answers: R3 / V)
 import { createKnifeView } from './knife.js';
 import { WASH_TARGETS } from './washtargets.js';   // fb2-washables: the weird things the spray can reach
 import { BOOTS, bootsPrompt } from './washrules.js';
@@ -657,7 +657,7 @@ const fpGear = new THREE.Group();   // hand-held gear, hung off the camera so it
 fpGear.position.set(0.05, -1.12, -0.85);
 camera.add(fpGear);
 scene.add(camera);
-const knifeView = createKnifeView(camera);   // fb2-washer: the Fade knife, on the left
+const knifeView = createKnifeView(camera);   // fb2-washer: the knife, on the left (fb4-knife2: the standard knife or the karambit)
 let packAt = -1e9;   // when the backpack arrived (its hint shows for a while)
 let handAt = -1e9;   // fb4-tools: when I last changed my hand slot (the knife's hint shows for a moment)
 // fb4-tools: what a Rat's hand slot shows: their gear tier (collection), 'wand', 'knife' or 'none' (empty hands).
@@ -723,7 +723,7 @@ let canGeo = null, canMat = null;
 function setMateGear(o, level) {
   if (o.gearLevel === level) return;
   o.gearLevel = level;
-  o.person.setCarry(level === 'wand' ? 'wand' : level === 'knife' ? 'knife' : level === 1 ? 'tube' : level === 2 ? 'bucket' : 'none');
+  o.person.setCarry(level === 'wand' || level === 'knife' || level === 'karambit' ? level : level === 1 ? 'tube' : level === 2 ? 'bucket' : 'none');   // fb4-knife2: the crew's knife tier picks the model
   if (o.gear) { o.body.remove(o.gear); o.gear = null; }
   if (level !== 'wand' && level >= 3) { o.gear = gearModel(level); o.body.add(o.gear); }
 }
@@ -1299,7 +1299,7 @@ function swapHand(dir = 1, to = null) {
   me.hand = h; me.wand = h === 'washer';   // optimistic: the server's snapshot confirms (and wins)
   if (h === 'washer') wandAt = performance.now();
   handAt = performance.now();
-  if (h === 'hands' && my.knife) { SFX.knifeSwish?.(); knifeView.inspect(); }   // the karambit comes out with a twirl
+  if (h === 'hands' && my.knife) { SFX.knifeSwish?.(); knifeView.inspect(); }   // the knife comes out with its inspect (the karambit's twirl)
   toast(handLine(h, { gear: me.gear, knife: my.knife }), 1.6, 'hand');
   return true;
 }
@@ -1534,7 +1534,7 @@ const ACTS = {
   crank: { can: () => playing() && r2?.target() === 'crank', say: b => r2.prompt(b), press: () => r2.press(true) },   // fb4 controls: a tap latches it on both devices; circle a stick or the mouse
   unlatch: { can: () => !!r2?.latched(), say: b => r2.prompt(b), press: () => r2.unlatch() },   // a second tap lets go (so does Ⓑ / Esc)
   swing: { hand: true, can: () => playing() && me.down <= 0 && canSwing(), say: (b, pad) => swingLine(pad), press: () => {} },   // the swing module handles the bay
-  slash: { hand: true, can: canSlash, say: b => (performance.now() - handAt < 4000 ? `${b} swing the karambit · ${B('knife')} put it away` : null), press: knifeSlash },   // fb2-washer: Click or RT with nothing else to do swings the knife; fb4-tools: the knife's hint, just after it comes out (fb4 answers: R3 / V puts it away)
+  slash: { hand: true, can: canSlash, say: b => (performance.now() - handAt < 4000 ? `${b} swing the ${knifeName(my.knife)} · ${B('knife')} put it away` : null), press: knifeSlash },   // fb2-washer: Click or RT with nothing else to do swings the knife; fb4-tools: the knife's hint, just after it comes out (fb4 answers: R3 / V puts it away)
   pickup: { hand: true, can: () => playing() && me.down <= 0 && !driving() && !me.diving && canCollect(me.hand) && !!pickNow(), say: b => {   // fb4-tools: only the collection slot picks up
     const p = pickNow();
     if (!p?.grab) return null;   // full: the bottom line says where to go
@@ -2531,7 +2531,7 @@ function frameBody(now) {
     && !r2?.hushing;   // council round 12 #3b (builder 3): the bank's hush frames the crack, no bucket in the way
   if (!sprayHiss && me.wand) sprayHiss = SFX.sprayLoop?.() ?? null;
   updateSpray(dt, now);
-  knifeView.update(dt, knifeOut(me.hand, my.knife) && myGear.visible && !me.diving && playing(), now / 1000);   // fb4-tools: the empty-hand slot, once the crew owns knives
+  knifeView.update(dt, knifeOut(me.hand, my.knife) && myGear.visible && !me.diving && playing(), now / 1000, my.knife);   // fb4-tools: the empty-hand slot, once the crew owns knives (fb4-knife2: my.knife is the tier, the model)
 
   // The carts: my own pose for the one I drive, the others eased toward the server's.
   const myIdx = myCartIdx();

@@ -23,7 +23,7 @@
 // (down range, for an unrotated root). personAddress() stands them at a ball.
 
 import * as THREE from 'three';
-import { skinnedKarambit } from './knifeskin.js';   // fb4-skin: the karambit in its photo skin
+import { skinnedKarambit, skinnedStdKnife } from './knifeskin.js';   // fb4-skin: the karambit in its photo skin; fb4-knife2: the standard knife
 import { bootGeo } from './washmodel.js';   // fb2-washables: the Rats' boots
 import { bootHex } from './washrules.js';
 import { createPuppet, rigReady, whenRigReady } from './rigmodel.js';   // design/assets-people.md: a rigged CC0 character driven by this pose code
@@ -401,13 +401,14 @@ function buildPersonNow(opts) {
   const bucket = mk(bucketGeo(), body); bucket.visible = false;
   const tube = mk(tubeGeo(), torso); tube.visible = false;
   const wand = mk(wandGeo(), torso); wand.visible = false;
-  const knife = skinnedKarambit(); torso.add(knife); knife.visible = false; knife.scale.setScalar(2.2);   // fb4-tools: the karambit at 2.2x real size, so it reads across the range; fb4-skin: the same photo skin as first person
+  const karambit = skinnedKarambit(); torso.add(karambit); karambit.visible = false; karambit.scale.setScalar(2.2);   // fb4-tools: the karambit at 2.2x real size, so it reads across the range; fb4-skin: the same photo skin as first person
+  const knife = skinnedStdKnife(); torso.add(knife); knife.visible = false; knife.scale.setScalar(2.2);   // fb4-knife2: the standard knife (the first tier), the same size and skin
   const pack = mk(packGeo(), torso, 0, 0.3, -0.2); pack.visible = false;   // fb2-washer: on the back (-z), under the head
   const bag = mk(bagGeo(bagCol), torso, 0.03, 0.3, -0.19); bag.rotation.set(-0.14, 0, 0.32); bag.visible = false;
 
   const p = {
     root,
-    parts: { body, rig, torso, head, headMesh, chest, pelvis, legL: legs.L, legR: legs.R, armL, armR, club, bucket, tube, wand, bag, knife, pack },
+    parts: { body, rig, torso, head, headMesh, chest, pelvis, legL: legs.L, legR: legs.R, armL, armR, club, bucket, tube, wand, bag, knife, karambit, pack },
     carry: 'none', slash: -1, club: false, clubKind: iron ? 'iron' : 'driver',
     height, build, sd: (hashStr(String(seed)) % 1000) / 1000,
     ball: new THREE.Vector3(),         // root-local ground point of the ball in address/swing
@@ -478,7 +479,7 @@ function buildPersonNow(opts) {
       }
     },
     setCarry(kind) {
-      this.carry = ['bucket', 'tube', 'wand', 'clubbag', 'knife'].includes(kind) ? kind : 'none';
+      this.carry = ['bucket', 'tube', 'wand', 'clubbag', 'knife', 'karambit'].includes(kind) ? kind : 'none';
       refresh(this);
     },
     // fb2-washables: the boots show the Rat's grime (0..3): yellow wellies to caked brown. On the Low tier a clean Rat wears none
@@ -762,7 +763,7 @@ function computePose(p, P, mode, st, A) {
   // props held in the hands (only while the arm is just carrying, not swinging or cheering)
   const carrying = mode === 'idle' || mode === 'walk' || mode === 'carry';
   const holdL = (mode === 'carry' || p.carry === 'bucket') && (carrying || mode === 'facepalm' || mode === 'sulk');
-  const holdR = (p.club || p.carry === 'tube' || p.carry === 'wand' || p.carry === 'knife') && carrying;
+  const holdR = (p.club || p.carry === 'tube' || p.carry === 'wand' || p.carry === 'knife' || p.carry === 'karambit') && carrying;
   if (holdL) setV(P, 'al', sX + 0.05, sY - 0.54, 0.04 + 0.03 * Math.sin(ph) * mv);
   if (holdR) { setV(P, 'ar', -0.25, sY - 0.44, 0.13); setV(P, 'pr', -0.6, -0.3, -1); }
   if (!clubSet) {                                         // club follows the right hand, shaft down and forward
@@ -773,7 +774,7 @@ function computePose(p, P, mode, st, A) {
 
 const _hv = new THREE.Vector3(), _gv = new THREE.Vector3(-0.4, 0.37, 0.18);
 function applyPose(p, P) {
-  const { body, rig, torso, head, chest, pelvis, legL, legR, armL, armR, club, bucket, tube, wand, bag, knife } = p.parts;
+  const { body, rig, torso, head, chest, pelvis, legL, legR, armL, armR, club, bucket, tube, wand, bag, knife, karambit } = p.parts;
   body.rotation.y = Math.PI + P.yaw;
   rig.rotation.set(P.pitch, 0, P.roll);
   legL.hip.rotation.set(P.lhx, P.lhy, P.lhz); legL.knee.rotation.x = P.lkx;
@@ -792,10 +793,15 @@ function applyPose(p, P) {
   tube.visible = p.carry === 'tube' && free; wand.visible = p.carry === 'wand' && free; bag.visible = p.carry === 'clubbag';
   if (tube.visible) { tube.position.set(P.arx, P.ary + 0.05, P.arz); tube.rotation.set(-0.1, 0, 0.05); }
   if (wand.visible) { wand.position.set(P.arx, P.ary, P.arz); wand.rotation.set(-0.35, 0, 0.04); }
+  karambit.visible = p.carry === 'karambit' && free;
   knife.visible = p.carry === 'knife' && free;
-  if (knife.visible) {   // fb4-tools: the karambit, reverse grip (ring up, claw down and forward); a swing is a hooked slash (p.slash 0..1)
+  if (knife.visible) {   // fb4-knife2: the standard knife, forward grip (blade up and forward); a swing is a straight stab (p.slash 0..1)
+    const k = p.slash >= 0 ? Math.sin(p.slash * Math.PI) : 0;
+    knife.position.set(P.arx, P.ary + 0.03 * k, P.arz + 0.22 * k); knife.rotation.set(0.9 + 0.5 * k, 0.5, 0);   // turned so the blade shows its face to someone in front
+  }
+  if (karambit.visible) {   // fb4-tools: the karambit, reverse grip (ring up, claw down and forward); a swing is a hooked slash (p.slash 0..1)
     const k = p.slash >= 0 ? Math.sin(p.slash * Math.PI) : 0, h = p.slash >= 0 ? Math.sin(p.slash * Math.PI * 2) : 0;
-    knife.position.set(P.arx - 0.1 * k, P.ary + 0.02 + 0.05 * k, P.arz + 0.12 * k); knife.rotation.set(0.3 + 0.9 * k, -0.45 + 0.8 * k, -0.2 - 0.6 * h);   // turned so the claw shows its face, not its edge, to someone in front
+    karambit.position.set(P.arx - 0.1 * k, P.ary + 0.02 + 0.05 * k, P.arz + 0.12 * k); karambit.rotation.set(0.3 + 0.9 * k, -0.45 + 0.8 * k, -0.2 - 0.6 * h);   // turned so the claw shows its face, not its edge, to someone in front
   }
 
   bucket.visible = p.carry === 'bucket';

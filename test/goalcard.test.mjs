@@ -129,7 +129,7 @@ test('a v4 save with 3 stamps is grandfathered; the save is v5 and round-trips',
   crew.phase = 'report';
   assert.equal(crew.promoInfo().ready, true);
   const save = crew.toSave();
-  assert.equal(save.v, 5);
+  assert.equal(save.v, 6);   // fb4-knife2: v6 (the knife row); the card is v5's
   assert.equal(save.reviews, 3);
   assert.equal(save.stamps, undefined);
   const back = new Crew('GOAL', JSON.parse(JSON.stringify(save)), { seed: 1 });

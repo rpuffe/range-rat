@@ -50,8 +50,8 @@ test('hand: number keys pick an owned slot', () => {
   assert.equal(cleanHand('knife'), 'hands', 'an old packet\'s knife is the empty hand'); assert.equal(cleanHand('junk'), 'gear'); assert.equal(cleanHand(undefined), 'gear', 'collection is the default');
   assert.ok(canCollect('gear')); assert.ok(!canCollect('hands')); assert.ok(!canCollect('washer'));
   assert.ok(knifeOut('hands', true)); assert.ok(!knifeOut('hands', false), 'no Knife upgrade: just empty hands'); assert.ok(!knifeOut('gear', true)); assert.ok(!knifeOut('washer', true));
-  assert.ok(KNIFE.SPEED >= 1.15 && KNIFE.SPEED <= 1.2, 'CS:GO-style: about +15-20 %');
-  assert.equal(handSpeedMul('hands', true), KNIFE.SPEED); assert.equal(handSpeedMul('hands', false), 1); assert.equal(handSpeedMul('gear', true), 1); assert.equal(handSpeedMul('washer', true), 1);
+  assert.ok(KNIFE.SPEEDS[1] >= 1.15 && KNIFE.SPEEDS[1] <= 1.2, 'CS:GO-style: about +15-20 %');   // fb4-knife2: the standard knife (test/knife2.test.mjs: the karambit)
+  assert.equal(handSpeedMul('hands', true), KNIFE.SPEEDS[1]); assert.equal(handSpeedMul('hands', false), 1); assert.equal(handSpeedMul('gear', true), 1); assert.equal(handSpeedMul('washer', true), 1);
   assert.deepEqual(['gear', 'washer', 'hands'].map(h => handShows(h, true)), ['gear', 'wand', 'knife']);
   assert.equal(handShows('hands', false), 'none');
   for (const h of HANDS) for (const knife of [false, true]) for (let gear = 0; gear <= 3; gear++) assert.ok(wordCount(handLine(h, { gear, knife })) <= 8, handLine(h, { gear, knife }));

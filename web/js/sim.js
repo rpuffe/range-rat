@@ -332,9 +332,12 @@ export const SHOP = [
     { name: 'Carbon spikes', cost: 120, desc: 'Everyone walks 45% faster and sprints for ages.' },
   ] },
   // fb4-tools (owner, wave 4): the knife is its own buy, held in the empty-hand slot (hand.js). Muni day 2, before the backpack.
-  { id: 'knife', title: 'Karambits', minDay: 2, tiers: [
+  // fb4-knife2 (owner): two tiers. The $60 buy is a plain standard knife; the karambit is the Tiered upgrade (hand.js
+  // KNIFE.SPEEDS). Saves from before it (v5) owned the karambit at tier 1: crew.mjs moves them to tier 2.
+  { id: 'knife', title: 'Knives', minDay: 2, tiers: [
     { name: 'No knives', desc: 'Nobody carries a knife yet.' },   // fb4 answers: no empty-hands slot without one
-    { name: 'A karambit each', cost: 60, desc: 'A Fade claw knife with a finger ring. Out, you run 17% faster. Everyone knows this. A swing knocks a crewmate flat.' },
+    { name: 'A knife each', cost: 60, desc: 'A plain fixed-blade knife. Out, you run 17% faster. A swing knocks a crewmate flat.' },
+    { name: 'A karambit each', cost: 2500, minVenue: 2, desc: 'A Fade claw knife with a finger ring. Out, you run 22% faster. Everyone knows this.' },
   ] },
   HARDHAT_ROW,   // fb2-armour: at most half your balls dropped, a quick get-up (armourrules.js)
   MATTRESS_ROW,  // fb2-armour: a mattress taped on, Club on; the first hit every 12 s does nothing
@@ -422,7 +425,7 @@ export function perks(up = {}) {
     cartSpeed: [0, 9, 11, 11, 11][up.cart ?? 0],
     amph: Math.max(0, Math.min(2, up.amph ?? 0)),    // carts lane: 1 = ATV tyres (the creek), 2 = duck floats (the pond too)
     service: (up.service ?? 0) >= 1,                // the Service plan: no breakdowns
-    knife: (up.knife ?? 0) >= 1,                    // fb4-tools: the empty-hand slot holds a knife (hand.js)
+    knife: Math.max(0, Math.min(2, up.knife ?? 0)),   // fb4-tools: the empty-hand slot holds a knife (hand.js); fb4-knife2: 1 standard, 2 karambit
     electric: (up.electric ?? 0) >= 1,              // the machine shop (garagerules.js): electric carts burn no gas
     autopilot: (up.cart ?? 0) >= 4,                 // council round 10 §D: an undriven cart laps (or harvests) by itself
     returns: Math.max(0, Math.min(2, up.returns ?? 0)),   // council round 10 §C: 1 = the Field return, 2 = + the Back return

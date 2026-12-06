@@ -152,6 +152,9 @@ function migrateShop(up, save) {
   }
   // Round 11: the old `bucket` row (1 = the Club's 10 s machine) is the `filler` row's tier 2 now.
   if (Math.floor(Number(save?.up?.bucket) || 0) >= 1) up.filler = Math.max(up.filler ?? 0, 2);
+  // fb4-knife2 (saves before v6): the knife row's only tier was the karambit; it is tier 2 now (tier 1 is the new standard
+  // knife), so a crew that bought it keeps it.
+  if (Number.isFinite(save?.v) && save.v < 6 && (up.knife ?? 0) >= 1) up.knife = 2;
   return up;
 }
 
@@ -3087,7 +3090,7 @@ export class Crew {
     // `day` is the next day to play: a finished shift has been banked.
     const day = this.phase === 'report' ? this.day + 1 : this.day;
     const mods = this.mods.toSave();
-    return { v: 5, code: this.code, day, cash: this.cash, totals: this.totals, up: this.up,
+    return { v: 6, code: this.code, day, cash: this.cash, totals: this.totals, up: this.up,   // fb4-knife2: v6, the two-tier knife row
       diveByName: this.diveByName, careerByName: this.careerByName, lostFound: this.lostFound,
       ...(Object.keys(this.spendByName).length ? { spendByName: this.spendByName } : {}),   // wave 4 (report lane)
       ...(Object.keys(this.trophies).length ? { trophies: this.trophies } : {}),   // wave 4 (trophy lane)

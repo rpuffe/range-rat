@@ -14,11 +14,11 @@
 //                the cart's dent mesh shows while it is dented and hides after.
 //   turbo        Club day 4: a PERFECT fill at the pump (a steady W / S rhythm that keeps the pressure green) gives TURBO;
 //                the chase cam's FOV must widen while it lasts and come back after.
-//   crew         Club day 4 with the suit of armour and knives: three browser seats on one crew. B takes the knife out (Q)
-//                and A sees it in B's hand; B swings it at C (CLANG: no fall); A buys mid-shift and B's page sees it; C leaves and rejoins mid-shift (same seat); the shift runs
+//   crew         Club day 4 with the suit of armour and knives (an old v5 save: the karambit): three browser seats on one
+//                crew. B takes the knife out and A sees the karambit in B's hand; B swings it at C (CLANG: no fall); A buys mid-shift and B's page sees it; C leaves and rejoins mid-shift (same seat); the shift runs
 //                out, all three press Next shift, the morning starts with everyone on.
-//   padknife     Club day 4 with knives, on a (fake, standard-mapping) pad, knife out (Q): X held at the chute fills, never a swing;
-//                RT in the open swings (the control).
+//   padknife     Club day 4 with the standard knife (fb4-knife2), on a (fake, standard-mapping) pad, knife out (R3): X held at
+//                the chute fills, never a swing; RT in the open swings (the control).
 //   boss         Club boss day, MOW-E untamed: in the fight the "washer out" prompt shows on foot, never in a cart or
 //                the pond.
 //   float        Club day 4: hold Space as you walk into the pond: you rise, and "Catching your breath" means the server
@@ -28,12 +28,14 @@
 //   promote      a Club crew with its card done and no backpack (MOW-E never fought): Sign, Next; the next venue's
 //                morning has the backpack without a reload, and Q takes the washer out.
 //   hands        (fb4-tools, fb4 controls) Muni day 3, no backpack: nothing bought, Q and 3 keep collecting; E at the
-//                wand station grabs the wand and puts it back; the Karambits buy adds the knife slot (Q, 1 / 3, the wheel);
-//                the knife out runs ~17 % faster than empty hands and shows in first person.
-//   handspack    (fb4-tools) Club day 4, backpack and knives: Q cycles collection -> washer -> knife -> collection; out of
-//                a cart you are collecting; your boots stand under you (design/shots/fb4-tools-feet*.jpg).
+//                wand station grabs the wand and puts it back; the Knives buy adds the knife slot (V, 1 / 3, the wheel);
+//                the standard knife out runs ~17 % faster than collecting and shows in first person; the karambit waits
+//                for Tiered.
+//   handspack    (fb4-tools) Club day 4, backpack and knives, from an old (v5) save that owned the knife: it loads as the
+//                karambit (fb4-knife2), which runs ~22 % faster; Q swaps collection <-> washer, V the knife; out of a cart
+//                you are collecting; your boots stand under you (design/shots/fb4-tools-feet*.jpg).
 //   bossknife    (fb4-tools) the MOW-E fight on the base nozzle: solo, the gunk slap plays (rr.mowe.splats); a second
-//                seat joins and a knife swing at it mid-fight whiffs (the no-knock window).
+//                seat joins and a standard-knife swing at it mid-fight whiffs (the no-knock window).
 // Errors (page errors, console errors, "[frame] kept running after", context loss, server stderr) fail any flow.
 //
 //   node scripts/flows.mjs [--only reveal-mid,gas] [--shift 150] [--headful] [--browser <exe>]
@@ -410,8 +412,8 @@ const FLOWS = {
       await toHand(B, 'hands');   // fb4-tools: Q to the empty-hand slot (collection -> washer -> hands)
       check((await B.st()).hand === 'hands', `B holds the knife (${(await B.st()).hand})`);
       // fb4-tools (fb3-rev): a crewmate sees the knife in B's hand, third person
-      const seen = await A.ev(`(() => { const o = rr.others.get(${JSON.stringify(sb.p)}); return o ? { carry: o.person.carry, shown: !!o.person.parts.knife.visible } : null; })()`);
-      check(seen?.carry === 'knife' && seen.shown, `A sees the knife in B's hand (${JSON.stringify(seen)})`);
+      const seen = await A.ev(`(() => { const o = rr.others.get(${JSON.stringify(sb.p)}); return o ? { carry: o.person.carry, shown: !!o.person.parts.karambit.visible, std: !!o.person.parts.knife.visible } : null; })()`);
+      check(seen?.carry === 'karambit' && seen.shown && !seen.std, `A sees the karambit in B's hand (fb4-knife2: an old save's knife) (${JSON.stringify(seen)})`);
       await B.ev('window.__knocks = []; true');
       await C.ev(`window.__knocks = []; (() => { const s = rr.link; })(), true`);
       await click(B); await sleep(1200);
@@ -458,7 +460,7 @@ const FLOWS = {
     } finally { await noErrors(pages); for (const p of pages) await p.close().catch(() => {}); }
   },
   async padknife(port) {
-    const save = presetSave('club4'); save.up = { ...save.up, knife: 1 };   // fb4-tools: knives are a buy
+    const save = { ...presetSave('club4'), v: 6 }; save.up = { ...save.up, knife: 1 };   // fb4-tools: knives are a buy; fb4-knife2: a v6 save's tier 1 is the standard knife
     const b = await openPage(port, base, { save, tier: 'low' }); const pages = [b];
     try {
       await openRange(b); await fakePad(b); await walkTo(b, 0, -14); await clearCards(b);
@@ -467,7 +469,9 @@ const FLOWS = {
       check((await b.st()).hand === 'hands', `R3: the knife is out (${(await b.st()).hand})`);
       await sleep(300); const kp = await b.ev("document.getElementById('prompt')?.textContent ?? ''");
       log(`    the knife's prompt: "${kp}"`);
-      check(/RT swing the karambit · R-click put it away/.test(kp), 'the prompt names RT and R3 (R-click)');
+      check(/RT swing the knife · R-click put it away/.test(kp), 'the prompt names RT and R3 (R-click), and the standard knife');
+      const model = await b.ev('rr.knifeView.tier');
+      check(model === 1, `first person: the standard knife's model (tier ${model})`);
       await shot(b, 'fb4-answers-knife-pad');
       await padTap(b, BTN_R3); await sleep(500); const away = (await b.st()).hand;
       await padTap(b, 3); await sleep(500); const y1 = (await b.st()).hand;
@@ -584,7 +588,7 @@ const FLOWS = {
   },
   // fb4-tools: the three hand slots (design/fb4-tools.md). Muni day 3, no backpack: Q cycles collection <-> empty hands; at
   // the wand station Q grabs the hosed wand and puts it back; empty hands never pick up (the push picker stops scooping);
-  // the Karambits row is bought through the shop; the knife out is ~17 % faster than empty hands without one.
+  // the Knives row is bought through the shop; the standard knife out is ~17 % faster than collecting (fb4-knife2).
   async hands(port) {
     const save = presetSave('muni3'); save.up = { ...save.up, knife: 0 }; save.cash = Math.max(save.cash, 5000);
     const b = await openPage(port, base, { save, tier: 'low' }); const pages = [b];
@@ -603,7 +607,7 @@ const FLOWS = {
       const t0 = await toast(); await tap(b, 'KeyV'); await sleep(400); const h3 = await hand(), t3 = await toast();
       check(h1 === 'gear' && h2 === 'gear' && h3 === 'gear', `nothing bought: Q, 3 and V keep collecting (${h1}, ${h2}, ${h3})`);
       check(t3 === t0 || !/Karambit|knife/i.test(t3), `no knife: V says nothing (toast "${t3}")`);
-      // speed: collecting here, then with the knife out once the shop sells Karambits (away from the station's wet ground)
+      // speed: collecting here, then with the knife out once the shop sells knives (away from the station's wet ground)
       await walkTo(b, 0, -6);
       const plain = await run(1500);
       const ws = await b.ev("import('/js/sim.js').then(S => [S.WASH.STATION.x, S.WASH.STATION.z])");
@@ -615,21 +619,26 @@ const FLOWS = {
       log(`    at the station: "${pw}" / "${pb}"`);
       check(hw.hand === 'washer' && hw.wand && hb === 'gear', `at the wand station E grabs the wand, the right button puts it back (${hw.hand}, ${hb})`);
       check(/^E\s+Grab the pressure washer/.test(pw) && /^E\s+Put the washer back/.test(pb), 'the station prompt names E');
-      // buy Karambits in the shop
+      // buy knives in the shop (fb4-knife2: the standard knife; the karambit tier is locked till Tiered)
       await walkTo(b, 0, -6);
       await tap(b, 'Tab'); await sleep(700);
       let found = false; for (let i = 0; i < 8 && !found; i++) { found = await b.ev(`!!document.querySelector('#store [data-buy="knife"]')`); if (!found) { await tap(b, 'KeyE'); await sleep(350); } }
       const desc = await b.ev(`document.querySelector('#store [data-buy="knife"]')?.textContent ?? ''`);
-      log(`    the Karambits tile: "${desc.replace(/\s+/g, ' ').trim()}"`);
-      check(found && await clickEl(b, '#store [data-buy="knife"]'), 'the Karambits tile is in the shop before the backpack');
+      log(`    the Knives tile: "${desc.replace(/\s+/g, ' ').trim()}"`);
+      check(/A knife each/.test(desc) && /17%/.test(desc) && !/karambit/i.test(desc), 'the tile sells the standard knife first');
+      check(found && await clickEl(b, '#store [data-buy="knife"]'), 'the Knives tile is in the shop before the backpack');
       check(!!await b.waitFor('(rr.crew.up?.knife ?? 0) === 1', 4), 'buying it gives the crew knives');
+      await sleep(800); const after = (await b.ev(`document.querySelector('#store [data-buy="knife"]')?.textContent ?? ''`)).replace(/\s+/g, ' ').trim();
+      log(`    the Knives tile after: "${after}"`);
+      check(/karambit/i.test(after) && /Tiered/.test(after), 'next on the tile: the karambit, locked till Tiered');
+      await shot(b, 'fb4-knife2-shop-muni');
       await tap(b, 'Escape'); await sleep(600); await clearCards(b);
       await walkTo(b, 0, -6);
       const toastIs = re => b.waitFor(`${re}.test(document.getElementById('toast')?.textContent ?? '')`, 5);   // a boots line may be up first
       await tap(b, 'KeyQ'); await sleep(400); const q0 = await hand();
-      await tap(b, 'KeyV'); const t1 = await toastIs(/Karambit out/), k1 = await hand();
+      await tap(b, 'KeyV'); const t1 = await toastIs(/Knife out/), k1 = await hand();
       await sleep(300); const kp = await prompt(); log(`    the knife's prompt: "${kp}"`);
-      check(/Click swing the karambit · V put it away/.test(kp), 'the prompt names Click and V');
+      check(/Click swing the knife · V put it away/.test(kp), 'the prompt names Click and V, and the standard knife');
       await shot(b, 'fb4-answers-knife-keys');
       await tap(b, 'KeyV'); await sleep(400); const v2 = await hand();
       check(q0 === 'gear' && v2 === 'gear', `Q never reaches the knife (${q0}); V again puts it away (${v2})`);
@@ -657,11 +666,11 @@ const FLOWS = {
         check(n2 > n1, 'collecting: the picker scoops it');
       }
       await walkTo(b, 0, -6); await toHand(b, 'hands'); await sleep(300);
-      const blade = await b.ev("!!rr.camera.getObjectByName('knife')?.visible");
+      const blade = await b.ev("!!rr.camera.getObjectByName('knife')?.visible"), model = await b.ev('rr.knifeView.tier');
       const fast = await run(1500);
-      log(`    1.5 s of W: collecting ${plain.toFixed(2)} m, knife ${fast.toFixed(2)} m (x${(fast / plain).toFixed(3)})`);
-      check(blade, 'the knife shows in first person');
-      check(fast / plain > 1.1 && fast / plain < 1.25, 'the knife out runs ~17 % faster');
+      log(`    1.5 s of W: collecting ${plain.toFixed(2)} m, knife ${fast.toFixed(2)} m (x${(fast / plain).toFixed(3)}), model tier ${model}`);
+      check(blade && model === 1, 'the standard knife shows in first person');
+      check(fast / plain > 1.12 && fast / plain < 1.2, 'the standard knife out runs ~17 % faster');
       await toHand(b, 'gear'); await sleep(300);
       check(!await b.ev("!!rr.camera.getObjectByName('knife')?.visible"), 'collecting: no knife in view');
     } finally { await noErrors(pages); await b.close(); }
@@ -669,10 +678,11 @@ const FLOWS = {
   // fb4-tools: with the backpack and knives, Q cycles collection -> washer -> hands -> collection; then the looking-down
   // shot of your own feet (design/shots/fb4-tools-feet.jpg).
   async handspack(port) {
-    const save = presetSave('club4'); save.up = { ...save.up, knife: 1 };
+    const save = presetSave('club4'); save.up = { ...save.up, knife: 1 };   // fb4-knife2: an old (v5) save that bought the knife
     const b = await openPage(port, base, { save, tier: 'low' }); const pages = [b];
     try {
       await openRange(b); await walkTo(b, 0, -8); await sleep(1500); await clearCards(b);
+      check(await b.ev('rr.crew.up?.knife') === 2, `the old save's knife loads as the karambit (up.knife ${await b.ev('rr.crew.up?.knife')})`);
       log(`    before: ${JSON.stringify(await b.st())}`);
       const seq = [(await b.st()).hand]; for (let i = 0; i < 3; i++) { await tap(b, 'KeyQ'); await sleep(500); const s = await b.st(); seq.push(s.hand + (s.wand ? '+wand' : '') + (await b.ev("rr.camera.getObjectByName('knife')?.visible") ? '+blade' : '')); }
       log(`    Q x3: ${seq.join(' > ')}`);
@@ -682,6 +692,14 @@ const FLOWS = {
       await tap(b, 'KeyV'); await sleep(500); const back = await b.st();
       log(`    V: ${kv.hand} (blade ${blade}), V: ${back.hand}`);
       check(kv.hand === 'hands' && blade && back.hand === 'washer', 'V: the knife out from the washer, V: back to the washer');
+      // fb4-knife2: the karambit runs ~22 % faster than collecting
+      const run = async ms => { await b.ev('rr.me.yaw = 0, rr.me.pitch = 0, true'); const p0 = await b.ev('[rr.me.x, rr.me.z]'); await holdKeys(b, ['KeyW'], ms); await sleep(200); const p1 = await b.ev('[rr.me.x, rr.me.z]'); return Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); };
+      await toHand(b, 'gear'); await walkTo(b, 0, -4); const plain = await run(1500);
+      await walkTo(b, 0, -4); await toHand(b, 'hands'); await sleep(300); const model = await b.ev('rr.knifeView.tier'), fast = await run(1500);
+      log(`    1.5 s of W: collecting ${plain.toFixed(2)} m, karambit ${fast.toFixed(2)} m (x${(fast / plain).toFixed(3)}), model tier ${model}`);
+      check(model === 2, 'the karambit shows in first person');
+      check(fast / plain > 1.19 && fast / plain < 1.26, 'the karambit out runs ~22 % faster');
+      await toHand(b, 'washer');
       await board(b); const inCart = await b.st(); await tap(b, 'KeyE', 100); await sleep(1500);
       check(inCart.driving && (await b.st()).hand === 'gear', `out of the cart you are collecting (${(await b.st()).hand})`);
       // your own feet, looking straight down and nearly so
@@ -700,7 +718,7 @@ const FLOWS = {
   // fb4-tools: the MOW-E fight, two ways. Solo on the base nozzle the gunk slap plays (fb3-rev: it never did); with two
   // seats, a knife swing inside the fight's no-knock window is a whiff, as a golf ball would be.
   async bossknife(port) {
-    const save = presetSave('club4'); save.mowe = { tame: false, lost: 0, encore: false, pack: true, beat: false, memo: null }; save.up = { ...save.up, wand: 0, knife: 1 };
+    const save = { ...presetSave('club4'), v: 6 }; save.mowe = { tame: false, lost: 0, encore: false, pack: true, beat: false, memo: null }; save.up = { ...save.up, wand: 0, knife: 1 };   // fb4-knife2: v6, the standard knife
     const sa = await devCrew(base, save, { name: 'Ana' });
     const A = await openPage(port, base, { seat: sa, tier: 'low' }); const pages = [A];
     try {

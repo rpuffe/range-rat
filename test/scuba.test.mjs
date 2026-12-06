@@ -378,7 +378,7 @@ test('treasure: pick it up in the Deep End, bank it at the stand for 200 x BV, l
   assert.ok(e.some(x => x.t === 'pa' && x.id === 'treasure'), 'the first-treasure PA line');
   assert.deepEqual(crew.snapshot().pond.lostFound, ['keys', 'trophy']);
   const save = JSON.parse(JSON.stringify(crew.toSave()));
-  assert.equal(save.v, 5); assert.deepEqual(save.lostFound, ['keys', 'trophy']);
+  assert.equal(save.v, 6); assert.deepEqual(save.lostFound, ['keys', 'trophy']);   // fb4-knife2: v6
   const back = new Crew('DIVE', save, { shiftSecs: 600, seed: 3 });
   assert.deepEqual(back.lostFound, ['keys', 'trophy']);
 });
@@ -425,7 +425,7 @@ test('saves from before v3 load with empty dive gear and an empty case', () => {
   assert.equal(crew.join('Ann').dive, 0);
   const junk = new Crew('JNK', { diveByName: { A: 9, B: -1, C: 'x', D: 2 }, lostFound: ['keys', 'keys', 'nope', 5] }, { shiftSecs: 600, seed: 1 });
   assert.deepEqual(junk.diveByName, { A: 3, D: 2 }); assert.deepEqual(junk.lostFound, ['keys']);
-  assert.equal(crew.toSave().v, 5);
+  assert.equal(crew.toSave().v, 6);   // fb4-knife2: v6
   assert.equal(crew.up.gear, 2, 'owner playtest 3 §5.2: the old bucket by name became the crew gear');
 });
 

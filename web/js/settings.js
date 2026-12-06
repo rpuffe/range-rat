@@ -92,7 +92,7 @@ export const HINTS = Object.freeze({
   souvenir: { kb: 'Pink souvenir balls: carry them to the crowd rail.', pad: 'Pink souvenir balls: carry them to the crowd rail.' },   // round 11 (expert #9)
   hazard: { kb: `Green hazard: hold ${K('use')} to spray, then bag.`, pad: `Green hazard: hold ${P('use')} to spray, then bag.`, again: true },   // council round 12 #7c: the tip names the button (padbind.js: RT with the wand)   // round 11 (expert #9); council round 11 #2: re-arms after a hazard DENIED
   bays: { kb: 'New bays built. More golfers, more mud.', pad: 'New bays built. More golfers, more mud.' },
-  knife: { kb: `Karambits! ${K('knife')} pulls yours out: run faster.`, pad: `Karambits! ${P('knife')} pulls yours out: run faster.` },   // fb4-tools: the Karambits row (fb4 answers: on its own button, R3 / V)                 // round 11 (owner): Build more bays
+  knife: { kb: `Knives! ${K('knife')} pulls yours out: run faster.`, pad: `Knives! ${P('knife')} pulls yours out: run faster.` },   // fb4-tools: the Knives row (fb4-knife2: either tier) (fb4 answers: on its own button, R3 / V)                 // round 11 (owner): Build more bays
 });
 // Context-driven hints (council round 4, §4.2): fires when its condition holds, once ever.
 // ctx: { day, playSecs, venue, signMud, pocketFull, washerCash, onDock, beers, deckOrder }, plus tips.js tipCtx:
@@ -111,7 +111,7 @@ export const HINT_WHEN = Object.freeze({
   deck: c => (c.venue ?? 0) >= 2 && ((c.beers ?? 0) > 0 || !!c.deckOrder),   // the first order (or the first beer)
   creek: c => (c.venue ?? 0) >= 1 && !!c.creekNear,   // council round 10 #5: near the Club's running creek
   green: c => (c.venue ?? 0) < 2 && !!c.atBay,          // council round 10 #6: at a crew bay at the Muni or the Club
-  knife: c => (c.up?.knife ?? 0) >= 1,                  // fb4-tools: right after the Karambits buy
+  knife: c => (c.up?.knife ?? 0) >= 1,                  // fb4-tools: right after the first knife buy
   drones: c => (c.up?.drones ?? 0) >= 1,                // playthrough 5 C4: teach the dispatch once drones are bought
   souvenir: c => (c.venue ?? 0) === 3 && !!c.souvOut,     // round 11: the first souvenir ball is out there
   hazard: c => (c.venue ?? 0) === 4 && !!c.hazOut,        // round 11: the first hazard ball

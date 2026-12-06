@@ -1513,7 +1513,7 @@ test('save v2: venue, venueDay, outstanding, pendingReveal, endless, records and
     records: { cash: 99.5, banked: 40, day: 12 }, voiced: ['welcome', 'cart'], debuts: ['gold'], day: 20 };
   const crew = makeCrew(save).crew;
   const back = JSON.parse(JSON.stringify(crew.toSave()));
-  assert.equal(back.v, 5, 'v3 adds diveByName and lostFound; v4 (owner playtest 3) the crew gear and the wand row; v5 (round 10) the goal card');
+  assert.equal(back.v, 6, 'v3 adds diveByName and lostFound; v4 (owner playtest 3) the crew gear and the wand row; v5 (round 10) the goal card; v6 (fb4-knife2) the two-tier knife row');
   assert.equal(back.venue, 3);
   assert.equal(back.venueDay, 4);
   assert.equal(back.outstanding, 123456);
