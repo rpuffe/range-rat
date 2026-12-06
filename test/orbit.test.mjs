@@ -286,3 +286,15 @@ test('round 7 #5: no orbit shots while the Last Bucket is on', () => {
   crew.lastBucket = { phase: 'done' };
   assert.ok(orbit.launchMod(crew, st, shot, { lead: false })?.orbit);
 });
+
+// fb4-orbit (owner: "the space rock is covering some other stuff"): the Orbital's weird things (and the endless range's,
+// where the Lift stands too) sat on the Lift's platform. Every one is clear of the platform, the tower and the winch.
+test('no washable weird thing stands on the Lift, its tower or the tether winch', async () => {
+  const { WEIRD } = await import('../web/js/washrules.js');
+  const { SPOTS } = await import('../web/js/upgradevis.js');
+  for (const w of WEIRD.filter(x => x.venue >= MAP.LIFT.FROM)) {
+    assert.ok(Math.hypot(w.x - LIFT.x, w.z - LIFT.z) >= MAP.LIFT.r + w.r + 1.5, `${w.id} clear of the platform`);
+    assert.ok(Math.hypot(w.x - LIFT.x, w.z - (LIFT.z + 1.9)) >= 0.9 + w.r + 1, `${w.id} clear of the tower`);
+    assert.ok(Math.hypot(w.x - SPOTS.WINCH.x, w.z - SPOTS.WINCH.z) >= w.r + 1.5, `${w.id} clear of the winch`);
+  }
+});

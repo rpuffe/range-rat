@@ -91,11 +91,11 @@ export const WEIRD = [
   // the Orbital
   { id: 'dish', venue: 5, name: 'satellite dish', x: -16, z: 5.8, r: 1.6, secs: 9, tip: 35, grime: 0x7cff5a, msg: 'The dish is picking up Gary.' },
   { id: 'rover', venue: 5, name: 'moon rover', x: -29, z: 5.8, r: 1.3, secs: 8, tip: 30, grime: 0xa6a094, msg: 'The rover left a tiny flag.' },
-  { id: 'rock', venue: 5, name: 'space rock', x: -42, z: 6.2, r: 1.2, secs: 7, tip: 30, grime: 0x3ad8a0, msg: 'The rock is warm. It hums.' },
+  { id: 'rock', venue: 5, name: 'space rock', x: -36, z: 6.2, r: 1.2, secs: 7, tip: 30, grime: 0x3ad8a0, msg: 'The rock is warm. It hums.' },
   // the endless range
   { id: 'owner', venue: 6, name: 'golden Owner', x: -15, z: 5.8, r: 1.1, secs: 8, tip: 35, grime: 0x8a8a8a, msg: 'The Owner is solid gold. Shh.' },
   { id: 'billboard', venue: 6, name: 'rival billboard', x: -30, z: 7, r: 1.8, secs: 9, tip: 35, grime: 0xc43a3a, msg: 'SITE 13: they copied our sign.' },
-  { id: 'piggy', venue: 6, name: 'giant piggy bank', x: -45, z: 5.8, r: 1.3, secs: 8, tip: 40, grime: 0xc8a0c0, msg: 'Something rattles inside. Coins.' },
+  { id: 'piggy', venue: 6, name: 'giant piggy bank', x: -37, z: 5.8, r: 1.3, secs: 8, tip: 40, grime: 0xc8a0c0, msg: 'Something rattles inside. Coins.' },
 ];
 export const WEIRD_BY_ID = Object.fromEntries(WEIRD.map(w => [w.id, w]));
 // The venue key the crew is at: the venue 0..5, or 6 on the endless range (the views' venue-of rule is 5, the
