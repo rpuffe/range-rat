@@ -117,12 +117,20 @@ function readJson(req) {
 //   {carts: [{fuel, wear}]} sets the carts' tank and wear when its first shift starts (the shop minigame checks).
 //   -> {code, p, k}: a new crew loaded from tools/fixtures/<fixture>.json (or the save), with you on it.
 //   GET  /api/dev/fixtures -> {fixtures: [names]}
+//   POST /api/dev/lastbucket {code} -> {phase}: the Last Bucket begins now, mid-shift, sky or not (fb4-finale: the video)
 const FIXTURES = fileURLToPath(new URL('../tools/fixtures/', import.meta.url));
 async function devApi(req, res, parts) {
   if (!process.env.RR_DEV) return send(res, 404, { error: 'not found' });
   if (parts[2] === 'fixtures' && req.method === 'GET') {
     const names = (await readdir(FIXTURES).catch(() => [])).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5));
     return send(res, 200, { fixtures: names });
+  }
+  if (parts[2] === 'lastbucket' && req.method === 'POST') {
+    const c = crews.get(String((await readJson(req)).code ?? ''))?.crew;
+    if (!c || c.phase !== 'shift' || c.lastBucket) return send(res, 409, { error: 'no crew on shift without a Last Bucket' });
+    c.outstanding = 1;
+    c.skyBlocked = () => false; c.beginLastBucket(); delete c.skyBlocked;   // now: not after the sky is cleared
+    return send(res, 200, { phase: c.lastBucket?.phase ?? null });
   }
   if (parts[2] !== 'crew' || req.method !== 'POST') return send(res, 404, { error: 'not found' });
   const body = await readJson(req);
