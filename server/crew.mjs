@@ -71,6 +71,9 @@ import { printCard, printOver, cleanCard, migrateV4, rowsOf, cardDone, doneCount
 import { todayFor, todayMemo, todayChip, todayName, todayReport, todayKind, todayShot, ballMul, mudMul, basketCap, orderBoost,
   juniorDay, hash32, contractsFor, contractMet, contractLive, newlyUnlocked, canWear, cleanLooks, swingMul } from '../web/js/today.js';
 import { addNight, nightCard, cleanCard as cleanNightCard } from '../web/js/awards.js';
+import { addSpend, spentOn, spentRun, cleanTallies } from '../web/js/spendrules.js';   // wave 4 (report lane): who spent what
+import { leadersOf, badgeGains, badgesOf, LEADER_SECS } from '../web/js/badgerules.js';   // wave 4 (report lane): live leader badges
+import { callouts, awardLine } from '../web/js/beatrules.js';   // wave 4 (report lane): the end of day's per-Rat callouts
 import { cleanStory, coldDue, midDue, beatFor, EPILOGUE_HOLD } from '../web/js/story.js';
 import { newCase, addRecordLine, cleanCase } from '../web/js/caserules.js';   // council round 12 #3d (builder 3): the glass case   // round 12: the story beats (council round 11: the epilogue's hold)
 import { isPromotionDay, PROMO_DAY, promoDue, promoQ, promoStrip, newRide, stepRide } from '../web/js/promoday.js';   // round 11 (builder "pacing")
@@ -188,6 +191,8 @@ export class Crew {
     migrateShop(this.up, save);      // owner playtest 3 §5.1–5.2: old saves' personal gear and the Club's turbo
     this.diveByName = cleanDive(save?.diveByName);         // save v3
     this.careerByName = cleanCareer(save?.careerByName);   // loop 11 (A M5): the end card's per-Rat rows
+    this.spendByName = cleanTallies(save?.spendByName);   // wave 4 (report lane): spent / bought per Rat, today and the run
+    this.badges = {}; this.badgeAcc = 0;                   // wave 4: { badgeId: playerId }, picked every LEADER_SECS
     this.lostFound = cleanLostFound(save?.lostFound);      // save v3: the treasure ids in the glass case
     this.caveChests = Math.max(0, Math.min(9999, (save?.caveChests | 0) || 0));   // fb2-dive: chests opened in Gary's Grotto, ever (the first has the photograph)
     this.cave = { chest: false, stocked: false };    // the chest still holds this shift's pay; the stash is laid on first entry
@@ -620,6 +625,7 @@ export class Crew {
     const price = poachPrice({ endless: this.endless, records: this.records, day, poachDay: this.poachDay ?? null, weekPoaches });
     if (price === null || price > this.cash) return false;
     this.cash = cents(this.cash - price); this.poachDay = day; this.dirty = true;
+    addSpend(this.spendByName, p.name, day, price);   // wave 4: the Rat who pressed buy
     if (this.records.rival) this.records.rival.pw = weekPoaches + 1;
     this.events.push({ t: 'buy', by: p.id, id: 'poach', level: 1, price, day });
     return true;
@@ -634,6 +640,7 @@ export class Crew {
     if (price === null || price > this.cash) return false;
     if (this.todo) this.todo.buy = true;
     this.cash = cents(this.cash - price);
+    addSpend(this.spendByName, p.name, shopDay(this.phase, this.day), price);   // wave 4: the Rat who pressed buy gets the credit
     let level;
     if (id === 'dive') { level = ++p.dive; this.diveByName[p.name] = p.dive; }
     else { level = this.up[id] = (this.up[id] ?? 0) + 1; this.applyUpgrades(); }
@@ -1058,6 +1065,7 @@ export class Crew {
     this.balls.delete(id);
     const k = this.loadOf(b);
     c.load += k; c.loadW = (c.loadW ?? 0) + (KIND_W[b.kind] ?? 1) * ballMul(b) * (k === 3 ? 3 : 1); this.stats.picked += k; this.stats.carted += k; this.dirty = true;
+    p.shift.carted = (p.shift.carted ?? 0) + k;   // wave 4: the Cart Hauler badge
     this.events.push({ t: 'gone', id, by: p.id });
     this.sweepStep(p, 1);   // round 11: driven-cart pickups sweep too
     return true;
@@ -1287,6 +1295,7 @@ export class Crew {
         this.stats.picked += k; this.stats.carted += k;
         this.events.push({ t: 'gone', id: o.id, by: c.driver });
       }
+      { const drv = this.players.get(c.driver); if (drv && n) drv.shift.carted = (drv.shift.carted ?? 0) + n; }   // wave 4: the jackpot's balls are the driver's haul
       if (!this.jackpotSaid) { this.jackpotSaid = this.pa('jackpot', { chance: 0.25 }); }
     } else if (prize === 'boost') c.boostT = CART.BOOST_SECS;
     else this.mult = Math.min(maxMult(this.up, this.endless, CART.MAX_MULT), this.mult + CART.MULT_STEP);   // round 7 #9: x3 with the Owner's Hustle
@@ -1389,6 +1398,7 @@ export class Crew {
     // Round 11: with 2 good days late, a card's Gary goal (the Club's Seal, the County's pass) can't wait on a 3-day gap:
     // after a promotion he comes on the new venue's second morning at the latest.
     if (this.pendingReveal && !this.endless && ['huddle', 'seal', 'pass'].some(id => onCard(this.venue, id))) this.garyDay = Math.min(this.garyDay ?? Infinity, this.day + 1);
+    this.badgeAcc = LEADER_SECS;   // wave 4: a new day's badges (yesterday's counters are gone) on the first tick
     this.ready.clear(); this.readyAt = 0; this.signed.clear(); this.notYet = false; this.clockOut?.clear(); this.earlyBell = 0; this.fedAcc = 0;
     this.hopper = { n: 0, credit: 0, frac: 0 };
     this.basket = newBasket();       // owner playtest 3 §3.3: "the night crew doesn't do buckets"
@@ -2433,6 +2443,7 @@ export class Crew {
 
   tick(dt) {
     const now = this.now();
+    if (this.phase === 'shift' && (this.badgeAcc += dt) >= LEADER_SECS) { this.badgeAcc = 0; this.updateBadges(); }   // wave 4: the live leader badges
     if (this.revealT > 0) this.revealT = Math.max(0, this.revealT - dt);
     this.stepLastBucket(dt);
     this.stepContract();   // council round 12 #6c (builder 3): the endless contract, live
@@ -2779,6 +2790,7 @@ export class Crew {
       c.banked += p.shift.banked; c.cash = cents(c.cash + p.shift.cash); c.knockdowns += p.shift.knockdowns; c.days++;
     }
     const modRows = this.mods.reportRows(ending);   // council round 14 #0b (builder 4): the modules' report rows (index.mjs, ≤ 2)
+    this.updateBadges();   // wave 4: the badges as the bell rang, for the callouts
     this.report = { day: this.day, ...this.stats, left: this.ballsLeft(), bank: this.cash, quota, record, ...(spotless ? { spotless } : {}), ...(race ? { race: race.result } : {}),
       ...(rivalRes ? { rival: rivalRes } : {}),   // council round 12 #8: Site 13's bell
       ...(this.moweReport?.day === this.day ? { mowe: this.moweReport } : {}),   // council round 13 #3a (builder 1): the report's MOW-E row
@@ -2790,6 +2802,7 @@ export class Crew {
           this.endless ? null : tomorrowLine(this.goalRows(), this.venue), this.garyBack,
           this.endless ? null : moweEve(bossDay({ venue: this.venue, venueDay: this.venueDay + 1, st: this.moweSt })),   // round 13 #3b (builder 1)
           this.endless ? null : tourneyEve(this)) };   // round 14 #3b: after MOW-E's eve, before Gary's
+    this.report.callouts = this.dayCallouts(this.report.ledger);   // wave 4 (report lane): every Rat called out
     this.endingHold = ending ? endingReadyFrom(this.now()) : 0;   // round 14 6.7: the ending report's Ready waits for the end card
     if (ending) this.report.ending = { days: this.day, banked: this.totals.deposited, commendations: this.commendations, quotas: (this.totals.reviews ?? 0) + this.reviews,
       careers: Object.fromEntries(this.report.ledger.map(l => [l.id, this.careerByName[l.name] ?? null])) };   // loop 11 (A M5)
@@ -2831,6 +2844,29 @@ export class Crew {
     return y ? { record: y.cash, now: cents(paceAt(y, this.shiftT, this.shiftSecs)), cash: this.stats.cash, vs: y.vs, best: this.records.cash } : null;
   }
 
+  // ---- wave 4 (report lane): leader badges and the end of day's callouts ----------------------------------------
+  // Each Rat's numbers for the badges: today's counters (p.shift, reset every morning) and today's spending (the
+  // shop's day `this.day`: last night's report and this shift; at the report the badges hold as the bell rang).
+  badgeStats(p) { const s = spentOn(this.spendByName, p.name, this.day); return { ...p.shift, spent: s.cash, bought: s.n }; }
+  // Pick the leaders (badgerules.js); a badge that changes hands to someone is one event (the client's feed note).
+  updateBadges() {
+    const rats = this.online().map(p => ({ id: p.id, stats: this.badgeStats(p) }));
+    const next = leadersOf(rats, this.badges);
+    for (const g of badgeGains(this.badges, next)) this.events.push({ t: 'badge', id: g.id, by: g.by });
+    if (JSON.stringify(next) !== JSON.stringify(this.badges)) { this.badges = next; this.dirty = true; }
+  }
+  // The bell's callouts (beatrules.js): today's spend (the shop's day: last night plus this shift), the run's, the
+  // badges held, and the ledger's award.
+  dayCallouts(ledger) {
+    const rats = (ledger ?? []).map(l => {
+      const p = this.players.get(l.id), name = l.name, s = spentOn(this.spendByName, name, this.day), run = spentRun(this.spendByName, name);
+      const stats = p ? this.badgeStats(p) : {};
+      return { id: l.id, name, color: l.color, spent: s.cash, bought: s.n, runSpent: run.cash, runBought: run.n, banked: l.banked ?? 0,
+        award: l.award, awardLine: awardLine(l.awardKey, l[l.awardKey]), badges: badgesOf(this.badges, l.id).map(id => ({ id, n: stats[id] ?? 0 })) };
+    });
+    return callouts(rats);
+  }
+
   // Employee of the Shift and the personal ledger (council round 2, §5.2).
   ledger() {
     const rats = this.online().length ? this.online() : [...this.players.values()];
@@ -2841,9 +2877,9 @@ export class Crew {
     for (const [name, key] of AWARDS) {
       const best = rats.filter(r => !award.has(r.id) && r.shift[key] > 0)   // council round 14 #4e (builder 1, A #7): Employee of the Shift needs > 0 banked too
         .sort((a, b) => b.shift[key] - a.shift[key])[0];
-      if (best) award.set(best.id, name);
+      if (best) award.set(best.id, [name, key]);
     }
-    return rats.map(r => ({ id: r.id, name: r.name, color: r.color, ...r.shift, award: award.get(r.id) ?? 'Present' }));
+    return rats.map(r => ({ id: r.id, name: r.name, color: r.color, ...r.shift, award: award.get(r.id)?.[0] ?? 'Present', ...(award.has(r.id) ? { awardKey: award.get(r.id)[1] } : {}) }));
   }
 
   // ---- what goes over the wire ----------------------------------------------
@@ -2880,6 +2916,7 @@ export class Crew {
       value: this.valueNow(),
       quota: this.quota && { q: +this.quota.q.toFixed(4), target: this.quotaTarget() },
       reviews: this.reviews, title: this.title(), commendations: this.commendations,
+      ...(Object.keys(this.badges).length ? { badges: this.badges } : {}),   // wave 4 (report lane): { badgeId: playerId }
       goals: this.goalWire(),   // council round 10 #1: the card (rows, the Board's strip, the headline, the reward now)
       outstanding: this.outstanding, records: this.records,
       // Endless target: today's cash against the record's pace (round 7 #9: the record shift's own curve; linear for an old record).
@@ -2972,6 +3009,7 @@ export class Crew {
     const mods = this.mods.toSave();
     return { v: 5, code: this.code, day, cash: this.cash, totals: this.totals, up: this.up,
       diveByName: this.diveByName, careerByName: this.careerByName, lostFound: this.lostFound,
+      ...(Object.keys(this.spendByName).length ? { spendByName: this.spendByName } : {}),   // wave 4 (report lane)
       commendations: this.commendations, reviews: this.reviews, pondSunk: this.sunkCount(), caveChests: this.caveChests, fries: this.fries,
       ...(this.goals ? { goals: this.goals } : {}),   // council round 10 #1 (save v5)
       venue: this.venue, venueDay: this.venueDay, outstanding: this.outstanding, pendingReveal: this.pendingReveal,
