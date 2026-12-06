@@ -54,6 +54,24 @@ test('every added map look has a reveal spot (the things nobody could find)', ()
   }
 });
 
+// fb4-qa (cross-lane: the arrival flyover x the purchase reveal): an overnight buy's beacon fired 6 s into a reveal
+// morning while the cards and the flyover held the screen (the clock was held, the reveal's wall timer was not), so it
+// lit and went out unseen. While held (a story card up, the reveal or flyover camera) the queue stands still.
+test('the reveal queue waits out a held screen: the beacon comes REVEAL.START s after the briefing', () => {
+  const q = createRevealQueue();
+  q.push('ads', 1, 'report');
+  for (let i = 0; i < 600; i++) assert.equal(q.step(0.05, 'shift', true), null, 'nothing while the briefing holds the screen');
+  let k = 0, e = null; while (!e && k < 400) { e = q.step(0.05, 'shift', false); k++; }
+  assert.equal(e?.id, 'ads');
+  assert.ok(Math.abs(k * 0.05 - REVEAL.START) < 0.11, `${(k * 0.05).toFixed(2)} s after it let go`);
+  // a hold mid-wait pauses the wait, it does not restart or skip it
+  const m = createRevealQueue(); m.push('pond', 1, 'report');
+  for (let i = 0; i < 40; i++) m.step(0.05, 'shift');            // 2 s in
+  for (let i = 0; i < 200; i++) assert.equal(m.step(0.05, 'shift', true), null);
+  let j = 0, f = null; while (!f && j < 400) { f = m.step(0.05, 'shift'); j++; }
+  assert.ok(Math.abs(j * 0.05 - (REVEAL.START - 2)) < 0.11, 'the rest of the wait');
+});
+
 test('the reveal queue: waits into the shift, one at a time, newest tier wins, capped', () => {
   const q = createRevealQueue();
   q.push('ads', 1, 'report'); q.push('ads', 2, 'report'); q.push('pond', 1, 'report');

@@ -2737,6 +2737,7 @@ views = createViews({
   venues: r2.venueParts,     // venues.js parts: the deck, both stands and crowds (crowdBob), the jumbotron, the Lift car (carY)
   crew: () => crew, balls: () => balls, pad: () => pad, act: msg => link?.act(msg),
   playing: () => !!playing(), driving: () => !!driving(),
+  screenHeld: () => storyCard.up || !!r2?.revealing,   // fb4-qa: the purchase reveal waits out the cards and the flyover (views/upgrades.js)
   dusking: () => !!dusk.state?.cam,   // playthrough 4 C5: the end-of-day overhead camera is up (the Orbital view hides the Lift tower)
   deckCam,                   // council round 10 #4: views/deck.js slows the drop while deckCam.on and calls deckCam.bonk() on the BONK
   mate: id => others.get(id) ?? null,   // fb4-orbit: a crewmate's avatar { g, body } (the Orbital view lifts riders to the car and gives them the vacuum)

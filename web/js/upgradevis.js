@@ -186,8 +186,10 @@ export function createRevealQueue() {
       if (q.length > REVEAL.MAX) q = q.slice(-REVEAL.MAX);
       if (phase === 'shift' && wait < REVEAL.AFTER_BUY) wait = REVEAL.AFTER_BUY;
     },
-    step(dt, phase) {
+    // held: a story card or the reveal / flyover camera has the screen (fb4-qa): the queue and its wait stand still.
+    step(dt, phase, held = false) {
       if (phase !== 'shift') { wasShift = false; return null; }
+      if (held) return null;
       if (!wasShift) { wasShift = true; shiftT = 0; wait = Math.max(wait, REVEAL.START); }
       shiftT += dt;
       if (wait > 0) { wait -= dt; return null; }

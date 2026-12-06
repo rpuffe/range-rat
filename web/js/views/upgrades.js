@@ -254,10 +254,11 @@ export default {
       },
       tick(dt, t) {
         const s = ctx.crew?.();
-        const next = queue.step(dt, s?.phase);
+        const held = !!ctx.screenHeld?.();   // fb4-qa: a story card or the flyover has the screen: the reveal waits for it
+        const next = queue.step(dt, s?.phase, held);
         if (next && on) reveal(next, s);
         if (beaconT <= 0) return;
-        beaconT -= dt;
+        if (!held) beaconT -= dt;
         if (beaconT <= 0 || s?.phase !== 'shift') { beacon.visible = false; beaconT = 0; return; }
         const fade = Math.min(1, beaconT / 1.2, (REVEAL.SECS - beaconT) / 0.4);
         beamMat.opacity = 0.35 * fade * (0.75 + 0.25 * Math.sin(t * 6));
