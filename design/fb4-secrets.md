@@ -125,5 +125,5 @@ locker for the whole crew, which spoils the find for whoever didn't see it happe
 
 ## Commits
 
-- `55f6f0f`-era first commit (see `git log --grep "fb4 secrets"`): the finds, the props view, the tests.
-- This log and its shots.
+- `3776c0f`: the finds, the props view, the tests.
+- `aad516a`: this log and its shots.
