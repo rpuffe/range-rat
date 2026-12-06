@@ -18,7 +18,7 @@ export const BOOTS = {
   MIN_STEP: 0.02,        // m: a tick that moved less than this is standing, not walking
   MAX_STEP: 2.5,         // m: a tick that moved more than this was a teleport or a respawn, not walking
   LOOK_DOWN: -0.85,      // me.pitch below this aims the spray at your own boots (was -1.0: nearly the stick's end)
-  SHOW_DOWN: -0.55,      // ...and your own boots are drawn from here (they stand 1 m ahead, where a Rat's feet are in view)
+  SHOW_DOWN: -0.7,       // ...and your own boots are drawn from here (fb4-tools: they stand under you; the toes enter the view near -0.8)
   PRINT_EVERY: 1.4,      // m between two prints
   PRINTS: 24,            // the print pool (Low: PRINTS_LOW); the oldest is overwritten
   PRINTS_LOW: 10,

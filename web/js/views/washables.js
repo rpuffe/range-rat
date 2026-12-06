@@ -81,7 +81,7 @@ export default {
       prints.instanceMatrix.needsUpdate = true;
     }
 
-    // ---- your own boots: two meshes standing ahead of you, drawn while you look down ----
+    // ---- your own boots: two meshes standing just under the camera, drawn while you look down ----
     const bootMat = new THREE.MeshLambertMaterial({ vertexColors: true, color: bootHex(0) });
     const myBoots = [new THREE.Mesh(bootGeo(), bootMat), new THREE.Mesh(bootGeo(), bootMat)];
     for (const b of myBoots) { b.visible = false; b.scale.setScalar(1.15); root.add(b); }
@@ -91,7 +91,9 @@ export default {
       if (!on) return;
       const sh = ctx.crew?.()?.up?.shoes ?? 0;   // fb3-vis: the Crew shoes colour
       if (me.grime !== bootLv || sh !== bootSh) { bootLv = me.grime ?? 0; bootSh = sh; bootMat.color.setHex(bootHex(bootLv, sh)); }
-      const f = 0.85, s = 0.16;   // ahead and either side, in metres, along my yaw (yaw 0 looks down -z)
+      // fb4-tools (owner: "my feet are like 2 feet in front of me"): they stood 0.85 m ahead; now under you, the heel at
+      // your centre and the toe ~0.25 m out, so they peek in at the bottom of the view only as you look well down.
+      const f = 0.05, s = 0.13;   // ahead and either side, in metres, along my yaw (yaw 0 looks down -z)
       const sx = Math.sin(me.yaw), cz = Math.cos(me.yaw);
       for (let i = 0; i < 2; i++) {
         const o = i ? s : -s;
