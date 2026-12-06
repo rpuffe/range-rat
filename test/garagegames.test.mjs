@@ -86,3 +86,16 @@ test('co-op: a crew of four spreads over four spots by itself, and skips the don
   assert.equal(M.pickSpot(2, 0, i => i === 1, () => true), 0, 'everyone busy: help on the first undone');
   assert.equal(M.pickSpot(2, 0, () => true, none), -1);
 });
+
+test('the pump\'s rate limit: two reports that arrive bunched up both count, and nobody beats the clock', async () => {
+  const { gasBank, GARAGE: GR } = await import('../web/js/garagerules.js');
+  // 0.8 s pass, then two 0.4 s reports land together
+  let b = 0, r = gasBank(b, 0.8, 0.4); b = r.bank;
+  assert.ok(gasFlow(0.4, 0, r.allow) >= flowOf(0.4, 0) - 1e-12);
+  r = gasBank(b, 0, 0.4); b = r.bank;
+  assert.ok(Math.abs(gasFlow(0.4, 0, r.allow) - flowOf(0.4, 0)) < 1e-12, 'the second one counts in full');
+  // a liar sending 2.5 s every 0.1 s gets about the clock's worth, not more
+  let total = 0; b = 0;
+  for (let i = 0; i < 100; i++) { const q = gasBank(b, 0.1, 2.5); b = q.bank; total += gasFlow(2.5, 0, q.allow); }
+  assert.ok(total <= flowOf(10 + GR.GAS_SLACK, 0) + 1e-9, `${total} of ${flowOf(10, 0)}`);
+});

@@ -22,7 +22,7 @@ import { VenueHooks, MODULES } from './venues/index.mjs';
 import { tourneyEve } from './venues/tourney.mjs';   // council round 14 #3b (builder 3's hand-off): the Tournament's eve line
 import { RUSH_EVE } from '../web/js/goldrush.js';      // council round 14 #1 (builder 2's hand-off): the Gold Rush's eve line
 import { endingReadyFrom, ENDING_READY_SECS } from '../web/js/dayend.js';   // council round 14 6.7 (builder 4): the end card's hold
-import { GARAGE, gasOpen, repairOpen, garageOpen, fuelOf, wearOf, burn, cartSpeedMul, gasFlow, perfectFill, addWear, tallyAdd, atPump, cartAtPump, morningFuel, pour, stalled, needsCan, cartToPour, canFlow, bounced, repairTurn } from '../web/js/garagerules.js';   // the machine shop (gas, repairs, electric carts)
+import { GARAGE, gasOpen, repairOpen, garageOpen, fuelOf, wearOf, burn, cartSpeedMul, gasFlow, gasBank, perfectFill, addWear, tallyAdd, atPump, cartAtPump, morningFuel, pour, stalled, needsCan, cartToPour, canFlow, bounced, repairTurn } from '../web/js/garagerules.js';   // the machine shop (gas, repairs, electric carts)
 import { BREAK, breakable, rollAt, pickMachine, breakdownDue, newBreak, mend, breakTick, breakLeft, skipCost, skipPrice, atMachine, BREAK_AT } from '../web/js/breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
 import { halfLapPose } from '../web/js/autopilot.js';   // playthrough 5 C6
 import { debrisLeft } from './venues/orbit.mjs';
@@ -990,7 +990,8 @@ export class Crew {
     if (since > 4) p.gasTally = null;   // a new fill
     p.gasAt = now;
     const f = fuelOf(c); if (f >= 1) return false;
-    const add = Math.min(1 - f, gasFlow(a.secs, a.sweet, since));
+    const lim = gasBank(p.gasBank, since, a.secs); p.gasBank = lim.bank;   // jittery reports both count; never more than the time passed
+    const add = Math.min(1 - f, gasFlow(a.secs, a.sweet, lim.allow));
     if (!(add > 0)) return false;
     const t = tallyAdd(p.gasTally ??= { amt: 0, sweet: 0 }, add, a.secs, a.sweet);   // the pump card keeps the same tally
     c.fuel = Math.min(1, f + add); this.dirty = true;
@@ -1009,7 +1010,8 @@ export class Crew {
     const now = this.now(), since = (now - (p.gasAt ?? now - 1000)) / 1000;
     if (since > 4) p.canAmt = 0;   // a new can
     p.gasAt = now;
-    const add = canFlow(a.secs, a.sweet, since);
+    const lim = gasBank(p.gasBank, since, a.secs); p.gasBank = lim.bank;
+    const add = canFlow(a.secs, a.sweet, lim.allow);
     if (!(add > 0)) return false;
     p.canAmt = Math.min(1, (p.canAmt ?? 0) + add); this.dirty = true;
     if (p.canAmt >= 0.999) { p.can = true; p.canAmt = 0; this.events.push({ t: 'canned', by: p.id }); }

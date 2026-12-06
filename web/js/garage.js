@@ -15,7 +15,7 @@
 //   onMend({ q })                           one bolt turn on a broken machine
 // state(): the live snapshot ({ carts, players, broken, cash }); meId(): my player id.
 // No top-level DOM access: built lazily on first open(). Closed, tick() returns at once (no per-frame cost).
-import { GARAGE, GARAGE_JOKES, fuelOf, wearOf, wearTone, jobTone, flowOf, tallyAdd, perfectFill, jobFor, jobWear, repairTurn, spotKinds, spotDone, atPump, cartAtPump } from './garagerules.js';
+import { GARAGE, GARAGE_JOKES, fuelOf, wearOf, wearTone, jobTone, flowOf, jobFor, jobWear, repairTurn, spotKinds, spotDone, atPump, cartAtPump } from './garagerules.js';
 import { PUMP, newPump, strokeStep, pumpStep, newSpin, spinStep, spinTurn, newJack, jackStep, ringPhase, knockQ, pickSpot } from './garagegames.js';
 import { BREAK, hitValue } from './breakdownrules.js';
 import { btn, PAD } from './bindings.js';
@@ -33,6 +33,7 @@ const CART = { x: 80, y: 120 };                    // the cart drawing on the re
 const SPOT_AT = { tire: [[128, 194], [282, 194]], dent: [[165, 150], [245, 150]], bolt: [[175, 86], [300, 119]] };   // where each kind sits on it
 const WORK = { x: 320, y: 305 };                   // the spot being worked, drawn big
 const DENT_R = 24;
+const SHORT = 0.97;            // the pump card's gauge stops here until the server says full
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -64,7 +65,7 @@ export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound
   // ---- stages ----------------------------------------------------------------------------
   function begin(stage) {
     Object.assign(S, { stage, st: 0, lock: 0.25, flash: 0, msg: '', acc: 0, sweetAcc: 0, pump: 0, sweet: 0, queue: [], sentAt: -9 });
-    if (stage === 'gas') { S.pumpS = newPump(); S.handle = 0; S.local = S.can ? 0 : fuelOf(cartNow()); S.shown = S.local; S.tally = { amt: 0, sweet: 0 }; S.flowing = false; S.green = false; }
+    if (stage === 'gas') { S.pumpS = newPump(); S.handle = 0; S.local = S.can ? 0 : fuelOf(cartNow()); S.shown = S.local; S.boost0 = cartNow()?.boost ?? 0; S.flowing = false; S.green = false; }
     if (stage === 'fix') { S.job = jobFor(cartNow()); S.shown = S.job.at; S.spot = pickSpot(S.job.prog.length, rank(), i => spotDone(S.job, i), busy); startSpot(); }
     if (stage === 'mfix') { S.hits = snap().broken?.hits ?? 0; startSpot(); }
   }
@@ -131,29 +132,34 @@ export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound
   }
 
   // ---- the pump -------------------------------------------------------------------------------------
+  // The card never calls the tank (or the can) full on its own: the server says so (its rate limit may trim a report that
+  // arrived bunched up), and until then the gauge stops just short of the top and the pump keeps working.
   function tickGas(dt, g) {
-    const srv = S.can ? 0 : fuelOf(cartNow());
+    const cart = cartNow(), srv = S.can ? 0 : fuelOf(cart);
+    if (S.can ? !!snap().players?.find(p => p.id === myId())?.can : srv >= 0.999) {
+      flush(); S.jobs.gas = false;
+      finish(S.can ? 'can' : (cart?.boost ?? 0) > S.boost0 + 0.5 ? 'perfect' : 'full');   // the server's TURBO is the PERFECT
+      return;
+    }
     S.handle = g.y;
-    const strokes = S.local < 1 && S.lock <= 0 ? strokeStep(S.pumpS, g.y) : 0;
+    const strokes = S.lock <= 0 ? strokeStep(S.pumpS, g.y) : 0;
     if (strokes) snd('chop');
     const r = pumpStep(S.pumpS, dt, strokes);
     if (r.kicked) snd('chop');
-    S.flowing = r.flow && S.local < 1; S.green = r.green && S.flowing;
+    S.flowing = r.flow; S.green = r.green && S.flowing;
     if (S.flowing) {
       const sw = S.green ? dt : 0, amt = flowOf(dt, sw) / (S.can ? GARAGE.CAN_FILL : 1);
-      S.local = Math.min(1, Math.max(S.local, srv) + amt); S.pump += dt; S.acc += dt; S.sweet += sw; S.sweetAcc += sw;
+      S.local = Math.min(SHORT, Math.max(S.local, srv) + amt); S.pump += dt; S.acc += dt; S.sweet += sw; S.sweetAcc += sw;
       if (S.acc >= REPORT_EVERY) flush();
       if (Math.floor(S.t * 6) !== Math.floor((S.t - dt) * 6)) snd('pour');
-    } else { if (S.acc > 0) flush(); S.local = Math.max(S.local, srv); }
+    } else { if (S.acc > 0) flush(); if (!S.can && S.t - S.sentAt > RESYNC) S.local = srv; else S.local = Math.max(S.local, srv); }
     S.shown += (S.local - S.shown) * Math.min(1, dt * 12);
-    if (S.local >= 0.999) { flush(); S.jobs.gas = false; finish(S.can ? 'can' : perfectFill(S.tally) ? 'perfect' : 'full'); }
   }
   function flush() {
     if (S.acc <= 0) return;
     const rep = { secs: +S.acc.toFixed(3), sweet: +Math.min(S.acc, S.sweetAcc).toFixed(3) };
-    if (!S.can) tallyAdd(S.tally, flowOf(rep.secs, rep.sweet), rep.secs, rep.sweet);   // the server's own tally (perfectFill)
     try { if (S.can) onCan && onCan(rep); else onGas && onGas({ cart: S.cart, ...rep }); } catch { /* the server decides */ }
-    S.acc = 0; S.sweetAcc = 0;
+    S.acc = 0; S.sweetAcc = 0; S.sentAt = S.t;
   }
 
   // ---- the repair ------------------------------------------------------------------------------------

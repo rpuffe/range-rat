@@ -94,11 +94,18 @@ export function gasFlow(secs, sweet, since) {
   const w = clamp(Number.isFinite(sweet) ? sweet : 0, 0, s);
   return flowOf(s, w);
 }
+// The pump's rate limit as a small bank of real time (fb4 games): unused seconds carry over, up to GAS_MAX_SECS, so two
+// reports that arrive bunched up (network or frame jitter) both count in full, and no Rat can ever claim more pumping than
+// the time that passed plus GAS_SLACK. Returns { allow (pass to gasFlow as `since`), bank (to keep) }.
+export function gasBank(bank, since, secs) {
+  const b = clamp((Number.isFinite(bank) ? bank : 0) + (Number.isFinite(since) ? Math.max(0, since) : 0), -GARAGE.GAS_SLACK, GARAGE.GAS_MAX_SECS);
+  const used = clamp(Number.isFinite(secs) ? secs : 0, 0, b + GARAGE.GAS_SLACK);
+  return { allow: b, bank: b - used };   // the slack is borrowed from the bank (down to -GAS_SLACK), never handed out again
+}
 // The fuel a pump adds: secs of flow, sweet of them in the green (garage.js shows the same sum it reports).
 export const flowOf = (secs, sweet) => (secs + (GARAGE.SWEET_X - 1) * sweet) / GARAGE.FILL_SECS;
 // A Rat's running pump tally ({ amt, sweet }: fuel they added, and the part of it earned in the green): a perfect fill.
-// One report into a tally: add (the fuel it gave), weighted by its share of seconds in the green. The server (gasInput)
-// and the pump card (garage.js) both keep it this way, so both call the same fill PERFECT.
+// One report into a Rat's tally (server gasInput): add (the fuel it gave), weighted by its share of seconds in the green.
 export function tallyAdd(t, add, secs, sweet) {
   const sw = clamp((Number(sweet) || 0) / Math.max(0.001, Number(secs) || 0.001), 0, 1);
   t.amt += add; t.sweet += add * sw;
