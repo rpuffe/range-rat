@@ -15,6 +15,7 @@
 //         tick(dt, t),                      // every frame, after the camera is placed (t: scene seconds)
 //         prompt(btn, ibtn, hbtn) -> string|null  // the HUD prompt, ahead of the generic ones (btn: use, ibtn: E/Ⓧ, hbtn: Q/Ⓨ)
 //         use() -> true                     // the use button (click / Space / Ⓐ) was pressed; true = consumed
+//         release()                         // the use button came up (a held use: the Orbital's space vacuum)
 //         interact() -> true                // the bucket button (E / Ⓧ); true = consumed
 //         clamp(me) -> true                 // you placed my walker this frame (else clampToField runs)
 //         speedMul(me) -> number|null       // walking speed multiplier here (null = the usual wade rule)
@@ -30,7 +31,8 @@
 //
 // ctx (built in main.js): { scene, camera, me, crew(), balls(), act(msg), toast(text, secs), say(kind, text, opts) (say.js: the one centre slot; toast is say('TOAST')), feed(text),
 //   showMemo(text, target, secs), board, SFX, nameOf(id), pad(), keys, world(), playing(), driving(),
-//   cartPose, cartViews, terrain, sky, rightNet, rightPoles, venues (venues.js parts: deck, stands, crowd, crowdBob, jumbo, car, carY) }.
+//   cartPose, cartViews, terrain, sky, rightNet, rightPoles, venues (venues.js parts: deck, stands, crowd, crowdBob, jumbo, car, carY),
+//   mate(id) -> { g, body } | null (a crewmate's avatar) }.
 // Full contract: design/game-design.md, "Round 4 venue seam".
 
 import { createViews as run } from './registry.js';

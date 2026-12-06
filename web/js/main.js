@@ -1564,6 +1564,7 @@ function pressAct(fromPad = false) {
 }
 function releaseAct(fromPad = false) {
   spraying = false; swimHeld = false;
+  views?.release();   // fb4-orbit: a held venue use (the space vacuum) lets go
   if (chatting) { chatting = false; link?.act({ t: 'chat', on: false }); }
   if (filling) { filling = false; link?.act({ t: 'fill', on: false }); }
   if (fromPad && r2?.latched()) return;                  // latched: the crank stays on until Ⓐ or Ⓑ is tapped
@@ -2703,6 +2704,7 @@ views = createViews({
   playing: () => !!playing(), driving: () => !!driving(),
   dusking: () => !!dusk.state?.cam,   // playthrough 4 C5: the end-of-day overhead camera is up (the Orbital view hides the Lift tower)
   deckCam,                   // council round 10 #4: views/deck.js slows the drop while deckCam.on and calls deckCam.bonk() on the BONK
+  mate: id => others.get(id) ?? null,   // fb4-orbit: a crewmate's avatar { g, body } (the Orbital view lifts riders to the car and gives them the vacuum)
 });
 perf.attach({ sun: sky.sun, crowd, scuba, ballMesh, venueRate: setHeavyRate, toast: m => toast(m, 3) });
 // Station details and the cheap graphics pass (props.js), scaled by the perf profile.

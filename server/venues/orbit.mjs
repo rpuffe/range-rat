@@ -1,13 +1,16 @@
 // The Orbital (venue 5): the Lift, orbit shots, the EVA and the tether (council round 4, §3.4, build item 9).
 // Orbit shots become saved debris ids; a Rat rides the Lift up, floats in a disc round the car (the dive tier's air
-// and bag; council round 8 #4: no platform crank, the tank is the tank), grabs debris and rides down with it at weight
-// 3 a ball. Any number of Rats ride at once.
+// and bag; council round 8 #4: no platform crank, the tank is the tank), vacuums debris into the bag (fb4-orbit: the
+// space vacuum, web/js/orbit.js VAC) and rides down with it at weight 3 a ball. Any number of Rats ride at once.
 // Orbital Debris (this venue's gauge) = 1 - debris / 30. The tether winch (crew row) clears one every 8 s.
 // Round 11 (expert #10a): only debris brought down counts toward Balls Outstanding here (DEBRIS_BALLS a piece, crew.mjs
 // countDebris), so the Orbital lasts 2 full shifts and the EVA races the countdown.
 //
-// Actions (the `input` hook): {t:'lift'} {t:'grab'} {t:'ridedown'} ({t:'orbpump'} from an old client: swallowed).
-import { ORBIT, LIFT, debrisKpi, orbitShot, nearestDebris, clampDisc, atLift, evaStep, hasTether,
+// Actions (the `input` hook): {t:'lift'} {t:'vac', on} {t:'ridedown'} ({t:'orbpump'} and {t:'grab'} from an old client:
+// swallowed). {t:'vac', on: true} holds the nozzle open for VAC.KEEP s (the client renews it every VAC.RENEW s while the
+// button is down); on: false shuts it. The server takes the pieces, at most one every VAC.EVERY s, from the cone the
+// Rat faces (p.yaw, from their position updates).
+import { ORBIT, LIFT, VAC, debrisKpi, orbitShot, vacTarget, vacIdle, clampDisc, atLift, evaStep, hasTether,
   diveTiers } from '../../web/js/orbit.js';
 
 const PLATFORM_R = 2.4;                       // "on the platform": this close to the car
@@ -57,6 +60,7 @@ export default {
         const s = evaStep({ air: r.air, dt, tier });
         r.air = s.air; clampDisc(p);
         if (s.gasp) reel(crew, st, p, r);
+        else vacuum(crew, st, p, r, dt);
       } else {
         r.t += dt; pin(p);
         if (r.t >= ORBIT.RIDE) land(crew, st, p, r);
@@ -88,21 +92,18 @@ export default {
       case 'lift': {
         if (st.riders.has(p.id) || !crew.working() || p.down > 0 || crew.driving(p) || p.one || p.diving) return true;
         if (!atLift(p, PLATFORM_R)) return true;
-        st.riders.set(p.id, { ph: 'up', t: 0, air: diveTiers(p.dive).air, bag: [] });
+        st.riders.set(p.id, { ph: 'up', t: 0, air: diveTiers(p.dive).air, bag: [], vac: -1, vacUntil: 0 });
         pin(p); p.movedAt = crew.now();
         crew.events.push({ t: 'lift', id: p.id, dir: 'up' });
         crew.pa('eva', { once: true, big: true });
         return true;
       }
-      case 'grab': {
+      case 'vac': {
         const r = st.riders.get(p.id);
-        if (!r || r.ph !== 'out' || p.down > 0 || r.bag.length >= diveTiers(p.dive).bag) return true;
-        const id = nearestDebris(st.debris, p.x - LIFT.x, p.z - LIFT.z, ORBIT.GRAB + ORBIT.GRAB_SLACK);
-        if (id == null) return true;
-        st.debris.delete(id); r.bag.push(id); st.kpi = debrisKpi(st.debris.size);
-        crew.events.push({ t: 'grabbed', id: p.id, deb: id });
+        if (r && r.ph === 'out') r.vacUntil = a.on ? crew.now() + VAC.KEEP * 1000 : 0;
         return true;
       }
+      case 'grab': return true;      // fb4-orbit: the one-at-a-time grab is retired (the vacuum); an old client's tap does nothing
       case 'ridedown': {
         const r = st.riders.get(p.id);
         if (r && r.ph === 'out') { r.ph = 'down'; r.t = 0; pin(p); crew.events.push({ t: 'lift', id: p.id, dir: 'down' }); }
@@ -133,7 +134,7 @@ export default {
 
   snapshot(crew, st) {
     const r = {};
-    for (const [id, x] of st.riders) r[id] = [PH[x.ph], +x.t.toFixed(2), +x.air.toFixed(1), x.bag.length];
+    for (const [id, x] of st.riders) r[id] = [PH[x.ph], +x.t.toFixed(2), +x.air.toFixed(1), x.bag.length, x.ph === 'out' && x.vac >= 0 ? 1 : 0];   // [4]: the nozzle is open (mates see it suck)
     return { d: [...st.debris], r, w: hasTether(crew.up) ? 1 : 0 };
   },
   toSave: (crew, st) => (st.next || st.debris.size ? { d: [...st.debris], n: st.next } : undefined),
@@ -143,6 +144,21 @@ export default {
 export const debrisLeft = st => st?.debris?.size ?? 0;
 
 function pin(p) { p.x = LIFT.x; p.z = LIFT.z; }
+
+// The space vacuum, every tick for a floating Rat: while the hold is live, one piece every VAC.EVERY s comes out of the
+// cone into the bag (the first at once). Nothing in the cone, or a full bag: the clock waits at one pull, banking nothing.
+function vacuum(crew, st, p, r, dt) {
+  if (!(r.vacUntil > crew.now()) || p.down > 0) { r.vac = -1; return; }
+  r.vac = r.vac < 0 ? VAC.EVERY : r.vac + dt;
+  const cap = diveTiers(p.dive).bag;
+  while (r.vac >= VAC.EVERY) {
+    const id = r.bag.length < cap ? vacTarget(st.debris, p.x - LIFT.x, p.z - LIFT.z, p.yaw) : null;
+    if (id == null) { r.vac = vacIdle(r.vac); return; }
+    r.vac -= VAC.EVERY;
+    st.debris.delete(id); r.bag.push(id); st.kpi = debrisKpi(st.debris.size);
+    crew.events.push({ t: 'vac', id: p.id, deb: id });
+  }
+}
 
 // A shot left the atmosphere: it gets the next id, unless the sky is full (then it just leaves).
 function leave(crew, st, shot = true) {
@@ -155,7 +171,7 @@ function leave(crew, st, shot = true) {
 // Out of O2 (or knocked flat, or gone): the tether reels you in, the bag spills back into orbit (same ids).
 function reel(crew, st, p, r) {
   for (const id of r.bag) st.debris.add(id);
-  r.bag = []; st.kpi = debrisKpi(st.debris.size);
+  r.bag = []; st.kpi = debrisKpi(st.debris.size); r.vac = -1; r.vacUntil = 0;
   r.ph = 'down'; r.t = 0; r.air = diveTiers(p.dive).air * 0.5; pin(p);
   crew.events.push({ t: 'reel', id: p.id });
 }

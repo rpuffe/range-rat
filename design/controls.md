@@ -46,9 +46,11 @@ Jump is off while driving. Use is off (nothing to use).
 | Move, look | Left / right stick | WASD, mouse |
 | **Float up** | **A** (hold) | **Space** (hold) |
 | Grab a ball or treasure | RT | Left click |
+| **Space vacuum** on the Orbital's EVA (hold): sucks debris from the cone ahead into your bag | **RT** | **Left click** |
 | Send the bag up / haul it (hold) | X | E |
 
-No jumping while swimming: A floats you up. The dive lane reads `inputHooks.floatUp` (`web/js/inputhooks.js`),
+The Orbital's EVA uses this page too: RT / click held is the space vacuum (fb4-orbit, views/orbitvac.js), X / E
+rides down. No jumping while swimming: A floats you up. The dive lane reads `inputHooks.floatUp` (`web/js/inputhooks.js`),
 which main.js sets true each frame while in water and A / Space is held. The input lane owns the binding only.
 
 ## Menus, the shop and the report

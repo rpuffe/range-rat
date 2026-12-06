@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Crew } from '../server/crew.mjs';
 import orbit from '../server/venues/orbit.mjs';
 import { MODULES, checkModule } from '../server/venues/index.mjs';
-import { ORBIT, LIFT, debrisSpot, evaStep, rideHeight, spaceness, clampDisc, TETHER_ROW, debrisKpi, diveTiers } from '../web/js/orbit.js';
+import { ORBIT, LIFT, debrisSpot, evaStep, rideHeight, spaceness, clampDisc, TETHER_ROW, debrisKpi, diveTiers, VAC, inCone, vacTarget, yawDir } from '../web/js/orbit.js';
 import { KIND_W, SHOP, nextPrice } from '../web/js/sim.js';
 import { MAP } from '../web/js/map.js';
 import { readFileSync } from 'node:fs';
@@ -32,7 +32,7 @@ function afloat(opts) {
 const at = (p, lx, lz) => { p.x = LIFT.x + lx; p.z = LIFT.z + lz; };
 
 test('the constants are the doc\'s, the module is valid and registered, and debris weighs 3', () => {
-  assert.deepEqual({ ...ORBIT, TOP: 0 }, { SHOT: 0.10, VY: 70, LEAVE_Y: 150, CAP: 60, RIDE: 5, R: 11, GRAB: 2.2, GRAB_SLACK: 0.3, TETHER_EVERY: 8,
+  assert.deepEqual({ ...ORBIT, TOP: 0 }, { SHOT: 0.10, VY: 70, LEAVE_Y: 150, CAP: 60, RIDE: 5, R: 11, TETHER_EVERY: 8,
     KPI_AT: 30, SWIM_MUL: 1.2, EYE0: 1.7, TOP: 0, BAG_W: 3, PUMP_REACH: 3.4, DRIFT_EVERY: 12, SKY_CLEAR: 15 });
   assert.equal(ORBIT.TOP, 120);
   assert.equal(KIND_W.debris, ORBIT.BAG_W);
@@ -108,20 +108,95 @@ test('Ride the Lift: only from the platform, 5 s up, floating in the 11 m disc',
   crew.input(p, { a: [{ t: 'lift' }] }); assert.equal(st.riders.size, 1);
 });
 
-test('a grab at 2.2 m works and at 3 m does not', () => {
+// ---- fb4-orbit: the space vacuum (owner: "for the orbit, we should have a space vaccuum") -------------------------
+const facing = (fx, fz, tx, tz) => Math.atan2(-(tx - fx), -(tz - fz));   // the yaw that faces from (fx, fz) to (tx, tz)
+// Stand `d` m from debris `id` on the far side from the car, facing it (or `turn` rad off).
+function aimAt(p, id, d, turn = 0) {
+  const s = debrisSpot(id), r = Math.hypot(s.x, s.z), lx = s.x * (1 + d / r), lz = s.z * (1 + d / r);
+  at(p, lx, lz); p.yaw = facing(lx, lz, s.x, s.z) + turn;
+}
+const vac = (a, on = true) => a.crew.input(a.p, { a: [{ t: 'vac', on }] });
+
+test('the cone: forward within REACH and HALF, anything inside MOUTH, never behind or past the reach', () => {
+  assert.deepEqual(yawDir(0), { x: -0, z: -1 });
+  const s = debrisSpot(0);                                   // 3 m east of the car
+  const from = (d, turn) => { const lx = s.x + d, lz = s.z; return inCone(0, lx, lz, facing(lx, lz, s.x, s.z) + turn); };
+  assert.equal(from(VAC.REACH - 0.05, 0), true, 'dead ahead at the reach');
+  assert.equal(from(VAC.REACH + 0.05, 0), false, 'past the reach');
+  assert.equal(from(3, VAC.HALF - 0.02), true, 'at the edge of the cone');
+  assert.equal(from(3, VAC.HALF + 0.05), false, 'just outside it');
+  assert.equal(from(3, Math.PI), false, 'behind you');
+  assert.equal(from(VAC.MOUTH - 0.05, Math.PI), true, 'at your elbow, any way you face');
+  // the nearest in the cone wins; one outside it never does, however near
+  const ids = [0, 7, 14, 21];
+  const t = vacTarget(ids, s.x + 2, s.z, facing(s.x + 2, s.z, s.x, s.z));
+  assert.equal(t, 0);
+  assert.equal(vacTarget(ids, s.x + 2, s.z, facing(s.x + 2, s.z, s.x, s.z) + Math.PI), null);
+  assert.ok(VAC.REACH > 2.2 * 2, 'reaches over twice as far as the old grab');
+});
+
+test('hold the vacuum: a piece in the cone comes in at once, then one every EVERY s; let go and it stops', () => {
   const a = afloat();
-  a.st.debris = new Set([0]);                 // id 0 floats 3 m east of the car
-  const s = debrisSpot(0);
-  at(a.p, s.x + 3.0, s.z);
-  a.crew.input(a.p, { a: [{ t: 'grab' }] });
-  assert.equal(a.st.riders.get(a.p.id).bag.length, 0, '3 m: out of reach');
-  assert.equal(a.st.debris.size, 1);
-  at(a.p, s.x + 2.2, s.z);
-  a.crew.input(a.p, { a: [{ t: 'grab' }] });
-  assert.deepEqual(a.st.riders.get(a.p.id).bag, [0], '2.2 m: grabbed');
-  assert.equal(a.st.debris.size, 0);
+  const r = a.st.riders.get(a.p.id);
+  // six pieces the nozzle can see from the car, facing the first
+  a.p.x = LIFT.x; a.p.z = LIFT.z;
+  const s0 = debrisSpot(0); a.p.yaw = facing(0, 0, s0.x, s0.z);
+  const cone = []; for (let id = 0; id < 600 && cone.length < 6; id++) if (inCone(id, 0, 0, a.p.yaw)) cone.push(id);
+  assert.equal(cone.length, 6);
+  a.st.debris = new Set([...cone, 999]);   // 999: somewhere else
+  vac(a);
+  a.run(0.05);
+  assert.equal(r.bag.length, 1, 'the press pulls the first at once');
+  assert.ok(a.crew.events.some(e => e.t === 'vac' && e.id === a.p.id));
+  assert.deepEqual(a.crew.snapshot().mods.orbit.r[a.p.id][4], 1, 'mates see the nozzle open');
+  for (let k = 0; k < 10; k++) { vac(a); a.run(0.25); }   // the client renews the hold every 0.3 s
+  assert.equal(r.bag.length, 6, 'all six in 2.5 s');
+  assert.ok(a.st.debris.has(999) || !inCone(999, 0, 0, a.p.yaw), 'nothing outside the cone');
+  // rate: six pieces took at least (6 - 1) x EVERY
+  a.st.debris = new Set(cone); r.bag = [];
+  vac(a); let t = 0; while (r.bag.length < 6 && t < 5) { a.run(0.05); t += 0.05; if ((t * 20 | 0) % 6 === 0) vac(a); }
+  assert.ok(t >= 5 * VAC.EVERY - 0.06 && t <= 5 * VAC.EVERY + 0.2, `six in ${t.toFixed(2)} s`);
+  // let go: nothing more
+  vac(a, false); a.run(0.1);
+  a.st.debris = new Set(cone); r.bag = [];
+  vac(a); a.run(0.05); vac(a, false); a.run(2);
+  assert.equal(r.bag.length, 1);
+  assert.equal(a.crew.snapshot().mods.orbit.r[a.p.id][4], 0);
+  // a hold that is never renewed lapses after KEEP s
+  vac(a); a.run(VAC.KEEP + 0.3); const n = r.bag.length; a.run(2);
+  assert.equal(r.bag.length, n, 'the hold lapsed');
+  assert.ok(n < 6);
+});
+
+test('the vacuum takes nothing behind you, nothing out of reach, and waits (banking nothing) while the cone is empty', () => {
+  const a = afloat();
+  const r = a.st.riders.get(a.p.id);
+  a.st.debris = new Set([0]);
+  aimAt(a.p, 0, 3, Math.PI);                       // 3 m away, back turned
+  for (let k = 0; k < 8; k++) { vac(a); a.run(0.25); }
+  assert.equal(r.bag.length, 0, 'behind you');
+  aimAt(a.p, 0, VAC.REACH + 0.6);                  // facing it, out of reach
+  for (let k = 0; k < 8; k++) { vac(a); a.run(0.25); }
+  assert.equal(r.bag.length, 0, 'out of reach');
+  aimAt(a.p, 0, VAC.REACH - 0.4);                  // turn to it: in at once, no stored pulls
+  vac(a); a.run(0.05);
+  assert.deepEqual(r.bag, [0]);
   assert.equal(a.crew.mods.kpi(), 1);
-  assert.ok(a.crew.events.some(e => e.t === 'grabbed' && e.deb === 0));
+});
+
+test('an old client\'s grab does nothing; a vacuum before the ride is out does nothing', () => {
+  const a = room();
+  a.toLift(a.p);
+  a.crew.input(a.p, { a: [{ t: 'lift' }] });
+  a.st.debris = new Set([0]);
+  a.crew.input(a.p, { a: [{ t: 'vac', on: true }] });
+  a.run(1);
+  const r = a.st.riders.get(a.p.id);
+  assert.equal(r.ph, 'up'); assert.equal(r.bag.length, 0);
+  a.run(ORBIT.RIDE);
+  aimAt(a.p, 0, 1);
+  a.crew.input(a.p, { a: [{ t: 'grab' }] }); a.run(0.5);
+  assert.equal(r.bag.length, 0, 'grab is retired');
 });
 
 test('the bag is your dive tier\'s bag (10 / 15 / 25 / 40)', () => {
@@ -131,12 +206,12 @@ test('the bag is your dive tier\'s bag (10 / 15 / 25 / 40)', () => {
     assert.equal(diveTiers(level).bag, bag);
     const r = a.st.riders.get(a.p.id);
     r.bag = Array.from({ length: bag }, (_, i) => 1000 + i);          // a full bag
-    a.st.debris = new Set([0]); const s = debrisSpot(0); at(a.p, s.x + 1, s.z);
-    a.crew.input(a.p, { a: [{ t: 'grab' }] });
+    a.st.debris = new Set([0]); aimAt(a.p, 0, 1);
+    vac(a); a.run(0.5);
     assert.equal(r.bag.length, bag, `tier ${level} is full at ${bag}`);
     assert.equal(a.st.debris.size, 1);
     r.bag.pop();
-    a.crew.input(a.p, { a: [{ t: 'grab' }] });
+    vac(a); a.run(0.1);
     assert.equal(r.bag.length, bag, 'one more fits');
   }
 });

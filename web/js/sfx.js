@@ -82,6 +82,7 @@ export function setVolumes({ master: m = vMaster, sfx = vSfx } = {}) {
   try {
     if (out) out.gain.setTargetAtTime(muted ? 0 : MASTER_LEVEL * vMaster, ctx.currentTime, 0.02);
     if (master) master.gain.setTargetAtTime(vSfx, ctx.currentTime, 0.02);
+    if (suitG) suitG.gain.setTargetAtTime(vSfx, ctx.currentTime, 0.02);
   } catch { /* ignore */ }
 }
 
@@ -367,6 +368,51 @@ export function sprayLoop() {
       } catch { /* ignore */ }
     },
   };
+}
+
+// fb4-orbit: the space vacuum. You hear it through the suit, so it skips the EVA's low-pass (sfxLP) on its own bus.
+let suitG = null;
+function suitBus(c) {
+  if (!suitG) { suitG = c.createGain(); suitG.gain.value = vSfx; suitG.connect(duckG); }
+  return suitG;
+}
+// The suck: a low whoosh (band-passed noise) over a motor hum. set(level 0..1, rush 0..1): level fades it in and out,
+// rush (pieces streaming in) opens the whoosh up. Cheap to call every frame (setTargetAtTime only).
+export function vacLoop() {
+  let src = null, osc = null, bp = null, gain = null;
+  function build() {
+    const c = live();
+    if (!c) return false;
+    src = c.createBufferSource(); src.buffer = noise(c); src.loop = true;
+    bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 0.9;
+    osc = c.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = 72;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+    const hum = c.createGain(); hum.gain.value = 0.35;
+    gain = c.createGain(); gain.gain.value = 0;
+    src.connect(bp).connect(gain); osc.connect(lp).connect(hum).connect(gain);
+    gain.connect(suitBus(c));
+    src.start(); osc.start();
+    return true;
+  }
+  return {
+    set(level, rush = 0) {
+      try {
+        if (!src && !build()) return;
+        const t = ctx.currentTime;
+        gain.gain.setTargetAtTime(level > 0 ? 0.05 + 0.04 * rush : 0, t, level > 0 ? 0.06 : 0.12);
+        bp.frequency.setTargetAtTime(420 + 900 * rush, t, 0.1);
+        osc.frequency.setTargetAtTime(72 + 18 * rush, t, 0.2);
+      } catch { /* ignore */ }
+    },
+  };
+}
+// A piece pops into the bag: a rising "thwup" and a click; n (the run so far) nudges the pitch up, like the sweep.
+export function vacPop(n = 0) {
+  const c = live();
+  if (!c) return;
+  const k = 1 + Math.min(12, n) * 0.04, d = suitBus(c);
+  tone(c, { freq: 260 * k, endFreq: 820 * k, type: 'sine', dur: 0.09, vol: 0.1, dest: d });
+  burst(c, { dur: 0.02, vol: 0.05, type: 'bandpass', f: 2400 * k, q: 3, dest: d });
 }
 
 // Treasure glint: a short bright bell, stereo-panned (scuba.js pings with the treasure's side).

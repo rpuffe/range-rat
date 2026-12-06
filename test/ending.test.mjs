@@ -444,15 +444,15 @@ test('round 8 #4: everyone up the Lift: four Rats on masks clear the sky and Bal
   assert.equal(c.lastBucket?.phase, 'sky');
   let t = 0, most = 0, low = Infinity;
   while (c.lastBucket?.phase === 'sky' && t < 120) {
-    for (const p of ps) {         // a simple bot: ride up, drift to the nearest piece, grab, ride down when full
+    for (const p of ps) {         // a simple bot: ride up, drift toward the nearest piece with the vacuum on, ride down when full
       const r = st.riders.get(p.id);
       if (!r) { p.x = LIFT.x + 0.8; p.z = LIFT.z; c.input(p, { a: [{ t: 'lift' }] }); continue; }
       if (r.ph !== 'out') continue;
       if (r.bag.length >= diveTiers(p.dive).bag || !st.debris.size) { c.input(p, { a: [{ t: 'ridedown' }] }); continue; }
       let best = null, bd = Infinity;
       for (const id of st.debris) { const d = debrisSpot(id), dd = Math.hypot(LIFT.x + d.x - p.x, LIFT.z + d.z - p.z); if (dd < bd) { bd = dd; best = d; } }
-      if (bd <= ORBIT.GRAB) c.input(p, { a: [{ t: 'grab' }] });
-      else { const k = Math.min(0.5, bd) / bd; p.x += (LIFT.x + best.x - p.x) * k; p.z += (LIFT.z + best.z - p.z) * k; }
+      p.yaw = Math.atan2(-(LIFT.x + best.x - p.x), -(LIFT.z + best.z - p.z)); c.input(p, { a: [{ t: 'vac', on: true }] });   // fb4-orbit: the vacuum
+      if (bd > 2.2) { const k = Math.min(0.5, bd) / bd; p.x += (LIFT.x + best.x - p.x) * k; p.z += (LIFT.z + best.z - p.z) * k; }   // (kept the old grab's walk-up: the test is the sky gate, not the reach)
     }
     most = Math.max(most, [...st.riders.values()].filter(r => r.ph === 'out').length);
     for (const r of st.riders.values()) if (r.ph === 'out') low = Math.min(low, r.air);

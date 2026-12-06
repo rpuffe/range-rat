@@ -14,7 +14,7 @@ const { Crew } = await import(REPO + 'server/crew.mjs');
 const S = await import(REPO + 'web/js/sim.js');
 const { MAP } = await import(REPO + 'web/js/map.js');
 const { isStray } = await import(REPO + 'web/js/county.js');
-const { diveTiers, debrisSpot, LIFT, ORBIT, evaSwim } = await import(REPO + 'web/js/orbit.js');
+const { diveTiers, debrisSpot, LIFT, ORBIT, evaSwim, VAC } = await import(REPO + 'web/js/orbit.js');
 const GL = await import(REPO + 'web/js/goals.js');
 
 const N = +(process.argv[2] ?? 4), SEED = +(process.argv[3] ?? 7);
@@ -280,13 +280,20 @@ function orbitChore(solo) {
     if (r.bag.length >= tier.bag || r.air < 8 || !st.debris.size) { crew.input(p, { a: [{ t: 'ridedown' }] }); return; }
     let best = null, bd = Infinity;
     for (const id of st.debris) { const s = debrisSpot(id); const d = Math.hypot(s.x - (p.x - LIFT.x), s.z - (p.z - LIFT.z)); if (d < bd) { bd = d; best = s; } }
-    if (bd > ORBIT.GRAB * 0.8) { const k = Math.min(1, sw * DT / bd); p.x += (best.x + LIFT.x - p.x) * k; p.z += (best.z + LIFT.z - p.z) * k; p.movedAt = t * 1000; }
-    else crew.input(p, { a: [{ t: 'grab' }] });
+    vacAt(p, best, bd, sw);
     return;
   }
   if (e.ph === 'bank') { if ((e.t -= DT) <= 0) { p.x = ST.x; p.z = ST.z; crew.deposit(p); eva = null; } }
 }
 
+// fb4-orbit: the space vacuum. Face the nearest piece with the nozzle held (renewed every step), and float toward it
+// until it is well inside the cone's reach. (GRAB=1: the old grab's walk-up distance, to compare the two.)
+function vacAt(p, best, bd, sw) {
+  p.yaw = Math.atan2(-(best.x + LIFT.x - p.x), -(best.z + LIFT.z - p.z));
+  crew.input(p, { a: [{ t: 'vac', on: true }] });
+  const near = process.env.GRAB === '1' ? 2.2 * 0.8 : VAC.REACH * 0.7;
+  if (bd > near) { const k = Math.min(1, sw * DT / bd); p.x += (best.x + LIFT.x - p.x) * k; p.z += (best.z + LIFT.z - p.z) * k; p.movedAt = t * 1000; }
+}
 function skyChore() {
   const st = crew.mods.state('orbit');
   if (lb.sky0 == null) { lb.sky0 = t; skyCrew.clear(); skyLog.push(`  sky phase day ${crew.day} T-${(crew.shiftSecs - crew.shiftT).toFixed(0)} debris ${crew.skyDebris()} rows ${rowsStr()}`); }
@@ -301,8 +308,7 @@ function skyChore() {
     if (r.bag.length >= tier.bag || r.air < 6 || !st.debris.size) { crew.input(p, { a: [{ t: 'ridedown' }] }); continue; }
     let best = null, bd = Infinity;
     for (const id of st.debris) { const sp = debrisSpot(id); const d = Math.hypot(sp.x - (p.x - LIFT.x), sp.z - (p.z - LIFT.z)); if (d < bd) { bd = d; best = sp; } }
-    if (bd > ORBIT.GRAB * 0.8) { const k = Math.min(1, sw * DT / bd); p.x += (best.x + LIFT.x - p.x) * k; p.z += (best.z + LIFT.z - p.z) * k; p.movedAt = t * 1000; }
-    else crew.input(p, { a: [{ t: 'grab' }] });
+    vacAt(p, best, bd, sw);
   }
 }
 function lastBucket() {
@@ -443,6 +449,7 @@ while (shifts < +(process.env.MAXS ?? 80)) {
   const callRec = calls.endShift(crew, policies.shiftEnd(rep));
   sessionSecs += r.secs + 40;
   if (v0 >= 3 && v0 <= 5) closeLog.push(`v${v0} vd${crew.venueDay} gauge@1:30 ${r.at90?.g?.toFixed(2) ?? '-'} @1:00 ${r.at60?.g?.toFixed(2) ?? '-'} @bell ${q?.gauge?.toFixed?.(2) ?? '-'} ${q ? (q.hit ? 'HIT' : 'miss') : ''} gaugeOk ${q?.gaugeOk} left@1:00 ${r.left60 ?? '-'} out ${crew.outstanding}`);
+  if (v0 === 5) console.log(`  orbit vd${crew.venueDay} EVA down ${crew.stats.debris ?? 0} winched ${crew.stats.winched ?? 0} orbited ${crew.stats.orbited ?? 0} outstanding ${crew.outstanding} evaTrips ${evaNext}`);   // fb4-orbit: the vacuum's tuning
   if (v0 === 3) stadLog.push(`vd${crew.venueDay} calls ${stad.calls} (${(stad.calls / (crew.shiftSecs / 60)).toFixed(2)}/min) stretch ${stad.stretchHit}/${stad.stretchN} ceil ${(0.6 - 0.04 * (crew.mods.state('stadium').reqMissed ?? 0)).toFixed(2)} laps ${stad.laps} autoLaps ${stad.autoLaps} pings ${stad.pings} (auto ${stad.autoPings}) apOn T-${stad.apOn?.toFixed(0) ?? '-'} crowdLaps ${crew.mods.state('stadium')?.laps} autoLapsMod ${crew.mods.state('stadium')?.autoLaps} income ${Math.round(crew.stats.cash).toLocaleString()} carts ${crew.carts.length} booed ${crew.stats.booed ?? 0} souv ${crew.stats.souvenirs ?? 0} req ${crew.mods.state('stadium').reqHit ?? 0}/${crew.mods.state('stadium').reqN ?? 0} crowdBell ${crew.mods.state('stadium').s?.toFixed(2)} souvCash ${Math.round(crew.stats.souvCash ?? 0)} share ${((crew.stats.souvCash ?? 0) / crew.stats.cash * 100).toFixed(1)}% gauge ${q?.gauge} ${q ? (q.hit ? 'APPROVED' : 'DENIED') : '-'}`);
   if (v0 === 4) { const cs = crew.mods.state('county'); countyLog.push(`why[${q?.why ?? ''}] cause ${q?.cause ?? '-'} hazBell ${cs.haz} straysBell ${cs.strays} bigger ${cs.haz / 12 >= cs.strays / 30 ? 'haz' : 'strays'} deals ${cs.deals ?? 0} JOB ${JOB}`); if (LEARN && !JOB && /hazard/.test(q?.why ?? '')) JOB = true; }
   if (v0 === 4) countyLog.push(`vd${crew.venueDay} calls ${cty.calls} (${(cty.calls / (crew.shiftSecs / 60)).toFixed(2)}/min) clusters ${cty.clusters} insp ${cty.insp} insN ${cty.insN} inspBag ${cty.inspBag} noted ${cty.noted} sweeps ${cty.sweeps} yardTrips ${cty.yardTrips} ratStrays ${cty.ratStrays} droneGone ${cty.droneStrays} dispatches ${cty.disp} strays-goal ${crew.goals?.n?.strays ?? '-'} drones ${crew.up.drones ?? 0} income ${Math.round(crew.stats.cash).toLocaleString()} bagged ${crew.stats.bagged ?? 0} hazCash ${Math.round(crew.stats.hazCash ?? 0)} share ${((crew.stats.hazCash ?? 0) / crew.stats.cash * 100).toFixed(1)}% towed ${crew.stats.towed ?? 0} hazOut ${crew.mods.state('county').haz} gauge ${q?.gauge} ${q ? (q.hit ? 'APPROVED' : 'DENIED') : '-'}`);

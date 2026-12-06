@@ -26,6 +26,7 @@ export function createViews(ctx, views = []) {
     aim(input) { for (const e of live()) e.inst.aim?.(input); },   // round 6 #4: the swing's aim at a crew bay, or null
     prompt: (btn, ibtn, hbtn) => first('prompt', btn, ibtn, hbtn),   // hbtn: the hand button (recs #7, the washables' knife hint)
     use: fromPad => first('use', fromPad) === true,
+    release: () => { for (const e of live()) e.inst.release?.(); },   // fb4-orbit: the use button came up (every view hears it)
     unlatch: () => first('unlatch') === true,
     lockLook: () => first('lockLook') === true,
     interact: () => first('interact') === true,

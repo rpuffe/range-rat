@@ -14,8 +14,6 @@ export const ORBIT = {
   CAP: 60,             // debris ids kept (a saved Set); a shot past the cap just leaves
   RIDE: 5,             // seconds, up and down
   R: 11,               // m: the EVA disc around the car
-  GRAB: 2.2,           // m: how close debris must be to grab it
-  GRAB_SLACK: 0.3,     // the server forgives this much walking lag
   TETHER_EVERY: 8,     // s: the winch clears one
   KPI_AT: 30,          // Orbital Debris = 1 - debris / 30
   SWIM_MUL: 1.2,       // EVA drift speed: your dive tier's swim x this
@@ -57,12 +55,45 @@ export function debrisDist(id, lx, lz) {
   const s = debrisSpot(id);
   return Math.hypot(s.x - lx, s.z - lz);
 }
-// The nearest id (of `ids`) within `reach` of the local spot, or null.
-export function nearestDebris(ids, lx, lz, reach = ORBIT.GRAB) {
-  let best = null, bd = reach;
-  for (const id of ids) { const d = debrisDist(id, lx, lz); if (d <= bd) { bd = d; best = id; } }
+// ---- the space vacuum (fb4-orbit; owner: "for the orbit, we should have a space vaccuum. so we can pick up the balls in
+// the orbital level") --------------------------------------------------------------------------------------------------
+// Hold the use button on the EVA: the nozzle sucks debris out of a forward cone into your bag, one piece every EVERY s
+// (a press pulls the first at once), several streaming in at a time. It replaced the one-at-a-time grab (2.2 m, a press
+// a piece). The server decides what comes in (server/venues/orbit.mjs); the client only says the button is held, renewing
+// every RENEW s, and the hold lapses KEEP s after the last word. The bag and the air are unchanged: a full bag rides down.
+//   REACH  m: how far the cone reaches (the grab was 2.2)
+//   HALF   rad: the cone's half angle, about the way you face (flat: the debris ring is ±1.5 m tall, so pitch is ignored)
+//   MOUTH  m: this close, any piece is sucked in whatever the angle (no fiddly aiming at a piece at your elbow)
+//   FLY    s: the client's stream: a piece flies from its spot into the nozzle this long, then pops
+export const VAC = { REACH: 5, HALF: 0.5, MOUTH: 1.2, EVERY: 0.35, KEEP: 0.8, RENEW: 0.3, FLY: 0.45 };
+// The way a yaw faces, flat (the game's yaw: 0 faces -z, a quarter turn left faces -x).
+export const yawDir = yaw => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
+// Is debris `id` in the cone of a nozzle at (lx, lz) relative to the car, facing `yaw`?
+export function inCone(id, lx, lz, yaw, { reach = VAC.REACH, half = VAC.HALF, mouth = VAC.MOUTH } = {}) {
+  const s = debrisSpot(id), dx = s.x - lx, dz = s.z - lz, d = Math.hypot(dx, dz);
+  if (d > reach) return false;
+  if (d <= mouth) return true;
+  const f = yawDir(yaw);
+  return (dx * f.x + dz * f.z) / d >= Math.cos(half);
+}
+// The next piece the nozzle takes: the nearest of `ids` in the cone, or null.
+export function vacTarget(ids, lx, lz, yaw, opt) {
+  let best = null, bd = Infinity;
+  for (const id of ids) {
+    if (!inCone(id, lx, lz, yaw, opt)) continue;
+    const d = debrisDist(id, lx, lz);
+    if (d < bd) { bd = d; best = id; }
+  }
   return best;
 }
+// The pull clock. acc < 0: not holding. A press arms it to one pull now; held, it runs; a piece is taken when it
+// reaches EVERY. When nothing is in the cone (or the bag is full) the caller keeps it at EVERY with `idle`, so the next
+// piece to drift in is taken at once but nothing banks up. -> the new acc.
+export const vacArm = acc => (acc < 0 ? VAC.EVERY : acc);
+export const vacIdle = acc => Math.min(acc, VAC.EVERY);
+// How long to suck `n` pieces that sit in the cone, from the press: (n - 1) x EVERY. Pure, for the tuning notes and tests.
+export const vacSecs = n => Math.max(0, (n - 1) * VAC.EVERY);
+
 // A shot that goes up: straight up from where it was launched, nothing sideways.
 export const orbitShot = shot => ({ ...shot, vx: 0, vz: 0, vy: ORBIT.VY, curve: 0, orbit: true });
 // The live gauge.

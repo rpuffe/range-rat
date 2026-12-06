@@ -4,12 +4,15 @@
 //
 //   * The Lift: Ⓧ on the platform. The car rises with you in it (venues.js parts.carY), the camera climbs from 1.7 m
 //     to 120 m over 5 s, the sky fades to stars, an Earth limb curves in and the fog pushes out.
-//   * The EVA: you float in an 11 m disc round the car (WASD / left stick, with a little inertia), Ⓐ grabs the nearest
-//     debris within 2.2 m, a tether line runs back to the car, Ⓧ rides down. Your air is your dive tier's tank
-//     (council round 8 #4: the platform crank is gone; everyone rides).
-//   * Everyone sees the car go up, and the debris ring (slowly tumbling) above the Lift.
+//   * The EVA: you float in an 11 m disc round the car (WASD / left stick, with a little inertia), hold the use button
+//     (RT / click) and the space vacuum (fb4-orbit, views/orbitvac.js) sucks debris out of the cone ahead into your bag,
+//     a tether line runs back to the car, Ⓧ rides down. Your air is your dive tier's tank (council round 8 #4: the
+//     platform crank is gone; everyone rides).
+//   * Everyone sees the car go up, and the debris ring (slowly tumbling) above the Lift. Crewmates on the ride are drawn
+//     in the car and floating at the top (fb4-orbit: they stood at the foot of the Lift before), nozzle in hand.
 import * as THREE from 'three';
-import { ORBIT, LIFT, debrisSpot, rideHeight, spaceness, clampDisc, atLift, evaSwim, skyBanner } from '../orbit.js';
+import { ORBIT, LIFT, VAC, debrisSpot, rideHeight, spaceness, clampDisc, atLift, evaSwim, skyBanner } from '../orbit.js';
+import { createVacuum } from './orbitvac.js';
 import { diveTiers } from '../dive.js';
 import { perks } from '../sim.js';
 import { createEva } from '../scuba.js';
@@ -101,6 +104,10 @@ export default {
     const clip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe9b0 })); clip.visible = false; root.add(clip);
 
     const eva = createEva({ audio: ctx.SFX?.audioHandle });
+    const vac = createVacuum({ scene, camera, SFX: ctx.SFX, low: !!ctx.perf?.low });
+    let holding = false, renewT = 0;           // the use button is down on the EVA (the server's hold lapses without a renew)
+    const mateNoz = new Set();                 // crewmates who have a nozzle out
+    const stopHold = () => { if (!holding) return; holding = false; vac.setSucking(false); ctx.act({ t: 'vac', on: false }); };
     // Council round 11 #7: Gary in the world. The story card's events (storycard.js 'rr-story') start him: the Orbital's
     // promotion beat puts him on the Lift car's roof for one ride; the epilogue stands him at the return all shift.
     const cameo = createGaryCameo(scene);
@@ -138,7 +145,7 @@ export default {
       me.x = LIFT.x; me.z = LIFT.z; shake = 1;
     }
     function leave() {                      // back on the grass
-      wasRiding = false; eva.setOn(false);
+      wasRiding = false; eva.setOn(false); stopHold(); vac.setMine(false);
       for (const c of hidden) c.visible = true;
       hidden.clear();
       me.x = LIFT.x + 1.6; me.z = LIFT.z + 0.4;
@@ -164,7 +171,7 @@ export default {
 
       onEvent(e) {
         if (e.t === 'lift' && e.id !== me.id) ctx.feed?.(`${ctx.nameOf(e.id)} rides the Lift ${e.dir === 'up' ? 'up' : 'down'}`);
-        else if (e.t === 'grabbed' && e.id === me.id) ctx.SFX?.ping?.();
+        else if (e.t === 'vac') vac.onTaken(e.deb, e.id === me.id ? 'me' : e.id);   // fb4-orbit: it flies into the nozzle, then pops
         else if (e.t === 'reel' && e.id === me.id) { ctx.toast('The tether reels you in.', 3); ctx.SFX?.bonk?.(); }
         else if (e.t === 'landed' && e.id === me.id) ctx.toast(e.n > 0 ? `Back on the grass: ${e.n} debris in your pocket` : 'Back on the grass. Empty-handed.', 3);
         else if (e.t === 'winch') ctx.SFX?.ping?.();
@@ -173,7 +180,7 @@ export default {
 
       prompt(btn, ibtn) {
         if (mine()) {
-          if (ph === 'out') return bag >= kitCap() ? `Bag full · ${ibtn} Ride down` : `${btn}  Grab debris (${bag}/${kitCap()})   ${ibtn}  Ride down`;
+          if (ph === 'out') return bag >= kitCap() ? `Bag full · ${ibtn} Ride down` : `Hold ${btn} vacuum (${bag}/${kitCap()})   ${ibtn}  Ride down`;
           return ph === 'up' ? 'Riding the Lift...' : 'Riding down...';
         }
         if (!canRide()) return null;
@@ -185,9 +192,11 @@ export default {
         ctx.act({ t: 'lift' }); return true;
       },
       use() {
-        if (mine()) { if (ph === 'out') ctx.act({ t: 'grab' }); return true; }
-        return false;
+        if (!mine()) return false;
+        if (ph === 'out' && !holding) { holding = true; renewT = 0; vac.setSucking(true); ctx.act({ t: 'vac', on: true }); }
+        return true;
       },
+      release() { stopHold(); },
       capturing() { return mine(); },
       amb() { return mine() ? { underwater: true, crowd: 0, nearField: 0 } : null; },
       banner: () => (sky == null ? null : { text: skyBanner(sky), bg: '#2a1f05', fg: '#ffd54a' }),   // the Board (round 7 #5)
@@ -202,7 +211,7 @@ export default {
         // ---- my ride: the clock, the float
         let h = 0, k = 0;
         if (riding) {
-          for (const c of camera.children) if ((c.isGroup || c.isMesh) && c.visible) { hidden.add(c); c.visible = false; }   // (main.js re-shows its own each frame)
+          for (const c of camera.children) if (c !== vac.fp && (c.isGroup || c.isMesh) && c.visible) { hidden.add(c); c.visible = false; }   // (main.js re-shows its own each frame)
           if (ph !== 'out') rt = Math.min(ORBIT.RIDE, rt + dt); else rt += dt;
           h = rideHeight(ph, rt);
           k = spaceness(h);
@@ -218,6 +227,21 @@ export default {
           const tier = diveTiers(me.dive);
           eva.tick(dt, t, { air01: tier.air ? air / tier.air : 1, secs: air, ph, speed01, space01: k });
         }
+
+        // ---- the space vacuum: the hold (renewed while the button is down), my nozzle, my crewmates'
+        if (holding && (ph !== 'out' || !ctx.playing() || me.down > 0)) stopHold();
+        if (holding && (renewT += dt) >= VAC.RENEW) { renewT = 0; ctx.act({ t: 'vac', on: true }); }
+        vac.setMine(riding && ph === 'out');
+        for (const id of mateNoz) if (!snap?.r?.[id]) { vac.setMate(id, ctx.mate?.(id)?.body ?? null, false, false); mateNoz.delete(id); }
+        for (const id in snap?.r ?? {}) {
+          if (id === me.id) continue;
+          const o = ctx.mate?.(id), r = snap.r[id];
+          if (!o) continue;
+          o.g.position.y = rideHeight(PH[r[0]], r[1]) - ORBIT.EYE0;   // in the car on the ride, at the top on the EVA
+          const out = PH[r[0]] === 'out';
+          if (out || mateNoz.has(id)) { vac.setMate(id, o.body, out, r[4] === 1); if (out) mateNoz.add(id); }
+        }
+        vac.tick(dt, t);
 
         // ---- the car: it follows the highest rider (the snapshot's riders, mine from the local clock)
         let want = 1.5;

@@ -42,7 +42,7 @@ export const ACTIONS = [
   { id: 'leave', ctx: ['cart'], pad: 'LB', key: 'F', label: 'Get out' },
   // swimming
   { id: 'float', ctx: ['swim'], pad: 'A', key: 'Space', label: 'Float up (hold)' },
-  { id: 'grab', ctx: ['swim'], pad: 'RT', key: 'Click', label: 'Grab' },
+  { id: 'grab', ctx: ['swim'], pad: 'RT', key: 'Click', label: 'Grab; EVA: vacuum (hold)' },   // fb4-orbit: the space vacuum
   { id: 'send', ctx: ['swim'], pad: 'X', key: 'E', label: 'Send the bag up' },
   // menus
   { id: 'nav', ctx: ['menu'], pad: 'DPAD', key: 'Arrows', label: 'Move focus' },
