@@ -221,14 +221,14 @@ test('C6: the second cart starts half a lap out on the Track; the park-to-Track 
   assert.deepEqual(detour({ x: 0, z: 0 }, { x: 10, z: 0 }, null), { x: 10, z: 0 });
 });
 
-test('C9: harvest mode carries over the night', () => {
+test("C9: each cart's mode carries over the night (fb4-auto: harvest is the default, so the held mode is lap)", () => {
   const { crew, ps: [a] } = makeCrew({ day: 20, venue: 3, venueDay: 2, v: 5, up: { cart: 4 } });
   crew.startShift();
   a.x = crew.carts[0].x + 1; a.z = crew.carts[0].z;
   act(crew, a, { t: 'auto' });
-  assert.equal(crew.mods.state('stadium').auto[0].mode, 'harvest');
+  assert.equal(crew.mods.state('stadium').auto[0].mode, 'lap');
   crew.endShift(); crew.startShift();
-  assert.equal(crew.mods.state('stadium').auto[0].mode, 'harvest');
+  assert.equal(crew.mods.state('stadium').auto[0].mode, 'lap');
 });
 
 // ---- C4: the drones -------------------------------------------------------------------------------------------------

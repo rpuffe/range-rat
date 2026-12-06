@@ -5,7 +5,8 @@ import { CROWD, gateAt, newLap, stepLap, stepSentiment, bump, pingDelta, newWind
   CROWD_LINE, crowdDecay, BOO, SOUV, atRail, souvCrowd, booOut,
   REQ, SECTIONS, reqDue, reqSection, inSection, souvPay, reqCrowd, reqMiss,
   autoCeil, bumpAuto, ROBOT_LINE, STRETCH, stretchDue, reqPaused, stretchSections, stretchPay, stretchCrowd, reqRot } from '../../web/js/stadium.js';
-import { AUTO, newAuto, stepAutopilot, nextMode } from '../../web/js/autopilot.js';
+import { AUTO, newAuto, stepAutopilot, nextMode, canScoop, claimOf, trackTh } from '../../web/js/autopilot.js';
+import { cachedAreas } from '../../web/js/spread.js';
 import { BOSS, bossLive, bossSettled } from '../../web/js/mowe.js';
 import { LANDMARK, hasLandmark, FIREWORKS, GRAND_SLAM } from '../../web/js/landmarks.js';   // council round 13 #4 (builder 2): Stretch fireworks   // council round 11 §2.7: MOW-E 2.0, the encore (builder 1)
 
@@ -26,13 +27,29 @@ const fresh = () => { const lapBy = [newLap(), newLap()]; return { s: CROWD.STAR
 // after someone holds LB / F at it); c.auto is its mode while it does ('lap' | 'harvest', null when driven or parked), which
 // crew.mjs reads to let a crew ping on it pay.
 const autoOn = crew => !!crew.perks?.autopilot && crew.working();
-function autopilot(crew, st, c, i, dt) {
+// fb4-auto: what cart i keeps clear of (the other carts' patches, and where a driven cart is), and the other lapping
+// carts' places round the Track. The ball patches are bucketed once a second at most (spread.js), only when a cart re-plans.
+function others(crew, st, carts, i) {
+  const claims = [], lappers = [];
+  let returnBusy = false;
+  carts.forEach((o, j) => {
+    if (j === i) return;
+    if (o.driver) claims.push({ x: o.x, z: o.z });
+    else if (o.auto === 'lap') { if (onTrack(o.x, o.z, 0.5)) lappers.push(trackTh(o.x, o.z)); else returnBusy = true; }
+    else if (o.auto) { const k = claimOf(st.auto[j]); if (k) claims.push(k); }
+  });
+  return { claims, lappers, returnBusy };
+}
+function autopilot(crew, st, c, i, dt, carts) {
   const a = st.auto[i] ??= newAuto();
+  const { claims, lappers, returnBusy } = others(crew, st, carts, i);
+  const grid = st.grid ??= {};
   const people = [...crew.players.values()].filter(o => o.online > 0 && !crew.driving(o) && o.down <= 0).concat(crew.helpers ?? []);
   const r = stepAutopilot(c, a, { dt, t: st.t, world: crew.world(), speed: crew.perks.cartSpeed, mul: (x, z) => cartSpeedAt(x, z, crew.world()),
     cap: crew.perks.cartCap, balls: crew.balls.values(), people, stand: SIM.STAND, reach: SIM.STAND_REACH + 2,
     avoid: { x: SIM.STAND.x, z: SIM.STAND.z, r: SIM.STAND_REACH + AUTO.STOP_R },   // playthrough 5 C6: lap routes swing round the return
-    underReels: (cc, b) => underReels(cc, b, crew.perks.cartReel) });
+    underReels: (cc, b) => underReels(cc, b, crew.perks.cartReel),
+    areas: () => cachedAreas(grid, st.t, crew.balls.values(), canScoop), claims, lappers, returnBusy });
   for (const b of r.scooped) {
     if (!crew.balls.has(b.id) || c.load >= crew.perks.cartCap) continue;
     crew.balls.delete(b.id);
@@ -203,7 +220,7 @@ export default {
       c.auto = self && !c.driver ? (st.auto[i] ??= newAuto()).mode : null;
       if (c.auto && crew.garyHolds?.(c)) { c.v = 0; return; }         // playthrough 5 C1: Gary is coming to inspect it: it waits
       if (c.auto) {                                                   // council round 10 §D: on autopilot
-        const a = autopilot(crew, st, c, i, dt);
+        const a = autopilot(crew, st, c, i, dt, carts);
         if (a.mode === 'lap' && stepLap(lap, gateAt(c.x, c.z), st.t)) {   // half credit: +0.03, and it counts as half a lap
           st.autoLaps++; st.s = bumpAuto(st.s, AUTO.LAP_CROWD, autoCeil(st.reqMissed));   // council round 12 #2a: the robot's ceiling
           crew.events.push({ t: 'crowd', kind: 'lap', by: null, auto: true, cart: i, laps: st.laps });
@@ -241,7 +258,7 @@ export default {
     carts.forEach((c, i) => { const d = Math.hypot(c.x - p.x, c.z - p.z); if (!c.driver && d <= bd) { bd = d; best = i; } });
     if (best < 0) return true;
     const au = st.auto[best] ??= newAuto();
-    au.mode = nextMode(au.mode); au.target = null;
+    au.mode = nextMode(au.mode); au.target = null; au.area = null;
     crew.events.push({ t: 'auto', cart: best, mode: au.mode, by: p.id }); crew.dirty = true;
     return true;
   },
@@ -270,7 +287,7 @@ export default {
   // s: the live mood; k: the graded 2-minute mean; w: the Three-Minute Warning is up (round 11: T-3:00) (until Last Call takes the Board).
   // auto (council round 10 §D, only once the row is owned): each cart's mode ('lap' | 'harvest'), and the half laps.
   snapshot: (crew, st) => ({ s: Math.round(st.s * 1000) / 1000, k: Math.round(graded(st) * 1000) / 1000, laps: st.laps, knocks: st.knocks,
-    ...(crew.perks?.autopilot ? { auto: (crew.carts ?? []).map((c, i) => st.auto[i]?.mode ?? 'lap'), autoLaps: st.autoLaps } : {}),
+    ...(crew.perks?.autopilot ? { auto: (crew.carts ?? []).map((c, i) => st.auto[i]?.mode ?? 'harvest'), autoLaps: st.autoLaps } : {}),
     ...(crew.warned && !crew.lastCall() ? { w: 1 } : {}),
     ...(Object.keys(st.hands ?? {}).length ? { hands: Object.fromEntries(Object.entries(st.hands).map(([id, h]) => [id, h.relay ? -h.n : h.n])) } : {}),   // round 11: n (negative: relayed)
     ...(st.sv ? { sv: 1 } : {}), ...(st.boos ? { boos: st.boos } : {}),

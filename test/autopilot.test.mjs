@@ -22,7 +22,7 @@ test('the row: tier 4 of the cart row, the Stadium on, $250k base', () => {
 });
 
 test('lap mode: from the parking spot onto the Track and round it, laps that stepLap counts', () => {
-  const c = { x: CART.PARK.x, z: CART.PARK.z, yaw: 0, load: 0, tipT: 0 }, a = newAuto();
+  const c = { x: CART.PARK.x, z: CART.PARK.z, yaw: 0, load: 0, tipT: 0 }, a = newAuto('lap');
   const lap = newLap(); let laps = 0, onAt = null;
   for (let i = 0; i < 20 * 70; i++) {
     stepAutopilot(c, a, ctx({ t: i * 0.05 }));
@@ -35,7 +35,7 @@ test('lap mode: from the parking spot onto the Track and round it, laps that ste
 });
 
 test('it stops for anyone on foot near its nose (so you can climb in, or hold Ⓨ)', () => {
-  const p = trackPoint(0), c = { x: p.x, z: p.z, yaw: 0, load: 0, tipT: 0 }, a = newAuto();
+  const p = trackPoint(0), c = { x: p.x, z: p.z, yaw: 0, load: 0, tipT: 0 }, a = newAuto('lap');
   const r = stepAutopilot(c, a, ctx({ people: [{ x: p.x + 1, z: p.z }] }));
   assert.equal(r.moved, 0);
   assert.deepEqual([c.x, c.z], [p.x, p.z]);
@@ -78,6 +78,7 @@ function autoCrew() {
 
 test('an autopilot lap counts at half: +0.03 crowd, and its own counter', () => {
   const { crew, p, run, st } = autoCrew();
+  for (let i = 0; i < 2; i++) st.auto[i] = newAuto('lap');   // fb4-auto: harvest is the default; held LB / F laps
   p.x = 30; p.z = 30;   // out of the way
   run(1);
   assert.equal(crew.carts[0].auto, 'lap', 'the undriven cart is on autopilot');
@@ -103,10 +104,14 @@ test('a crew ping on an autopilot cart pays the prize and +0.08', () => {
   assert.ok(st.s - s0 >= CROWD.PING - 1e-9, `+${(st.s - s0).toFixed(3)}`);
 });
 
-test('Ⓨ held at an undriven cart switches it to harvest; it scoops and tips at the return', () => {
+test('an undriven cart harvests by default (fb4-auto); held LB / F laps, held again harvests; it scoops and tips', () => {
   const { crew, p, run, st } = autoCrew();
   const c = crew.carts[0];
+  run(0.05);
+  assert.equal(c.auto, 'harvest');
   p.x = c.x + 1; p.z = c.z;
+  crew.mods.first('input', p, { t: 'auto' });
+  assert.equal(st.auto[0].mode, 'lap');
   crew.mods.first('input', p, { t: 'auto' });
   assert.equal(st.auto[0].mode, 'harvest');
   assert.ok(crew.events.some(e => e.t === 'auto' && e.mode === 'harvest'));

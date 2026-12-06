@@ -1,9 +1,11 @@
-// Autopilot (council round 10 §D, #8): the Stadium's cart row tier 4. An undriven cart drives itself: it laps the Ping
-// Track (its laps count at half: +0.03 crowd), or, held LB / F at it, it harvests: it sweeps to the nearest balls and
+// Autopilot (council round 10 §D, #8): the Stadium's cart row tier 4. An undriven cart drives itself. By default it
+// harvests (fb4-auto): it heads for the thickest patch of balls no other cart has claimed (spread.js), sweeps it and
 // scoops like a driver at ×0.6, then tips them at the ball return (never a field return: the cart's trips still pass
-// the crew bays). It stops for anyone on foot near its nose, so you can always climb in or hold LB / F at it.
+// the crew bays). Held LB / F at it, it laps the Ping Track instead (its laps count at half: +0.03 crowd), spaced out
+// from any other lapping cart. It stops for anyone on foot near its nose, so you can always climb in or hold LB / F at it.
 // Pure: no THREE, no DOM, no sim.js (CART numbers are passed in). server/venues/stadium.mjs steps it; test/autopilot.test.mjs.
 import { MAP, onTrack, cartBlocked } from './map.js';
+import { ballAreas, spreadPick } from './spread.js';
 
 export const AUTO = {
   SPEED: 0.6,         // × the cart's speed (and × the Track's 1.3 on it): "like a driver at ×0.6"
@@ -14,7 +16,9 @@ export const AUTO = {
   LAP_CROWD: 0.03,    // an autopilot lap: half credit
   RINSE_AT: 0.5,      // playthrough 5 C5: a lapping cart this muddy drives to the return to rinse (mud -> 0 there)
   DETOUR: 1.5,        // playthrough 5 C6: m past the return's stop radius that its route to the Track swings wide
-  MODES: ['lap', 'harvest'],
+  MODES: ['harvest', 'lap'],   // fb4-auto: harvest first (the owner: "go to where it notices that there are more balls")
+  GAP_STOP: 10,       // m round the Track: a lapping cart this close behind another lapping cart waits
+  GAP_SLOW: 0.4,      // the slowest a lapping cart crawls while it lets the one ahead open up the gap
 };
 
 const T = MAP.TRACK;
@@ -55,13 +59,15 @@ export function clearDrive(x0, z0, x1, z1, world) {
   return true;
 }
 
-// Who it goes for when harvesting: the nearest resting ball it can drive straight to (not Ball No. 1, sunk, in the
-// creek, aloft or square: squares jam the reels). skip: Map id -> until (seconds).
+// What it can scoop: a resting ball (not Ball No. 1, sunk, in the creek, aloft or square: squares jam the reels).
+// round 11: b.hands is Rats only.
+export const canScoop = b => !(!b.rest || b.sunk || b.creek || b.drifting || b.kind === 'one' || b.kind === 'square' || b.hands || b.y > 0.4);
+// The nearest scoopable ball it hasn't skipped (skip: Map id -> until, seconds). The autopilot itself goes by patches
+// (spread.js); the tests still use this.
 export function harvestTarget(c, balls, { world, t = 0, skip = new Map() } = {}) {
   let best = null, bd = Infinity;
   for (const b of balls) {
-    if (!b.rest || b.sunk || b.creek || b.drifting || b.kind === 'one' || b.kind === 'square' || b.hands || b.y > 0.4) continue;   // round 11: b.hands is Rats only
-    if ((skip.get(b.id) ?? -1) > t) continue;
+    if (!canScoop(b) || (skip.get(b.id) ?? -1) > t) continue;
     const d = Math.hypot(b.x - c.x, b.z - c.z);
     if (d < bd) { bd = d; best = b; }
   }
@@ -83,17 +89,32 @@ export function driveToward(c, goal, speed, dt, world) {
   return { moved: step, there: d - step < 0.3, stuck: false };
 }
 
+// fb4-auto: lapping carts spread out round the oval. th: this cart's Track angle; others: the other lapping carts' angles.
+// The laps run th increasing. The gap to the nearest cart ahead, against an even share of the lap, sets the speed: the
+// leader runs flat out, a cart closing in behind slows, and one GAP_STOP m behind waits. Two carts drift to opposite
+// sides and never nose-to-tail.
+export function lapSpacing(th, others) {
+  if (!others.length) return 1;
+  const want = 2 * Math.PI / (others.length + 1), R = (T.a + T.b) / 2, TAU = 2 * Math.PI;
+  let g = Infinity;
+  for (const o of others) g = Math.min(g, ((o - th) % TAU + TAU) % TAU);
+  if (g * R < AUTO.GAP_STOP) return 0;
+  return g >= want ? 1 : AUTO.GAP_SLOW + (1 - AUTO.GAP_SLOW) * g / want;
+}
+
 // One step of an autopilot cart. c: { x, z, yaw, load, tipT } (the crew's cart). a: its autopilot state (newAuto()). ctx: { dt, t, world,
 // speed (the cart's own m/s), mul(x, z) (the Track's ×1.3), cap, balls (iterable), people (on foot), stand, reach
-// (the unload reach), underReels(c, b) }. Returns { moved, scooped: [balls] } (the caller deletes and banks them).
-export const newAuto = (mode = 'lap') => ({ mode, target: null, skip: new Map() });
+// (the unload reach), underReels(c, b), areas (spread.js ballAreas of the scoopable balls: the caller caches them; built
+// here if absent), claims ([{x, z}]: the other carts' patches, and driven carts), lappers (the other lapping carts'
+// Track angles), returnBusy (another lapping cart is off the Track: on its rinse trip) }. Returns { moved, scooped: [balls] } (the caller deletes and banks them).
+export const newAuto = (mode = 'harvest') => ({ mode, target: null, skip: new Map(), area: null, areaSkip: new Map() });
 export function stepAutopilot(c, a, ctx) {
   const out = { moved: 0, scooped: [] };
   if (c.tipT > 0 || blockedBy(c, ctx.people ?? [])) return out;
   const v = ctx.speed * AUTO.SPEED * (ctx.mul?.(c.x, c.z) ?? 1);
   const atReturn = ctx.stand && Math.hypot(c.x - ctx.stand.x, c.z - ctx.stand.z) < ctx.reach;
   if (atReturn && c.load <= 0 && (c.mud ?? 0) > 0) { c.mud = 0; out.rinsed = true; }   // playthrough 5 C5: it rinses at the return
-  const rinse = a.mode === 'lap' && (c.mud ?? 0) >= AUTO.RINSE_AT;
+  const rinse = a.mode === 'lap' && (c.mud ?? 0) >= AUTO.RINSE_AT && !ctx.returnBusy;   // fb4-auto: one rinse trip at a time
   const home = ctx.stand && ((c.load > 0 && (c.load >= ctx.cap || a.mode === 'lap')) || rinse);   // full (or back to lapping, or muddy): to the return
   if (home) {
     if (atReturn) return out;       // the return tips it (crew.mjs)
@@ -101,17 +122,21 @@ export function stepAutopilot(c, a, ctx) {
     return out;
   }
   if (a.mode === 'lap') {
-    const lg = lapGoal(c.x, c.z);
-    out.moved = driveToward(c, onTrack(c.x, c.z, 0.5) ? lg : detour(c, lg, ctx.avoid, ctx.world), v, ctx.dt, ctx.world).moved;   // C6: round the return
+    const lg = lapGoal(c.x, c.z), on = onTrack(c.x, c.z, 0.5);
+    const k = on ? lapSpacing(trackTh(c.x, c.z), ctx.lappers ?? []) : 1;   // fb4-auto: no nose-to-tail
+    if (k > 0) out.moved = driveToward(c, on ? lg : detour(c, lg, ctx.avoid, ctx.world), v * k, ctx.dt, ctx.world).moved;   // C6: round the return
     return out;
   }
-  // Harvest: to the nearest ball it can reach; scoop whatever passes under the reels on the way.
+  // Harvest (fb4-auto): to the thickest patch no other cart has claimed, then ball by ball through it (the nearest it
+  // can drive straight to); a new patch once it's swept. Scoop whatever passes under the reels on the way.
   const balls = Array.isArray(ctx.balls) ? ctx.balls : [...ctx.balls];   // (an iterator is read once)
   let b = a.target != null ? balls.find(o => o.id === a.target) : null;
-  if (!b || !b.rest) {
-    a.target = null;
+  if (!b || !canScoop(b)) {
+    a.target = null; b = null;
+    const ok = o => canScoop(o) && (a.skip.get(o.id) ?? -1) <= ctx.t;
+    const areas = typeof ctx.areas === 'function' ? ctx.areas() : ctx.areas ?? ballAreas(balls, canScoop);
     for (let tries = 0; tries < 4 && !a.target; tries++) {
-      b = harvestTarget(c, balls, { world: ctx.world, t: ctx.t, skip: a.skip });
+      b = spreadPick(c, a, balls, ok, { areas, claims: ctx.claims ?? [], t: ctx.t });
       if (!b) break;
       if (clearDrive(c.x, c.z, b.x, b.z, ctx.world)) a.target = b.id;
       else { a.skip.set(b.id, ctx.t + AUTO.SKIP_SECS); b = null; }
@@ -125,7 +150,7 @@ export function stepAutopilot(c, a, ctx) {
   let load = c.load;
   for (const o of balls) {
     if (load >= ctx.cap) break;
-    if (!o.rest || o.sunk || o.creek || o.drifting || o.kind === 'one' || o.kind === 'square' || o.hands || o.y > 0.4) continue;
+    if (!canScoop(o)) continue;
     if (ctx.underReels(c, o) || (a.target === o.id && Math.hypot(o.x - c.x, o.z - c.z) < 2.2)) { out.scooped.push(o); load += o.kind === 'splitter' ? 3 : 1; }
   }
   if (out.scooped.some(o => o.id === a.target)) a.target = null;
@@ -134,3 +159,5 @@ export function stepAutopilot(c, a, ctx) {
 
 // The next mode when someone holds LB / F at it.
 export const nextMode = mode => (mode === 'harvest' ? 'lap' : 'harvest');
+// What the other carts keep clear of: this cart's patch, while it harvests one.
+export const claimOf = a => (a?.mode === 'harvest' ? a.area : null);

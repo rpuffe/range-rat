@@ -236,7 +236,7 @@ export const SHOP = [
     // Owner feedback (carts lane): the second cart opens at the Range Club (level 2), priced for the Club's cash, not the Stadium's.
     { name: 'A second cart', cost: 15000, minVenue: 1, desc: 'Another caged cart with wide reels, parked beside the first. Each one pings on its own.' },
     // Council round 10 §D: an undriven cart laps the Ping Track itself (half credit); hold LB / F at it to harvest.
-    { name: 'Autopilot', cost: 250000, minVenue: 3, desc: 'An empty cart drives the Ping Track by itself. Ping it from a bay. Hold the cart button (LB or F) at it to send it harvesting.' },
+    { name: 'Autopilot', cost: 250000, minVenue: 3, desc: 'An empty cart drives itself to the thickest patch of balls and scoops it; two carts split the range. Ping it from a bay. Hold the cart button (LB or F) at it to send it lapping the Ping Track.' },
   ] },
   // Owner feedback (carts lane): "an atv/duck option which will let it go over the river then over the pond". Crew-wide, bought
   // once for every cart; the row appears once the crew owns a cart (`needs`).

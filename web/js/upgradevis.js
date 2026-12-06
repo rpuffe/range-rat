@@ -95,7 +95,7 @@ export const VIS = {
     T('The caged picker cart at the cart park', true, () => P(CART.PARK.x, CART.PARK.z, 2.8)),
     T('Wider gang reels on the cart', true, () => P(CART.PARK.x, CART.PARK.z, 2.8), 'Wider reels on the picker cart.'),
     T('A second cart beside the first', true, () => P(CART.PARK2.x, CART.PARK2.z, 2.8), 'A second cart, parked beside the first.'),
-    T('An empty cart laps the Ping Track by itself', true)] },
+    T('An empty cart harvests the thickest balls by itself', true)] },
   amph: { kind: 'map', tiers: [null,
     T('Every cart wears ATV tyres', true, () => P(CART.PARK.x, CART.PARK.z, 2.8), 'ATV tyres on every cart now.'),
     T('Every cart wears duck floats', true, () => P(CART.PARK.x, CART.PARK.z, 2.8), 'Duck floats on every cart now.')] },

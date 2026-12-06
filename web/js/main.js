@@ -1255,7 +1255,7 @@ const autoOwned = () => !!my.autopilot && (crew.venue ?? 0) >= 3;
 const dronesOwned = () => !!crew.mods?.county?.drones?.length && crew.phase === 'shift';
 const nearAutoMode = () => {   // the mode of the undriven cart in reach ('lap' | 'harvest'), or null
   const i = crewCarts().findIndex((c, k) => !c.driver && cartViews[k] && Math.hypot(cartViews[k].pose.x - me.x, cartViews[k].pose.z - me.z) < CART.BOARD_REACH);
-  return i < 0 ? null : crew.mods?.stadium?.auto?.[i] ?? 'lap';
+  return i < 0 ? null : crew.mods?.stadium?.auto?.[i] ?? 'harvest';
 };
 // fb2-washer: with the backpack, Ⓨ (Q on the keyboard) swaps the hand item (knife <-> washer) whenever you are on foot and away
 // from a cart. Near a cart it still boards it; the clock-out and drone holds keep LB / F: a tap swaps the hand on release, a hold does
