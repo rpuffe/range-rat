@@ -62,7 +62,7 @@ export const VIS = {
   hardhat: { kind: 'crew', tiers: [null, T('A yellow hard hat on every Rat', true)] },
   mattress: { kind: 'crew', tiers: [null, T('A mattress taped on every Rat', true)] },
   suit: { kind: 'crew', tiers: [null, T('A suit of armour and helmet on every Rat', true)] },
-  knife: { kind: 'crew', tiers: [null, T('A Fade knife in every Rat\'s empty hand', true)] },
+  knife: { kind: 'crew', tiers: [null, T('A Fade karambit in every Rat\'s empty hand', true)] },
   helpers: { kind: 'actor', tiers: [null,
     T('A teenager walks the range picking up', true), T('Two teenagers', true), T('Three teenagers', true), T('Four teenagers', true)] },
   dive: { kind: 'crew', tiers: [null,

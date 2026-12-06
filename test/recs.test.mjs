@@ -40,7 +40,7 @@ test('recs #4 (fb4-tools): no knife before the Knife upgrade: no swing, no speed
   assert.equal(knifeOut(a.hand, crew.perks.knife), false); assert.equal(handSpeedMul(a.hand, crew.perks.knife), 1);
   // the client: every knife line, the blade and the swing are gated on the crew's knife (my.knife: perks(up).knife)
   const m = src('web/js/main.js');
-  assert.ok(m.includes('knifeOut(me.hand, my.knife) && performance.now() - handAt < 4000 ? `${btn} swing the knife'), 'the swing hint needs the knife');
+  assert.ok(m.includes('knifeOut(me.hand, my.knife) && performance.now() - handAt < 4000 ? `${btn} swing the karambit'), 'the swing hint needs the knife');
   assert.ok(m.includes('knifeView.update(dt, knifeOut(me.hand, my.knife)'), 'the blade needs the knife');
   assert.ok(/const canSlash = \(\) => [^\n]*knifeOut\(me\.hand, my\.knife\)/.test(m), 'the swing needs the knife');
   assert.ok(m.includes('heldOf(p.hand, p.gear, my.knife)'), "a mate's blade needs the knife");

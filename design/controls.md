@@ -100,7 +100,7 @@ driving, swimming, menus, pump and repairs; keyboard), LB / RB or Q / E turn the
 
 - Hand slot (fb4-tools, `design/fb4-tools.md`): `swapHand()` in `web/js/main.js` is what Y / Q calls (it sends `{t:'hand'}`;
   the server owns `p.hand`, rules in `web/js/hand.js`). Three slots: `gear` (ball collection, the default and the only
-  slot that picks up), `washer`, `hands` (the knife once the crew buys Knives). With the backpack: gear -> washer -> hands
+  slot that picks up), `washer`, `hands` (the knife once the crew buys Karambits: the knife is a karambit). With the backpack: gear -> washer -> hands
   -> gear. Before it: gear <-> hands, and at the wand station Y grabs the hosed wand (Y again puts it back, to gear).
   Climbing into a cart puts you back on gear. A short centre line (a toast) names the new slot. The cart is on LB, so
   Y / Q only ever cycles the hand.

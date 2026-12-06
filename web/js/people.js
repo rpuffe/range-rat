@@ -23,6 +23,7 @@
 // (down range, for an unrotated root). personAddress() stands them at a ball.
 
 import * as THREE from 'three';
+import { karambitGeometry, bladeT } from './karambit.js';
 import { bootGeo } from './washmodel.js';   // fb2-washables: the Rats' boots
 import { bootHex } from './washrules.js';
 import { createPuppet, rigReady, whenRigReady } from './rigmodel.js';   // design/assets-people.md: a rigged CC0 character driven by this pose code
@@ -313,10 +314,9 @@ const packGeo = () => cached('pack', () => merge([
   paint(new THREE.TorusGeometry(0.07, 0.014, 5, 10).translate(-0.12, -0.12, 0.09), 0x1d1d22),
 ]));
 const FADE = [0x5b2bd6, 0xd8239a, 0xff7a1a, 0xffd23f, 0x2de2e6];
-const knifeGeo = () => cached('knife', () => merge([
-  cyl(0.014, 0.014, 0.1, 6, 0, -0.05, 0, 0x1d1d22), paint(new THREE.BoxGeometry(0.07, 0.014, 0.03).translate(0, 0.005, 0), 0x2b2b33),
-  paint(new THREE.BoxGeometry(0.03, 0.2, 0.008).translate(0, 0.11, 0), (x, y) => { const k = Math.max(0, Math.min(1, (y - 0.01) / 0.2)) * (FADE.length - 1), i = Math.min(FADE.length - 2, Math.floor(k)); return new THREE.Color(FADE[i]).lerp(new THREE.Color(FADE[i + 1]), k - i).getHex(); }),
-]));
+// fb4-tools: the karambit (karambit.js, the same shape as the first-person one), the fade along the claw.
+const fadeAt = t => { const k = t * (FADE.length - 1), i = Math.min(FADE.length - 2, Math.floor(k)); return new THREE.Color(FADE[i]).lerp(new THREE.Color(FADE[i + 1]), k - i).getHex(); };
+const knifeGeo = () => cached('knife', () => { const k = karambitGeometry(); return merge([paint(k.blade, (x, y) => fadeAt(bladeT(x, y))), paint(k.grip, 0x1d1d22), paint(k.ring, 0x1d1d22)]); });
 const bagGeo = (col) => cached(`bag|${col}`, () => {
   const parts = [cyl(0.09, 0.075, 0.7, 10, 0, 0, 0, col), cyl(0.1, 0.1, 0.06, 10, 0, 0.35, 0, 0xf4f1ea), cyl(0.078, 0.078, 0.06, 10, 0, -0.34, 0, 0x2a2a30),
     paint(new THREE.BoxGeometry(0.12, 0.28, 0.05).translate(0, -0.05, -0.085), shade(col, 0.8))];
@@ -406,7 +406,7 @@ function buildPersonNow(opts) {
   const bucket = mk(bucketGeo(), body); bucket.visible = false;
   const tube = mk(tubeGeo(), torso); tube.visible = false;
   const wand = mk(wandGeo(), torso); wand.visible = false;
-  const knife = mk(knifeGeo(), torso); knife.visible = false;
+  const knife = mk(knifeGeo(), torso); knife.visible = false; knife.scale.setScalar(2.2);   // fb4-tools: the karambit at 2.2x real size, so it reads across the range
   const pack = mk(packGeo(), torso, 0, 0.3, -0.2); pack.visible = false;   // fb2-washer: on the back (-z), under the head
   const bag = mk(bagGeo(bagCol), torso, 0.03, 0.3, -0.19); bag.rotation.set(-0.14, 0, 0.32); bag.visible = false;
 
@@ -798,9 +798,9 @@ function applyPose(p, P) {
   if (tube.visible) { tube.position.set(P.arx, P.ary + 0.05, P.arz); tube.rotation.set(-0.1, 0, 0.05); }
   if (wand.visible) { wand.position.set(P.arx, P.ary, P.arz); wand.rotation.set(-0.35, 0, 0.04); }
   knife.visible = p.carry === 'knife' && free;
-  if (knife.visible) {   // fb2-washer: held point-forward; a swing sweeps it across (p.slash 0..1)
-    const k = p.slash >= 0 ? Math.sin(p.slash * Math.PI) : 0;
-    knife.position.set(P.arx + 0.12 * k, P.ary + 0.05, P.arz + 0.08 * k); knife.rotation.set(-1.45 - 0.5 * k, 0.5 * k, 0.15 - 1.3 * k);
+  if (knife.visible) {   // fb4-tools: the karambit, reverse grip (ring up, claw down and forward); a swing is a hooked slash (p.slash 0..1)
+    const k = p.slash >= 0 ? Math.sin(p.slash * Math.PI) : 0, h = p.slash >= 0 ? Math.sin(p.slash * Math.PI * 2) : 0;
+    knife.position.set(P.arx - 0.1 * k, P.ary + 0.02 + 0.05 * k, P.arz + 0.12 * k); knife.rotation.set(0.3 + 0.9 * k, -0.45 + 0.8 * k, -0.2 - 0.6 * h);   // turned so the claw shows its face, not its edge, to someone in front
   }
 
   bucket.visible = p.carry === 'bucket';

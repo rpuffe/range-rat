@@ -53,7 +53,7 @@ export function handLine(hand, { gear = 0, knife = false } = {}) {
   const h = cleanHand(hand);
   if (h === 'gear') return GEAR_LINES[Math.max(0, Math.min(3, gear | 0))];
   if (h === 'washer') return 'Pressure washer out.';
-  return knife ? 'Knife out. You run faster.' : 'Empty hands. No picking up.';
+  return knife ? 'Karambit out. You run faster.' : 'Empty hands. No picking up.';
 }
 export const HAND_LINES = {
   pack: 'Corporate sent a backpack pressure washer.',

@@ -332,9 +332,9 @@ export const SHOP = [
     { name: 'Carbon spikes', cost: 120, desc: 'Everyone walks 45% faster and sprints for ages.' },
   ] },
   // fb4-tools (owner, wave 4): the knife is its own buy, held in the empty-hand slot (hand.js). Muni day 2, before the backpack.
-  { id: 'knife', title: 'Knives', minDay: 2, tiers: [
+  { id: 'knife', title: 'Karambits', minDay: 2, tiers: [
     { name: 'Empty hands', desc: 'The empty-hand slot holds nothing.' },
-    { name: 'A knife each', cost: 60, desc: 'Knife out, you run 17% faster. Everyone knows this. A swing knocks a crewmate flat.' },
+    { name: 'A karambit each', cost: 60, desc: 'A Fade claw knife with a finger ring. Out, you run 17% faster. Everyone knows this. A swing knocks a crewmate flat.' },
   ] },
   HARDHAT_ROW,   // fb2-armour: at most half your balls dropped, a quick get-up (armourrules.js)
   MATTRESS_ROW,  // fb2-armour: a mattress taped on, Club on; the first hit every 12 s does nothing

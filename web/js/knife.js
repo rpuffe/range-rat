@@ -1,14 +1,24 @@
-// The first-person knife (fb2-washer): an original "Fade" skin authored in code, no downloads. The blade is one flat
-// extruded shape with a canvas gradient (violet at the hilt through magenta, orange and gold to cyan at the tip) that slowly
-// shimmers; a dark handle and guard. Built once, hung off the camera on the left (the right hand holds the retriever or
-// bucket). Cost while shown: three meshes, two shared materials, no per-frame allocation.
+// The first-person knife (fb4-tools, owner wave 4): a karambit (karambit.js), original and authored in code, with the
+// wave 2 "Fade" canvas gradient (violet at the hilt through magenta, orange and gold to cyan at the tip) that slowly
+// shimmers; a dark slim grip and finger ring. Held reverse-grip on the left (the right hand holds the retriever or
+// bucket): the ring round the index finger on top of the fist, the claw curving down and out from the bottom of it.
+//   swing()    a hooked slash: the fist rakes across and the claw hooks down and back (KNIFE.ANIM).
+//   inspect()  the twirl: two spins round the finger ring (INSPECT.SECS). It plays when the knife comes out and after
+//              INSPECT.IDLE s standing still with it out. Transforms only; a swing or putting the knife away cuts it.
+// Cost while shown: three meshes, two shared materials, no per-frame allocation.
 import * as THREE from 'three';
 import { KNIFE } from './hand.js';
+import { KARAMBIT, karambitGeometry, bladeT } from './karambit.js';
 
 const FADE = ['#5b2bd6', '#d8239a', '#ff7a1a', '#ffd23f', '#2de2e6'];
+export const INSPECT = { SECS: 1.1, SPINS: 2, IDLE: 8 };
+const SCALE = 1.25;   // the frame is real-size; up close to the camera it reads at about this
+const ease = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
 
 export function createKnifeView(camera) {
-  const g = new THREE.Group(); g.visible = false; g.name = 'knife';
+  const g = new THREE.Group(); g.visible = false; g.name = 'knife'; g.scale.setScalar(SCALE);
+  const pivot = new THREE.Group(); pivot.position.set(KARAMBIT.RING.x, KARAMBIT.RING.y, 0); g.add(pivot);   // the finger
+  const body = new THREE.Group(); body.position.set(-KARAMBIT.RING.x, -KARAMBIT.RING.y, 0); pivot.add(body);
   const cv = document.createElement('canvas'); cv.width = 16; cv.height = 128;
   const c = cv.getContext('2d');
   const grad = c.createLinearGradient(0, 128, 0, 0);
@@ -16,34 +26,42 @@ export function createKnifeView(camera) {
   c.fillStyle = grad; c.fillRect(0, 0, 16, 128);
   c.fillStyle = 'rgba(255,255,255,0.22)';   // the fade's fine diagonal grain
   for (let y = 0; y < 128; y += 8) c.fillRect(0, y, 16, 2);
-  const tex = new THREE.CanvasTexture(cv); 
+  const tex = new THREE.CanvasTexture(cv);
   const bladeMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
   const dark = new THREE.MeshBasicMaterial({ color: 0x1b1b22 });
-  // a drop-point blade along +y (0 at the guard, 0.3 at the tip)
-  const s = new THREE.Shape();
-  s.moveTo(-0.02, 0); s.lineTo(-0.02, 0.2); s.lineTo(0.002, 0.3); s.quadraticCurveTo(0.05, 0.22, 0.038, 0.05); s.lineTo(0.03, 0); s.closePath();
-  const bg = new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false });
-  const p = bg.attributes.position, uv = bg.attributes.uv;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5, Math.max(0, Math.min(1, p.getY(i) / 0.3)));   // the gradient runs hilt -> tip
-  const blade = new THREE.Mesh(bg, bladeMat); blade.position.set(0, 0.02, -0.004); g.add(blade);
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.03), dark); guard.position.y = 0.015; g.add(guard);
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.015, 0.13, 8), dark); handle.position.y = -0.05; g.add(handle);
-  g.frustumCulled = false; blade.frustumCulled = false;
+  const geo = karambitGeometry();
+  const p = geo.blade.attributes.position, uv = geo.blade.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5, bladeT(p.getX(i), p.getY(i)));   // the gradient runs hilt -> tip along the claw
+  const parts = [new THREE.Mesh(geo.blade, bladeMat), new THREE.Mesh(geo.grip, dark), new THREE.Mesh(geo.ring, dark)];
+  for (const m of parts) { m.frustumCulled = false; body.add(m); }
+  g.frustumCulled = false;
   camera.add(g);
-  let t = -1, shown = false;
+  let t = -1, it = -1, shown = false, idleT = 0, lx = 0, lz = 0;
   return {
     group: g,
-    swing() { t = 0; },
+    swing() { t = 0; it = -1; idleT = 0; },
+    inspect() { if (t < 0) { it = 0; idleT = 0; } },
     get swinging() { return t >= 0; },
+    get inspecting() { return it >= 0; },
     // visible: is the knife the hand item right now. time: seconds (any clock) for the shimmer.
     update(dt, visible, time = 0) {
       if (visible !== shown) { shown = visible; g.visible = visible; }
-      if (!visible) { t = -1; return; }
+      if (!visible) { t = -1; it = -1; idleT = 0; return; }
       if (t >= 0) { t += dt; if (t >= KNIFE.ANIM) t = -1; }
-      const k = t >= 0 ? Math.sin(Math.min(1, t / KNIFE.ANIM) * Math.PI) : 0;
+      if (it >= 0) { it += dt; if (it >= INSPECT.SECS) it = -1; }
+      // standing still (the camera has not moved) with the knife out for INSPECT.IDLE s: twirl it
+      const moved = Math.abs(camera.position.x - lx) + Math.abs(camera.position.z - lz) > 0.002;
+      lx = camera.position.x; lz = camera.position.z;
+      idleT = moved || t >= 0 || it >= 0 ? 0 : idleT + dt;
+      if (idleT >= INSPECT.IDLE) { it = 0; idleT = 0; }
+      const k = t >= 0 ? Math.sin(Math.min(1, t / KNIFE.ANIM) * Math.PI) : 0;          // the slash, out and back
+      const h = t >= 0 ? Math.sin(Math.min(1, t / KNIFE.ANIM) * Math.PI * 2) : 0;      // its hook: down, then back up
+      const u = it >= 0 ? it / INSPECT.SECS : 0, lift = it >= 0 ? Math.sin(u * Math.PI) : 0;
       const idle = Math.sin(time * 1.7) * 0.012;
-      g.position.set(-0.36 + 0.5 * k, -0.34 + idle + 0.06 * k, -0.62 - 0.12 * k);
-      g.rotation.set(-1.15 - 0.55 * k, 0.28 - 0.5 * k, 0.45 - 1.5 * k);
+      // the twirl drops the fist a little and pushes it out, so the claw's circle round the ring stays low on screen
+      g.position.set(-0.26 + 0.4 * k + 0.03 * lift, -0.15 + idle - 0.06 * h - 0.07 * lift, -0.52 - 0.1 * k - 0.08 * lift);
+      g.rotation.set(0.2 + 0.5 * k, Math.PI - 0.45 - 0.6 * k, 0.15 - 1.4 * k + 0.6 * h);
+      pivot.rotation.z = it >= 0 ? -Math.PI * 2 * INSPECT.SPINS * ease(u) : 0;   // round the finger ring
       tex.offset.y = Math.sin(time * 0.9) * 0.07;   // the shimmer
     },
   };

@@ -1275,7 +1275,7 @@ function swapHand() {
   const h = nextHand(me.hand, { pack: me.pack, station: nearStation() }); me.hand = h; me.wand = h === 'washer';   // optimistic: the server's snapshot confirms (and wins)
   if (h === 'washer') wandAt = performance.now();
   handAt = performance.now();
-  if (h === 'hands' && my.knife) SFX.knifeSwish?.();
+  if (h === 'hands' && my.knife) { SFX.knifeSwish?.(); knifeView.inspect(); }   // the karambit comes out with a twirl
   toast(handLine(h, { gear: me.gear, knife: my.knife }), 1.6, 'hand');
   return true;
 }
@@ -2181,7 +2181,7 @@ function hud(dt = 0) {
     : me.wand && me.pack ? performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · ${hbtn} swap` : `Hold ${btn} to spray`   // fb2-washer: the backpack
     : me.wand ? performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · ${hbtn} put it back` : `Hold ${btn} to spray`   // fb2-washables: boots are said above, only when they are muddy
     : me.pack && performance.now() - packAt < 14000 && collecting ? `${hbtn}  Washer out`   // fb2-washer: the backpack's hint, for a while
-    : knifeOut(me.hand, my.knife) && performance.now() - handAt < 4000 ? `${btn} swing the knife · ${hbtn} swap`   // fb4-tools: the knife's hint, just after it comes out
+    : knifeOut(me.hand, my.knife) && performance.now() - handAt < 4000 ? `${btn} swing the karambit · ${hbtn} swap`   // fb4-tools: the knife's hint, just after it comes out
     : nearStation() && !me.pack ? `${hbtn}  Grab the pressure washer${crewCarts().some(c => (c.mud ?? 0) > 0.05) ? crewCarts().length > 1 ? ' (a cart is muddy)' : ' (the cart is muddy)' : ''}`
     : n < cap && (!gp.scoop || !collecting) && nearestBall() ? `${collecting ? `${btn}  Pick up` : `${hbtn}  Switch to collecting`}${nearCart() ? `   ·   ${cbtn}  Drive the cart` : ''}`
     : nearCart() && autoOwned() ? `${cbtn}  Drive · hold ${cbtn}: ${nearAutoMode() === 'harvest' ? 'lap the Track' : 'harvest'}`   // council round 10 §D
@@ -2648,6 +2648,6 @@ else TEX.ready.then(() => loadBar(1));
 
 // Dev hook: /?debug exposes live state for poking at from the console.
 if (new URLSearchParams(location.search).has('debug')) window.rr = { geoCacheStats /* recs #8 */, garage /* fb4 games: garage.debug for scripts/flows.mjs */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
-  scene, mowe, renderer, perf, SFX /* fb4-finale: scripts/finale-video.mjs records the music */ };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
+  scene, mowe, renderer, perf, knifeView, SFX /* fb4-finale: scripts/finale-video.mjs records the music */ };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
 // ?signs: draw each sign's facing and log any mesh whose world normal disagrees with signs.js (loaded only then).
 if (new URLSearchParams(location.search).has('signs')) import('./signsdebug.js').then(m => m.installSignDebug({ scene, venue: () => crew ? (crew.endless ? 6 : crew.venue ?? 0) : 0 }));
