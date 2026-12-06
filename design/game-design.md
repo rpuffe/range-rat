@@ -40,6 +40,11 @@ update this file in the same commit.
 - **Leader badges** (wave 4): whoever leads a job today (money spent, kitchen, washer, crank, cart hauls, balls
   picked, cart pings, dives, buckets, knockdowns dealt) wears its icon by their name in the crew list and over their
   head, with a gold glow. Cosmetic only. A badge needs a minimum (no leading with 1 ball); a tie keeps the holder.
+- **The trophy shelf** (wave 4, `design/fb4-trophy.md`): every leader badge a Rat holds as the bell rings (and Big
+  Spender whenever the night calls one out) wins the crew that category for good. From the next morning it stands as a
+  small trophy (a cup, a plaque or a little statue, in its own colour) on a plank shelf in the Rat Cabin's lit window
+  (cabin tier 2, Radio, and up): ten at most, only the ones won. The morning a new one arrives, a beacon over the window
+  and one feed line, "A new trophy for the Rat Cabin."
 - **Goals beside the shop** (wave 4): while the shop is open, the venue's goal card sits beside the grid, read-only;
   focusing a tile a goal asks you to buy lights that goal.
 - **Overnight:** the crew spends from a shared wallet in the upgrade shop.

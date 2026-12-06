@@ -18,6 +18,8 @@ import { MAP } from '../map.js';
 import { TUBE } from '../dive.js';
 import { POND } from '../sim.js';
 import { SPOTS, REVEAL, revealFor, createRevealQueue } from '../upgradevis.js';
+import { trophyNews, trophyLine, TROPHY_AT } from '../trophyrules.js';   // wave 4 (trophy lane): a new trophy in the cabin window
+import { cabinTier } from '../cabin.js';
 
 const CYAN = 0x2ad4ff, RED = 0xd23a2a, GREEN = 0x2e9e57, YELLOW = 0xf2c230, STEEL = 0x8b939c, DARK = 0x2a2d33, WHITE = 0xf4f1e8;
 
@@ -220,8 +222,10 @@ export default {
     let beaconT = 0, beaconY = 0, beaconS = 1;
     const queue = createRevealQueue();
     const worldOf = s => ({ venue: s?.venue ?? 0, endless: !!s?.endless, nMats: s?.nMats ?? 10, pondOpen: !!s?.pond?.unlocked });
+    // wave 4 (trophy lane): 'trophy' is not a shop row: its beacon goes over the cabin window, its line (level: how many
+    // came) goes in the feed, never the centre.
     const reveal = (e, s) => {
-      const r = revealFor(e.id, e.level, worldOf(s));
+      const r = e.id === 'trophy' ? { at: TROPHY_AT, line: null } : revealFor(e.id, e.level, worldOf(s));
       if (!r) return;
       beacon.position.set(r.at.x, 0, r.at.z);
       beaconY = r.at.y; beaconS = r.at.y > 4 ? 2.5 : 1;   // the blimp's beacon is a big one
@@ -229,7 +233,9 @@ export default {
       beaconT = REVEAL.SECS; beacon.visible = true;
       ctx.SFX?.ping?.();
       if (r.line) ctx.showMemo?.(r.line, null, 4);
+      if (e.id === 'trophy') ctx.feed?.(trophyLine(e.level), '#e8c27a');
     };
+    let newsDay = null;   // the day whose trophy news was checked (once a morning)
 
     // ?debug: shots and checks reveal a tier now (scripts/look-shot.mjs: the headless page runs a few frames a second).
     if (typeof location !== 'undefined' && /[?&]debug/.test(location.search)) window.__upgrades = { queue, reveal: (id, level) => reveal({ id, level }, ctx.crew?.()), get beaconT() { return beaconT; } };
@@ -238,6 +244,7 @@ export default {
       show(v) { on = v; root.visible = v; },
       onSnapshot(s) {
         apply(s);
+        if (s?.phase === 'shift' && s.day !== newsDay) { newsDay = s.day; const n = trophyNews(s, cabinTier(s.up)); if (n) queue.push('trophy', n, 'shift'); }
         const c = (s?.up?.amen ?? 0) >= 1;
         if (c !== covered && ctx.venues) { covered = c; ctx.venues.covered = c; ctx.venues.setCovered?.(c); }
       },

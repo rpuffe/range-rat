@@ -10,6 +10,8 @@ import { CABIN, TOYS, CORNER, SHACK, cabinTier, cabinLook, lookKey, toyAt, promp
 import { mergeKit } from '../returnkit.js';
 import { spruceTier, SPRUCE } from '../spruce.js';
 import { tagSign } from '../signs.js';
+import { shelfOf, shelfKey, SHELF_FROM_TIER } from '../trophyrules.js';   // wave 4 (trophy lane): the trophy shelf in the window
+import { trophyShelfParts } from './trophyshelf.js';
 
 const EU = new THREE.Euler(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
 const T = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(V.set(x, y, z), Q.setFromEuler(EU.set(rx, ry, rz)), ONE);
@@ -222,13 +224,15 @@ export default {
     // The cabin: rebuilt only when its look changes.
     const shack = new THREE.Group(); shack.name = 'rat-cabin'; root.add(shack);
     let solid = null, lit = null, cabinSign = null, key = '';
-    const rebuild = (t, up) => {
-      const low = !!ctx.perf?.low, k = lookKey(t, up, low);
+    // s: the snapshot (its trophies and day); the shelf is merged into the cabin's solid mesh (no extra draw call).
+    const rebuild = (t, up, s) => {
+      const low = !!ctx.perf?.low, shelf = t >= SHELF_FROM_TIER ? shelfOf(s?.trophies, s?.day ?? 0) : [], k = lookKey(t, up, low) + shelfKey(shelf, low);
       if (k === key) return;
       key = k;
       for (const m of [solid, lit]) if (m) { shack.remove(m); m.geometry.dispose(); }
       solid = lit = null;
       const L = cabinLook(t, up), [parts, glow] = cabinParts(L, low);
+      if (L.window) parts.push(...trophyShelfParts(shelf, low));
       solid = new THREE.Mesh(mergeKit(parts), MAT); solid.castShadow = true; solid.receiveShadow = true; shack.add(solid);
       if (glow.length) { lit = new THREE.Mesh(mergeKit(glow), GLOW); shack.add(lit); }
       if (L.sign && !cabinSign) {
@@ -263,12 +267,12 @@ export default {
       else if (kind === CABIN.MASCOT) { st.wob = 0; ctx.SFX?.bell?.(660); ctx.feed?.(mascotLine(st.lines++), '#e8c27a'); }
       else if (kind === CABIN.FLAG) { st.flagTo = st.flagTo > 0.5 ? 0 : 1; ctx.SFX?.bell?.(440); }
     };
-    { const up = ctx.crew?.()?.up; tier = cabinTier(up); spr = spruceTier(up); rebuild(tier, up); apply(); }
+    { const s = ctx.crew?.(), up = s?.up; tier = cabinTier(up); spr = spruceTier(up); rebuild(tier, up, s); apply(); }
     return {
       show(v) { on = v; apply(); },
       onSnapshot(s) {
         const up = s?.up ?? ctx.crew?.()?.up, t = cabinTier(up), sp = spruceTier(up);
-        rebuild(t, up);   // a string compare unless the look changed
+        rebuild(t, up, s ?? ctx.crew?.());   // a string compare unless the look (or the trophy shelf) changed
         if (t !== tier || sp !== spr) { tier = t; spr = sp; apply(); }
       },
       onEvent(e) { if (e.t === 'buy' && e.id === 'cabin') { ctx.SFX?.jackpot?.(); ctx.feed?.(cabinLine(e.level), '#e8c27a'); } },
