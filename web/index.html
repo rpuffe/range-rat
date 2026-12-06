@@ -41,6 +41,7 @@
   #join-code { width: 6em; text-transform: uppercase; letter-spacing: 0.2em; }
   button:focus-visible, input:focus-visible, .pad button:focus, .pad input:focus { outline: 0.18em solid var(--ink); outline-offset: 0.18em; }
   #join-error { color: var(--bad); min-height: 1.35em; }
+  #credits-line { font-size: 0.95em; margin: 0.3em 0 0; }   /* fb4-polish: readable on a 720p TV */
 
   #hud { position: fixed; inset: 0; pointer-events: none; }
   #hud .top { position: absolute; top: var(--hud-y); left: var(--hud-x); right: var(--hud-x);
@@ -252,7 +253,8 @@
   <p id="join-error" role="alert"></p>
   <p class="keys kb" id="title-kb"></p>
   <p class="keys gp" id="title-gp"></p>
-  <div class="row"><button id="controls-open-title" class="quiet" type="button">Controls</button></div>
+  <div class="row"><button id="controls-open-title" class="quiet" type="button">Controls</button><button id="credits-toggle" class="quiet hidden" type="button" aria-expanded="false" aria-controls="credits-line">Credits</button></div>
+  <p id="credits-line" class="keys hidden"></p>   <!-- fb4-polish: authors and licences only (web/js/creditsui.js) -->
 </div>
 
 <div id="hud" class="hidden">

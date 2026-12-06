@@ -121,6 +121,7 @@ import { createRecap, reportRowsHtml } from './recap.js';  // round 11 (builder 
 import { duskLevel, duskBall, liftStep, LOW_WATER, lowPondColor } from './lookrules.js';
 import { installLowSigns } from './signlook.js';
 import { skyK, floodsOn, lookHex } from './today.js';       // round 11 (builder "today"): Night Range, the cosmetics
+import { initCredits } from './creditsui.js';                // fb4-polish: join-screen credits
 import { initSkip } from './skip.js';                      // round 11: skip ahead (test), dev + localhost only
 import { createReadyGate, READY } from './readygate.js';
 import { createEdgeChevron } from './edgechev.js';          // council round 13 8.6 (builder 4)   // council round 13 8.2/8.3 (builder 4): the Ready press
@@ -1677,7 +1678,8 @@ function showPhase() {
 }
 
 $('create').addEventListener('click', () => enter('create'));
-initSkip({ onPick: id => enter('skip', id) });   // round 11: "Skip ahead (test)" on dev + localhost only (web/js/skip.js)
+initSkip({ onPick: id => enter('skip', id) });
+initCredits();   // fb4-polish: the title's Credits line, authors and licences only (web/js/creditsui.js)   // round 11: "Skip ahead (test)" on dev + localhost only (web/js/skip.js)
 $('join').addEventListener('click', () => enter('join'));
 $('join-code').addEventListener('keydown', e => { if (e.key === 'Enter') enter('join'); });
 $('start').addEventListener('click', startShift);

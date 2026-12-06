@@ -21,9 +21,12 @@ import { SIM } from '../web/js/sim.js';
 import { migrateV4 } from '../web/js/goals.js';   // council round 10 #1: DEV_STAMPS 3+ hands a fresh crew a done card
 import { PRESETS, skipHostOk } from '../web/js/skip.js';                // round 11: skip ahead (test), dev + localhost only
 import { loadPreset, presetSave, testJoin, tipsFor } from './skip.mjs';
+import { parseCredits, creditsLine } from '../web/js/credits.js';   // fb4-polish: the join screen's credits
 
 const PORT = Number(process.env.PORT || 8080);
 const WEB = fileURLToPath(new URL('../web/', import.meta.url));
+// fb4-polish: the join screen's credits line (authors and licences only), read once from CREDITS.md, its single source.
+const CREDITS_LINE = await readFile(join(WEB, 'assets/models/CREDITS.md'), 'utf8').then(md => creditsLine(parseCredits(md)), () => '');
 const TICK_MS = 50;              // 20 Hz simulation
 const SEND_EVERY = 2;            // 10 Hz to the browsers
 const SAVE_MS = 60_000;
@@ -183,6 +186,7 @@ async function api(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean);   // ['api', 'crew', CODE?, verb?]
   if (parts[1] === 'dev') return devApi(req, res, parts);
   if (parts[1] === 'skip') return skipApi(req, res, parts);
+  if (parts[1] === 'credits' && parts.length === 2 && req.method === 'GET') return send(res, 200, { line: CREDITS_LINE });   // fb4-polish
   if (parts[1] !== 'crew') return send(res, 404, { error: 'not found' });
 
   if (parts.length === 2 && req.method === 'POST') {          // new crew
