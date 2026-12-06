@@ -5,7 +5,7 @@ import { CROWD, gateAt, newLap, stepLap, stepSentiment, bump, pingDelta, newWind
   CROWD_LINE, crowdDecay, BOO, SOUV, atRail, souvCrowd, booOut,
   REQ, SECTIONS, reqDue, reqSection, inSection, souvPay, reqCrowd, reqMiss,
   autoCeil, bumpAuto, ROBOT_LINE, STRETCH, stretchDue, reqPaused, stretchSections, stretchPay, stretchCrowd, reqRot } from '../../web/js/stadium.js';
-import { AUTO, newAuto, stepAutopilot, nextMode, canScoop, claimOf, trackTh } from '../../web/js/autopilot.js';
+import { AUTO, newAuto, stepAutopilot, nextMode, canScoop, claimOf, trackTh, waitLineName } from '../../web/js/autopilot.js';
 import { cachedAreas } from '../../web/js/spread.js';
 import { BOSS, bossLive, bossSettled } from '../../web/js/mowe.js';
 import { LANDMARK, hasLandmark, FIREWORKS, GRAND_SLAM } from '../../web/js/landmarks.js';   // council round 13 #4 (builder 2): Stretch fireworks   // council round 11 §2.7: MOW-E 2.0, the encore (builder 1)
@@ -64,7 +64,7 @@ function autopilot(crew, st, c, i, dt, carts) {
   // WAIT_EVERY s), and the PA says it the first time ever.
   if (r.waitFor && !a.waiting && (c.v ?? 0) > 0 && st.t - (a.saidT ?? -Infinity) >= AUTO.WAIT_EVERY) {
     a.saidT = st.t;
-    crew.events.push({ t: 'waymow', cart: i, name: r.waitFor.name ?? null });
+    crew.events.push({ t: 'waymow', cart: i, name: waitLineName(r.waitFor, crew.players) });   // fb4-polish: players only
     crew.pa('waymow', { once: true });
   }
   a.waiting = !!r.waitFor;
