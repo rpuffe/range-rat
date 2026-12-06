@@ -196,9 +196,9 @@ export default {
         cam.quaternion.slerp(look.q, w);
         return true;
       },
-      // Ⓐ at the bell, at the Club or Tiered: ring a bonus round (the server checks the window; bellState 1 = open).
-      prompt(btn) { return tier >= LANDMARK.BELL && bellHere(venue, endless) && bellState === 1 && near(ctx.me, BELL.POST, BELL.R) ? BELL_PROMPT.replace('Ⓐ', btn) : null; },
-      use() {
+      // Interact (Ⓧ / E) at the bell, at the Club or Tiered: ring a bonus round (the server checks the window; bellState 1 = open).
+      prompt(btn, ibtn) { return tier >= LANDMARK.BELL && bellHere(venue, endless) && bellState === 1 && near(ctx.me, BELL.POST, BELL.R) ? BELL_PROMPT(ibtn) : null; },
+      interact() {
         if (tier < LANDMARK.BELL || !bellHere(venue, endless) || bellState !== 1 || !near(ctx.me, BELL.POST, BELL.R)) return false;
         ctx.act?.({ t: 'bell' });
         return true;

@@ -104,7 +104,7 @@ test('the second inspection: T-5:30, 45 s, ×4; never past its window', () => {
 });
 
 test('the lines are ≤ 8 words', () => {
-  for (const s of [BONUS_ALERT, INSPECTOR_MEMO, STAR_LINE, BELL_PROMPT]) assert.ok(wordCount(s) <= 8, s);
+  for (const s of [BONUS_ALERT, INSPECTOR_MEMO, STAR_LINE, BELL_PROMPT('Ⓧ')]) assert.ok(wordCount(s) <= 8, s);
 });
 
 test('worthBuying: a price within 2 shifts of income', () => {

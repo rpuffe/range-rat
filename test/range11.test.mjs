@@ -111,7 +111,7 @@ test('hopper counts in plain words', () => {
   assert.equal(washerBoard(0, 0).top, 'HOPPER EMPTY');
   assert.equal(washerBoard(1, 2).top, '1 DIRTY BALL');
   assert.ok(washerBoard(150, 300).amber);
-  assert.match(washerPrompt({ n: 34, owed: 68, btn: 'E' }), /^Hold E: crank 34 balls clean \(\+\$68/);
+  assert.match(washerPrompt({ n: 34, owed: 68, btn: 'E' }), /^Tap E: crank 34 balls clean \(\+\$68/);
   assert.match(washerPrompt({ n: 34, owed: 68, btn: 'A', pad: true }), /^Tap A/);
   assert.match(washerPrompt({ cranking: true, n: 5 }), /5 balls still dirty/);
   assert.match(washerPrompt({ n: 0 }), /empty/);

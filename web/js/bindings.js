@@ -25,11 +25,14 @@ export const ACTIONS = [
   { id: 'look', ctx: ['foot', 'swim'], pad: 'RS', key: 'Mouse', label: 'Look' },
   { id: 'sprint', ctx: ['foot'], pad: 'L3', key: 'Shift', label: 'Sprint (hold)' },
   { id: 'jump', ctx: ['foot'], pad: 'A', key: 'Space', label: 'Jump' },
-  { id: 'use', ctx: ['foot'], pad: 'RT', key: 'Click', label: 'Use: pick up, spray' },
-  { id: 'interact', ctx: ['foot'], pad: 'X', key: 'E', label: 'Bank, feed, haul' },
-  { id: 'hand', ctx: ['foot'], pad: 'Y', key: 'Q', label: 'Hand: collect, washer, knife' },
-  { id: 'cart', ctx: ['foot'], pad: 'LB', key: 'F', label: 'Cart: get in (hold: more)' },
-  { id: 'cancel', ctx: ['foot'], pad: 'B', key: null, label: 'Let go, cancel swing' },   // pad only: the pad latches cranks and swings; a mouse holds them
+  // fb4 controls: Ⓧ / E works every fixed thing (tap: do it or open it; hold: keep doing it); RT / click uses your hand.
+  { id: 'use', ctx: ['foot'], pad: 'RT', key: 'Click', label: 'Hand: pick up, spray, knife' },
+  { id: 'interact', ctx: ['foot'], pad: 'X', key: 'E', label: 'Interact (hold: keep at it)' },
+  { id: 'hand', ctx: ['foot'], pad: 'Y', key: 'Q', label: 'Next hand slot' },
+  { id: 'slot', ctx: ['foot'], pad: null, key: '1 / 2 / 3', label: 'Collect, washer, hands' },   // keyboard only (CS:GO style)
+  { id: 'wheel', ctx: ['foot'], pad: null, key: 'Wheel', label: 'Cycle the hand slot' },        // keyboard only
+  { id: 'call', ctx: ['foot'], pad: 'LB', key: 'F', label: 'Hold: clock out, drones' },
+  { id: 'cancel', ctx: ['foot'], pad: 'B', key: null, label: 'Let go, cancel swing' },   // on keys Esc lets go first (the pause row says so)
   { id: 'swing', ctx: ['foot'], pad: 'RS', key: 'Drag, flick', label: 'Swing at a bay', diagram: false },
   { id: 'shop', ctx: ['foot', 'cart'], pad: 'DU', key: 'Tab', label: 'Shop' },
   { id: 'cctv', ctx: ['foot'], pad: 'DD', key: 'C', label: 'CCTV' },
@@ -39,11 +42,11 @@ export const ACTIONS = [
   { id: 'gas', ctx: ['cart'], pad: 'RT', key: 'W', label: 'Gas' },
   { id: 'brake', ctx: ['cart'], pad: 'LT', key: 'S', label: 'Brake, reverse' },
   { id: 'steer', ctx: ['cart'], pad: 'LS', key: 'A / D', label: 'Steer' },
-  { id: 'leave', ctx: ['cart'], pad: 'LB', key: 'F', label: 'Get out' },
+  { id: 'leave', ctx: ['cart'], pad: 'X', key: 'E', label: 'Get out' },
   // swimming
   { id: 'float', ctx: ['swim'], pad: 'A', key: 'Space', label: 'Float up (hold)' },
   { id: 'grab', ctx: ['swim'], pad: 'RT', key: 'Click', label: 'Grab; EVA: vacuum (hold)' },   // fb4-orbit: the space vacuum
-  { id: 'send', ctx: ['swim'], pad: 'X', key: 'E', label: 'Send the bag up' },
+  { id: 'send', ctx: ['swim'], pad: 'X', key: 'E', label: 'Open a chest, send bag up' },
   // menus
   { id: 'nav', ctx: ['menu'], pad: 'DPAD', key: 'Arrows', label: 'Move focus' },
   { id: 'confirm', ctx: ['menu'], pad: 'A', key: 'Enter', label: 'Choose' },
@@ -80,19 +83,30 @@ export const deviceOf = padOn => (padOn ? 'pad' : 'key');
 
 // Static HTML: both spellings, CSS (.pad .kb / body:not(.pad) .gp) shows the one in use.
 export const hintHtml = id => `<span class="kb">${esc(btn(id, 'key'))}</span><span class="gp">${esc(PAD[BY_ID.get(id).pad])}</span>`;
+// Both spellings of any text built per device (ruleLine, shopFoot, ...), for static HTML.
+export const bothHtml = f => `<span class="kb">${esc(f('key'))}</span><span class="gp">${esc(f('pad'))}</span>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
 // The title card's one-line reminder.
 export const titleHint = dev => dev === 'pad'
-  ? `Left stick move · Right stick look · ${btn('jump', 'pad')} jump · ${btn('use', 'pad')} pick up · ${btn('interact', 'pad')} bank · ${PAD.MENU} pause`
-  : `WASD move · Mouse look · ${btn('jump', 'key')} jump · ${btn('use', 'key')} pick up · ${btn('interact', 'key')} bank · ${btn('pause', 'key')} pause`;
+  ? `Left stick move · Right stick look · ${btn('jump', 'pad')} jump · ${btn('use', 'pad')} pick up · ${btn('interact', 'pad')} interact · ${PAD.MENU} pause`
+  : `WASD move · Mouse look · ${btn('jump', 'key')} jump · ${btn('use', 'key')} pick up · ${btn('interact', 'key')} interact · ${btn('pause', 'key')} pause`;
+// fb4 controls: the one rule, at the top of every Controls page.
+export const ruleLine = dev => `${btn('interact', dev)} works things · ${btn('use', dev)} uses your hand · ${btn('hand', dev)} swaps it · hold = keep doing it · ${dev === 'pad' ? PAD.B : btn('pause', 'key')} backs out`;
+// The other static helps: the Controls screen's and the shop's footers, the recap card, the Deck Cam (one place each).
+export const controlsFoot = dev => (dev === 'pad' ? `${PAD.PAGE} turn the page · ${PAD.B} back` : 'Q / E or ← → turn the page · Esc back');
+export const shopFoot = dev => (dev === 'pad' ? `${PAD.A} buy · ${PAD.B} close · ${PAD.PAGE} page` : 'Enter buy · Esc close · Q / E page · arrows move');
+export const closeKeys = dev => (dev === 'pad' ? `${PAD.A} or ${PAD.B}` : 'Esc');
+export const skipKey = dev => (dev === 'pad' ? PAD.B : 'any key');
+export const storyKeys = dev => (dev === 'pad' ? { next: PAD.A, skip: PAD.B } : { next: 'Space', skip: 'Esc' });
+export const driveHint = dev => (dev === 'pad' ? `${PAD.RT}/${PAD.LT} drive · stick steer` : 'W/S drive · A/D steer');
 export const storeHint = dev => dev === 'pad'
   ? `${btn('shop', 'pad')} store · ${PAD.L3} sprint` : `${btn('shop', 'key')} store · ${btn('sprint', 'key')} sprint`;
 
 // What each physical pad control does in a context: { RT: 'Use: pick up, spray', ... } (the diagram's labels).
 export function padMap(ctx) {
   const out = {};
-  for (const a of ACTIONS) if (a.ctx.includes(ctx) && a.diagram !== false && !(a.pad in out)) out[a.pad] = a.label;
+  for (const a of ACTIONS) if (a.ctx.includes(ctx) && a.pad && a.diagram !== false && !(a.pad in out)) out[a.pad] = a.label;
   return out;
 }
 // Keyboard rows for a context: [[keys, label], ...].

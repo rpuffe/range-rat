@@ -270,9 +270,9 @@ export function setupRound2(ctx) {
   }
 
   // ---- inputs: crank, CCTV ------------------------------------------------------
-  // Returns true if the use press was consumed here.
-  // latch (pad only): a tap grabs the handle and it stays grabbed, so the right thumb is free to circle
-  // (either stick feeds it, movement is frozen by capturing()). A second tap of Ⓐ or Ⓑ lets go (unlatch).
+  // Returns true if the interact press was consumed here (fb4 controls: Ⓧ / E, main.js ACTS 'crank' / 'huddle').
+  // latch (the crank, on both devices): a tap grabs the handle and it stays grabbed, so the stick or the mouse is free to
+  // circle (movement is frozen by capturing()). A second tap, or Ⓑ / Esc, lets go (unlatch). The huddle is a hold.
   let latched = false;
   function press(latch = false) {
     const c = crew();
@@ -467,7 +467,7 @@ export function setupRound2(ctx) {
   // The Last Bucket: one persistent line that says where Ball No. 1 is and who the stand is waiting for.
   let lbKey = '';
   function lastBucketBanner() {
-    const glyph = btnOf('use', document.body.classList.contains('pad') ? 'pad' : 'key').toUpperCase();   // fb2 input: RT / CLICK
+    const glyph = btnOf('interact', document.body.classList.contains('pad') ? 'pad' : 'key').toUpperCase();   // fb4 controls: Ⓧ / E
     const html = lastBucketLine(crew(), me.id, glyph, SIM.STAND);   // huddlerules.js: "HOLD Ⓐ TOGETHER · 3 / 4" once at the stand
     if (html === lbKey) return;
     lbKey = html;

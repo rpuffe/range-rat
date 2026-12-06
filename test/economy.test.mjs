@@ -347,7 +347,7 @@ test('the wand: just inside GRAB works, just outside does not', () => {
   assert.equal(crew.toggleWand(a), true); assert.equal(a.hand, 'gear', 'fb4-tools: Y puts the wand back, to collecting');
   a.x = ST.x + WASH.GRAB + 0.1;
   crew.toggleWand(a);
-  assert.equal(a.wand, false, 'fb4-tools: away from the station Y cycles to empty hands, never the wand'); assert.equal(a.hand, 'hands');
+  assert.equal(a.wand, false, 'fb4 controls: away from the station there is no wand to take'); assert.equal(a.hand, 'gear');
   const far = addPlayer(crew, 'Far', 5, 5);
   act(crew, far, { t: 'wand' });
   assert.equal(far.wand, false);

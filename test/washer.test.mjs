@@ -2,7 +2,7 @@
 // washables registry, and the MOW-E wash fight.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KNIFE, HANDS, nextHand, cleanHand, canCollect, knifeOut, handSpeedMul, handShows, handLine, knifeReaches, knifeVictim, HAND_LINES } from '../web/js/hand.js';
+import { KNIFE, HANDS, nextHand, handSlots, slotKey, cleanHand, canCollect, knifeOut, handSpeedMul, handShows, handLine, knifeReaches, knifeVictim, HAND_LINES } from '../web/js/hand.js';
 import { createWashables } from '../web/js/washables.js';
 import { BOSS, BOSS_LINES, newBoss, stepBoss, washGunk, gunkSecs, gunkPct, bossBoard, bossSnap, bossAt, bossDue, updateSnap, cleanMowe, powerDown, bossFighting, bossPayout, fightSecs } from '../web/js/mowe.js';
 import { PA_LINES } from '../web/js/pa.js';
@@ -14,15 +14,21 @@ const fightOf = (n = 4, o = {}) => { const s = newBoss({ n, ...o }); step(s, BOS
 
 // fb4-tools (owner, wave 4): "make it three separate things: pressure washer, ball collection, or empty hand / knife."
 // This replaces the wave 2 two-slot test (knife <-> washer, the knife free with the backpack).
-test('hand: three slots; Y cycles collection -> washer -> hands with the backpack, collection <-> hands before it', () => {
+// fb4 controls (owner-approved): a slot exists only once owned. The washer needs the backpack, empty hands the knife;
+// the station's hosed wand is Interact (main.js 'station'), not on the cycle. 1 / 2 / 3 and the wheel pick or step.
+test('hand: three slots; Y cycles the owned ones, number keys pick one', () => {
   assert.deepEqual(HANDS, ['gear', 'washer', 'hands']);
   const cyc = (o, from = 'gear', n = 3) => { const out = []; let h = from; for (let i = 0; i < n; i++) out.push(h = nextHand(h, o)); return out; };
-  assert.deepEqual(cyc({ pack: true }), ['washer', 'hands', 'gear']);
-  assert.deepEqual(cyc({ pack: false }), ['hands', 'gear', 'hands'], 'no backpack: no washer in the cycle');
-  assert.equal(nextHand('gear', { station: true }), 'washer', 'before the backpack Y at the station grabs the hosed wand');
-  assert.equal(nextHand('hands', { station: true }), 'washer');
-  assert.equal(nextHand('washer', { station: true }), 'gear', 'and puts it back, to collecting');
-  assert.equal(nextHand('washer', {}), 'gear');
+  assert.deepEqual(cyc({ pack: true, knife: true }), ['washer', 'hands', 'gear']);
+  assert.deepEqual(cyc({ pack: true }), ['washer', 'gear', 'washer'], 'no knife: no empty-hands slot');
+  assert.deepEqual(cyc({ knife: true }), ['hands', 'gear', 'hands'], 'no backpack: no washer in the cycle');
+  assert.deepEqual(cyc({}), ['gear', 'gear', 'gear'], 'nothing bought: collection only');
+  assert.equal(nextHand('washer', {}), 'gear', 'the hosed wand: Y puts it back');
+  assert.equal(nextHand('hands', { pack: true }), 'gear', 'an old save with empty hands and no knife: back to collecting');
+  assert.equal(nextHand('gear', { pack: true, knife: true, dir: -1 }), 'hands', 'the wheel steps back');
+  assert.deepEqual(handSlots({ pack: true }), ['gear', 'washer']);
+  assert.equal(slotKey(1, {}), 'gear'); assert.equal(slotKey(2, {}), null, '2 without the backpack does nothing');
+  assert.equal(slotKey(2, { pack: true }), 'washer'); assert.equal(slotKey(3, { knife: true }), 'hands'); assert.equal(slotKey(3, { pack: true }), null);
   assert.equal(cleanHand('knife'), 'hands', 'an old packet\'s knife is the empty hand'); assert.equal(cleanHand('junk'), 'gear'); assert.equal(cleanHand(undefined), 'gear', 'collection is the default');
   assert.ok(canCollect('gear')); assert.ok(!canCollect('hands')); assert.ok(!canCollect('washer'));
   assert.ok(knifeOut('hands', true)); assert.ok(!knifeOut('hands', false), 'no Knife upgrade: just empty hands'); assert.ok(!knifeOut('gear', true)); assert.ok(!knifeOut('washer', true));
@@ -158,7 +164,7 @@ test('crew: the day before and a crew that already beat MOW-E: no new backpack e
 });
 
 test('crew: Y cycles collection -> washer -> hands; the washer sprays only while it is in hand; no hose limit', () => {
-  const { crew, ps, clock, tick } = mk({ venueDay: 2 });
+  const { crew, ps, clock, tick } = mk({ venueDay: 2, up: { cart: 1, wand: 1, knife: 1 } })   // fb4 controls: the empty-hands slot needs the knife;
   const p = ps[0]; tick(0.1);
   assert.equal(p.hand, 'gear'); assert.equal(p.wand, false);
   assert.equal(crew.wash(p, 0.5, 'cart'), false, 'collecting: no spray');
@@ -175,6 +181,7 @@ test('crew: Y cycles collection -> washer -> hands; the washer sprays only while
   const c = crew.carts[0]; c.mud = 1; Object.assign(p, { x: c.x + 2, z: c.z });
   crew.input(p, { a: [{ t: 'hand' }] }); clock.t += 600;
   assert.equal(crew.wash(p, 0.5, 'cart'), true); assert.ok(c.mud < 1, 'the washer washes the cart');
+// fb4 controls: a slot by name (1 / 2 / 3); only an owned one  crew.input(p, { a: [{ t: 'hand', to: 'hands' }] }); assert.equal(p.hand, 'hands');  crew.input(p, { a: [{ t: 'hand', to: 'gear' }] }); assert.equal(p.hand, 'gear');  crew.perks.knife = false; crew.input(p, { a: [{ t: 'hand', to: 'hands' }] }); assert.equal(p.hand, 'gear', 'no knife: no empty-hands slot');  crew.input(p, { a: [{ t: 'hand', dir: -1 }] }); assert.equal(p.hand, 'washer', 'the wheel steps back');
 });
 
 test('crew: the knife knocks a crewmate down exactly like a ball hit (the shared knockDown: pocket spills, hard hat applies); cooldown; never a self-hit', () => {

@@ -135,7 +135,7 @@ export const STATE = `(() => { const c = rr.crew, me = rr.me, mine = c.players?.
     report: up('report'), beats: !!$('daybeats'), lobby: up('lobby'), endcard: !!$('endcard'), story: !!document.querySelector('#story-card.on'), day: c.day, down: me.down ?? 0,
     focus: document.activeElement?.id || document.activeElement?.tagName }; })()`;
 
-export const KEYS = { KeyW: ['w', 87], KeyA: ['a', 65], KeyS: ['s', 83], KeyD: ['d', 68], KeyQ: ['q', 81], KeyE: ['e', 69], KeyF: ['f', 70], KeyH: ['h', 72],
+export const KEYS = { KeyW: ['w', 87], KeyA: ['a', 65], KeyS: ['s', 83], KeyD: ['d', 68], KeyQ: ['q', 81], KeyE: ['e', 69], KeyF: ['f', 70], KeyH: ['h', 72], Digit1: ['1', 49], Digit2: ['2', 50], Digit3: ['3', 51],
   Space: [' ', 32], Tab: ['Tab', 9], Escape: ['Escape', 27], Enter: ['Enter', 13], ShiftLeft: ['Shift', 16],
   ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39], ArrowUp: ['ArrowUp', 38], ArrowDown: ['ArrowDown', 40] };
 export const keyEv = (b, code, type) => { const [key, vk] = KEYS[code];

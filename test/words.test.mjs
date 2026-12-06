@@ -141,7 +141,7 @@ test('round 13 builder 2: the Tournament, landmark, inspector and poach lines ar
   const { stretchAlert } = await import('../web/js/stadium.js');
   const O = await import('../web/js/owner.js');
   assert.deepEqual(over([['flight1', T.FLIGHT_ALERT[0]], ['flight2', T.FLIGHT_ALERT[1]], ['bonus', T.BONUS_ALERT], ['clean', T.CLEAN_LINE],
-    ['claim', T.CLAIM_LINE], ['memo', T.TOURNEY_MEMO], ['carry', T.carryLine(2)], ['bell', LM.BELL_PROMPT],
+    ['claim', T.CLAIM_LINE], ['memo', T.TOURNEY_MEMO], ['carry', T.carryLine(2)], ['bell', LM.BELL_PROMPT('E')],
     ['retainer', LM.INSPECTOR_MEMO], ['star', LM.STAR_LINE], ['inspectFar', inspectAlertAt(-40, -90)], ['inspectNear', inspectAlertAt(11.3, -42.2)],
     ['stretch4', stretchAlert(4)], ['poach', O.POACH_FEED], ['hustle', O.HUSTLE_HINT]]), []);
 });

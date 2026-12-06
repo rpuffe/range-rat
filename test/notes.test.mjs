@@ -76,10 +76,11 @@ test('tips: every new tip is 8 words or fewer, with keyboard and pad versions', 
     }
     assert.ok(HINT_ORDER.includes(id) && HINT_WHEN[id], id);
   }
-  assert.match(hintText('mud', false), /Q at cart bay: washer. Click: spray/);
-  assert.match(hintText('mud', true), /Ⓨ at cart bay: washer. RT: spray/);
-  assert.match(hintText('cart', false), /F gets in/); assert.match(hintText('cart', true), /LB gets in/);
-  assert.match(hintText('shed', false), /Click at the counter/); assert.match(hintText('shed', true), /RT at the counter/);
+// fb4 controls: the station, the cart and the counter are Interact (X / E); the spray stays on the hand button
+  assert.match(hintText('mud', false), /E at cart bay: washer. Click: spray/);
+  assert.match(hintText('mud', true), /Ⓧ at cart bay: washer. RT: spray/);
+  assert.match(hintText('cart', false), /E gets in/); assert.match(hintText('cart', true), /Ⓧ gets in/);
+  assert.match(hintText('shed', false), /E at the counter/); assert.match(hintText('shed', true), /Ⓧ at the counter/);
   assert.match(hintText('lift', false), /E on the platform/); assert.match(hintText('lift', true), /Ⓧ on the platform/);
   for (const id of Object.keys(HINTS)) assert.ok(id in HINT_WHEN || ['shop', 'sprint', 'cctv'].includes(id), id);
 });

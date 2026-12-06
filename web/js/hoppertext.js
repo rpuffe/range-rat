@@ -19,6 +19,6 @@ export function washerPrompt({ cranking = false, n = 0, owed = 0, btn = 'E', pad
   n = Math.max(0, Math.round(n || 0));
   if (cranking) return n ? `Cranking… ${balls(n)} still dirty${latched ? ` · ${btn} lets go` : ''}` : `Cranking… all clean${latched ? ` · ${btn} lets go` : ''}`;
   if (!n) return 'The washer hopper is empty. Bank some balls.';
-  return `${pad ? 'Tap' : 'Hold'} ${btn}: crank ${balls(n)} clean (+${money(owed)})`;
+  return `Tap ${btn}: crank ${balls(n)} clean (+${money(owed)})`;   // fb4 controls: the crank latches on both devices
 }
 

@@ -206,7 +206,7 @@ export const GARAGE_LINES = {
 };
 // The driver's tank prompt (main.js): null when the tank is fine. A dry cart cannot drive to the pump (stalled: it does
 // not move), so dry says get out and fetch a can, like the 'empty' toast; low still points at the pump. `out` is the
-// get-out button's label (F / LB). Wave 3 run lane: the dry cart used to read "Low on gas · 0% · fill up at the shed pump".
+// get-out button's label (bindings.js 'leave'). Wave 3 run lane: the dry cart used to read "Low on gas · 0% · fill up at the shed pump".
 export function tankPrompt(fuel, out) {
   if (fuel <= 0.001) return `Out of gas · ${out} out, fill a can`;
   if (fuel < GARAGE.LOW) return `Low on gas · ${Math.round(fuel * 100)}% · fill up at the shed pump`;

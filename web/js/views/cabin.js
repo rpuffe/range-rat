@@ -276,8 +276,8 @@ export default {
         if (t !== tier || sp !== spr) { tier = t; spr = sp; apply(); }
       },
       onEvent(e) { if (e.t === 'buy' && e.id === 'cabin') { ctx.SFX?.jackpot?.(); ctx.feed?.(cabinLine(e.level), '#e8c27a'); } },
-      prompt(btn) { const k = toyAt(ctx.me, tier); return k ? promptFor(k, btn) : null; },
-      use() { const k = toyAt(ctx.me, tier); if (!k) return false; play(k); return true; },
+      prompt(btn, ibtn) { const k = toyAt(ctx.me, tier); return k ? promptFor(k, ibtn) : null; },   // fb4 controls: a toy is a fixed thing (Ⓧ / E)
+      interact() { const k = toyAt(ctx.me, tier); if (!k) return false; play(k); return true; },
       tick(dt) {
         if (st.hat >= 0 && hatMesh) {
           st.hat += dt; const u = st.hat / 1.1;

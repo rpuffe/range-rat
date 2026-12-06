@@ -574,7 +574,7 @@ export class Crew {
       else if (a?.t === 'pour') this.pourInput(p);    // ...and pour it into a dry cart
       else if (a?.t === 'swing') this.swing(p, a);
       else if (a?.t === 'wand') this.toggleWand(p);
-      else if (a?.t === 'hand') this.cycleHand(p);   // fb2-washer: Y
+      else if (a?.t === 'hand') { if (a.to) this.pickHand(p, a.to); else this.cycleHand(p, a.dir); }   // Y / Q / the wheel cycle; 1 / 2 / 3 and the wand station pick (fb4 controls)
       else if (a?.t === 'knife') this.knifeSwing(p);   // fb2-washer: RT / click with the knife out
       else if (a?.t === 'wash') this.wash(p, a.secs, a.target);
       else if (a?.t === 'crank') this.crank(p, a.side, a.turns);
@@ -1116,9 +1116,16 @@ export class Crew {
   // the washer is the hosed wand: Y grabs it at the station and puts it back anywhere.
   atStation(p) { return Math.hypot(p.x - WASH.STATION.x, p.z - WASH.STATION.z) <= WASH.GRAB; }
   washerInReach(p) { return this.pack || p.hand === 'washer' || this.atStation(p); }
-  cycleHand(p) {
+  cycleHand(p, dir = 1) {
     if (p.down > 0 || this.driving(p) || p.diving || p.creekDiving) return false;
-    return this.setHand(p, nextHand(p.hand, { pack: this.pack, station: this.atStation(p) }));
+    return this.setHand(p, nextHand(p.hand, { pack: this.pack, knife: !!this.perks.knife, dir }));
+  }
+  // fb4 controls: a slot by name. Only an owned one (hand.js handSlots), or the hosed wand at its station.
+  pickHand(p, to) {
+    if (p.down > 0 || this.driving(p) || p.diving || p.creekDiving) return false;
+    const h = cleanHand(to);
+    if (h === 'hands' && !this.perks.knife) return false;
+    return this.setHand(p, h);   // setHand keeps the washer to the backpack or the station's reach
   }
   setHand(p, hand) {
     hand = cleanHand(hand);
@@ -1144,7 +1151,9 @@ export class Crew {
     this.knockDown(v, 'knife');
     return true;
   }
-  toggleWand(p) { return this.cycleHand(p); }   // fb4-tools: the old wand toggle (an old client's packet) is the hand cycle
+  // The old wand toggle packet: before the backpack, the station's take / put back (fb4 controls: the client sends
+  // {t:'hand', to} for that now); with the backpack, the hand cycle.
+  toggleWand(p) { return this.pack ? this.cycleHand(p) : p.hand === 'washer' ? this.pickHand(p, 'gear') : this.pickHand(p, 'washer'); }
 
   // target: 'cart' (default: the first cart), 'cart1' (the second), a fixture id (the sign, the stand, a mat),
   // or 'p:<id>' (Hose a Friend).

@@ -18,8 +18,10 @@ export function actPick({ near, carrying, pocket, scoop = false, holdingOne = fa
 //   INTERACT (Ⓧ / E): what a press of the interact button does.
 // A broken machine comes first, so its fix beats the working version's action (the filler's fill, the washer's crank).
 // An entry whose press returns false (a venue view that did not take it) hands the press to the next one.
-export const USE = ['mend', 'whistle', 'chat', 'fill', 'dive', 'view', 'pour', 'garage', 'can', 'kitchen', 'spray', 'huddle', 'crank', 'swing', 'slash', 'pickup'];
-export const INTERACT = ['view', 'send', 'haul', 'tube', 'fieldret', 'deposit'];
+// fb4 controls (owner-approved map): Ⓧ / E works every fixed thing, RT / click only uses what is in your hand.
+export const USE = ['view', 'dive', 'spray', 'swing', 'slash', 'pickup'];
+export const INTERACT = ['leave', 'unlatch', 'view', 'chest', 'send', 'mend', 'chat', 'whistle', 'huddle', 'pour', 'garage', 'can', 'kitchen', 'crank', 'fill',
+  'haul', 'tube', 'fieldret', 'deposit', 'station', 'board'];
 // The first id in `order` that `can(id)` allows, or null.
 export function pickFirst(order, can) {
   for (const id of order) if (can(id)) return id;

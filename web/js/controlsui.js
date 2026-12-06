@@ -1,7 +1,7 @@
 // The Controls screen (fb2 input lane): the pad diagram and the keyboard keys, all read from bindings.js so it can't
 // disagree with the game. Fits one screen with no scrolling; LB / RB (or Q / E) turn the page; every control is a
 // real <button>, so the pad's spatial focus works on it. DOM is built when a page changes, never per frame.
-import { PAD, CONTEXTS, padMap, keyRows } from './bindings.js';
+import { PAD, CONTEXTS, padMap, keyRows, ruleLine, controlsFoot, bothHtml } from './bindings.js';
 
 export const PAGES = [
   { id: 'pad-foot', tab: 'Pad: on foot', dev: 'pad', ctx: 'foot' },
@@ -39,6 +39,7 @@ const CSS = `
 #controls .cx-keys .cx-row { margin-bottom: 0.25em; justify-content: space-between; }
 #controls kbd { font: inherit; font-weight: 800; background: #d9d3c8; color: #1b1308; border-radius: 0.35em; padding: 0 0.45em; white-space: nowrap; }
 #controls .cx-foot { font-size: 0.85em; }
+#controls .cx-rule { margin: 0; color: var(--accent); font-weight: 700; }
 @media (max-aspect-ratio: 1/1) { #controls .cx-body { grid-template-columns: 1fr; } #controls .cx-keys { grid-template-columns: 1fr 1fr; } }
 `;
 let styled = false;
@@ -73,12 +74,14 @@ export function createControls(root, { onBack, startDev = 'key' } = {}) {
   let idx = Math.max(0, PAGES.findIndex(p => p.dev === startDev));
   const html = () => `<h1>Controls</h1>
 <div class="cx-tabs" role="tablist">${PAGES.map((p, i) => `<button type="button" class="quiet" role="tab" data-page="${i}" aria-selected="${i === idx}">${esc(p.tab)}</button>`).join('')}</div>
+<p class="cx-rule"></p>
 <div class="cx-page"></div>
 <div class="row"><button type="button" id="controls-back" data-primary>Back</button></div>
-<p class="keys cx-foot"><span class="gp">LB / RB turn the page · Ⓑ back</span><span class="kb">Q / E or ← → turn the page · Esc back</span></p>`;
+<p class="keys cx-foot">${bothHtml(controlsFoot)}</p>`;
   function paint() {
     const p = PAGES[idx];
     root.querySelectorAll('[data-page]').forEach(b => b.setAttribute('aria-selected', String(+b.dataset.page === idx)));
+    root.querySelector('.cx-rule').textContent = ruleLine(p.dev);   // fb4 controls: the one rule, for this page's device
     const body = root.querySelector('.cx-page');
     if (p.dev === 'pad') {
       const m = padMap(p.ctx);

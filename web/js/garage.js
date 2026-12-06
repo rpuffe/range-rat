@@ -245,7 +245,7 @@ export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound
       ptr.down = true; if (!press()) ptr.act = true;
     } else if (type === 'up') ptr.down = false;
   }
-  const ACT_KEYS = ['Space', 'Enter', 'KeyE'];
+  const ACT_KEYS = ['Space', 'Enter'];   // fb4 controls: E opened the card, so E does nothing inside it (no double act)
   const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', ...ACT_KEYS];
   function handleKey(type, e) {
     if (!opened || !S || !e) return false;

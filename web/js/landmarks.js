@@ -43,7 +43,7 @@ export const bellOpen = ({ left, rung = false, live = false, venue = 1, endless 
 // Council round 14 #3a: the bell's state on the wire (1 open, 2 rung, 0 shut) from the venue's bonus-round module: the
 // Tournament at the Club (s.mods.tourney.bell), Happy Hour at Tiered (s.mods.happyhour.bell, the same shape).
 export const bellStateOf = s => (s?.venue === 2 ? s?.mods?.happyhour?.bell : s?.venue === 1 ? s?.mods?.tourney?.bell : 0) ?? 0;
-export const BELL_PROMPT = 'Ⓐ: ring the Members\' Bell';          // 4 words + the glyph
+export const BELL_PROMPT = btn => `${btn}: ring the Members' Bell`;   // 4 words + the Interact button (bindings.js)
 
 // ---- 2. the dimpl Tap Wall ----------------------------------------------------------------------------------------
 // Every EVERY-th deck order (the 3rd, 6th, ...) pours itself the moment it's placed: paid as a served beer.

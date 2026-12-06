@@ -1,14 +1,14 @@
 // The hand slot (fb4-tools). Pure rules, no DOM, no three: the server and the client both read it.
 //
 // The owner (wave 4): "make it three separate things: pressure washer, ball collection, or empty hand / knife."
-// Every Rat holds ONE of these, and Y / Q cycles them:
+// Every Rat holds ONE of these. Y / Q (and the mouse wheel) cycles the owned ones; 1 / 2 / 3 pick one (fb4 controls):
 //   gear    ball collection: your pockets, the retriever tube, the bucket or the push picker (the crew's gear row).
 //           The default, and the only slot that picks balls up.
 //   washer  the pressure washer. Once the crew owns the backpack it is always in the cycle; before that only beside the
-//           wand station by the cart bay (the old hosed wand, which drops when you walk past the hose).
-//   hands   empty hands. With the crew's Knife upgrade (up.knife) the knife is in them: faster on foot (KNIFE.SPEED), and
+//           wand station by the cart bay, taken and put back with Interact (the hosed wand drops past the hose).
+//   hands   the knife: the slot exists once the crew owns the Karambits (up.knife). Faster on foot (KNIFE.SPEED), and
 //           a swing at a crewmate knocks them down exactly like a golf ball does (the server calls the shared knockDown).
-//           Without the knife they are just empty: normal speed, and no picking up.
+//           No picking up. (An old save holding empty hands without the knife goes back to collecting.)
 export const HANDS = ['gear', 'washer', 'hands'];
 export const KNIFE = {
   SPEED: 1.17,        // x walking and sprinting speed with the knife out (CS:GO's knife is ~ +15-20 %)
@@ -19,14 +19,19 @@ export const KNIFE = {
 };
 // Any value from a save or a packet becomes a real slot; the old 'knife' value (waves 2-3) was the empty hand.
 export const cleanHand = hand => hand === 'washer' ? 'washer' : hand === 'hands' || hand === 'knife' ? 'hands' : 'gear';
-// The slot after a Y press. pack: the crew owns the backpack, so Y cycles gear -> washer -> hands -> gear. Before it,
-// Y cycles gear <-> hands, except at the wand station (station: within WASH.GRAB of it), where Y grabs the hosed wand,
-// and with the wand out, where Y puts it back (to collecting, as the wand's old "put it back" did).
-export function nextHand(hand, { pack = false, station = false } = {}) {
-  const h = cleanHand(hand);
-  if (!pack) return h === 'washer' ? 'gear' : station ? 'washer' : h === 'gear' ? 'hands' : 'gear';
-  return HANDS[(HANDS.indexOf(h) + 1) % HANDS.length];
+// fb4 controls (owner: "the number keys also be the selection too, like cs go. or the scroll wheel"): a slot is there
+// only once the crew owns it. Collection always; the washer with the backpack (pack); empty hands with the Karambits
+// (knife). Before the backpack the hosed wand is taken and put back at its station with Ⓧ / E, not on this cycle.
+export const handSlots = ({ pack = false, knife = false } = {}) => HANDS.filter(h => h === 'gear' || (h === 'washer' && pack) || (h === 'hands' && knife));
+// The slot after a Y / Q press (dir 1) or a wheel step (dir 1 or -1). A slot outside the owned ones (the hosed wand, an
+// old save's empty hands) goes back to collecting.
+export function nextHand(hand, { pack = false, knife = false, dir = 1 } = {}) {
+  const h = cleanHand(hand), slots = handSlots({ pack, knife }), i = slots.indexOf(h);
+  if (i < 0) return 'gear';
+  return slots[(i + (dir < 0 ? -1 : 1) + slots.length) % slots.length];
 }
+// The number keys: 1 collection, 2 the washer, 3 empty hands / the knife. null: not owned (the key does nothing).
+export const slotKey = (n, o) => { const h = HANDS[n - 1]; return h && handSlots(o).includes(h) ? h : null; };
 export const canCollect = hand => cleanHand(hand) === 'gear';
 // Is the knife out (and so the run bonus on)? knife: does the crew own the Knife upgrade?
 export const knifeOut = (hand, knife) => !!knife && cleanHand(hand) === 'hands';

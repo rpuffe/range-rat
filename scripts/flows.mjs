@@ -6,7 +6,7 @@
 //                (window.__upgrades.beaconT) must light on its own about 3 s later, and the crew must own the tier.
 //   reveal-night Muni day 4: the shift runs out, the report's shop (Tab) buys a tier, Next shift (Enter); the beacon must
 //                light on its own early in the morning (about 6 s in).
-//   gas          Club day 4: board the cart (F), drive until the tank is dry (a short shift burns fast: the burn scales
+//   gas          Club day 4: board the cart (E), drive until the tank is dry (a short shift burns fast: the burn scales
 //                with the shift), check W no longer moves it, get out, walk to the pump, Use opens the gas can, W / S in
 //                turn pump it full (garage.js), walk to the cart, Use pours it: the cart has gas and drives again.
 //   dent         Club day 4: drive into the field's east fence until the cart is DENTED (garagerules wearTone 'worn'), park
@@ -17,7 +17,7 @@
 //   crew         Club day 4 with the suit of armour and knives: three browser seats on one crew. B takes the knife out (Q)
 //                and A sees it in B's hand; B swings it at C (CLANG: no fall); A buys mid-shift and B's page sees it; C leaves and rejoins mid-shift (same seat); the shift runs
 //                out, all three press Next shift, the morning starts with everyone on.
-//   padknife     Club day 4 with knives, on a (fake, standard-mapping) pad, knife out (Q): RT at the chute fills and never also swings;
+//   padknife     Club day 4 with knives, on a (fake, standard-mapping) pad, knife out (Q): X held at the chute fills, never a swing;
 //                RT in the open swings (the control).
 //   boss         Club boss day, MOW-E untamed: in the fight the "washer out" prompt shows on foot, never in a cart or
 //                the pond.
@@ -27,8 +27,8 @@
 //                played through by keyboard, then by a fake pad, then a crew of two sharing one repair; small shots of each.
 //   promote      a Club crew with its card done and no backpack (MOW-E never fought): Sign, Next; the next venue's
 //                morning has the backpack without a reload, and Q takes the washer out.
-//   hands        (fb4-tools) Muni day 3, no backpack: Q cycles collection <-> empty hands with a line for each; Q at the
-//                wand station grabs the wand and puts it back; empty hands never pick up; the Karambits tile buys knives;
+//   hands        (fb4-tools, fb4 controls) Muni day 3, no backpack: nothing bought, Q and 3 keep collecting; E at the
+//                wand station grabs the wand and puts it back; the Karambits buy adds the knife slot (Q, 1 / 3, the wheel);
 //                the knife out runs ~17 % faster than empty hands and shows in first person.
 //   handspack    (fb4-tools) Club day 4, backpack and knives: Q cycles collection -> washer -> knife -> collection; out of
 //                a cart you are collecting; your boots stand under you (design/shots/fb4-tools-feet*.jpg).
@@ -93,7 +93,7 @@ const cart0 = `(() => { const c = rr.crew.carts[0], v = rr.cartViews[0]?.pose; r
 async function board(b) {
   for (let i = 0; i < 4; i++) {
     const c = await b.ev(cart0); await walkTo(b, c.x - 1.5, c.z); await sleep(300);
-    await tap(b, 'KeyF', 100); if (await b.waitFor('rr.crew.carts.some(c => c.driver === rr.me.id)', 3)) return true;
+    await tap(b, 'KeyE', 100); if (await b.waitFor('rr.crew.carts.some(c => c.driver === rr.me.id)', 3)) return true;
   }
   return false;
 }
@@ -116,7 +116,7 @@ async function driveTo(b, x, z, { r = 3, secs = 30, gas = 'KeyW' } = {}) {
   return d;
 }
 // A standard-mapping pad (as an Xbox reports it) in place of navigator.getGamepads: main.js pollPad reads it every frame.
-const BTN_RT = 7;
+const BTN_RT = 7, BTN_X = 2;
 const fakePad = b => b.ev(`(() => { const btn = () => ({ pressed: false, touched: false, value: 0 });
   window.__pad = { id: 'Xbox fake (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, btn) };
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.__pad, null, null, null] }); return true; })()`);
@@ -215,7 +215,7 @@ const FLOWS = {
     const b = await openPage(port, base, { preset: 'club4', tier: 'low' }); const pages = [b];
     try {
       await openRange(b);
-      check(await board(b), 'F boards the cart');
+      check(await board(b), 'E boards the cart');
       // laps of the open field until the tank is dry (W held, steering by A / D)
       const lap = [[20, -30], [-20, -30], [-20, -15], [20, -15]];
       const t0 = Date.now(); let k = 0, c = await b.ev(myCart);
@@ -225,14 +225,14 @@ const FLOWS = {
       const p0 = await b.ev(myCart); await holdKeys(b, ['KeyW'], 2500); const p1 = await b.ev(myCart);
       check(Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.8, `a dry cart does not move on W (${Math.hypot(p1.x - p0.x, p1.z - p0.z).toFixed(2)} m)`);
       const prompt = await b.ev("document.getElementById('prompt')?.textContent ?? ''"); log(`    prompt while dry: "${prompt}"`);
-      await tap(b, 'KeyF', 100); await sleep(1200);
-      check(!(await b.st()).driving, 'F gets out');
+      await tap(b, 'KeyE', 100); await sleep(1200);
+      check(!(await b.st()).driving, 'E gets out');
       const dry = await b.ev(cart0);
       await walkTo(b, 33, 9.2); await sleep(500);
       log(`    prompt at the pump: "${await b.ev("document.getElementById('prompt')?.textContent ?? ''")}"`);
-      await click(b);
+      await tap(b, 'KeyE');
       const open = await b.waitFor("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')", 3);
-      if (!check(!!open, 'Use at the pump opens the gas can')) return;
+      if (!check(!!open, 'E at the pump opens the gas can')) return;
       await garageBot(b, 'key'); await sleep(1500); await shopShot(b, 'can');
       const can = await b.waitFor("rr.crew.players.find(p => p.id === rr.me.id)?.can", 15, 200);
       check(!!can, `W / S in turn fill the can (${JSON.stringify(await b.ev('window.__gbot'))})`);
@@ -240,11 +240,11 @@ const FLOWS = {
       if ((await b.ev("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')"))) await tap(b, 'Escape');
       await walkTo(b, dry.x - 1.6, dry.z); await sleep(500);
       log(`    prompt at the cart: "${await b.ev("document.getElementById('prompt')?.textContent ?? ''")}"`);
-      await click(b);
+      await tap(b, 'KeyE');
       const fueled = await b.waitFor('(rr.crew.carts[0].fuel ?? 1) > 0.1', 4);
-      check(!!fueled, `Use pours the can in (fuel ${(await b.ev(cart0)).fuel})`);
+      check(!!fueled, `E pours the can in (fuel ${(await b.ev(cart0)).fuel})`);
       check(!(await b.ev("rr.crew.players.find(p => p.id === rr.me.id)?.can")), 'the can is used up');
-      check(await board(b), 'F boards it again');
+      check(await board(b), 'E boards it again');
       const q0 = await b.ev(myCart); await holdKeys(b, ['KeyW'], 2500); const q1 = await b.ev(myCart);
       check(Math.hypot(q1.x - q0.x, q1.z - q0.z) > 3, `it drives again (${Math.hypot(q1.x - q0.x, q1.z - q0.z).toFixed(1)} m)`);
     } finally { await noErrors(pages); await b.close(); }
@@ -254,7 +254,7 @@ const FLOWS = {
     const b = await openPage(port, base, { seat, tier: 'low' }); const pages = [b];
     try {
       await openRange(b);
-      check(await board(b), 'F boards the cart');
+      check(await board(b), 'E boards the cart');
       // the field's east edge is at x 64: drive into it at speed, back off, repeat, until the cart is DENTED
       const t0 = Date.now(); let c = await b.ev(myCart);
       // head-on into the pond's shore (a club crew without the duck kit can't drive in), then the field's east fence
@@ -272,12 +272,12 @@ const FLOWS = {
       await holdKeys(b, ['KeyS'], 1500);   // back off whatever it last hit, then home by the open middle of the range
       await driveTo(b, 25, -20, { r: 4, secs: 30 });
       const d = await driveTo(b, 31, 8, { r: 1.5, secs: 40 }); log(`    parked ${d.toFixed(1)} m from the pump front`);
-      await tap(b, 'KeyF', 100); await sleep(1200);
+      await tap(b, 'KeyE', 100); await sleep(1200);
       await walkTo(b, 33, 9.2); await sleep(500);
       log(`    prompt at the pump: "${await b.ev("document.getElementById('prompt')?.textContent ?? ''")}"`);
       log(`    at the pump: ${await b.ev(`JSON.stringify({ me: [rr.me.x, rr.me.z].map(v => +v.toFixed(1)), driving: rr.crew.carts.some(c => c.driver === rr.me.id), hand: rr.me.hand, wand: rr.me.wand, garage: rr.crew.garage, broken: rr.crew.broken, cart: ${cart0} })`)}`);
-      await click(b);
-      if (!check(!!await b.waitFor("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')", 3), 'Use at the pump opens the garage')) return;
+      await tap(b, 'KeyE');
+      if (!check(!!await b.waitFor("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')", 3), 'E at the pump opens the garage')) return;
       // a club cart that drove is also short of gas: the menu offers GAS | FIX. D picks FIX, Space takes it; then the spots.
       await sleep(400); await garageBot(b, 'key', 'fix');
       await b.waitFor('(rr.crew.carts[0].wear ?? 0) === 0', 40, 250);
@@ -299,13 +299,13 @@ const FLOWS = {
       log(`    fuel ${(await b.ev(cart0)).fuel}`);
       await walkTo(b, 33, 9.2); await sleep(400);
       const fov0 = await b.ev('rr.camera.fov');
-      await click(b); await b.waitFor(overlayOpen, 3); await garageBot(b, 'key', 'gas');   // a steady W / S rhythm: the pressure stays green
+      await tap(b, 'KeyE'); await b.waitFor(overlayOpen, 3); await garageBot(b, 'key', 'gas');   // a steady W / S rhythm: the pressure stays green
       const fueled = await b.waitFor("rr.crew.carts[0].fuel == null", 30, 200);
       check(!!fueled, `a steady pump fills the tank (${JSON.stringify(await b.ev('window.__gbot'))}; cart ${JSON.stringify(await b.ev(cart0))}; ${JSON.stringify(await b.ev("__sw.ev.filter(e => e.t === 'fueled')"))})`);
       const boost = await b.waitFor('(rr.crew.carts[0].boost ?? 0) > 0 && rr.crew.carts[0].boost', 3, 100);
       if (!check(!!boost, `the fill is PERFECT: TURBO ${boost} s`)) return;
       await sleep(3500); if (await b.ev("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')")) await tap(b, 'Escape');
-      check(await board(b), 'F boards the cart');
+      check(await board(b), 'E boards the cart');
       await down(b, 'KeyW'); await sleep(1500);
       const fovT = await b.ev('rr.camera.fov'); const on = await b.ev('(rr.crew.carts[0].boost ?? 0)');
       await up(b, 'KeyW');
@@ -326,8 +326,8 @@ const FLOWS = {
         await openRange(b);
         const c0 = await b.ev(cart0); log(`    ${dev}: cart fuel ${c0.fuel}, wear ${c0.wear}`);
         await walkTo(b, 33, 9.2); await sleep(500);
-        if (dev === 'pad') await padTap(b, BTN_RT); else await click(b);
-        if (!check(!!await b.waitFor(overlayOpen, 3), `${dev}: Use at the pump opens the shop`)) return;
+        if (dev === 'pad') await padTap(b, BTN_X); else await tap(b, 'KeyE');
+        if (!check(!!await b.waitFor(overlayOpen, 3), `${dev}: Interact at the pump opens the shop`)) return;
         await sleep(500); if (dev === 'key') await shopShot(b, 'menu');
         const t0 = Date.now(); await garageBot(b, dev, 'gas');
         await sleep(2200); await shopShot(b, `pump-${dev}`);
@@ -360,7 +360,7 @@ const FLOWS = {
       await fakePad(B);
       await openRange(A); await B.waitFor("rr.crew.phase === 'shift'", 10); await sleep(2000); await clearCards(B);
       await walkTo(A, 32.2, 9.2); await walkTo(B, 33.8, 9.2); await sleep(600);
-      await click(A); await padTap(B, BTN_RT);
+      await tap(A, 'KeyE'); await padTap(B, BTN_X);
       check(!!await A.waitFor(overlayOpen, 3) && !!await B.waitFor(overlayOpen, 3), 'two Rats open the shop on one cart');
       await sleep(400);
       const t0 = Date.now(); await garageBot(A, 'key'); await garageBot(B, 'pad');
@@ -447,15 +447,17 @@ const FLOWS = {
       await openRange(b); await fakePad(b); await toHand(b, 'hands');
       check((await b.st()).hand === 'hands', `the knife is out (${(await b.st()).hand})`);
       const swings = () => b.ev("__sw.ev.filter(e => e.t === 'knife' && e.by === rr.me.id).length");
-      // RT at the chute (pressAct fills): a Use, never also a swing
+      // fb4 controls: Ⓧ held at the chute fills (Interact works fixed things), never also a swing
       const fp = await b.ev("import('/js/layout.js').then(L => [L.FILL_POINT.x, L.FILL_POINT.z])");
       await walkTo(b, fp[0], fp[1]); await sleep(600);
       const k0 = await swings();
-      await padBtn(b, BTN_RT, true); await sleep(900);
+      log(`    prompt at the chute: "${await b.ev("document.getElementById('prompt')?.textContent ?? ''")}"`);
+      await padBtn(b, BTN_X, true); await sleep(900);
       const filling = await b.ev('(rr.crew.filling ?? []).includes(rr.me.id)');
-      await padBtn(b, BTN_RT, false); await sleep(1500);
+      await padBtn(b, BTN_X, false); await sleep(1500);
       log(`    at the chute: filling ${filling}, swings ${await swings() - k0}`);
-      check(filling && (await swings()) === k0, 'RT at the chute fills, with no knife swing');
+      check(filling && (await swings()) === k0, 'X held at the chute fills, with no knife swing');
+      check(!await b.ev('(rr.crew.filling ?? []).includes(rr.me.id)'), 'letting go of X stops the fill');
       // RT in the open with nothing in reach: the knife swings (the control)
       await walkTo(b, 0, -14); await sleep(1500);
       const k1 = await swings(); await padTap(b, BTN_RT); await sleep(1000);
@@ -475,10 +477,10 @@ const FLOWS = {
       await clearCards(b); await sleep(500);
       const foot = await seen(2000); log(`    on foot: ${JSON.stringify(foot)}`);
       check(foot.some(s => /washer out/i.test(s)), 'on foot, collecting, the prompt says washer out');
-      check(await board(b), 'F boards the cart in the fight');
+      check(await board(b), 'E boards the cart in the fight');
       const cart = await seen(2500); log(`    driving: ${JSON.stringify(cart)}`);
       check(!cart.some(s => /washer out/.test(s)), 'driving, no washer-out prompt');
-      await tap(b, 'KeyF', 100); await sleep(1200);
+      await tap(b, 'KeyE', 100); await sleep(1200);
       await walkTo(b, -12, -74); await b.waitFor('rr.me.diving', 6);
       const dive = await seen(2500); log(`    in the pond (diving ${await b.ev('rr.me.diving')}): ${JSON.stringify(dive)}`);
       check(await b.ev('!!rr.me.diving') && !dive.some(s => /washer out/.test(s)), 'diving, no washer-out prompt');
@@ -519,7 +521,7 @@ const FLOWS = {
       await walkTo(b, tr.x, tr.z); await b.waitFor('rr.me.diving', 6); await sleep(3000);
       const prompt = await b.ev("document.getElementById('prompt')?.textContent ?? ''"); log(`    afloat over it: "${prompt}", eye ${(await b.ev('rr.camera.position.y')).toFixed(2)}`);
       check(/Take the/.test(prompt), 'floating over the treasure, the prompt offers it');
-      await click(b);
+      await click(b);   // the treasure is a hand thing: it stays on Use (RT / click)
       const got = await b.waitFor('!!rr.crew.players.find(p => p.id === rr.me.id)?.treasure', 4);
       await up(b, 'Space');
       check(!!got, 'a click while floating takes it');
@@ -540,32 +542,24 @@ const FLOWS = {
       await openRange(b);
       check(await hand() === 'gear', `collection is the default slot (${await hand()})`);
       await walkTo(b, 0, -8); await sleep(400);
-      await tap(b, 'KeyQ'); await sleep(400); const h1 = await hand(), t1 = await toast();
-      await tap(b, 'KeyQ'); await sleep(400); const h2 = await hand(), t2 = await toast();
-      log(`    Q, Q: ${h1} "${t1}", ${h2} "${t2}"`);
-      check(h1 === 'hands' && h2 === 'gear', 'no backpack: Q cycles collection <-> empty hands');
-      check(/Empty hands/.test(t1) && /Push picker out/.test(t2), 'a short line names each new slot');
+      // fb4 controls: a slot exists once owned. No backpack, no knife: Q and 3 leave you collecting.
+      await tap(b, 'KeyQ'); await sleep(400); const h1 = await hand();
+      await tap(b, 'Digit3'); await sleep(400); const h2 = await hand();
+      check(h1 === 'gear' && h2 === 'gear', `nothing bought: Q and 3 keep collecting (${h1}, ${h2})`);
+      // speed: collecting here, then with the knife out once the shop sells Karambits (away from the station's wet ground)
+      await walkTo(b, 0, -6);
+      const plain = await run(1500);
       const ws = await b.ev("import('/js/sim.js').then(S => [S.WASH.STATION.x, S.WASH.STATION.z])");
       await walkTo(b, ws[0] - 1.2, ws[1]); await sleep(400);
-      await tap(b, 'KeyQ'); await sleep(500); const hw = await b.st();
-      await tap(b, 'KeyQ'); await sleep(500); const hb = await hand();
-      check(hw.hand === 'washer' && hw.wand && hb === 'gear', `at the wand station Q grabs the wand, Q puts it back (${hw.hand}, ${hb})`);
-      // empty hands on top of balls: no pick-up, no scoop; collecting again, the push picker scoops them
-      const ball = await b.ev(`(() => { let best = null, bd = 1e9; for (const x of rr.balls.values()) { if (!x.rest || x.sunk || x.creek || x.hidden || x.kind === 'one' || x.y > 0.3) continue; const d = Math.hypot(x.x - rr.me.x, x.z - rr.me.z); if (d < bd) { bd = d; best = [x.x, x.z]; } } return best; })()`);
-      if (check(!!ball, `a ball lies on the range (${JSON.stringify(ball)})`)) {
-        await walkTo(b, ball[0], ball[1] + 6); await tap(b, 'KeyQ'); await sleep(400);
-        const n0 = await pocket(); await walkTo(b, ball[0], ball[1]); await sleep(600);
-        const pr = await prompt(); await click(b); await sleep(900); const n1 = await pocket();
-        log(`    empty hands on the ball: pocket ${n0} -> ${n1}, prompt "${pr}"`);
-        check(await hand() === 'hands' && n1 === n0, 'empty hands: no pick-up');
-        check(/Switch to collecting/.test(pr), 'the prompt says how to pick up');
-        await tap(b, 'KeyQ'); await sleep(300); await walkTo(b, ball[0] + 0.3, ball[1] - 0.6); await sleep(1200); const n2 = await pocket();
-        log(`    collecting: pocket ${n1} -> ${n2}`);
-        check(n2 > n1, 'collecting: the picker scoops it');
-      }
-      // speed: empty hands without a knife, then buy Karambits in the shop and run with the knife out
-      await walkTo(b, 0, -6); await toHand(b, 'hands');
-      const plain = await run(1500);
+      const pw = await prompt();
+      await tap(b, 'KeyE'); await sleep(500); const hw = await b.st();
+      const pb = await prompt();
+      await tap(b, 'KeyE'); await sleep(500); const hb = await hand();
+      log(`    at the station: "${pw}" / "${pb}"`);
+      check(hw.hand === 'washer' && hw.wand && hb === 'gear', `at the wand station E grabs the wand, E puts it back (${hw.hand}, ${hb})`);
+      check(/^E\s+Grab the pressure washer/.test(pw) && /^E\s+Put the washer back/.test(pb), 'the station prompt names E');
+      // buy Karambits in the shop
+      await walkTo(b, 0, -6);
       await tap(b, 'Tab'); await sleep(700);
       let found = false; for (let i = 0; i < 8 && !found; i++) { found = await b.ev(`!!document.querySelector('#store [data-buy="knife"]')`); if (!found) { await tap(b, 'KeyE'); await sleep(350); } }
       const desc = await b.ev(`document.querySelector('#store [data-buy="knife"]')?.textContent ?? ''`);
@@ -573,10 +567,35 @@ const FLOWS = {
       check(found && await clickEl(b, '#store [data-buy="knife"]'), 'the Karambits tile is in the shop before the backpack');
       check(!!await b.waitFor('(rr.crew.up?.knife ?? 0) === 1', 4), 'buying it gives the crew knives');
       await tap(b, 'Escape'); await sleep(600); await clearCards(b);
+      await walkTo(b, 0, -6);
+      const toastIs = re => b.waitFor(`${re}.test(document.getElementById('toast')?.textContent ?? '')`, 3);   // a boots line may be up first
+      await tap(b, 'KeyQ'); const t1 = await toastIs(/Karambit out/), k1 = await hand();
+      await tap(b, 'Digit1'); const t2 = await toastIs(/Push picker out/), k2 = await hand();
+      await tap(b, 'Digit3'); await sleep(400); const k3 = await hand();
+      await tap(b, 'Digit2'); await sleep(400); const k4 = await hand();
+      const wheel = async dy => { await b.page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 400, y: 300, deltaX: 0, deltaY: dy }); await sleep(400); return hand(); };
+      const w1 = await wheel(120), w2 = await wheel(-120);
+      log(`    knives: Q ${k1} "${t1}", 1 ${k2} "${t2}", 3 ${k3}, 2 ${k4}; wheel down ${w1}, up ${w2}`);
+      check(k1 === 'hands' && k2 === 'gear' && k3 === 'hands' && k4 === 'hands', 'with knives: Q cycles to the knife, 1 and 3 pick, 2 (no backpack) does nothing');
+      check(!!t1 && !!t2, 'a short line names each new slot');
+      check(w1 === 'gear' && w2 === 'hands', `the mouse wheel steps the slot (${w1}, ${w2})`);
+      await tap(b, 'Digit3'); await sleep(300);
+      // the knife on top of balls: no pick-up, no scoop; collecting again, the push picker scoops them
+      const ball = await b.ev(`(() => { let best = null, bd = 1e9; for (const x of rr.balls.values()) { if (!x.rest || x.sunk || x.creek || x.hidden || x.kind === 'one' || x.y > 0.3) continue; const d = Math.hypot(x.x - rr.me.x, x.z - rr.me.z); if (d < bd) { bd = d; best = [x.x, x.z]; } } return best; })()`);
+      if (check(!!ball, `a ball lies on the range (${JSON.stringify(ball)})`)) {
+        const n0 = await pocket(); await walkTo(b, ball[0], ball[1]); await sleep(4200);   // past the knife's 4 s just-out hint
+        const pr = await prompt(); await click(b); await sleep(900); const n1 = await pocket();
+        log(`    the knife on the ball: pocket ${n0} -> ${n1}, prompt "${pr}"`);
+        check(await hand() === 'hands' && n1 === n0, 'the knife out: no pick-up');
+        check(/Switch to collecting/.test(pr), 'the prompt says how to pick up');
+        await tap(b, 'Digit1'); await sleep(300); await walkTo(b, ball[0] + 0.3, ball[1] - 0.6); await sleep(1200); const n2 = await pocket();
+        log(`    collecting: pocket ${n1} -> ${n2}`);
+        check(n2 > n1, 'collecting: the picker scoops it');
+      }
       await walkTo(b, 0, -6); await toHand(b, 'hands'); await sleep(300);
       const blade = await b.ev("!!rr.camera.getObjectByName('knife')?.visible");
       const fast = await run(1500);
-      log(`    1.5 s of W: empty hands ${plain.toFixed(2)} m, knife ${fast.toFixed(2)} m (x${(fast / plain).toFixed(3)})`);
+      log(`    1.5 s of W: collecting ${plain.toFixed(2)} m, knife ${fast.toFixed(2)} m (x${(fast / plain).toFixed(3)})`);
       check(blade, 'the knife shows in first person');
       check(fast / plain > 1.1 && fast / plain < 1.25, 'the knife out runs ~17 % faster');
       await toHand(b, 'gear'); await sleep(300);
@@ -594,11 +613,11 @@ const FLOWS = {
       const seq = [(await b.st()).hand]; for (let i = 0; i < 3; i++) { await tap(b, 'KeyQ'); await sleep(500); const s = await b.st(); seq.push(s.hand + (s.wand ? '+wand' : '') + (await b.ev("rr.camera.getObjectByName('knife')?.visible") ? '+blade' : '')); }
       log(`    Q x3: ${seq.join(' > ')}`);
       check(seq.join(' > ') === 'gear > washer+wand > hands+blade > gear', 'the backpack: collection -> washer -> knife -> collection');
-      await board(b); const inCart = await b.st(); await tap(b, 'KeyF', 100); await sleep(1500);
+      await board(b); const inCart = await b.st(); await tap(b, 'KeyE', 100); await sleep(1500);
       check(inCart.driving && (await b.st()).hand === 'gear', `out of the cart you are collecting (${(await b.st()).hand})`);
       // your own feet, looking straight down and nearly so
       await walkTo(b, 2, -10); await b.ev('rr.me.yaw = 0, true');
-      for (const [pitch, name] of [[-1.4, 'feet'], [-1.0, 'feet-glance']]) {
+      for (const [pitch, name] of [[-1.05, 'feet'], [-0.9, 'feet-glance']])  {   // fb4 controls: -1.05 is the lowest look now
         await b.ev(`rr.me.pitch = ${pitch}, true`); await sleep(700);
         const shot = await b.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 55, clip: { x: 0, y: 0, width: 1920, height: 1080, scale: 0.5 } });
         writeFileSync(`design/shots/fb4-tools-${name}.jpg`, Buffer.from(shot.data, 'base64'));
@@ -672,7 +691,7 @@ try {
   browser = await startBrowser({ headful: flag('--headful'), exe: opt('--browser') });
   log(`server ${base}, shift ${SHIFT} s; flows ${ONLY.join(' ')}`);
   try { const w = await openPage(browser.port, base, { preset: 'muni3', tier: 'low' }); await w.waitFor('document.hidden', 12, 500); await w.close(); } catch (e) { log('warm-up page failed', e.message); }
-  for (const f of ONLY) { cur = f; log(`flow ${f}`); try { await FLOWS[f](browser.port); } catch (e) { check(false, 'crashed: ' + e.message); } }
+  for (const f of ONLY) { cur = f; log(`flow ${f}`); try { await FLOWS[f](browser.port); } catch (e) { check(false, 'crashed: ' + (e.stack ?? e.message).split('\n').slice(0, 3).join(' | ')); } }
 } finally { await browser?.kill(); server?.kill(); }
 if (opt('--json')) writeFileSync(opt('--json'), JSON.stringify(checks, null, 2));
 const bad = checks.filter(c => !c.ok);

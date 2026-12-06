@@ -12,10 +12,10 @@ export const CABIN = { HATS: 1, RADIO: 2, MASCOT: 3, FLAG: 4 };
 export const CABIN_ROW = {
   id: 'cabin', title: 'Rat Cabin', minDay: 3, tiers: [
     { name: 'No cabin', desc: 'The break room is a tarp and a bucket.' },
-    { name: 'Hat stand', cost: 120, minDay: 3, desc: 'Plank walls for the Rat Cabin, and a stand of silly hats by the door. Click or RT tosses one.' },
-    { name: 'Radio', cost: 300, minDay: 3, desc: 'A tin roof, a lit window and a tinny radio under it. Click or RT plays a tune.' },
+    { name: 'Hat stand', cost: 120, minDay: 3, desc: 'Plank walls for the Rat Cabin, and a stand of silly hats by the door. Interact at it tosses one.' },
+    { name: 'Radio', cost: 300, minDay: 3, desc: 'A tin roof, a lit window and a tinny radio under it. Interact at it plays a tune.' },
     { name: 'Mascot', cost: 800, minDay: 4, desc: 'A porch with string lights, and Dimples the foam gopher by the door. High-five him.' },
-    { name: 'Flag pole', cost: 2_500, minVenue: 1, desc: 'A side deck, a RAT CABIN sign and a flag pole. Click or RT runs the pennant up.' },
+    { name: 'Flag pole', cost: 2_500, minVenue: 1, desc: 'A side deck, a RAT CABIN sign and a flag pole. Interact at it runs the pennant up.' },
   ],
 };
 export const cabinTier = up => Math.max(0, Math.min(CABIN_ROW.tiers.length - 1, (up?.cabin ?? 0) | 0));
@@ -89,8 +89,8 @@ export function cabinLook(tier, up = {}) {
 export const lookKey = (tier, up, low) => { const L = cabinLook(tier, up); return `${tier}${low ? 'L' : 'H'}${+L.trim}${+L.bunting}${+L.windowBox}${+L.canvas}`; };
 
 // Short prompts: the glyph + a few words (centre.js allows ~8).
-export const TOY_PROMPT = { [CABIN.HATS]: 'Ⓐ: toss a hat', [CABIN.RADIO]: 'Ⓐ: change the tune', [CABIN.MASCOT]: 'Ⓐ: high-five Dimples', [CABIN.FLAG]: 'Ⓐ: run up the flag' };
-export const promptFor = (kind, btn) => (TOY_PROMPT[kind] ?? '').replace('Ⓐ', btn);
+export const TOY_PROMPT = { [CABIN.HATS]: 'toss a hat', [CABIN.RADIO]: 'change the tune', [CABIN.MASCOT]: 'high-five Dimples', [CABIN.FLAG]: 'run up the flag' };
+export const promptFor = (kind, btn) => (TOY_PROMPT[kind] ? `${btn}: ${TOY_PROMPT[kind]}` : '');   // btn: the Interact button (bindings.js)
 
 // Radio tunes: bell frequencies, 6-8 notes each, never the same one twice in a row.
 export const TUNES = [
