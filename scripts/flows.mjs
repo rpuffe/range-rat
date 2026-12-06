@@ -14,10 +14,10 @@
 //                the cart's dent mesh shows while it is dented and hides after.
 //   turbo        Club day 4: a PERFECT fill at the pump (a steady W / S rhythm that keeps the pressure green) gives TURBO;
 //                the chase cam's FOV must widen while it lasts and come back after.
-//   crew         Club day 4 with the suit of armour: three browser seats on one crew. B swings the knife at C (CLANG: no
-//                fall); A buys mid-shift and B's page sees it; C leaves and rejoins mid-shift (same seat); the shift runs
+//   crew         Club day 4 with the suit of armour and knives: three browser seats on one crew. B takes the knife out (Q)
+//                and A sees it in B's hand; B swings it at C (CLANG: no fall); A buys mid-shift and B's page sees it; C leaves and rejoins mid-shift (same seat); the shift runs
 //                out, all three press Next shift, the morning starts with everyone on.
-//   padknife     Club day 4 on a (fake, standard-mapping) pad, knife out: RT at the chute fills and never also swings;
+//   padknife     Club day 4 with knives, on a (fake, standard-mapping) pad, knife out (Q): RT at the chute fills and never also swings;
 //                RT in the open swings (the control).
 //   boss         Club boss day, MOW-E untamed: in the fight the "washer out" prompt shows on foot, never in a cart or
 //                the pond.
@@ -27,6 +27,13 @@
 //                played through by keyboard, then by a fake pad, then a crew of two sharing one repair; small shots of each.
 //   promote      a Club crew with its card done and no backpack (MOW-E never fought): Sign, Next; the next venue's
 //                morning has the backpack without a reload, and Q takes the washer out.
+//   hands        (fb4-tools) Muni day 3, no backpack: Q cycles collection <-> empty hands with a line for each; Q at the
+//                wand station grabs the wand and puts it back; empty hands never pick up; the Karambits tile buys knives;
+//                the knife out runs ~17 % faster than empty hands and shows in first person.
+//   handspack    (fb4-tools) Club day 4, backpack and knives: Q cycles collection -> washer -> knife -> collection; out of
+//                a cart you are collecting; your boots stand under you (design/shots/fb4-tools-feet*.jpg).
+//   bossknife    (fb4-tools) the MOW-E fight on the base nozzle: solo, the gunk slap plays (rr.mowe.splats); a second
+//                seat joins and a knife swing at it mid-fight whiffs (the no-knock window).
 // Errors (page errors, console errors, "[frame] kept running after", context loss, server stderr) fail any flow.
 //
 //   node scripts/flows.mjs [--only reveal-mid,gas] [--shift 150] [--headful] [--browser <exe>]
@@ -36,7 +43,7 @@ import { sleep, startServer, startBrowser, openPage, presetSave, devCrew, joinSe
 const args = process.argv.slice(2);
 const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
 const flag = k => args.includes(k);
-const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'shop', 'crew', 'padknife', 'boss', 'float', 'floatgrab', 'promote'];
+const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'shop', 'crew', 'padknife', 'boss', 'float', 'floatgrab', 'promote', 'hands', 'handspack', 'bossknife'];
 const ONLY = (opt('--only') ?? ALL.join(',')).split(',').filter(f => ALL.includes(f));
 const SHIFT = Number(opt('--shift', '150'));
 const log = (...a) => console.log(`[flows ${new Date().toISOString().slice(11, 19)}]`, ...a);
@@ -60,6 +67,8 @@ async function clickEl(b, sel) {
   return true;
 }
 const click = async b => { await mouse(b, 'mousePressed'); await sleep(120); await mouse(b, 'mouseReleased'); await sleep(300); };
+// fb4-tools: tap Q (the hand button) until the slot is `want` (at most 3 taps: the cycle is 2 or 3 long).
+async function toHand(b, want) { for (let i = 0; i < 3 && (await b.st()).hand !== want; i++) { await tap(b, 'KeyQ'); await sleep(500); } return (await b.st()).hand === want; }
 // In the open shop: page the tabs (E) until a buyable tile shows whose next tier has a range beacon (upgradevis revealFor).
 async function findRevealTile(b, skip = []) {
   for (let i = 0; i < 8; i++) {
@@ -370,7 +379,7 @@ const FLOWS = {
     } finally { await noErrors([A, B]); await A.close(); await B.close(); }
   },
   async crew(port) {
-    const save = presetSave('club4'); save.up = { ...save.up, hardhat: 1, mattress: 1, suit: 1 }; save.cash = Math.max(save.cash, 200000);
+    const save = presetSave('club4'); save.up = { ...save.up, hardhat: 1, mattress: 1, suit: 1, knife: 1 }; save.cash = Math.max(save.cash, 200000);   // fb4-tools: knives are a buy
     const sa = await devCrew(base, save, { name: 'Ana' });
     const sb = await joinSeat(base, sa.code, 'Bea'), sc = await joinSeat(base, sa.code, 'Cal');
     const A = await openPage(port, base, { seat: sa, tier: 'low' }), B = await openPage(port, base, { seat: sb, tier: 'low' });
@@ -381,7 +390,11 @@ const FLOWS = {
       await openRange(A); await B.waitFor("rr.crew.phase === 'shift'", 10); await sleep(2000); await clearCards(B); await clearCards(C);
       // B faces C at 1.2 m with the knife out, nothing in reach to pick up, and swings (a click)
       await walkTo(C, 0, -12); await walkTo(B, 0, -10.8); await B.ev('rr.me.yaw = 0, true'); await sleep(800);
-      check((await B.st()).hand === 'knife', `B holds the knife (${(await B.st()).hand})`);
+      await toHand(B, 'hands');   // fb4-tools: Q to the empty-hand slot (collection -> washer -> hands)
+      check((await B.st()).hand === 'hands', `B holds the knife (${(await B.st()).hand})`);
+      // fb4-tools (fb3-rev): a crewmate sees the knife in B's hand, third person
+      const seen = await A.ev(`(() => { const o = rr.others.get(${JSON.stringify(sb.p)}); return o ? { carry: o.person.carry, shown: !!o.person.parts.knife.visible } : null; })()`);
+      check(seen?.carry === 'knife' && seen.shown, `A sees the knife in B's hand (${JSON.stringify(seen)})`);
       await B.ev('window.__knocks = []; true');
       await C.ev(`window.__knocks = []; (() => { const s = rr.link; })(), true`);
       await click(B); await sleep(1200);
@@ -428,10 +441,11 @@ const FLOWS = {
     } finally { await noErrors(pages); for (const p of pages) await p.close().catch(() => {}); }
   },
   async padknife(port) {
-    const b = await openPage(port, base, { preset: 'club4', tier: 'low' }); const pages = [b];
+    const save = presetSave('club4'); save.up = { ...save.up, knife: 1 };   // fb4-tools: knives are a buy
+    const b = await openPage(port, base, { save, tier: 'low' }); const pages = [b];
     try {
-      await openRange(b); await fakePad(b);
-      check((await b.st()).hand === 'knife', `the knife is out (${(await b.st()).hand})`);
+      await openRange(b); await fakePad(b); await toHand(b, 'hands');
+      check((await b.st()).hand === 'hands', `the knife is out (${(await b.st()).hand})`);
       const swings = () => b.ev("__sw.ev.filter(e => e.t === 'knife' && e.by === rr.me.id).length");
       // RT at the chute (pressAct fills): a Use, never also a swing
       const fp = await b.ev("import('/js/layout.js').then(L => [L.FILL_POINT.x, L.FILL_POINT.z])");
@@ -460,7 +474,7 @@ const FLOWS = {
       const seen = async ms => { const out = new Set(); for (let t = 0; t < ms; t += 250) { out.add(await prompt()); await sleep(250); } return [...out]; };
       await clearCards(b); await sleep(500);
       const foot = await seen(2000); log(`    on foot: ${JSON.stringify(foot)}`);
-      check(foot.some(s => /washer out/.test(s)), 'on foot with the knife out, the prompt says washer out');
+      check(foot.some(s => /washer out/i.test(s)), 'on foot, collecting, the prompt says washer out');
       check(await board(b), 'F boards the cart in the fight');
       const cart = await seen(2500); log(`    driving: ${JSON.stringify(cart)}`);
       check(!cart.some(s => /washer out/.test(s)), 'driving, no washer-out prompt');
@@ -510,6 +524,127 @@ const FLOWS = {
       await up(b, 'Space');
       check(!!got, 'a click while floating takes it');
     } finally { await noErrors(pages); await b.close(); }
+  },
+  // fb4-tools: the three hand slots (design/fb4-tools.md). Muni day 3, no backpack: Q cycles collection <-> empty hands; at
+  // the wand station Q grabs the hosed wand and puts it back; empty hands never pick up (the push picker stops scooping);
+  // the Karambits row is bought through the shop; the knife out is ~17 % faster than empty hands without one.
+  async hands(port) {
+    const save = presetSave('muni3'); save.up = { ...save.up, knife: 0 }; save.cash = Math.max(save.cash, 5000);
+    const b = await openPage(port, base, { save, tier: 'low' }); const pages = [b];
+    const hand = async () => (await b.st()).hand;
+    const toast = () => b.ev("document.getElementById('toast')?.textContent ?? ''");
+    const prompt = () => b.ev("document.getElementById('prompt')?.textContent ?? ''");
+    const pocket = () => b.ev('rr.me.pocket ?? 0');
+    const run = async ms => { await b.ev('rr.me.yaw = 0, rr.me.pitch = 0, true'); const p0 = await b.ev('[rr.me.x, rr.me.z]'); await holdKeys(b, ['KeyW'], ms); await sleep(200); const p1 = await b.ev('[rr.me.x, rr.me.z]'); return Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); };
+    try {
+      await openRange(b);
+      check(await hand() === 'gear', `collection is the default slot (${await hand()})`);
+      await walkTo(b, 0, -8); await sleep(400);
+      await tap(b, 'KeyQ'); await sleep(400); const h1 = await hand(), t1 = await toast();
+      await tap(b, 'KeyQ'); await sleep(400); const h2 = await hand(), t2 = await toast();
+      log(`    Q, Q: ${h1} "${t1}", ${h2} "${t2}"`);
+      check(h1 === 'hands' && h2 === 'gear', 'no backpack: Q cycles collection <-> empty hands');
+      check(/Empty hands/.test(t1) && /Push picker out/.test(t2), 'a short line names each new slot');
+      const ws = await b.ev("import('/js/sim.js').then(S => [S.WASH.STATION.x, S.WASH.STATION.z])");
+      await walkTo(b, ws[0] - 1.2, ws[1]); await sleep(400);
+      await tap(b, 'KeyQ'); await sleep(500); const hw = await b.st();
+      await tap(b, 'KeyQ'); await sleep(500); const hb = await hand();
+      check(hw.hand === 'washer' && hw.wand && hb === 'gear', `at the wand station Q grabs the wand, Q puts it back (${hw.hand}, ${hb})`);
+      // empty hands on top of balls: no pick-up, no scoop; collecting again, the push picker scoops them
+      const ball = await b.ev(`(() => { let best = null, bd = 1e9; for (const x of rr.balls.values()) { if (!x.rest || x.sunk || x.creek || x.hidden || x.kind === 'one' || x.y > 0.3) continue; const d = Math.hypot(x.x - rr.me.x, x.z - rr.me.z); if (d < bd) { bd = d; best = [x.x, x.z]; } } return best; })()`);
+      if (check(!!ball, `a ball lies on the range (${JSON.stringify(ball)})`)) {
+        await walkTo(b, ball[0], ball[1] + 6); await tap(b, 'KeyQ'); await sleep(400);
+        const n0 = await pocket(); await walkTo(b, ball[0], ball[1]); await sleep(600);
+        const pr = await prompt(); await click(b); await sleep(900); const n1 = await pocket();
+        log(`    empty hands on the ball: pocket ${n0} -> ${n1}, prompt "${pr}"`);
+        check(await hand() === 'hands' && n1 === n0, 'empty hands: no pick-up');
+        check(/Switch to collecting/.test(pr), 'the prompt says how to pick up');
+        await tap(b, 'KeyQ'); await sleep(300); await walkTo(b, ball[0] + 0.3, ball[1] - 0.6); await sleep(1200); const n2 = await pocket();
+        log(`    collecting: pocket ${n1} -> ${n2}`);
+        check(n2 > n1, 'collecting: the picker scoops it');
+      }
+      // speed: empty hands without a knife, then buy Karambits in the shop and run with the knife out
+      await walkTo(b, 0, -6); await toHand(b, 'hands');
+      const plain = await run(1500);
+      await tap(b, 'Tab'); await sleep(700);
+      let found = false; for (let i = 0; i < 8 && !found; i++) { found = await b.ev(`!!document.querySelector('#store [data-buy="knife"]')`); if (!found) { await tap(b, 'KeyE'); await sleep(350); } }
+      const desc = await b.ev(`document.querySelector('#store [data-buy="knife"]')?.textContent ?? ''`);
+      log(`    the Karambits tile: "${desc.replace(/\s+/g, ' ').trim()}"`);
+      check(found && await clickEl(b, '#store [data-buy="knife"]'), 'the Karambits tile is in the shop before the backpack');
+      check(!!await b.waitFor('(rr.crew.up?.knife ?? 0) === 1', 4), 'buying it gives the crew knives');
+      await tap(b, 'Escape'); await sleep(600); await clearCards(b);
+      await walkTo(b, 0, -6); await toHand(b, 'hands'); await sleep(300);
+      const blade = await b.ev("!!rr.camera.getObjectByName('knife')?.visible");
+      const fast = await run(1500);
+      log(`    1.5 s of W: empty hands ${plain.toFixed(2)} m, knife ${fast.toFixed(2)} m (x${(fast / plain).toFixed(3)})`);
+      check(blade, 'the knife shows in first person');
+      check(fast / plain > 1.1 && fast / plain < 1.25, 'the knife out runs ~17 % faster');
+      await toHand(b, 'gear'); await sleep(300);
+      check(!await b.ev("!!rr.camera.getObjectByName('knife')?.visible"), 'collecting: no knife in view');
+    } finally { await noErrors(pages); await b.close(); }
+  },
+  // fb4-tools: with the backpack and knives, Q cycles collection -> washer -> hands -> collection; then the looking-down
+  // shot of your own feet (design/shots/fb4-tools-feet.jpg).
+  async handspack(port) {
+    const save = presetSave('club4'); save.up = { ...save.up, knife: 1 };
+    const b = await openPage(port, base, { save, tier: 'low' }); const pages = [b];
+    try {
+      await openRange(b); await walkTo(b, 0, -8); await sleep(1500); await clearCards(b);
+      log(`    before: ${JSON.stringify(await b.st())}`);
+      const seq = [(await b.st()).hand]; for (let i = 0; i < 3; i++) { await tap(b, 'KeyQ'); await sleep(500); const s = await b.st(); seq.push(s.hand + (s.wand ? '+wand' : '') + (await b.ev("rr.camera.getObjectByName('knife')?.visible") ? '+blade' : '')); }
+      log(`    Q x3: ${seq.join(' > ')}`);
+      check(seq.join(' > ') === 'gear > washer+wand > hands+blade > gear', 'the backpack: collection -> washer -> knife -> collection');
+      await board(b); const inCart = await b.st(); await tap(b, 'KeyF', 100); await sleep(1500);
+      check(inCart.driving && (await b.st()).hand === 'gear', `out of the cart you are collecting (${(await b.st()).hand})`);
+      // your own feet, looking straight down and nearly so
+      await walkTo(b, 2, -10); await b.ev('rr.me.yaw = 0, true');
+      for (const [pitch, name] of [[-1.4, 'feet'], [-1.0, 'feet-glance']]) {
+        await b.ev(`rr.me.pitch = ${pitch}, true`); await sleep(700);
+        const shot = await b.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 55, clip: { x: 0, y: 0, width: 1920, height: 1080, scale: 0.5 } });
+        writeFileSync(`design/shots/fb4-tools-${name}.jpg`, Buffer.from(shot.data, 'base64'));
+      }
+      const boots = await b.ev(`(() => { const m = []; rr.scene.traverse(o => { if (o.isMesh && o.visible && o.geometry?.attributes?.color && o.parent && o.scale.x > 1.1 && o.scale.x < 1.2 && o.position.y === 0) m.push([o.position.x - rr.me.x, o.position.z - rr.me.z]); }); return m; })()`);
+      log(`    boots (dx, dz from me): ${JSON.stringify(boots.map(p => p.map(v => +v.toFixed(2))))}`);
+      const mine = boots.filter(([dx, dz]) => Math.hypot(dx, dz) < 1.5);   // other boot-shaped meshes (a mate's prints, props) stand further off
+      check(mine.length === 2 && mine.every(([dx, dz]) => Math.hypot(dx, dz) < 0.25), 'looking down, your boots stand just under you');
+    } finally { await noErrors(pages); await b.close(); }
+  },
+  // fb4-tools: the MOW-E fight, two ways. Solo on the base nozzle the gunk slap plays (fb3-rev: it never did); with two
+  // seats, a knife swing inside the fight's no-knock window is a whiff, as a golf ball would be.
+  async bossknife(port) {
+    const save = presetSave('club4'); save.mowe = { tame: false, lost: 0, encore: false, pack: true, beat: false, memo: null }; save.up = { ...save.up, wand: 0, knife: 1 };
+    const sa = await devCrew(base, save, { name: 'Ana' });
+    const A = await openPage(port, base, { seat: sa, tier: 'low' }); const pages = [A];
+    try {
+      await openRange(A);
+      const left = await A.ev('rr.crew.shiftSecs - rr.crew.shiftT');
+      if (!check(!!await A.waitFor("rr.crew.mower?.kind === 'boss' && rr.crew.mower.phase === 'hunt'", left, 500), 'the MOW-E fight starts')) return;
+      await clearCards(A); await toHand(A, 'washer');
+      const s0 = await A.ev('rr.mowe.splats'), g0 = await A.ev('rr.crew.mower.gunk');
+      await mouse(A, 'mousePressed');
+      for (let t = 0; t < 60; t++) {   // 15 s: stay 4 m off MOW-E and aim at it
+        await A.ev(`(() => { const m = rr.crew.mower, me = rr.me; if (!m) return; const dx = me.x - m.x, dz = me.z - m.z, d = Math.hypot(dx, dz) || 1; me.x = m.x + dx / d * 4; me.z = m.z + dz / d * 4; me.yaw = Math.atan2(-(m.x - me.x), -(m.z - me.z)); me.pitch = Math.atan2(0.9 - 1.65, 4); })()`);
+        await sleep(250);
+      }
+      await mouse(A, 'mouseReleased');
+      const s1 = await A.ev('rr.mowe.splats'), g1 = await A.ev('rr.crew.mower?.gunk ?? 0');
+      log(`    solo, base nozzle, 15 s of spray: gunk ${g0.toFixed(3)} -> ${g1.toFixed(3)}, splats ${s0} -> ${s1}`);
+      check(g1 < g0 - 0.03 && s1 > s0, 'solo: the gunk slap plays');
+      // a second seat joins mid-fight; A's knife at B inside the fight's no-knock window is a whiff
+      const sb = await joinSeat(base, sa.code, 'Bea'); const B = await openPage(port, base, { seat: sb, tier: 'low' }); pages.push(B);
+      await B.waitFor("rr.crew.phase === 'shift'", 10); await sleep(2500); await clearCards(B);
+      if (!check(await A.ev("rr.crew.mower?.kind === 'boss' && rr.crew.mower.phase === 'hunt'"), 'the fight is still on')) return;
+      await toHand(A, 'hands');
+      const spot = await A.ev('[rr.me.x, rr.me.z]');
+      await walkTo(B, spot[0], spot[1] - 1.2); await A.ev('rr.me.yaw = 0, true'); await sleep(600);
+      const reach = await A.ev(`import('/js/hand.js').then(H => { const b = rr.others.get(${JSON.stringify(sb.p)})?.to; return !!b && H.knifeReaches(rr.me, b); })`);
+      check(reach, 'B stands where the knife reaches (so a miss is the window, not the aim)');
+      await click(A); await sleep(1200);
+      const heard = await A.ev(`__sw.ev.filter(e => e.t === 'knife' && e.by === rr.me.id).map(e => e.id ?? '-')`);
+      const bDown = await B.ev('rr.me.down ?? 0');
+      log(`    A's swings: ${JSON.stringify(heard)}, B down ${bDown}`);
+      check(heard.length > 0 && heard.every(id => id === '-') && !(bDown > 0), 'mid-fight the knife whiffs (the no-knock window holds)');
+    } finally { await noErrors(pages); for (const p of pages) await p.close().catch(() => {}); }
   },
   async promote(port) {
     // a Club crew whose card is done, never fought MOW-E (no backpack), early in the venue (no boss day)
