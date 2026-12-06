@@ -764,8 +764,8 @@ function feelEvent(e) {
 function onEvent(e) {
   r2?.onEvent(e);
   views?.onEvent(e);
-  if (e.t === 'story') storyCard.add(e.id);
-  if (e.t === 'badge') feed(gainNote(e.id, e.by === me.id ? 'You' : nameOf(e.by)), crew.players.find(p => p.id === e.by)?.color);   // wave 4: a badge changed hands (the feed, never the centre)   // round 12: once per crew, the server decides when
+  if (e.t === 'story') storyCard.add(e.id);   // round 12: once per crew, the server decides when
+  if (e.t === 'badge') feed(gainNote(e.id, e.by === me.id ? 'You' : nameOf(e.by)), crew.players.find(p => p.id === e.by)?.color);   // wave 4: a badge changed hands (the feed, never the centre)
   feelEvent(e);
   fun.event(e);   // wave 3: the till, the goal's confetti, the haul's coins
   if (e.t === 'deckFall') onDeckFall(e);   // council round 10 #4: the Deck Cam (views/deck.js plays the fall)

@@ -31,6 +31,17 @@ update this file in the same commit.
   up: picking up, washing, refilling buckets, feeding people.
 - **End-of-shift report:** cash earned, balls collected, buckets sold, cart
   hits, dives, knockdowns, potatoes peeled.
+- **End of day, one thing at a time** (wave 4, `design/fb4-report.md`): before the report, a few full-screen beats
+  that each auto-advance: the day's result and money, the goal card, then a callout for every Rat (BIG SPENDER, MOST
+  UPGRADES, a leader badge or the ledger's award; solo gets "YOU BOUGHT 3 UPGRADES"). A / Space shows the next beat,
+  B / Esc goes straight to the report. The whole run is at most 16 s, under the report's 20 s Ready countdown.
+- **Spending per Rat** (wave 4): every upgrade is crew-wide, but the Rat who pressed buy is credited, today and over
+  the run (kept in the save by name, so a rejoin keeps it).
+- **Leader badges** (wave 4): whoever leads a job today (money spent, kitchen, washer, crank, cart hauls, balls
+  picked, cart pings, dives, buckets, knockdowns dealt) wears its icon by their name in the crew list and over their
+  head, with a gold glow. Cosmetic only. A badge needs a minimum (no leading with 1 ball); a tie keeps the holder.
+- **Goals beside the shop** (wave 4): while the shop is open, the venue's goal card sits beside the grid, read-only;
+  focusing a tile a goal asks you to buy lights that goal.
 - **Overnight:** the crew spends from a shared wallet in the upgrade shop.
   Range expansions are built overnight and shown off the next morning.
 
