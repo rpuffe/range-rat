@@ -16,6 +16,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Crew, newCode, validCode } from './crew.mjs';
+import { ticksDue } from './clock.mjs';
 import { newStore } from './store.mjs';
 import { SIM } from '../web/js/sim.js';
 import { migrateV4 } from '../web/js/goals.js';   // council round 10 #1: DEV_STAMPS 3+ hands a fresh crew a done card
@@ -63,18 +64,24 @@ async function loadCrew(code) {
   return crews.get(code);
 }
 
-let tickN = 0;
+let tickN = 0, owedMs = 0, lastAt = Date.now();
 setInterval(() => {
-  tickN++;
-  const now = Date.now();
+  const now = Date.now(), sentN = Math.floor(tickN / SEND_EVERY);
+  const due = ticksDue(owedMs, now - lastAt, TICK_MS); owedMs = due.owedMs; lastAt = now;   // game time tracks wall time (clock.mjs)
+  for (let i = 0; i < due.n; i++) {
+    tickN++;
+    for (const [code, c] of crews) {
+      const before = c.crew.phase;
+      c.crew.tick(TICK_MS / 1000);
+      if (before === 'shift' && c.crew.phase === 'report') {
+        console.log(`shift complete: crew=${code} day=${c.crew.day} picked=${c.crew.report.picked} players=${c.crew.players.size}`);
+        saveCrew(c);
+      }
+    }
+  }
   for (const [code, c] of crews) {
-    const before = c.crew.phase;
-    c.crew.tick(TICK_MS / 1000);
-    if (before === 'shift' && c.crew.phase === 'report') {
-      console.log(`shift complete: crew=${code} day=${c.crew.day} picked=${c.crew.report.picked} players=${c.crew.players.size}`);
-      saveCrew(c);
-    } else if (c.crew.dirty && now - c.savedAt > SAVE_MS) saveCrew(c);
-    if (tickN % SEND_EVERY === 0) {
+    if (c.crew.dirty && now - c.savedAt > SAVE_MS) saveCrew(c);
+    if (Math.floor(tickN / SEND_EVERY) !== sentN) {
       const line = `data: ${JSON.stringify(c.crew.flush())}\n\n`;
       for (const s of c.subs) s.res.write(line);
     }
