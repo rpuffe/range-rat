@@ -105,7 +105,7 @@ export const driveHint = dev => (dev === 'pad' ? `${PAD.RT}/${PAD.LT} drive · s
 // fb4 controls: the day's beats, the CCTV's help line (scripts/buttonlint.mjs keeps every button name in this file).
 export const beatKeys = dev => (dev === 'pad' ? `${PAD.A} next · ${PAD.B} to the report` : 'Space next · Esc to the report');
 export const cctvHelp = dev => (dev === 'pad' ? `${PAD.LB}/${PAD.RB} feed · R-stick pan · ${PAD.LT}/${PAD.RT} zoom · ${PAD.A} flag · ${PAD.B} leave`
-  : `Q/E feed · WASD pan · wheel zoom · click flag · ${btn('cctv', 'key')} leave`);
+  : `Q/E feed · WASD pan · wheel zoom · click flag · ${btn('cctv', 'key')} or ${btn('pause', 'key')} leave`);
 export const storeHint = dev => dev === 'pad'
   ? `${btn('shop', 'pad')} store · ${PAD.L3} sprint` : `${btn('shop', 'key')} store · ${btn('sprint', 'key')} sprint`;
 
