@@ -101,9 +101,11 @@ the open question: the bonus is **cosmetic only** (a glow or a crown), no gamepl
 
 ## Checks
 
-- `node --test test/`: all green except `server.test.mjs` "a crew: create, join, stream, shift, pick up, report",
-  which times out on this machine **on origin/main too** (checked in a clean worktree), so it isn't from this lane.
-- New: `test/report4.test.mjs`, 12 tests covering the tallies, the badges (minimums, ties, solo, news), the
+- `node --test test/`: 1610 pass, 0 fail after the last rebase. `server.test.mjs` "a crew: create, join, stream,
+  shift, pick up, report" timed out in two earlier runs while other lanes loaded the machine, on origin/main too
+  (checked in a clean worktree), so it is flaky under load rather than caused by this lane.
+- `make preflight` clean.
+- New: `test/report4.test.mjs` (12 tests) and `test/shopgoals.test.mjs` (2: the 720p layout, the panel rows) covering the tallies, the badges (minimums, ties, solo, news), the
   callouts (crew and solo), the beat budget at 1–6 Rats, skipping, and the server (buyer credit, save and old save,
   the leader timer, events, the bell's callouts).
 - Headless Edge (3 seats on `muni3` via the RR_DEV crew API; Rob bought 2, Sam 1, Kim none):
