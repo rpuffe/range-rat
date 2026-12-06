@@ -19,7 +19,7 @@ export const TABS = Object.freeze([
 ]);
 const TAB_OF = {
   gear: 'crew', shoes: 'crew', hardhat: 'crew', mattress: 'crew', suit: 'crew',   // final sweep: all three armours on one tab
-  helpers: 'crew', dive: 'crew', wand: 'crew',
+  helpers: 'crew', dive: 'crew', wand: 'crew', knife: 'crew',
   washer: 'machines', filler: 'machines', shed: 'machines', returns: 'machines', pond: 'machines', gutters: 'machines', service: 'machines', robot: 'machines',
   cart: 'carts', amph: 'carts', electric: 'carts', drones: 'carts', tether: 'carts',
   build: 'range', ads: 'range', amen: 'range', spruce: 'range', landmark: 'range', cabin: 'range', owner: 'range', poach: 'range',

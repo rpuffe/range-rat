@@ -15,10 +15,10 @@ Static HTML uses `<span class="kb">..</span><span class="gp">..</span>`; JS stri
 | Look | Right stick | Mouse (arrow keys without a mouse) |
 | Sprint | Click left stick (L3) | Shift (hold) |
 | **Jump** | **A** | **Space** |
-| **Use** (hold): pick up a ball, spray the washer, crank, chat, fill, whistle, toys, the bell | **RT** | **Left click** |
+| **Use** (hold): pick up a ball (collection slot only), spray the washer, crank, chat, fill, whistle, toys, the bell | **RT** | **Left click** |
 | Interact: bank at the stand, feed a tube or field return, haul the bag, ride a venue lift | X | E |
-| **Hand item** (knife, then the backpack washer once owned, back round) | **Y** | **Q** |
-| **Knife swing** (knife in hand, nothing in reach to pick up) | **RT** | **Left click** |
+| **Hand slot** (cycle: ball collection, the washer once the crew owns the backpack, empty hands or the knife; before the backpack Y at the wand station grabs the hosed wand, and Y puts it back) | **Y** | **Q** |
+| **Knife swing** (empty-hand slot, once the crew owns knives) | **RT** | **Left click** |
 | **Rinse your boots** (washer out, look down at them, hold Use; or spray a mate) | **RT** | **Left click** |
 | Cart: tap to get in or out; hold at a cart to switch its WayMow (harvest / lap the Track), away from one for drones, at the Clock-out prompt to clock out | **LB** | F |
 | Swing at a crew bay | Right stick: pull back, push through (RT held = power swing) | Mouse: drag back and flick |
@@ -98,9 +98,13 @@ driving, swimming, menus, pump and repairs; keyboard), LB / RB or Q / E turn the
 
 ## Hooks left for other lanes
 
-- Hand item (washer lane, fb2-washer): `swapHand()` in `web/js/main.js` is what Y / Q calls (it sends `{t:'hand'}`;
-  the server owns `p.hand` and cycles knife -> washer -> knife, `design/fb2-washer.md`). The cart is on LB, so Y / Q only ever swaps the hand.
-- The knife swing is RT / click when nothing is in reach to pick up (RT edge on the pad; the Use hold is unchanged).
+- Hand slot (fb4-tools, `design/fb4-tools.md`): `swapHand()` in `web/js/main.js` is what Y / Q calls (it sends `{t:'hand'}`;
+  the server owns `p.hand`, rules in `web/js/hand.js`). Three slots: `gear` (ball collection, the default and the only
+  slot that picks up), `washer`, `hands` (the knife once the crew buys Knives). With the backpack: gear -> washer -> hands
+  -> gear. Before it: gear <-> hands, and at the wand station Y grabs the hosed wand (Y again puts it back, to gear).
+  Climbing into a cart puts you back on gear. A short centre line (a toast) names the new slot. The cart is on LB, so
+  Y / Q only ever cycles the hand.
+- The knife swing is RT / click with the knife out (RT edge on the pad; the Use hold is unchanged).
 - `inputHooks.floatUp` (dive lane): read-only boolean, true while A / Space is held in water.
 - Jump: `web/js/jump.js` (pure), synced as `jy` on the move message (see `design/fb2-input.md`).
 
@@ -111,5 +115,6 @@ driving, swimming, menus, pump and repairs; keyboard), LB / RB or Q / E turn the
 | A = use (pick up, spray, plug, chat, fill, whistle, toys) | RT (pad) / click (keys) | A is jump (owner). RT already sprayed the washer and is the "do it" trigger. |
 | Space = use on the keyboard | Space = jump; click = use | Conventional keys. |
 | Y = cart in/out, hold for WayMow, drones, clock-out | LB | Y is the hand item (owner). |
-| Wand grab/stow on X | Y / Q (cycle; default is the old grab-or-stow, the washer lane replaces it through the hook) | Y is the hand item. X is now bank / feed / haul only. |
+| Wand grab/stow on X | Y / Q (the hand slot cycle) | Y is the hand item. X is now bank / feed / haul only. |
+| Y = knife <-> washer (wave 2-3, the knife free with the backpack) | Y = collection -> washer -> empty hands / knife (fb4-tools) | Owner, wave 4: three separate things; the knife is its own upgrade. |
 | A = flag in CCTV | unchanged (the overlay owns the pad) | |

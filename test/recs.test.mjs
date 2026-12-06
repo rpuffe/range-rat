@@ -23,7 +23,9 @@ test('recs #5: the building is the KITCHEN everywhere a player reads it (no "sna
   assert.ok(src('web/js/main.js').includes("fillText('KITCHEN'"));
 });
 
-test('recs #4: no knife before the backpack: no swing, no speed, no hint, no blade', async () => {
+// fb4-tools: the knife is its own crew-wide buy now (up.knife), not part of the backpack. This test was "no knife before
+// the backpack"; it now pins "no knife before the Knife upgrade", on the same Club-day-2 crew (no backpack, no knife).
+test('recs #4 (fb4-tools): no knife before the Knife upgrade: no swing, no speed, no hint, no blade', async () => {
   const { Crew } = await import('../server/crew.mjs');
   const { knifeOut, handSpeedMul } = await import('../web/js/hand.js');
   const clock = { t: 1e6 };
@@ -33,14 +35,15 @@ test('recs #4: no knife before the backpack: no swing, no speed, no hint, no bla
   for (let i = 0; i < 4; i++) { clock.t += 50; crew.tick(0.05); }
   assert.ok(!crew.pack, 'Club day 2: no backpack yet');
   Object.assign(a, { x: 10, z: 10, yaw: 0 }); Object.assign(b, { x: 10, z: 9, yaw: 0 });
+  a.hand = 'hands';   // empty hands out, but no knife bought
   assert.equal(crew.knifeSwing(a), false); assert.ok(!(b.down > 0));
-  assert.equal(knifeOut(a.hand, crew.pack), false); assert.equal(handSpeedMul(a.hand, crew.pack), 1);
-  // the client: every knife line, the blade and the swing are gated on the backpack
+  assert.equal(knifeOut(a.hand, crew.perks.knife), false); assert.equal(handSpeedMul(a.hand, crew.perks.knife), 1);
+  // the client: every knife line, the blade and the swing are gated on the crew's knife (my.knife: perks(up).knife)
   const m = src('web/js/main.js');
-  assert.ok(/me\.pack && performance\.now\(\) - packAt < 14000 \? `\$\{hbtn\} washer · \$\{btn\} swing the knife`/.test(m), 'the swing hint needs the pack');
-  assert.ok(m.includes('knifeView.update(dt, !!me.pack && knifeOut(me.hand, me.pack)'), 'the blade needs the pack');
-  assert.ok(/const canSlash = \(\) => [^\n]*knifeOut\(me\.hand, me\.pack\)/.test(m), 'the swing needs the pack');
-  assert.ok(/p\.gear \?\? 0\) === 0 && s\.pack && p\.hand === 'knife'/.test(m), "a mate's blade needs the pack");
+  assert.ok(m.includes('knifeOut(me.hand, my.knife) && performance.now() - handAt < 4000 ? `${btn} swing the knife'), 'the swing hint needs the knife');
+  assert.ok(m.includes('knifeView.update(dt, knifeOut(me.hand, my.knife)'), 'the blade needs the knife');
+  assert.ok(/const canSlash = \(\) => [^\n]*knifeOut\(me\.hand, my\.knife\)/.test(m), 'the swing needs the knife');
+  assert.ok(m.includes('heldOf(p.hand, p.gear, my.knife)'), "a mate's blade needs the knife");
 });
 
 test('recs #7: the small UX fixes from fb2-qa (the knife hint, no spray line mid-spray, DENTED is a warning, report rows)', async () => {

@@ -26,7 +26,7 @@ export const ACTIONS = [
   { id: 'jump', ctx: ['foot'], pad: 'A', key: 'Space', label: 'Jump' },
   { id: 'use', ctx: ['foot'], pad: 'RT', key: 'Click', label: 'Use: pick up, spray' },
   { id: 'interact', ctx: ['foot'], pad: 'X', key: 'E', label: 'Bank, feed, haul' },
-  { id: 'hand', ctx: ['foot'], pad: 'Y', key: 'Q', label: 'Swap hand item' },
+  { id: 'hand', ctx: ['foot'], pad: 'Y', key: 'Q', label: 'Hand: collect, washer, knife' },
   { id: 'cart', ctx: ['foot'], pad: 'LB', key: 'F', label: 'Cart: get in (hold: more)' },
   { id: 'cancel', ctx: ['foot'], pad: 'B', key: null, label: 'Let go, cancel swing' },   // pad only: the pad latches cranks and swings; a mouse holds them
   { id: 'swing', ctx: ['foot'], pad: 'RS', key: 'Drag, flick', label: 'Swing at a bay', diagram: false },

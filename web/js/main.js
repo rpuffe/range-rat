@@ -12,7 +12,7 @@ import { btn as bind, pageStep, titleHint, storeHint } from './bindings.js';    
 import { newJump, stepJump } from './jump.js';                                         // fb2 input: the hop
 import { inputHooks } from './inputhooks.js';                                          // fb2 input: hooks for the washer and dive lanes
 import { createControls } from './controlsui.js';                                      // fb2 input: the Controls screen
-import { padBindings, wandA } from './padbind.js';                                     // owner playtest 3 §7.1-7.2: RT sprays, L3 sprints
+import { padBindings } from './padbind.js';                                            // owner playtest 3 §7.1-7.2: RT sprays, L3 sprints
 import { primaryOf, menuA } from './menufocus.js';            // §7.3: every card works on a pad
 import { goalShopIds, shopSort } from './promopanel.js';   // playthrough 5: the shop's order and ✦ GOAL tags
 import { rowState } from './shoprules.js';               // wave 2 (ui lane): the shop is a paged modal, never scrolled
@@ -22,7 +22,7 @@ import { createFit } from './fitcard.js';                 // wave 2 (ui lane): t
 import { createEmulationKeeper, focusGuard } from './padmode.js';                      // pad lane: no Xbox Edge mouse mode
 import { createPadlog } from './padlog.js';                                            // §7.3: ?padlog
 import { garyParked, garyPlate, chatBit, CHAT_END, CHAT_FEED, SEAL_LINE } from './garyvisit.js';   // owner playtest 3 §6: Gary
-import { KNIFE, nextHand, knifeOut, handSpeedMul, HAND_LINES } from './hand.js';   // fb2-washer: the hand item (Y), the knife
+import { KNIFE, nextHand, cleanHand, canCollect, knifeOut, handSpeedMul, handShows, handLine, HAND_LINES } from './hand.js';   // fb4-tools: the hand slot (Y), the knife
 import { createKnifeView } from './knife.js';
 import { WASH_TARGETS } from './washtargets.js';   // fb2-washables: the weird things the spray can reach
 import { BOOTS, bootsPrompt } from './washrules.js';
@@ -650,6 +650,10 @@ camera.add(fpGear);
 scene.add(camera);
 const knifeView = createKnifeView(camera);   // fb2-washer: the Fade knife, on the left
 let packAt = -1e9;   // when the backpack arrived (its hint shows for a while)
+let handAt = -1e9;   // fb4-tools: when I last changed my hand slot (the knife's hint shows for a moment)
+// fb4-tools: what a Rat's hand slot shows: their gear tier (collection), 'wand', 'knife' or 'none' (empty hands).
+const heldOf = (hand, gear, knife) => { const s = handShows(hand, knife); return s === 'gear' ? gear ?? 0 : s; };
+const myHeld = () => heldOf(me.hand, me.gear, my.knife);
 function setMyGear(level) {
   myGear.clear(); fpGear.clear();
   (level !== 'wand' && level >= 3 ? myGear : fpGear).add(gearModel(level));
@@ -1095,7 +1099,7 @@ function applySnapshot(s) {
   const mine = s.players.find(p => p.id === me.id);
   if (mine && !me.placed) { me.x = mine.x; me.z = mine.z; me.yaw = mine.yaw; me.pitch = (s.venue ?? 0) >= SPAWN_PITCH.VENUE_FROM ? SPAWN_PITCH.FROM : 0; me.placed = true; spawnT = s.phase === 'shift' ? 0 : Infinity; }   // clocked in at the yard (round 13 #6: the pitch eases down at venues ≥ 1)
   me.can = !!mine?.can;   // carrying a full gas can
-  { const had = !!me.pack; me.pack = !!s.pack; me.hand = mine?.hand ?? 'knife'; if (me.pack && !had && s.phase === 'shift') packAt = performance.now(); }   // fb2-washer
+  { const had = !!me.pack; me.pack = !!s.pack; me.hand = cleanHand(mine?.hand); if (me.pack && !had && s.phase === 'shift') packAt = performance.now(); }   // fb2-washer
   me.gear = mine?.gear ?? 0; if (!!mine?.wand && !me.wand) wandAt = performance.now(); me.wand = !!mine?.wand;   // the wand's full prompt runs 3 s from here
   me.diving = !!mine?.diving; me.creek = !!mine?.creek; me.dive = mine?.dive ?? 0; me.air = mine?.air ?? diveTiers(me.dive).air; me.bag = mine?.bag ?? 0; me.treasure = mine?.treasure ?? null;
   { // the Lost & Found case and the treasure glinting in the Deep End
@@ -1110,7 +1114,7 @@ function applySnapshot(s) {
   shedSign.boards.visible = !s.fries?.open;
   shedSign.fries.scale.y = Math.max(0.05, (s.fries?.stock ?? 0) / FRIES.MAX);
   gp = gearPerks(me.gear);
-  const held = me.wand ? 'wand' : me.gear;
+  const held = myHeld();   // fb4-tools: the hand slot decides what hangs in view
   if (held !== gearLevel) setMyGear(held);
   applyCarts(s.carts ?? (s.cart ? [s.cart] : []));
   paintFixtures(s.fixtures);
@@ -1148,7 +1152,7 @@ function applySnapshot(s) {
     const o = others.get(p.id);
     o.to = { x: p.x, z: p.z, yaw: p.yaw, jy: p.jy ?? 0 }; o.down = p.down;
     o.g.visible = (p.online || p.down > 0) && !p.diving && !(s.carts ?? [s.cart]).some(c => c?.driver === p.id);   // drivers are drawn in their cart; divers are the boil
-    setMateGear(o, p.helper ? 1 : p.wand ? 'wand' : (p.gear ?? 0) === 0 && s.pack && p.hand === 'knife' ? 'knife' : p.gear ?? 0);
+    setMateGear(o, p.helper ? 1 : heldOf(p.hand, p.gear, my.knife));   // fb4-tools: a mate shows their slot (the knife too, fb3-rev)
     if (p.can && !o.canMesh) { o.canMesh = new THREE.Mesh(canGeo ??= new THREE.BoxGeometry(0.22, 0.3, 0.12), canMat ??= lambert(0xd8352a)); o.canMesh.position.set(0.42, 0.55, 0.1); o.body.add(o.canMesh); }   // a mate's gas can, in hand
     if (o.canMesh) o.canMesh.visible = !!p.can;
     o.person.setPack(!!s.pack && !p.helper);   // fb2-washer: the backpack washer shows on every Rat
@@ -1263,18 +1267,19 @@ const nearAutoMode = () => {   // the mode of the undriven cart in reach ('lap' 
   const i = crewCarts().findIndex((c, k) => !c.driver && cartViews[k] && Math.hypot(cartViews[k].pose.x - me.x, cartViews[k].pose.z - me.z) < CART.BOARD_REACH);
   return i < 0 ? null : crew.mods?.stadium?.auto?.[i] ?? 'harvest';
 };
-// fb2-washer: with the backpack, Ⓨ (Q on the keyboard) swaps the hand item (knife <-> washer) whenever you are on foot and away
-// from a cart. Near a cart it still boards it; the clock-out and drone holds keep LB / F: a tap swaps the hand on release, a hold does
-// the old thing. design/controls.md has the map.
+// fb4-tools: Ⓨ (Q on the keyboard) cycles the hand slot on foot (hand.js): ball collection -> the washer (the backpack's; before
+// it only at the wand station) -> empty hands / the knife. A short line says what is now in hand. design/controls.md has the map.
 function swapHand() {
-  if (!playing() || me.down > 0 || driving() || me.diving || !me.pack) return false;
+  if (!playing() || me.down > 0 || driving() || me.diving || creekDiving(me)) return false;
   link.act({ t: 'hand' });
-  const h = nextHand(me.hand, true); me.hand = h; me.wand = h === 'washer';   // optimistic: the server's snapshot confirms (and wins)
+  const h = nextHand(me.hand, { pack: me.pack, station: nearStation() }); me.hand = h; me.wand = h === 'washer';   // optimistic: the server's snapshot confirms (and wins)
   if (h === 'washer') wandAt = performance.now();
-  SFX.knifeSwish?.();
+  handAt = performance.now();
+  if (h === 'hands' && my.knife) SFX.knifeSwish?.();
+  toast(handLine(h, { gear: me.gear, knife: my.knife }), 1.6, 'hand');
   return true;
 }
-const canSlash = () => playing() && crew.phase === 'shift' && me.down <= 0 && !driving() && !me.diving && !r2?.cctvOn && !deckCam.on && !chatting && knifeOut(me.hand, me.pack);
+const canSlash = () => playing() && crew.phase === 'shift' && me.down <= 0 && !driving() && !me.diving && !r2?.cctvOn && !deckCam.on && !chatting && knifeOut(me.hand, my.knife);
 let slashAt = 0;
 function knifeSlash() {
   const now = performance.now();
@@ -1330,14 +1335,8 @@ function interact(only = null) {
   if (atFieldRet(me) && (carrying() > 0 || me.treasure)) { link.act({ t: 'feed' }); return; }   // council round 10 §C: send them home
   if (atStand(me) && (carrying() > 0 || me.one || me.treasure)) { link.act({ t: 'deposit' }); return; }   // Ball No. 1 rides outside the pocket
 }
-// fb2 input: Y / Q cycles the hand item. The washer lane sets inputHooks.cycleHand (knife / washer / empty); until then
-// this is the old grab-or-stow of the washer wand at its station.
-function cycleHand() {
-  if (!playing() || me.down > 0 || driving() || me.diving) return;
-  if (inputHooks.cycleHand) { inputHooks.cycleHand(); return; }
-  if (swapHand()) return;   // fb2-washer: knife <-> washer once the crew owns the backpack
-  if (!me.pack && (me.wand || nearStation())) link.act({ t: 'wand' });   // fb2-washer: with the backpack the washer is a hand item (swapHand)
-}
+// fb2 input: Y / Q cycles the hand slot (swapHand).
+function cycleHand() { swapHand(); }
 // The pond is drained (and its dock closed) until the Club turns the water on.
 const wetPond = p => !!crew.pond?.unlocked && (inPond(p) || (!!p.diving && inCaveOnly(p.x, p.z))), dockOpen = p => !!crew.pond?.unlocked && onDock(p);
 // Council round 10 #5: diving in Dimple Creek (from the Club; the server ducks you under after 2 s in the water).
@@ -1358,6 +1357,7 @@ function act() {
     if (b) grab(b);
     return;
   }
+  if (!canCollect(me.hand)) return;   // fb4-tools: only the ball-collection slot picks up
   // Playthrough 4 C1: Ball No. 1 rides outside the pocket, so a full one never blocks it (actpick.js).
   const pick = actPick({ near: nearestBall(), carrying: carrying(), pocket: gp.pocket, scoop: !!gp.scoop, holdingOne: me.one });
   if (pick?.full) { toast('Full: take them to the ball return'); return; }
@@ -1488,14 +1488,10 @@ function pressAct(fromPad = false) {
   if (canGarage()) { openGarage(); return; }
   if (canCan()) { releaseMouse(); keys.clear(); garageMach = null; garageCan = true; garage.open({ can: true }); return; }
   if (playing() && crew.fries?.open && atShed(me) && !me.wand) { openKitchen(); return; }
-  if (me.wand && playing() && me.down <= 0) {   // §7.1: on a pad, Ⓐ with the wand picks up a ball in reach and sprays otherwise
-    const boots = me.pitch < BOOTS.LOOK_DOWN && (me.grime ?? 0) > 0;   // fb2 qa: looking down with muddy boots rinses them (the prompt says so), even with a ball in reach
-    if (fromPad && !boots && wandA({ ballNear: !!nearestBall(), room: carrying() < gp.pocket }) === 'pick') { act(); return 'pick'; }
-    spraying = true; return;
-  }
+  if (me.wand && playing() && me.down <= 0) { spraying = true; return; }   // fb4-tools: the washer only sprays (picking up is the collection slot's)
   if (playing() && r2?.press(fromPad)) return;           // the ball washer crank (the pad latches it)
   if (playing() && me.down <= 0 && canSwing()) return;   // the swing module handles the bay
-  if (canSlash() && !nearestBall() && knifeSlash()) return;   // fb2-washer: Click or RT with nothing else to do swings the knife (fb3-rev: the pad comes here too, so a pick-up, crank or pump press is never also a swing)
+  if (canSlash() && knifeSlash()) return;   // fb2-washer: Click or RT with nothing else to do swings the knife (fb3-rev: the pad comes here too, so a crank or pump press is never also a swing; fb4-tools: the knife slot never picks up, so a ball in reach no longer matters)
   act();
 }
 function releaseAct(fromPad = false) {
@@ -1543,7 +1539,7 @@ function grab(b) {
 }
 // The push picker scoops up whatever you roll over, no button needed.
 function scoop() {
-  if (!gp.scoop || !playing() || me.down > 0) return;
+  if (!gp.scoop || !playing() || me.down > 0 || !canCollect(me.hand)) return;
   for (let n = 0; n < 4 && carrying() < gp.pocket; n++) {
     const b = nearestBall(gp.scoop);
     if (!b) return;
@@ -1882,7 +1878,7 @@ function trackMenu(root) {
 }
 
 const jmp = newJump();   // my hop: jmp.y is the height above the ground (cosmetic; the ground rules never change)
-let pad = null, navHeld = 0, rtSpray = false, rtPick = false;   // rtPick: this RT press picked a ball up with the wand (so it doesn't also spray)
+let pad = null, navHeld = 0, rtSpray = false;
 const padlog = createPadlog(new URLSearchParams(location.search).has('padlog'));
 // Edge on Xbox starts every page in mouse mode (a virtual cursor): say it's a gamepad, and keep saying so (padmode.js).
 const padMode = createEmulationKeeper({ nav: navigator, targets: [window, document] });
@@ -1938,10 +1934,9 @@ function pollPad(dt) {
   if (deckCamPad(pad)) { rtSpray = false; return [0, 0]; }   // council round 10 #4: the cut eats the pad (and a press skips it)
   // fb2 input (design/controls.md): A jumps (floats up in water), RT is Use, X interacts, Y is the hand item, LB the cart.
   if (pad.pressed[BTN.A]) jumpPress = true;
-  if (pad.pressed[BTN.RT] && !driving() && !r2?.cctvOn) { rtPick = pressAct(true) === 'pick'; }
+  if (pad.pressed[BTN.RT] && !driving() && !r2?.cctvOn) pressAct(true);
   if (pad.pressed[BTN.B]) { r2?.unlatch(); views?.unlatch(); }
   if (pad.released[BTN.RT] && !driving()) releaseAct(true);
-  if (!pad.down[BTN.RT]) rtPick = false;
   if (pad.released[BTN.X]) releaseBucket();
   if (pad.pressed[BTN.X]) interact('bucket');
   if (pad.pressed[BTN.Y] && !r2?.cctvOn) cycleHand();
@@ -1951,7 +1946,7 @@ function pollPad(dt) {
   if (pad.pressed[BTN.MENU]) pause(true);
   if (pad.pressed[BTN.UP]) toggleStore(true);
   if (pad.pressed[BTN.DOWN] && !r2?.cctvOn) r2?.toggleCCTV();
-  const pb = padBindings(pad, { wand: me.wand, driving: driving(), cctv: !!r2?.cctvOn, rtSpray, hold: rtPick });   // §7.1-7.2 (padbind.js)
+  const pb = padBindings(pad, { wand: me.wand, driving: driving(), cctv: !!r2?.cctvOn, rtSpray });   // §7.1-7.2 (padbind.js)
   rtSpray = pb.rtSpray;
   if (pb.sprint) padSprint = true;
   if (swing.enabled) swing.stepPad(pad, dt, performance.now());
@@ -2150,6 +2145,7 @@ function hud(dt = 0) {
   H.text($('clock'), crew.phase === 'shift' ? `Day ${crew.day} · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : `Day ${crew.day}`);
   const load = (mc?.load ?? 0) + pendingCart.size;
   if ((promptT -= dt) <= 0) { promptT = 0.1;
+    const collecting = canCollect(me.hand);   // fb4-tools: is the ball-collection slot out?
     const kbtn = me.wand || !me.pack || nearestBall() ? null : hbtn;   // recs #7: the knife is out and RT would swing it
     H.text($('prompt'), !playing() || r2?.cctvOn || storyCard.up || promptBlocked() || crew.phase !== 'shift' || dusk.active ? ''   // ambient: it hides under a full centre card or a stamp, or an item whose box meets it (recs #1; was any centre item, round 7 #3), and in the walk-off (playthrough 5 A9: a stale "Full")
     : me.down > 0 ? 'Seeing stars…'
@@ -2159,7 +2155,7 @@ function hud(dt = 0) {
     : bossFighting(crew.mower) && me.wand && Math.hypot(crew.mower.x - me.x, crew.mower.z - me.z) > (my.washReach ?? WASH.RANGE) + 1.5 + BOSS.BODY_R ? BOSS_LINES.closer
     : crew.lastBucket?.phase === 'huddle' ? ''          // round 6 #5: the banner says HOLD Ⓐ TOGETHER (one text)
     : me.one ? ''   // the Last Bucket banner says it
-    : nearestBall()?.kind === 'one' ? `${btn}  Pick up Ball No. ${nearestBall().no ?? 1}`   // fb4-finale: the giants are numbered
+    : nearestBall()?.kind === 'one' ? collecting ? `${btn}  Pick up Ball No. ${nearestBall().no ?? 1}` : `${hbtn}  Switch to collecting`   // fb4-finale: the giants are numbered; fb4-tools: only the collection slot picks up
     : chatting ? ''   // §6.3: his bubble is the exchange
     : canChat() ? `Hold ${btn}: chat to Gary`
     : canFill() ? (crew.filling?.includes(me.id) ? `Basket ${crew.basket ?? 0}/${crew.basketMax ?? BUCKETS.BASKET}` : (crew.basket ?? 0) >= (crew.basketMax ?? BUCKETS.BASKET) ? 'Basket full' : (crew.filling?.length ?? 0) >= 2 ? 'Both chutes busy' : `Hold ${btn}: fill a bucket`)
@@ -2182,16 +2178,16 @@ function hud(dt = 0) {
     : atStand(me) && n ? `${ibtn}  Drop ${n} in the bucket`
     : me.wand && (me.grime ?? 0) > 0 && performance.now() - wandAt < 3000 ? bootsPrompt(btn)   // fb2-washables: the first seconds with the washer out and muddy boots: say how to rinse them (look down)
     : me.wand && (spraying || rtSpray) ? ''   // recs #7 (fb2-qa UX 4): already spraying, no "Hold RT to spray"
-    : me.wand && me.pack ? performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · ${hbtn} knife` : `Hold ${btn} to spray`   // fb2-washer: the backpack
-    : me.wand ? pad ? performance.now() - wandAt < 3000 ? `Hold ${btn} to spray (near a ball: pick up) · ${hbtn} put it back` : `Hold ${btn} to spray`   // §7.1
-      : performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · ${hbtn} put it back` : `Hold ${btn} to spray`   // fb2-washables: boots are said above, only when they are muddy
-    : me.pack && performance.now() - packAt < 14000 ? `${hbtn} washer · ${btn} swing the knife`   // fb2-washer: the hand item's hint, for a while
+    : me.wand && me.pack ? performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · ${hbtn} swap` : `Hold ${btn} to spray`   // fb2-washer: the backpack
+    : me.wand ? performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · ${hbtn} put it back` : `Hold ${btn} to spray`   // fb2-washables: boots are said above, only when they are muddy
+    : me.pack && performance.now() - packAt < 14000 && collecting ? `${hbtn}  Washer out`   // fb2-washer: the backpack's hint, for a while
+    : knifeOut(me.hand, my.knife) && performance.now() - handAt < 4000 ? `${btn} swing the knife · ${hbtn} swap`   // fb4-tools: the knife's hint, just after it comes out
     : nearStation() && !me.pack ? `${hbtn}  Grab the pressure washer${crewCarts().some(c => (c.mud ?? 0) > 0.05) ? crewCarts().length > 1 ? ' (a cart is muddy)' : ' (the cart is muddy)' : ''}`
-    : n < cap && !gp.scoop && nearestBall() ? `${btn}  Pick up${nearCart() ? `   ·   ${cbtn}  Drive the cart` : ''}`
+    : n < cap && (!gp.scoop || !collecting) && nearestBall() ? `${collecting ? `${btn}  Pick up` : `${hbtn}  Switch to collecting`}${nearCart() ? `   ·   ${cbtn}  Drive the cart` : ''}`
     : nearCart() && autoOwned() ? `${cbtn}  Drive · hold ${cbtn}: ${nearAutoMode() === 'harvest' ? 'lap the Track' : 'harvest'}`   // council round 10 §D
     : nearCart() ? `${cbtn}  Drive the cart`
     : atBay(me) && crew.phase === 'shift' ? (me.pocket > 0 ? `${pad ? 'Pull back, push through' : 'Flick'} to swing · ${(crew.venue ?? 0) >= 2 ? 'land it in a green' : 'hit the cart'} (${me.pocket})` : `${pad ? 'Pull back, push through' : 'Flick'} to swing · land close to a flag`)
-    : n < cap && !gp.scoop && nearestBall() ? `${btn}  Pick up`
+    : n < cap && (!gp.scoop || !collecting) && nearestBall() ? collecting ? `${btn}  Pick up` : `${hbtn}  Switch to collecting`
     : me.can ? 'Carrying gas · take it to the dry cart'
     : n >= cap ? 'Full: head to the ball return' : ''); }   // fb2-perf: worked out at 10 Hz; H.text writes only on change
   { // playthrough 5: the clock-out button (the server offers it once the card is done)
@@ -2384,7 +2380,7 @@ function frameBody(now) {
     if (wantSprint && stamina > 0) { stamina = Math.max(0, stamina - dt); restT = 0; if (!stamina) padSprint = false; }
     else if ((restT += dt) > SPRINT.REGEN_DELAY) stamina = Math.min(maxStam, stamina + dt * maxStam / 3);
     sprinting = wantSprint && stamina > 0;
-    const speed = my.walk * (sprinting ? SPRINT.SPEED : 1) * (wetPond(me) || creekDiving(me) ? diveTiers(me.dive).swim : (views?.speedMul(me) ?? wadeFactor(me.x, me.z, world())) * handSpeedMul(me.hand, me.pack)) * carryMul(me.one);   // fb2-washer: the knife out runs faster; fb4-finale: a giant ball is heavy
+    const speed = my.walk * (sprinting ? SPRINT.SPEED : 1) * (wetPond(me) || creekDiving(me) ? diveTiers(me.dive).swim : (views?.speedMul(me) ?? wadeFactor(me.x, me.z, world())) * handSpeedMul(me.hand, my.knife)) * carryMul(me.one);   // fb4-tools: the knife out runs faster; fb4-finale: a giant ball is heavy
     me.x += (fx * cy + fz * sy) * speed * dt;
     me.z += (-fx * sy + fz * cy) * speed * dt;
     if (m > 0.05) { const drum = myGear.getObjectByName('drum'); if (drum) drum.rotation.x -= m * my.walk * dt / 0.28; }
@@ -2414,7 +2410,7 @@ function frameBody(now) {
     && !r2?.hushing;   // council round 12 #3b (builder 3): the bank's hush frames the crack, no bucket in the way
   if (!sprayHiss && me.wand) sprayHiss = SFX.sprayLoop?.() ?? null;
   updateSpray(dt, now);
-  knifeView.update(dt, !!me.pack && knifeOut(me.hand, me.pack) && myGear.visible && !me.diving && playing(), now / 1000);   // fb2-washer
+  knifeView.update(dt, knifeOut(me.hand, my.knife) && myGear.visible && !me.diving && playing(), now / 1000);   // fb4-tools: the empty-hand slot, once the crew owns knives
 
   // The carts: my own pose for the one I drive, the others eased toward the server's.
   const myIdx = myCartIdx();

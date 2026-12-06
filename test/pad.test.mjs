@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { BTN } from '../web/js/pad.js';
-import { padBindings, RT_SPRAY, wandA } from '../web/js/padbind.js';
+import { padBindings, RT_SPRAY } from '../web/js/padbind.js';
 import { hintText } from '../web/js/settings.js';
 import { wordCount } from '../web/js/say.js';
 
@@ -31,12 +31,6 @@ test('RT starts above 0.35 and stops below 0.2 (no flicker in between)', () => {
   let on = false;
   const step = rt => (on = padBindings(snap({ rt }), { wand: true, rtSpray: on }).rtSpray);
   assert.deepEqual([0.3, 0.36, 0.25, 0.21, 0.19, 0.3, 0.4].map(step), [false, true, true, true, false, false, true]);
-});
-
-test('Ⓐ with the wand picks up a ball in reach, else sprays', () => {
-  assert.equal(wandA({ ballNear: true, room: true }), 'pick');
-  assert.equal(wandA({ ballNear: false, room: true }), 'spray');
-  assert.equal(wandA({ ballNear: true, room: false }), 'spray');
 });
 
 test('the pad sprint tip names the left stick, in 8 words', () => {

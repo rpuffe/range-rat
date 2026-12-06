@@ -49,7 +49,7 @@ import { machineSecs } from '../web/js/sim.js';   // round 11: the filler row's 
 import { BOSS, bossDay, bossDue, newBoss, stepBoss, washGunk, bossFighting, powerDown, bossPayout, bossLive, bossSettled, BOSS_LINES, tameDue, newTame, stepTame, moweSnap, cleanMowe, updateSnap, atPost, whistleOpen,
   bossAt, moweEve, newWhistlePass, canBlow } from '../web/js/mowe.js';   // council round 11 #1: the boss, the tame pet; round 12: the update bar, the whistle; round 13: the crash, the aimed whistle
 import { nearestReturn } from '../web/js/layout.js';
-import { KNIFE, nextHand, cleanHand, knifeVictim } from '../web/js/hand.js';   // fb2-washer: the hand item (Y), the knife
+import { KNIFE, nextHand, cleanHand, canCollect, knifeVictim } from '../web/js/hand.js';   // fb4-tools: the hand slot (Y), the knife
 import { createWashables } from '../web/js/washables.js';   // fb2-washer: the registry of things the backpack washer can clean
 import { menuFor, yieldFor, garyEats, serveFloat } from '../web/js/menu.js';
 import { newFed, fedServe, fedTick, fedShare, fedRing } from '../web/js/food.js';   // council round 10 #2: hot dogs FED the crew
@@ -293,7 +293,7 @@ export class Crew {
       color: COLORS.find(c => !used.has(c)) ?? COLORS[0],
       x: SIM.SPAWN.x - this.players.size * 1.2, z: SIM.SPAWN.z, yaw: Math.PI / 2,
       pocket: 0, pocketW: 0, down: 0, online: 0, seenAt: this.now(), movedAt: this.now(), swungAt: 0,
-      gear: 0, wand: false, hand: 'knife', knifeAt: 0, washAt: 0, diving: false, air: POND.AIR, bag: 0, bagW: 0, bagKinds: [], afloat: false,
+      gear: 0, wand: false, hand: 'gear', knifeAt: 0, washAt: 0, diving: false, air: POND.AIR, bag: 0, bagW: 0, bagKinds: [], afloat: false,
       dive: 0, treasure: null, haulHeld: 0, haulAt: 0,
       grime: 0, hoseAcc: 0, rinseAcc: 0, crankAt: 0, one: false, shift: freshShift(),
     };
@@ -513,7 +513,7 @@ export class Crew {
       p.movedAt = now;
     }
     if (Number.isFinite(msg.yaw) && !this.driving(p)) p.yaw = msg.yaw;
-    if (p.wand && !this.pack && Math.hypot(p.x - WASH.STATION.x, p.z - WASH.STATION.z) > WASH.HOSE) p.wand = false;   // out of hose
+    if (p.wand && !this.pack && Math.hypot(p.x - WASH.STATION.x, p.z - WASH.STATION.z) > WASH.HOSE) { p.wand = false; p.hand = 'gear'; }   // out of hose: back to collecting
     for (const a of Array.isArray(msg.a) ? msg.a.slice(0, 8) : []) {
       if (a?.t === 'pickup') { if (!(a.cart ? this.cartPickup(p, a.ball) : a.pond ? this.pondPickup(p, a.ball) : this.pickup(p, a.ball))) denied.push(a.ball); }
       else if (a?.t === 'float') { p.floatOn = !!a.on; p.afloat = p.floatOn && !!p.diving && !p.creekDiving; }   // fb2-dive: A held underwater, up at the top: a breath, no drain
@@ -560,6 +560,7 @@ export class Crew {
     const b = this.balls.get(id);
     const g = gearPerks(p.gear);
     if (!b || p.down > 0 || this.driving(p) || this.phase === 'lobby') return false;
+    if (!canCollect(p.hand)) return false;   // fb4-tools: only the ball-collection slot picks up
     if (b.y > 0.4 || b.sunk || b.drifting || b.creek) return false;   // in the air, at the bottom of the pond, or floating down (or snagged in) the creek
     if (Math.hypot(b.x - p.x, b.z - p.z) > g.reach + 1) return false;  // slack for a rolling ball
     if (b.hands) return this.mods.first('take', p, b);   // round 11: a Rats-only ball (a souvenir, a hazard): its venue module takes it
@@ -866,7 +867,7 @@ export class Crew {
     for (const o of this.carts) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (!o.driver && d <= best) { c = o; best = d; } }
     if (!c) return false;
     c.driver = p.id; c.movedAt = this.now(); c.v = 0;
-    p.wand = false; p.hand = 'knife';   // owner playtest 3 §7.1: the wand goes back on its reel when you climb in (RT is the throttle now); fb2-washer: the backpack's washer too
+    p.wand = false; p.hand = 'gear';   // owner playtest 3 §7.1: the wand goes back on its reel when you climb in (RT is the throttle now); fb4-tools: you climb out collecting
     p.x = c.x; p.z = c.z;
     this.events.push({ t: 'board', by: p.id, cart: c.i });
     return true;
@@ -1072,25 +1073,33 @@ export class Crew {
   // ---- power washing ---------------------------------------------------------
   // Grab the wand at the station, then spray the cart, a fixture or a crewmate.
 
-  // fb2-washer: once the crew owns the backpack, the washer is a hand item (Y); the station wand is retired.
+  // fb2-washer: once the crew owns the backpack, the washer is always in the hand cycle (Y); the station wand is retired.
   get pack() { return !!this.moweSt?.pack; }
+  // fb4-tools: three slots (hand.js): ball collection, the washer, empty hands (the knife, once bought). Before the backpack
+  // the washer is the hosed wand: Y grabs it at the station and puts it back anywhere.
+  atStation(p) { return Math.hypot(p.x - WASH.STATION.x, p.z - WASH.STATION.z) <= WASH.GRAB; }
+  washerInReach(p) { return this.pack || p.hand === 'washer' || this.atStation(p); }
   cycleHand(p) {
-    if (!this.pack || p.down > 0 || this.driving(p) || p.diving || p.creekDiving) return false;
-    return this.setHand(p, nextHand(p.hand, true));
+    if (p.down > 0 || this.driving(p) || p.diving || p.creekDiving) return false;
+    return this.setHand(p, nextHand(p.hand, { pack: this.pack, station: this.atStation(p) }));
   }
   setHand(p, hand) {
-    hand = cleanHand(hand, this.pack);
+    hand = cleanHand(hand);
+    if (hand === 'washer' && !this.washerInReach(p)) hand = 'gear';
     if (p.hand === hand) return false;
-    p.hand = hand; p.wand = this.pack && hand === 'washer'; if (p.wand) p.washAt = this.now();
+    p.hand = hand; p.wand = hand === 'washer'; if (p.wand) p.washAt = this.now();
     this.dirty = true; return true;
   }
   // The knife: a swing at the nearest crewmate in front knocks them down exactly like a golf ball does (knockDown: the pocket spills, hard hats apply).
   knifeSwing(p) {
     const now = this.now();
-    if (!this.pack || p.hand !== 'knife' || this.phase !== 'shift' || p.down > 0 || this.driving(p) || p.diving || this.aloft(p) || now - p.knifeAt < KNIFE.CD * 1000 * 0.9) return false;
+    if (!this.perks.knife || p.hand !== 'hands' || this.phase !== 'shift' || p.down > 0 || this.driving(p) || p.diving || this.aloft(p) || now - p.knifeAt < KNIFE.CD * 1000 * 0.9) return false;
     p.knifeAt = now;
     const cands = [];
-    for (const o of this.players.values()) if (o !== p && o.online > 0 && !(o.down > 0) && !this.driving(o) && !o.diving && !o.creekDiving && !this.aloft(o) && !inPond(o)) cands.push(o);
+    // fb4-tools (fb3-rev's suspicion, confirmed): the no-knock window a ball hit respects (lookUntil: the Deck Cam after a
+    // customer's fall, the MOW-E fight, the win's fountain) holds for the knife too: inside it every swing is a whiff.
+    const looking = this.custT < (this.lookUntil ?? 0);
+    if (!looking) for (const o of this.players.values()) if (o !== p && o.online > 0 && !(o.down > 0) && !this.driving(o) && !o.diving && !o.creekDiving && !this.aloft(o) && !inPond(o)) cands.push(o);
     const v = knifeVictim(p, cands);
     this.events.push({ t: 'knife', by: p.id, ...(v ? { id: v.id } : {}) });
     if (!v) return true;
@@ -1098,13 +1107,7 @@ export class Crew {
     this.knockDown(v, 'knife');
     return true;
   }
-  toggleWand(p) {
-    if (this.pack) return this.cycleHand(p);   // fb2-washer: with the backpack the old wand toggle is just the hand swap (the pack is always on the back)
-    if (p.wand) { p.wand = false; return true; }
-    if (this.driving(p) || p.down > 0 || Math.hypot(p.x - WASH.STATION.x, p.z - WASH.STATION.z) > WASH.GRAB) return false;
-    p.wand = true; p.washAt = this.now();
-    return true;
-  }
+  toggleWand(p) { return this.cycleHand(p); }   // fb4-tools: the old wand toggle (an old client's packet) is the hand cycle
 
   // target: 'cart' (default: the first cart), 'cart1' (the second), a fixture id (the sign, the stand, a mat),
   // or 'p:<id>' (Hose a Friend).
@@ -1394,7 +1397,7 @@ export class Crew {
     for (const p of this.players.values()) {
       p.shift = freshShift(); p.grime = 0;
       const own = this.cartOf(p); if (own) own.driver = null;
-      p.diving = false; p.wand = false; p.hand = 'knife';
+      p.diving = false; p.wand = false; p.hand = 'gear';
       { const c = clockInSpot(this.venue, slot++, this.endless); p.x = c.x; p.z = c.z; p.yaw = c.yaw ?? 0; }   // council round 12, 4a (builder 4): late venues clear the deck; round 14 6.3: facing down-range
     }
     if (this.day > 1) { this.morningMud(); this.fries = Math.floor(this.fries / 2); }   // the fries went cold overnight
@@ -2100,10 +2103,10 @@ export class Crew {
     if (m.kind === 'tame') return this.stepTamePass(dt);
     if (m.kind === 'boss') return this.stepBossFight(dt);
   }
-  // fb2-washer: Corporate hands the crew the backpack pressure washer (crew-wide, once, saved). Everyone starts with the knife out.
+  // fb2-washer: Corporate hands the crew the backpack pressure washer (crew-wide, once, saved). fb4-tools: nobody's hand
+  // slot changes (a hosed wand in hand simply becomes the backpack's washer).
   grantPack() {
     this.moweSt.pack = true;
-    for (const p of this.players.values()) { p.hand = 'knife'; p.wand = false; }
     this.events.push({ t: 'pack' });
     this.dirty = true;
   }
@@ -2869,7 +2872,7 @@ export class Crew {
       mult: this.mult, venue: this.venue, venueDay: this.venueDay, endless: this.endless, ...(this.test ? { test: true } : {}),   // round 11: skip-ahead test crew
       players: [...this.players.values()].map(p => ({
         id: p.id, name: p.name, color: p.color, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(3), ...(p.jy > 0.005 && p.down <= 0 ? { jy: +p.jy.toFixed(2) } : {}),
-        pocket: p.pocket, down: +p.down.toFixed(2), online: p.online > 0, gear: p.gear, wand: p.wand, ...(this.pack ? { hand: p.hand } : {}), ...(p.can ? { can: 1 } : {}),
+        pocket: p.pocket, down: +p.down.toFixed(2), online: p.online > 0, gear: p.gear, wand: p.wand, hand: p.hand, ...(p.can ? { can: 1 } : {}),
         spray: !!p.wand && now - p.washAt < 400,   // owner notes: mates see your spray (wash acts land every 250 ms)
         diving: p.diving, ...(p.creekDiving ? { creek: true } : {}), air: +p.air.toFixed(1), bag: p.bag, dive: p.dive, treasure: p.treasure, grime: p.grime, one: p.one,
         ready: this.ready.has(p.id), signed: this.signed.has(p.id), ...(this.looks[p.name] ? { look: this.looks[p.name] } : {}), ...(this.clockOut?.has(p.id) ? { clockOut: true } : {}),

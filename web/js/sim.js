@@ -331,6 +331,11 @@ export const SHOP = [
     { name: 'Running shoes', cost: 45, desc: 'Everyone walks 30% faster and sprints even longer.' },
     { name: 'Carbon spikes', cost: 120, desc: 'Everyone walks 45% faster and sprints for ages.' },
   ] },
+  // fb4-tools (owner, wave 4): the knife is its own buy, held in the empty-hand slot (hand.js). Muni day 2, before the backpack.
+  { id: 'knife', title: 'Knives', minDay: 2, tiers: [
+    { name: 'Empty hands', desc: 'The empty-hand slot holds nothing.' },
+    { name: 'A knife each', cost: 60, desc: 'Knife out, you run 17% faster. Everyone knows this. A swing knocks a crewmate flat.' },
+  ] },
   HARDHAT_ROW,   // fb2-armour: at most half your balls dropped, a quick get-up (armourrules.js)
   MATTRESS_ROW,  // fb2-armour: a mattress taped on, Club on; the first hit every 12 s does nothing
   SUIT_ROW,      // fb2-knight: suits of armour, Tiered on, needs the mattress; the first hit every 6 s does nothing
@@ -417,6 +422,7 @@ export function perks(up = {}) {
     cartSpeed: [0, 9, 11, 11, 11][up.cart ?? 0],
     amph: Math.max(0, Math.min(2, up.amph ?? 0)),    // carts lane: 1 = ATV tyres (the creek), 2 = duck floats (the pond too)
     service: (up.service ?? 0) >= 1,                // the Service plan: no breakdowns
+    knife: (up.knife ?? 0) >= 1,                    // fb4-tools: the empty-hand slot holds a knife (hand.js)
     electric: (up.electric ?? 0) >= 1,              // the machine shop (garagerules.js): electric carts burn no gas
     autopilot: (up.cart ?? 0) >= 4,                 // council round 10 §D: an undriven cart laps (or harvests) by itself
     returns: Math.max(0, Math.min(2, up.returns ?? 0)),   // council round 10 §C: 1 = the Field return, 2 = + the Back return

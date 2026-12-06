@@ -90,7 +90,8 @@ export const HINTS = Object.freeze({
   drones: { kb: `Drones! Hold ${K('cart')} on foot: "Drones, here!"`, pad: `Drones! Hold ${P('cart')} on foot: "Drones, here!"` },   // playthrough 5 C4
   souvenir: { kb: 'Pink souvenir balls: carry them to the crowd rail.', pad: 'Pink souvenir balls: carry them to the crowd rail.' },   // round 11 (expert #9)
   hazard: { kb: `Green hazard: hold ${K('use')} to spray, then bag.`, pad: `Green hazard: hold ${P('use')} to spray, then bag.`, again: true },   // council round 12 #7c: the tip names the button (padbind.js: RT with the wand)   // round 11 (expert #9); council round 11 #2: re-arms after a hazard DENIED
-  bays: { kb: 'New bays built. More golfers, more mud.', pad: 'New bays built. More golfers, more mud.' },                 // round 11 (owner): Build more bays
+  bays: { kb: 'New bays built. More golfers, more mud.', pad: 'New bays built. More golfers, more mud.' },
+  knife: { kb: `Knives! ${K('hand')} to empty hands: run faster.`, pad: `Knives! ${P('hand')} to empty hands: run faster.` },   // fb4-tools: the Knives row                 // round 11 (owner): Build more bays
 });
 // Context-driven hints (council round 4, §4.2): fires when its condition holds, once ever.
 // ctx: { day, playSecs, venue, signMud, pocketFull, washerCash, onDock, beers, deckOrder }, plus tips.js tipCtx:
@@ -109,6 +110,7 @@ export const HINT_WHEN = Object.freeze({
   deck: c => (c.venue ?? 0) >= 2 && ((c.beers ?? 0) > 0 || !!c.deckOrder),   // the first order (or the first beer)
   creek: c => (c.venue ?? 0) >= 1 && !!c.creekNear,   // council round 10 #5: near the Club's running creek
   green: c => (c.venue ?? 0) < 2 && !!c.atBay,          // council round 10 #6: at a crew bay at the Muni or the Club
+  knife: c => (c.up?.knife ?? 0) >= 1,                  // fb4-tools: right after the Knives buy
   drones: c => (c.up?.drones ?? 0) >= 1,                // playthrough 5 C4: teach the dispatch once drones are bought
   souvenir: c => (c.venue ?? 0) === 3 && !!c.souvOut,     // round 11: the first souvenir ball is out there
   hazard: c => (c.venue ?? 0) === 4 && !!c.hazOut,        // round 11: the first hazard ball
@@ -124,7 +126,7 @@ export const SHOP_HINT_CASH = 20;
 export const EARLY_HINTS = ['shop', 'sprint', 'bv'];
 export const earlyDay = ({ venue = 0, day = 1 } = {}) => venue === 0 && (day ?? 1) <= 2;
 // Playthrough 4 A16: a just-bought item's tip jumps the queue (and the gap): shop item id -> its tip.
-export const BOUGHT_HINT = Object.freeze({ washer: 'crank', shed: 'shed', cart: 'cart', pond: 'tube', gutters: 'gutters', dive: 'dive', drones: 'drones', build: 'bays' });
+export const BOUGHT_HINT = Object.freeze({ washer: 'crank', shed: 'shed', cart: 'cart', pond: 'tube', gutters: 'gutters', dive: 'dive', drones: 'drones', build: 'bays', knife: 'knife' });
 export const BOUGHT_SECS = 15;   // how long a purchase waits for its tip's condition before it joins the queue as usual   // the shop hint waits for cash >= this (ctx.cash): before that the crew can't buy anything
 
 export function loadSeen(storage = store()) {
