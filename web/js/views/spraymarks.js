@@ -107,8 +107,9 @@ export default {
     // ---- the list ----
     const slots = [], marked = new Set(), keep = new Set(), where = new Map();   // key -> { x, z, r } (the clean burst's spot)
     const carts = [], src = { fixtures: null, built: id => fixtureBuilt(id, ctx.crew()?.nMats ?? 10), fixturePos: FIXTURE_BY_ID, carts, weird: WASH_TARGETS, balls: null, county: false };
-    let n = 0, acc = DIRT.EVERY, quietUntil = 0, phaseKey = '', sig = '', t = 0, on = true;
+    let n = 0, acc = DIRT.EVERY, quietUntil = 0, phaseKey = '', lastN = -1, t = 0, on = true;
     const gate = { last: -Infinity, lastHaz: -Infinity };
+    const lastKey = new Array(N), lastKind = new Array(N), lastX = new Float32Array(N), lastZ = new Float32Array(N);
     const cartPos = i => ctx.cartViews?.[i]?.pose ?? null;
 
     function rebuild() {
@@ -150,12 +151,16 @@ export default {
       hud(s, live);
     }
 
-    // The buffers, only when the list changed (a signature of keys, kinds and rounded positions).
+    // The buffers, only when the list changed (keys, kinds, positions to 5 cm; compared slot by slot, no allocation).
     function upload() {
-      let h = '' + n;
-      for (let i = 0; i < n; i++) { const s = slots[i]; h += `|${s.key}${s.kind}${Math.round(s.x * 4)},${Math.round(s.z * 4)}`; }
-      if (h === sig) return;
-      sig = h;
+      let same = n === lastN;
+      for (let i = 0; i < n; i++) {
+        const s = slots[i];
+        if (same && lastKey[i] === s.key && lastKind[i] === s.kind && Math.abs(lastX[i] - s.x) < 0.05 && Math.abs(lastZ[i] - s.z) < 0.05) continue;
+        same = false; lastKey[i] = s.key; lastKind[i] = s.kind; lastX[i] = s.x; lastZ[i] = s.z;
+      }
+      if (same) return;
+      lastN = n;
       for (let i = 0; i < n; i++) {
         const s = slots[i], ic = iconOf(s.kind), c = iconCol[ic];
         pos[i * 3] = s.x; pos[i * 3 + 1] = s.y; pos[i * 3 + 2] = s.z; icon[i] = ic;
@@ -166,8 +171,6 @@ export default {
       pgeo.attributes.position.needsUpdate = pgeo.attributes.aIcon.needsUpdate = pgeo.attributes.aColor.needsUpdate = true;
       rings.count = n; rings.instanceMatrix.needsUpdate = true; if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
     }
-    // The signature string is built 5 times a second (a few hundred bytes): the only steady allocation.
-
     let target = null;   // the nearest marked thing (or the inspector's patch): the HUD arrow points at it
     function hud(s, live) {
       if (!dom()) return;
