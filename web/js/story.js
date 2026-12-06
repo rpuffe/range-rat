@@ -29,6 +29,7 @@ export const STORY = Object.freeze({
 
 const card = (who, line, head, opts) => ({ who, line, ...(head ? { head } : {}), ...(opts ?? {}) });
 const M = line => card('MEMO', line), G = (line, opts) => card('GARY', line, null, opts), C = (line, head, opts) => card('CAPTION', line, head, opts);
+const A = line => card('MEMO', line, null, { cue: 'fly' });   // fb4 story: an arrival's first card waits for the reveal camera
 // Council round 11 #4: the note card. Ⓐ works after 2 s, it moves on by itself at 7 s, and it stays at least 5 s.
 // The bank, in seconds from the 'banked' event (round2.js): the confetti and the roar at 0, the hush (floods off,
 // ambience ducked) at HUSH, the crack (0.6 s hinge, then the paper rises 0.4 m) at CRACK, the note card at NOTE, and
@@ -103,6 +104,48 @@ export const BEATS = Object.freeze([
     G('He hit it so we’d keep looking.'),
     M('Former Site 13 asks to borrow the Lift.'),
   ] },
+  // ---- fb4 story: the arrival briefings (one per venue, its first morning; a flyover rides each, flyover.js) -------
+  // What's new, what to do, why it matters. Each card is one leg of the venue's camera flight (FLY_KEYS: cards + 1
+  // keys). Card 0 waits for the reveal camera to let go (cue 'fly'). Every line is checked against the code (fb4-story.md).
+  { id: 'arrive:0', trigger: { kind: 'arrive', venue: 0 }, cards: [
+    A('Customers hit balls. You pick them up.'),
+    M('Bank them at the ball return. Per ball.'),
+  ] },
+  { id: 'arrive:1', trigger: { kind: 'arrive', venue: 1 }, cards: [
+    A('NEW: the kitchen. Cook at the counter.'),
+    M('Hot dogs: every ball pays more. Briefly.'),
+    G('Pond fills tomorrow. Things sink in it.'),
+  ] },
+  { id: 'arrive:2', trigger: { kind: 'arrive', venue: 2 }, cards: [
+    A('NEW: target greens. Balls collect in the cups.'),
+    M('Full cups sink Bay Utilization. Pick them clean.'),
+    M('Land a crew ball in a cup: TARGET!'),
+    M('The Upper Deck orders drinks. Serve them.'),
+  ] },
+  { id: 'arrive:3', trigger: { kind: 'arrive', venue: 3 }, cards: [
+    A('The crowd grades you now. It bores easily.'),
+    M('Lit section? Bring it a pink souvenir ball.'),
+    M('Drive the Track; teammates ping the cart.'),
+  ] },
+  { id: 'arrive:4', trigger: { kind: 'arrive', venue: 4 }, cards: [
+    A('Customers slice into the Yards. Carts can’t follow.'),
+    M('Strays and green hazards sink Zoning.'),
+    M('Below half, the Zoning van tows balls.'),
+    G('Spray the green ones, then bag them.'),
+  ] },
+  { id: 'arrive:5', trigger: { kind: 'arrive', venue: 5 }, cards: [
+    A('NEW: the Lift. Ride it to the sky.'),
+    M('Grab the debris up there. Mind your air.'),
+    M('Finish the card, and Ball No. 1 falls.'),
+  ] },
+  // ---- fb4 story: the finds. One card the first time a crew stumbles on something the briefings never mention ------
+  // (server/crew.mjs stepFinds / storyBeat). Proximity finds are FIND_SPOTS below; the County's two come from its module.
+  { id: 'find:rock', trigger: { kind: 'find', venue: 0 }, cards: [C('A 1962 boulder in a necktie. Dimples, early.')] },
+  { id: 'find:grate', trigger: { kind: 'find', venue: 1 }, cards: [C('The Grate: where the creek leaves its balls.')] },
+  { id: 'find:gnome', trigger: { kind: 'find', venue: 4 }, cards: [C('The Gnome has watched every slice since 1971.')] },
+  // Just in time, not up front: the first Inspection Hour (after its ALERT), and the first bag in his ring (×3).
+  { id: 'find:inspect', trigger: { kind: 'find', venue: 4 }, delay: 4, cards: [M('Inspection Hour: clear the hazards in his ring.')] },
+  { id: 'find:triple', trigger: { kind: 'find', venue: 4 }, cards: [M('Bagged under inspection: triple pay. He’s thrilled.')] },
   // ---- the note: at the bank, in the huddle, before the $∞ finale (council round 11 #4) ---------------------------
   { id: 'note', trigger: { kind: 'note', venue: 6 }, delay: NOTE.DELAY, cards: [
     C('“Whoever finds this: the range is yours.”', 'INSIDE BALL No. 1 · 1958', { style: 'note', pos: 'high', grace: NOTE.GRACE, min: NOTE.MIN, secs: NOTE.SECS }),
@@ -146,6 +189,41 @@ export function midDue({ venue, venueDay, endless = false, promoDay = false, tod
   if (endless || reveal || (promoDay && !(boss && venue === 3)) || today || lastBucket || (boss && venue !== 3) ||   // council round 11: the MOW-E boss owns its day
       !(venueDay >= STORY.MID_FROM)) return null;
   return beatFor('mid', venue)?.id ?? null;
+}
+
+// ---- fb4 story: the arrival briefing and its held clock ----------------------------------------------------------
+// When: the venue's reveal morning, after that venue's promotion beat, so its flyover starts once the reveal camera
+// lets go; the Muni's on day 1, after the cold open (like the cold open, never for a skip-ahead test crew).
+// Only on its first morning: a save already past a venue's reveal doesn't replay it (fb4-story.md: the owner's call).
+export function arriveDue({ venue = 0, day = 1, endless = false, test = false, reveal = false, seen = [] }) {
+  if (endless || !(venue >= 0 && venue <= 5)) return null;
+  const id = 'arrive:' + venue, had = Array.isArray(seen) ? seen.includes(id) : !!seen?.has?.(id);
+  if (had) return null;
+  if (venue === 0) return coldDue({ day, venue, endless, test }) ? id : null;
+  return reveal ? id : null;
+}
+// The shift clock holds (the reveal's paused clock, crew.revealT) from the reveal until every Rat online has finished
+// or skipped the briefing (the client's { t: 'arrived' }), CAP s at most (a Rat who never saw it can't stall the crew).
+// TAIL: the breath after the last Rat is done, so the camera is home before customers swing. GONE: a Rat offline this
+// long has left (a blip in a Rat's stream doesn't count as leaving).
+export const ARRIVE = Object.freeze({ CAP: 45, TAIL: 0.5, GONE: 5 });
+// Is everyone done? done: the ids that have reported (a Set; null: no hold); here: the ids still here. Only they
+// count, and nobody here means wait (a crew's morning can run before its Rats' streams connect: they join it).
+export const arriveDone = (done, here) => !done || (here = [...here]).length > 0 && here.every(id => done.has(id));
+
+// ---- fb4 story: the proximity finds (one card, once per crew, the first time a Rat walks up to it on shift) ------
+export const FIND_SPOTS = Object.freeze([
+  { id: 'find:rock', venue: 0, x: 34, z: -150, r: 4.5 },     // map.js ROCKS dimples: the 1962 boulder in a necktie
+  { id: 'find:grate', venue: 1, x: 63, z: -114, r: 4.5 },    // map.js GRATE: where the outflow's balls pile up
+  { id: 'find:gnome', venue: 4, x: 84, z: -128, r: 3 },      // map.js YARDS.GNOME, in Yard 3
+]);
+// The first spot found by any of these Rats ([{ x, z }]) at this venue that the crew hasn't seen, or null.
+export function findAt(rats, venue, seen) {
+  for (const s of FIND_SPOTS) {
+    if (s.venue !== venue || seen.has(s.id)) continue;
+    for (const p of rats) if (Math.hypot(p.x - s.x, p.z - s.z) <= s.r) return s.id;
+  }
+  return null;
 }
 
 // ---- Gary's visit lines, by venue (reuses his visits: no new mechanic) -----------------------------------------------

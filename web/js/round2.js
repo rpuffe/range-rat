@@ -34,6 +34,8 @@ import { washerTipOk } from './centrehooks.js';                                /
 import { PRI } from './centre.js';
 import { endCardOnRejoin } from './dayend.js';   // hotfix: the end card on a rejoin
 import { newReveal, revealStep, revealStory as revealStoryOf, cueReady as cueReadyOf } from './revealclock.js';   // council round 13 #7b: one clock
+import { createFlyview } from './flyview.js';   // fb4 story: the arrival flyover
+import { flyOk } from './flyover.js';
 
 export function setupRound2(ctx) {
   const { scene, camera, $, toast, board, SFX, nameOf, me } = ctx;
@@ -69,6 +71,10 @@ export function setupRound2(ctx) {
   // Ⓧ held on the dock hauls the bag line up.
   let haulOn = false, haulSecs = 0, haulSent = 0;
   let reveal = null;                // { t, venue, from: {pos, quat}, memo, title }
+  // fb4 story: the arrival flyover (flyview.js) rides the arrival briefing's cards; when they end here, the server hears it.
+  const fly = createFlyview({ camera, pad: () => document.body.classList.contains('pad'),
+    ok: () => flyOk({ driving: !!ctx.driving(), diving: !!me.diving, lift: !!ctx.views?.()?.capturing?.(), menu: !!ctx.menu?.() }),
+    onDone: () => link()?.act({ t: 'arrived' }) });
   let mouse = { dx: 0, dy: 0, wheel: 0, down: false, click: false };
   let oneId = null, endingCard = null, ledgerKey = '', signedWas = false;
   let finaleUp = false, lastWaits = false;   // playthrough 4 C3: the $∞ flash, and the last PA held behind it
@@ -152,6 +158,7 @@ export function setupRound2(ctx) {
     const d = ev?.detail;
     if (!d) return;
     revealStory(d);   // council round 12 #3c/#3d: the reveal's last shot follows the cards
+    fly.story(d);     // fb4 story: the arrival flyover follows its cards
     if (d.id === 'note' && d.phase === 'card') SFX.bell?.(392);                  // one soft bell strike
     if (d.id === 'note' && d.phase === 'end') bankFinale();
     if (d.id === 'promo:3' && d.phase === 'card' && d.index === 0 && board.overlay) {   // the jumbotron plays it, 12 s
@@ -301,7 +308,7 @@ export function setupRound2(ctx) {
     const r = Math.hypot(pad.rx, pad.ry), l = Math.hypot(pad.lx ?? 0, pad.ly ?? 0);
     if (l > r) crank.feedStick(pad.lx, pad.ly); else crank.feedStick(pad.rx, pad.ry);
   };
-  const capturing = () => !!cranking || cctv.isOn || !!reveal;
+  const capturing = () => !!cranking || cctv.isOn || !!reveal || fly.on;
   function mouseMove(e) {
     mouse.dx += e.movementX ?? 0; mouse.dy += e.movementY ?? 0;
     if (cranking) washer.crank.feedMouse(e.movementX ?? 0, e.movementY ?? 0);
@@ -536,6 +543,7 @@ export function setupRound2(ctx) {
     if (shake.lengthSq() > 0) camera.position.add(shake);
     if (reveal) tickReveal();
     finale.tick(dt);   // fb4-finale: the cinematic drives the camera while it plays
+    fly.tick(dt);   // fb4 story: after the reveal (an arrival's first card waits for it to let go: cue 'fly')
     if (cctv.isOn) {
       if (me.down > 0 || c.phase !== 'shift') cctv.exit();
       else cctv.update(dt, { pad: ctx.pad(), keys: ctx.keys, mouse: { ...mouse }, width: innerWidth, height: innerHeight });
@@ -567,7 +575,8 @@ export function setupRound2(ctx) {
     pa, onEvent, onSnapshot, rejoin, press, target, release, unlatch, hauling: () => haulOn, latched: () => latched, capturing, mouseMove, wheel, toggleCCTV, tick, hudLine, prompt,
     venueParts: venues.parts,   // round 4: what the venue views animate (venues.js parts)
     haulBegin, haulEnd,
-    get cctvOn() { return cctv.isOn; }, get revealing() { return !!reveal; }, cueReady: cue => cueReadyOf(reveal, cue, now() / 1000) /* round 13 #7b: storycard waits on the shot */, get hushing() { return hushing() || finale.playing; } /* fb4-finale: the cinematic hides the hand gear and the floats too */,
+    get cctvOn() { return cctv.isOn; }, get revealing() { return !!reveal || fly.on; }, get flying() { return fly.flying; } /* fb4 story */,
+    cueReady: cue => (cue === 'fly' ? !reveal : cueReadyOf(reveal, cue, now() / 1000)) /* round 13 #7b: storycard waits on the shot; fb4: the flyover on the reveal */, get hushing() { return hushing() || finale.playing; } /* fb4-finale: the cinematic hides the hand gear and the floats too */,
     setMouseDown(v) { mouse.down = v; if (v) mouse.click = true; },
   };
 }

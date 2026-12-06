@@ -76,7 +76,7 @@ import { addSpend, spentOn, spentRun, cleanTallies } from '../web/js/spendrules.
 import { leadersOf, badgeGains, badgesOf, LEADER_SECS } from '../web/js/badgerules.js';   // wave 4 (report lane): live leader badges
 import { callouts, awardLine } from '../web/js/beatrules.js';   // wave 4 (report lane): the end of day's per-Rat callouts
 import { wonAtBell, addTrophies, cleanTrophies } from '../web/js/trophyrules.js';   // wave 4 (trophy lane): the cabin's trophy shelf
-import { cleanStory, coldDue, midDue, beatFor, EPILOGUE_HOLD } from '../web/js/story.js';
+import { cleanStory, coldDue, midDue, beatFor, EPILOGUE_HOLD, arriveDue, arriveDone, ARRIVE, findAt } from '../web/js/story.js';
 import { newCase, addRecordLine, cleanCase } from '../web/js/caserules.js';   // council round 12 #3d (builder 3): the glass case   // round 12: the story beats (council round 11: the epilogue's hold)
 import { isPromotionDay, PROMO_DAY, promoDue, promoQ, promoStrip, newRide, stepRide } from '../web/js/promoday.js';   // round 11 (builder "pacing")
 
@@ -391,6 +391,29 @@ export class Crew {
     this.events.push({ t: 'story', id });
     return true;
   }
+  // fb4 story: on a reveal morning the arrival briefing holds the shift clock (the reveal's revealT) until every Rat
+  // here has watched or skipped it ({ t: 'arrived' }), ARRIVE.CAP s at most. `base`: the reveal's own hold (6 s).
+  // It counts the Rats done, not the ones online at the start: a Rat whose stream connects later is waited for too.
+  // The Muni's day 1 (base 0) doesn't hold: day 1 has no target, and the checklist starts with the welcome PA anyway.
+  arriveBegin(id, base = 0) {
+    if (!this.storyBeat(id) || !(base > 0)) return false;
+    this.arriveAcked = new Set(); this.arriveBase = base;
+    this.revealT = Math.max(this.revealT, ARRIVE.CAP);
+    return true;
+  }
+  arriveCheck() {
+    // A Rat counts as still here while online, or offline under ARRIVE.GONE s (a stream that blips doesn't release it).
+    const here = [...this.players.values()].filter(p => p.online > 0 || this.now() - (p.seenAt ?? 0) < ARRIVE.GONE * 1000).map(p => p.id);
+    if (!this.arriveAcked || !arriveDone(this.arriveAcked, here)) return;
+    this.arriveAcked = null;   // everyone's done: the morning's own hold still runs out, then a breath
+    this.revealT = Math.min(this.revealT, Math.max(ARRIVE.TAIL, (this.arriveBase ?? 0) - (ARRIVE.CAP - this.revealT)));
+  }
+  // fb4 story: the proximity finds (story.js FIND_SPOTS), checked twice a second on shift.
+  stepFinds(dt) {
+    if (this.phase !== 'shift' || this.endless || (this.findT = (this.findT ?? 0) + dt) < 0.5) return;
+    this.findT = 0;
+    this.storyBeat(findAt(this.online().filter(p => !this.driving(p)), this.venue, this.story));
+  }
 
   // ---- money -------------------------------------------------------------------
 
@@ -534,6 +557,7 @@ export class Crew {
       else if (a?.t === 'check') this.checkInput(p, a.act);   // fb4 chest: roll, cheer, skip
       else if (a?.t === 'serve') this.serve(p, a);
       else if (a?.t === 'deposit') this.deposit(p);
+      else if (a?.t === 'arrived') { this.arriveAcked?.add(p.id); this.arriveCheck(); }   // fb4 story: this Rat's briefing is over
       else if (a?.t === 'hold') p.holding = !!a.on;    // Use held for the Last Bucket huddle (stepHuddle)
       else if (a?.t === 'whistle') this.moweWhistle(p);   // council round 12 #5d (builder 1): the MOW-E post
       else if (a?.t === 'fill') this.fillInput(p, !!a.on);   // owner playtest 3 §3.3: Use held at the dispenser
@@ -1463,7 +1487,8 @@ export class Crew {
     const told = !this.pendingReveal && !second.lost;   // a kind the memo didn't name floats its name on its first hit
     this.toldKinds = new Map(opening.map(k => [k, told])); for (const k of opening) this.debuts.add(k);
     const midAM = midDue({ venue: this.venue, venueDay: this.venueDay, endless: this.endless, promoDay: isPromotionDay(this), today: this.today, reveal: !!this.pendingReveal || !!this.endlessFresh, lastBucket: lbAM || !!this.lastBucket, boss: !!this.bossToday() });
-    const storyAM = !!this.pendingReveal || !!this.endlessFresh || coldDue(this) || (!!midAM && !this.story.has(midAM));
+    const arriveAM = arriveDue({ venue: this.venue, day: this.day, endless: this.endless, test: this.test, reveal: !!this.pendingReveal, seen: this.story });   // fb4 story
+    const storyAM = !!this.pendingReveal || !!this.endlessFresh || coldDue(this) || !!arriveAM || (!!midAM && !this.story.has(midAM));
     this.events.push({ t: 'memo', day: this.day, target: this.quota ? this.quotaPct() : null, text: memoLine1,
       flavor: second.line ?? '', quiet: (this.day === 1 && !!this.todo) || lbAM, ...(storyAM ? { story: true } : {}), ...(second.today ? { today: second.today } : {}), ...(opening.length ? { kinds: opening } : {}) });
     if (isPromotionDay(this)) { const m = this.events.at(-1); m.text = PROMO_DAY.MEMO; m.promoDay = true; }   // round 11: the memo's one line
@@ -1507,8 +1532,10 @@ export class Crew {
     if (this.lastBucket?.phase === 'sky') this.lastBucket = null;
     if (this.venue === 5 && !this.endless && this.outstanding <= 1 && !this.lastBucket) { this.outstanding = 1; this.beginLastBucket(); }
     // Round 12: the cold open (day 1, before the welcome PA) and the venue's one mid-venue story morning.
+    // fb4 story: then the venue's arrival briefing (its flyover; the clock holds for it), or else the mid beat.
     if (coldDue(this)) this.storyBeat('cold');
-    else this.storyBeat(midDue({ venue: this.venue, venueDay: this.venueDay, endless: this.endless, promoDay: isPromotionDay(this), today: this.today, reveal: revealMorning, lastBucket: !!this.lastBucket, boss: !!this.bossToday() }));
+    if (arriveAM) this.arriveBegin(arriveAM, this.revealT);
+    else if (!coldDue(this)) this.storyBeat(midDue({ venue: this.venue, venueDay: this.venueDay, endless: this.endless, promoDay: isPromotionDay(this), today: this.today, reveal: revealMorning, lastBucket: !!this.lastBucket, boss: !!this.bossToday() }));
     this.dirty = true;
     this.events.push({ t: 'shift', phase: 'shift', day: this.day });
     if (this.day === 1 || !this.voiced.has('welcome')) this.pa('welcome', { once: true });   // day 1: the one voice line; the checklist waits for it
@@ -2478,6 +2505,8 @@ export class Crew {
     const now = this.now();
     if (this.phase === 'shift' && (this.badgeAcc += dt) >= LEADER_SECS) { this.badgeAcc = 0; this.updateBadges(); }   // wave 4: the live leader badges
     if (this.revealT > 0) this.revealT = Math.max(0, this.revealT - dt);
+    if (this.arriveAcked) { this.arriveCheck(); if (!(this.revealT > 0)) this.arriveAcked = null; }   // fb4 story: a Rat left, or the cap ran out
+    this.stepFinds(dt);
     this.stepLastBucket(dt);
     this.stepCheck();   // fb4 chest: the skill check's beats run on the server clock
     this.stepContract();   // council round 12 #6c (builder 3): the endless contract, live

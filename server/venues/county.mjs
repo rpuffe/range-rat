@@ -204,6 +204,7 @@ function inspection(crew, st, dt) {
   st.ins = { x: p.x, z: p.z, r: p.r, left: secs, secs, bagged: 0, n: 0, pay: second ? INSPECT2.PAY : INSPECT.PAY, ...(second ? { site13: true } : {}) };
   st.ins.n = inPatchHaz(crew, st.ins);
   crew.events.push({ t: 'inspect', phase: 'start', x: +p.x.toFixed(1), z: +p.z.toFixed(1), r: p.r, secs, n: st.ins.n, where: inspectWhere(p.x, p.z), ...(second ? { site13: true } : {}) });
+  crew.storyBeat?.('find:inspect');   // fb4 story: the first Inspection Hour says what he wants, once per crew (after the ALERT)
   crew.dirty = true;
 }
 
@@ -263,6 +264,7 @@ export default {
     const insp = !!st.ins && inPatch(st.ins, b.x, b.z);              // council round 12 #7a: ×3 and +0.04 in his patch
     const sweep = sweepStep(st.sweep[p.id] ??= [], clock(crew));      // council round 12 #7b: 3 in 6 s, ×2 on the third
     if (insp) { st.ins.bagged++; st.zAdj = (st.zAdj ?? 0) + INSPECT.BONUS; }
+    if (insp && (st.ins.pay ?? INSPECT.PAY) === INSPECT.PAY) crew.storyBeat?.('find:triple');   // fb4 story: the ×3, found (once per crew)
     if (sweep) { st.sweeps = (st.sweeps ?? 0) + 1; crew.stats.sweeps = (crew.stats.sweeps ?? 0) + 1; }
     crew.events.push({ t: 'gone', id: b.id, by: p.id }, { t: 'hazbag', id: b.id, by: p.id, name: p.name, ...(team ? { team: b.sprayBy } : {}), ...(insp ? { insp: true } : {}), ...(sweep ? { sweep: true } : {}) });
     const c0 = crew.stats.cash;

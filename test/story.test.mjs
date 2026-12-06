@@ -2,7 +2,7 @@
 // card sequence model, and say.js's story turn (want / release).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BEATS, BEAT_BY_ID, BEAT_IDS, STORY, WHO, beatFor, cleanStory, coldDue, midDue, createStoryModel, GARY_HELLO, GARY_BYE, garyHello, garyBye } from '../web/js/story.js';
+import { BEATS, BEAT_BY_ID, BEAT_IDS, STORY, WHO, beatFor, cleanStory, coldDue, midDue, createStoryModel, GARY_HELLO, GARY_BYE, garyHello, garyBye, ARRIVE } from '../web/js/story.js';
 import { createSayModel, wordCount } from '../web/js/say.js';
 import { Crew } from '../server/crew.mjs';
 import { ENDCARD_AT, ENDCARD_HOLD } from '../web/js/dayend.js';   // round 14 6.7
@@ -24,10 +24,10 @@ test('every story line is 8 words or fewer, and every head too', () => {
   for (const l of [...GARY_HELLO, ...GARY_BYE]) assert.ok(wordCount(l) <= STORY.MAX_WORDS, l);
 });
 
-test('every beat has 2-4 cards (the note: one), a known speaker, and a unique id', () => {
+test('every beat has 2-4 cards (the note and fb4 finds: one), a known speaker, and a unique id', () => {
   assert.equal(new Set(BEAT_IDS).size, BEATS.length);
   for (const b of BEATS) {
-    if (b.id === 'note') assert.equal(b.cards.length, 1);
+    if (b.id === 'note' || b.trigger.kind === 'find') assert.equal(b.cards.length, 1);
     else assert.ok(b.cards.length >= 2 && b.cards.length <= 4, b.id);
     for (const c of b.cards) assert.ok(Object.hasOwn(WHO, c.who), `${b.id}: ${c.who}`);
     assert.equal(BEAT_BY_ID[b.id], b);
@@ -101,11 +101,11 @@ test('midDue: from the second morning; never on Promotion Day, a Today day, a re
 test('server: a new crew gets the cold open on day 1, once, and it is saved', () => {
   const crew = crewAt(null);
   crew.startShift();
-  assert.deepEqual(storyEvents(crew), ['cold']);
+  assert.deepEqual(storyEvents(crew), ['cold', 'arrive:0']);   // fb4 story: the Muni's arrival briefing follows it
   const ev = crew.events.map(e => e.t === 'pa' ? 'pa:' + e.id : e.t);
   assert.ok(ev.indexOf('story') < ev.indexOf('pa:welcome'), 'the cold open goes before the welcome PA');
   const save = JSON.parse(JSON.stringify(crew.toSave()));
-  assert.deepEqual(save.story, ['cold']);
+  assert.deepEqual(save.story, ['cold', 'arrive:0']);
   const again = crewAt({ ...save, day: 1 });   // a reload into day 1 again (a crash): no replay
   again.startShift();
   assert.deepEqual(storyEvents(again), []);
@@ -117,7 +117,7 @@ test('server: a skip-ahead test crew skips the cold open but sees its venue\'s p
   assert.deepEqual(storyEvents(t), []);
   const club = crewAt({ v: 5, day: 5, venue: 1, venueDay: 0, pendingReveal: 1 }, { test: true });
   club.startShift();
-  assert.deepEqual(storyEvents(club), ['promo:1']);
+  assert.deepEqual(storyEvents(club), ['promo:1', 'arrive:1']);   // fb4 story: then the Club's arrival briefing
   const ev = club.events.map(e => e.t === 'pa' ? 'pa' : e.t);
   assert.ok(ev.indexOf('pa') < ev.indexOf('story'), 'the promotion beat follows the reveal\'s PA line');
 });
@@ -342,4 +342,82 @@ test('council round 11: the mid-venue beat waits out a MOW-E boss day', async ()
   const { midDue } = await import('../web/js/story.js');
   assert.ok(midDue({ venue: 1, venueDay: 3 }));
   assert.equal(midDue({ venue: 1, venueDay: 3, boss: true }), null);
+});
+
+// ---- fb4 story: the arrival briefing (its flyover holds the clock) and the finds ----------------------------------------
+test('server: a reveal morning queues the arrival after the promotion beat and holds the clock until every Rat is done', () => {
+  const crew = crewAt({ v: 5, day: 14, venue: 4, venueDay: 0, pendingReveal: 4, story: ['cold'] });
+  const b = crew.join('B'); crew.connect(b);
+  crew.startShift();
+  assert.deepEqual(storyEvents(crew), ['promo:4', 'arrive:4']);
+  assert.equal(crew.revealT, ARRIVE.CAP);
+  for (let i = 0; i < 100; i++) crew.tick(0.1);   // 10 s: the reveal's own 6 s are long gone
+  assert.equal(crew.shiftT, 0, 'held while the briefing plays');
+  const [a] = [...crew.players.values()];
+  crew.input(a, { a: [{ t: 'arrived' }] });
+  assert.ok(crew.revealT > 1, 'one Rat done: still held for the other');
+  crew.input(b, { a: [{ t: 'arrived' }] });
+  assert.ok(crew.revealT <= ARRIVE.TAIL, `both done: a breath, then the clock (${crew.revealT})`);
+  for (let i = 0; i < 10; i++) crew.tick(0.1);
+  assert.ok(crew.shiftT > 0, 'the shift runs');
+});
+
+test('server: the arrival hold keeps the reveal\'s 6 s, drops a Rat who leaves, and never passes the cap', () => {
+  const fast = crewAt({ v: 5, day: 9, venue: 2, venueDay: 0, pendingReveal: 2 });
+  fast.startShift();
+  fast.tick(1);
+  fast.input([...fast.players.values()][0], { a: [{ t: 'arrived' }] });   // skipped at once
+  assert.ok(Math.abs(fast.revealT - 5) < 0.01, `the reveal still runs out: ${fast.revealT}`);
+  const gone = crewAt({ v: 5, day: 9, venue: 2, venueDay: 0, pendingReveal: 2 });
+  const b = gone.join('B'); gone.connect(b);
+  gone.startShift();
+  gone.input([...gone.players.values()][0], { a: [{ t: 'arrived' }] });
+  gone.disconnect(b);
+  gone.tick(0.1);
+  assert.ok(gone.revealT > 6, 'a blip in B stream: still waiting');
+  b.seenAt = gone.now() - (ARRIVE.GONE + 1) * 1000;   // B has been gone a while
+  gone.tick(0.1);
+  assert.ok(gone.revealT <= 6, 'B left: nobody to wait for');
+  const late = crewAt({ v: 5, day: 9, venue: 2, venueDay: 0, pendingReveal: 2 });   // the morning runs before the stream connects
+  const r = [...late.players.values()][0]; late.disconnect(r); r.seenAt = late.now() - (ARRIVE.GONE + 1) * 1000;
+  late.startShift();
+  late.tick(1);
+  assert.ok(late.revealT > 6, `nobody here yet: still held (${late.revealT})`);
+  late.connect(r); late.tick(0.1);
+  assert.ok(late.revealT > 6, 'connected, not done: still held');
+  late.input(r, { a: [{ t: 'arrived' }] });
+  assert.ok(late.revealT <= 6, 'done: the clock follows');
+  const afk = crewAt({ v: 5, day: 9, venue: 2, venueDay: 0, pendingReveal: 2 });
+  afk.startShift();
+  for (let i = 0; i < (ARRIVE.CAP + 2) * 10; i++) afk.tick(0.1);
+  assert.ok(afk.shiftT > 0.5, 'the cap: the clock runs anyway');
+});
+
+test('server: the Muni\'s arrival follows the cold open on day 1, before the welcome PA; never again', () => {
+  const crew = crewAt(null);
+  crew.startShift();
+  assert.deepEqual(storyEvents(crew), ['cold', 'arrive:0']);
+  const ev = crew.events.map(e => e.t === 'pa' ? 'pa:' + e.id : e.t === 'story' ? e.id : e.t);
+  assert.ok(ev.indexOf('arrive:0') < ev.indexOf('pa:welcome'));
+  assert.ok(!crew.paused(), 'day 1 has no target: no hold');
+  const next = crewAt({ ...JSON.parse(JSON.stringify(crew.toSave())), day: 2 });
+  next.startShift();
+  assert.equal(storyEvents(next).includes('arrive:0'), false);
+});
+
+test('server: a find fires once, the first time a Rat on foot walks up to it at its venue', () => {
+  const crew = crewAt({ v: 5, day: 14, venue: 4, venueDay: 2, story: ['cold', 'promo:4', 'arrive:4', 'mid:4'] });
+  crew.startShift(); crew.revealT = 0; crew.events.length = 0;
+  const [a] = [...crew.players.values()];
+  a.x = 84.5; a.z = -127; crew.tick(0.6);
+  assert.deepEqual(storyEvents(crew), ['find:gnome']);
+  crew.events.length = 0; crew.tick(0.6);
+  assert.deepEqual(storyEvents(crew), [], 'once');
+  const muni = crewAt({ v: 5, day: 3, venue: 0, venueDay: 2, story: ['cold', 'arrive:0'] });
+  muni.startShift(); muni.revealT = 0; muni.events.length = 0;
+  const [m] = [...muni.players.values()];
+  m.x = 84.5; m.z = -127; muni.tick(0.6);
+  assert.deepEqual(storyEvents(muni), [], 'the Gnome is the County\'s');
+  m.x = 34; m.z = -146; muni.tick(0.6);
+  assert.deepEqual(storyEvents(muni), ['find:rock']);
 });

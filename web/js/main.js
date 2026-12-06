@@ -106,6 +106,7 @@ import { createFightMute, fightMuted, plateFade, worldTextHidden, garyBubbleShow
 import { SPAWN_PITCH } from './spawnlook.js';                  // council round 13 #6: the spawn pitch ease
 import { createPayMerge, mergedLine } from './payfloat.js';    // council round 13 #2b: merged pops, at most 2
 import { DECKCAM, CUT_LABEL, cutPlan, skips, cutAt } from './deckcam.js';   // council round 10 #4: the Deck Cam
+import { keySkips, padSkips } from './flyover.js';   // fb4 story: the arrival flyover's skip rules
 import { AUTO } from './autopilot.js';                     // council round 10 §D: LB / F held at an autopilot cart
 import { DISPATCH } from './county.js';                    // council round 10 §D: LB / F held on foot at the County
 import { cardHtml, LAST_CARD } from './goals.js';
@@ -1796,6 +1797,8 @@ addEventListener('keydown', e => {
   if (dayBeats.up) { if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) dayBeats.next(); else if (e.code === 'Escape') dayBeats.summary(); e.preventDefault(); return; }   // wave 4: Space next, Esc to the report
   if (deckCam.on && !e.repeat) { deckCamEnd(); e.preventDefault(); return; }   // council round 10 #4: any key skips the Deck Cam
   // Round 12: a story card up (and no menu): Space / Enter next, Esc skips the beat. Nothing else sees the key.
+  // fb4 story: under the arrival flyover any other key skips the briefing too (keySkips).
+  if (r2?.flying && storyCard.up && !menuOpen() && keySkips(e.code)) { if (!e.repeat) storyCard.skip(); e.preventDefault(); return; }
   if (storyCard.up && !menuOpen() && ['Space', 'Enter', 'Escape'].includes(e.code)) { if (!e.repeat) (e.code === 'Escape' ? storyCard.skip() : storyCard.press()); e.preventDefault(); return; }
   if (storeOpen && shopView.handleKey(e)) { e.preventDefault(); return; }   // wave 2: Q / E page the shop, the arrows move focus
   if (menuArrow(e)) { e.preventDefault(); return; }   // wave 3 run lane: the arrows move focus on every other card too
@@ -2016,7 +2019,9 @@ function pollPad(dt) {
   if (storyCard.up) {   // round 12: Ⓐ next card, Ⓑ skip the beat (eaten here: no pick-up, no unlatch); you can still walk
     if (pad.pressed[BTN.A]) { storyCard.press(); pad.pressed[BTN.A] = false; }
     if (pad.pressed[BTN.B]) { storyCard.skip(); pad.pressed[BTN.B] = false; }
+    if (r2?.flying && padSkips(pad.pressed, BTN.A)) storyCard.skip();   // fb4 story: any other button skips the flyover's briefing
   }
+  if (r2?.flying) { rtSpray = false; return [0, 0]; }   // fb4 story: the flyover eats the pad (the sticks too)
   if (deckCamPad(pad)) { rtSpray = false; return [0, 0]; }   // council round 10 #4: the cut eats the pad (and a press skips it)
   // fb2 input (design/controls.md): A jumps (floats up in water), RT is Use, X interacts, Y is the hand item, LB the cart.
   if (pad.pressed[BTN.A]) jumpPress = true;
@@ -2683,7 +2688,7 @@ r2 = setupRound2({
   scene, camera, $, toast, say, unsay: sayer.forget, centre: sayer.centre, centreBusy: p => sayer.centre.busy(p) /* round 13 #2b: the washer tip */, whenPaIdle: sayer.whenPaIdle /* council round 12, 4c: the end card waits on it */, arch: scenery.setArch, board, SFX, nameOf, me, keys, floods, showMemo, pondMeshes, terrain,
   get sign() { return signRef; },
   link: () => link, crew: () => crew, report: () => report, driving, pad: () => pad, balls: () => balls,
-  views: () => views,
+  views: () => views, menu: () => menuOpen(),   // fb4 story: no flyover over a menu
   ratPose: id => { if (id === me.id) return me; const o = others.get(id); return o ? { x: o.g.position.x, z: o.g.position.z, yaw: o.g.rotation.y } : null; },   // fb4-finale: who holds a giant
   settings: SET.get,   // fb4-finale: reduce motion calms the quake
   perfLow: () => perf.low,   // round 6 #5: half the confetti on the low tier

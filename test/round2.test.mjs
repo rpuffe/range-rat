@@ -6,6 +6,7 @@ import { ENDCARD_AT, ENDCARD_HOLD } from '../web/js/dayend.js';   // round 14 6.
 import { GIANT } from '../web/js/giantrules.js';   // fb4-finale: one giant per Rat
 import assert from 'node:assert/strict';
 import { Crew } from '../server/crew.mjs';
+import { ARRIVE } from '../web/js/story.js';   // fb4 story: the arrival briefing holds the reveal's clock
 import { SIM, CART, WASH, FRIES, POND, VENUES, VENUE_RULES, ONE_YEAR, BALLS_OUTSTANDING, WASHER, WASHER_HANDLES,
   atHandle, gearGrimeFactor, venueQuotaF, nextPrice, perks, priceScale, upkeepCeiling } from '../web/js/sim.js';
 
@@ -247,7 +248,9 @@ test('write-offs: each venue takes its bite, never below one year, and Orbital s
   assert.equal(ONE_YEAR, 1958);
 });
 
-test('the morning after: reveal + the venue PA line, and the clock is held for 6 s', () => {
+// fb4 story: the reveal's hold now also covers the arrival briefing (its flyover): the clock waits for every Rat's
+// { t: 'arrived' } (ARRIVE.CAP s at most), and never runs before the reveal's own 6 s are out.
+test('the morning after: reveal + the venue PA line, and the clock is held for 6 s and the arrival briefing', () => {
   const { crew, run, ps: [a] } = atReport({ stamps: 3, cash: 5000 });
   act(crew, a, { t: 'sign', on: true });
   assert.equal(crew.venue, 1);
@@ -262,13 +265,15 @@ test('the morning after: reveal + the venue PA line, and the clock is held for 6
   assert.equal(reveal.title, VENUE_RULES[1].title);
   assert.ok(ev.find(e => e.t === 'pa' && e.id === 'club'), 'the Club line');
   assert.equal(crew.pendingReveal, 0);
-  assert.equal(crew.revealT, 6);
-  assert.equal(crew.snapshot().revealT, 6);
+  assert.equal(crew.revealT, ARRIVE.CAP, 'held for the arrival briefing');
+  assert.equal(crew.snapshot().revealT, ARRIVE.CAP);
   assert.equal(crew.venueDay, 1);
   assert.equal(crew.paused(), true);
 
   for (const m of crew.mats) m.next = 0.1;             // customers are itching to swing
-  run(5.5);
+  run(1);
+  act(crew, a, { t: 'arrived' });                      // the Rat skipped the briefing: the reveal's 6 s still run out
+  run(4.5);
   assert.equal(crew.shiftT, 0, 'the clock does not advance during the reveal');
   assert.equal(events(crew).filter(e => e.t === 'spawn').length, 0, 'no customer swings either');
   run(1.5);
@@ -290,7 +295,7 @@ test('no reveal without a promotion, and a pending reveal survives a save', () =
   assert.equal(back.venue, 1);
   back.startShift();
   assert.equal(events(back).filter(e => e.t === 'reveal').length, 1);
-  assert.equal(back.revealT, 6);
+  assert.equal(back.revealT, ARRIVE.CAP, 'the reveal, and the arrival briefing (fb4 story)');
 });
 
 test('every later venue has its reveal line', () => {
