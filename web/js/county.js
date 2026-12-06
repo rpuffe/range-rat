@@ -9,7 +9,10 @@ import { MAP } from './map.js';
 // 40% of customer shots get a curve in [MIN, MAX): the crew swing's own curve physics, bending right (+x).
 // Tuned: the doc's 0.6-1.4 puts only ~6% of shots in the Yards; 1.0-2.0 gives ~12% (the 10-15% target, pinned by test).
 // Round 7 #6: 0.40 -> 0.15, so ~4-5% land in the Yards (the teenagers no longer clear them: one Rat's errand, or drones).
-export const SLICE = { CHANCE: 0.15, MIN: 1.0, MAX: 2.0 };
+// fb4-spray (owner: the County 'seems kinda pointless'; he approved more slice): 0.15 -> 0.25, so ~7-8% land in the
+// Yards. A 4P crew that bags its hazards but never visits the Yards now sees the van ~6 times a shift (was ~3), first at
+// ~1 min (was ~1:45); solo ~5 (was ~2). The cleanup still has no customer balls, so the bell's Zoning can be won back.
+export const SLICE = { CHANCE: 0.25, MIN: 1.0, MAX: 2.0 };
 
 // Zoning Compliance = 1 - strays / STRAY_CAP. A stray is a resting ball past the kerb (x > KERB_X).
 export const ZONING = { STRAY_CAP: 30, EVERY: 0.5 };

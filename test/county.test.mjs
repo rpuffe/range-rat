@@ -27,7 +27,7 @@ test('the module is registered, well-formed, and wired into the views', () => {
   assert.ok(SHOP.some(i => i.id === 'drones'), 'DRONES_ROW is in the shop');
 });
 
-test('2,000 seeded customer shots: 3-7% end in the Yards at the County (round 7 #6), and venues 0-3 never slice', () => {
+test('2,000 seeded customer shots: 6-10% end in the Yards at the County (fb4-spray; round 7 #6 had 3-7%), and venues 0-3 never slice', () => {
   const shots = venue => {
     const crew = crewAt(venue, {}, [county]).crew;
     const rng = mulberry32(2026), world = { venue };
@@ -45,9 +45,9 @@ test('2,000 seeded customer shots: 3-7% end in the Yards at the County (round 7 
     return { yards: yards / N, curved: curved / N };
   };
   const c = shots(4);
-  assert.ok(c.yards >= 0.03 && c.yards <= 0.07, `yards share ${c.yards}`);
-  assert.equal(SLICE.CHANCE, 0.15);
-  assert.ok(Math.abs(c.curved - 0.15) < 0.03, `slice share ${c.curved}`);
+  assert.ok(c.yards >= 0.06 && c.yards <= 0.1, `yards share ${c.yards}`);
+  assert.equal(SLICE.CHANCE, 0.25);
+  assert.ok(Math.abs(c.curved - 0.25) < 0.03, `slice share ${c.curved}`);
   for (const v of [0, 1, 2, 3]) assert.equal(shots(v).curved, 0, `venue ${v} has no slice`);
 });
 
