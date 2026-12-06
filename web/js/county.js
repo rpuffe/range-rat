@@ -211,3 +211,24 @@ export function sweepStep(times, t) {
   if (times.length >= CHAIN.N) { times.length = 0; return true; }
   return false;
 }
+
+// ---- fb4-spray (owner: "we dont see houses, but we see backyards. can we fix that?") ------------------------------------
+// One house at the far end of each yard, past the right net (x > NET_X), its back wall facing the yard and the range:
+// nothing a ball, a drone or a stray can reach (the net stops balls at NET_X; drones and strays stay in the yards).
+// x: the back wall's plane; depth: how far the house runs back from it; porch: how far a porch or patio may stick out
+// toward the net (it stays PORCH_GAP clear of it). Pure numbers; views/countyhouses.js builds them.
+export const HOUSE = { X: 98.8, DEPTH: 9, MAX_W: 16, END_PAD: 4, PORCH: 1.7, PORCH_GAP: 0.5 };
+export const HOUSE_LOOKS = [
+  { wall: 0xe8d9b5, trim: 0xfbf7ee, roof: 0x5b4636, door: 0x2e6b4a, storeys: 1, extra: 'chimney', yard: 'porch' },
+  { wall: 0x9fc3d9, trim: 0xf4f6f8, roof: 0x3d4752, door: 0xb23a2e, storeys: 2, extra: 'ac', yard: 'patio' },
+  { wall: 0xd98b6b, trim: 0xfaf1e4, roof: 0x4a3a32, door: 0x1f3d66, storeys: 1, extra: 'ac', yard: 'porch' },
+  { wall: 0xbcd8a6, trim: 0xf7f9f2, roof: 0x55524c, door: 0x7a4a2a, storeys: 2, extra: 'chimney', yard: 'patio' },
+];
+// The four houses: [{ i, zc, w, ...look }], one per yard (fences split the yards).
+export function houseLayout(Y = MAP.YARDS) {
+  const edges = [Y.zMax, ...Y.FENCES, Y.zMin];
+  return HOUSE_LOOKS.map((look, i) => {
+    const z0 = edges[i], z1 = edges[i + 1];
+    return { i, zc: (z0 + z1) / 2, w: Math.min(HOUSE.MAX_W, Math.abs(z1 - z0) - 2 * HOUSE.END_PAD), ...look };
+  });
+}

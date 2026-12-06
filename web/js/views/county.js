@@ -7,6 +7,7 @@ import { DRONES, VAN, vanToast, inspectAlertAt } from '../county.js';
 import { armAgain } from '../settings.js';
 import { buildPerson, animatePerson } from '../people.js';
 import { addYardNumbers } from '../yardnums.js';   // wave 3, the fun lane: YARD N on the boards and the lawns
+import { addHouses } from './countyhouses.js';   // fb4-spray: a house behind each back yard
 import { mergeStatic } from '../staticmerge.js';   // the perf lane: the yards are a few draws, not ~270
 import { RIVAL_LOOK } from '../today.js';   // council round 13 #4: Site 13's jacket colour   // council round 12 #7a: the FHI inspector
 
@@ -165,6 +166,7 @@ export default {
       statics.add(box(1.1, 0.5, 0.06, mat(0x2d7a3a), Y.xMin + 1.2, 1.65, z + 8));
     }
     addYardNumbers(statics, Y);
+    addHouses(statics, { low: !!ctx.perf?.low });   // fb4-spray: merged with the yards below (two more draws)
     mergeStatic(statics);
 
     // Drones, one mesh per snapshot entry.
