@@ -69,7 +69,33 @@ the bulbs (from tier 2), plus the tier-4 sign plane: at most 3 draw calls. The t
 when `lookKey` changes (the cabin tier, a touch, or the graphics tier), checked by a string compare on each snapshot. Low graphics
 drops the plank seams and the crooked board and halves the bulbs, bunting, flowers and rail balusters. No lights.
 
-PERF_TABLE
+What it costs (measured in the page, `rr.scene`):
+
+| | draw calls | triangles |
+|---|---|---|
+| tier 0 (tarp and bucket) | 1 | about 110 (counted from its parts) |
+| tier 4 + every touch, High: the cabin | 3 (solid, glow, sign) | 1,722 |
+| tier 4 + every touch, Low: the cabin | 3 | 1,146 |
+| the cabin view in all (cabin + 4 toys + plaza and arch), High | 10 | 3,180 |
+
+Before this lane a fully bought corner was 7 draw calls (the hat stand, radio, mascot and flag pole, the flag cloth, the plaza,
+the arch sign; the thrown hat is hidden until tossed): the cabin adds 3 at most, 1 at tier 0.
+
+`node scripts/xbox-stress.mjs --scenarios boots,club4p --secs 40` (6x CPU throttle, Xbox UA), all 0 errors. **The machine
+was at 100% CPU from the other wave-4 lanes the whole time, so these frame times are noise**: the same club4p build ran at
+p50 90 and 155 ms back to back. The presets own no cabin, so I also ran them with `up.cabin` forced to 4.
+
+| run | boots p50 / p95 | club4p p50 / p95 | errors |
+|---|---|---|---|
+| origin/main (6b1961c) | 60.1 / 158.2 | 69.3 / 128 | 0 |
+| this branch (tier 0 in the presets) | 69.2 / 141 | 68.2 / 158.6 | 0 |
+| this branch, cabin 4 + Spruce 5 forced | 39.6 / 89.7 | 110.1 / 329.9 | 0 |
+| A/B club4p, cabin 0 / cabin 4, run 1 | | 155.2 / 443.8 vs 128.3 / 378 | 0 |
+| A/B club4p, cabin 0 / cabin 4, run 2 | | 90.2 / 178.9 vs 48.9 / 139.9 | 0 |
+
+The A/B pairs (same build, only `up.cabin` differs, interleaved) show no cost above the noise: the cabin-4 run was the
+faster one both times. The honest claim is the static one above: at most 3 more draw calls and about 1.7k triangles, nothing
+per frame. Re-measure on a quiet machine if the perf lane wants frame times.
 
 ## Tests
 `test/cabin.test.mjs`: the toys stand outside the cabin, 2.5 m apart, facing the way in, clear of the fountain; the cabin is on
