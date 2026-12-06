@@ -207,7 +207,7 @@ function beamsTick(t) {
   let engine = null, loop = null, beepT = 0;
   const stopSound = (fade = false) => { engine?.stop(); engine = null; if (loop) { loop.stop(fade); loop = null; } };
 
-  let snap = null, tgt = { x: 0, z: 0, yaw: 0 }, spin = 0, meId = null, hunted = false, smokeT = 0, postOn = false, lastGunk = 1, splatT = 0, happyT = 0, joyT = 0;
+  let snap = null, tgt = { x: 0, z: 0, yaw: 0 }, spin = 0, meId = null, hunted = false, smokeT = 0, postOn = false, lastGunk = 1, splats = 0, happyT = 0, joyT = 0;
   let scanTarget = () => null;
   const cur = { x: 0, z: 0, yaw: 0 };
   const isBoss = () => snap?.kind === 'boss';
@@ -219,6 +219,7 @@ function beamsTick(t) {
   }
 
   return {
+    get splats() { return splats; },   // fb4-tools: how many gunk slaps have played (scripts read it under ?debug as rr.mowe.splats)
     root,
     get model() { return model; },   // the loaded .glb scene, or null while (or if) the procedural shell shows
     // The server's mower snapshot (mowe.js moweSnap) or null/undefined; me: your player id (the hunt's edge pulse).
@@ -245,7 +246,12 @@ function beamsTick(t) {
       door.visible = boss && snap.phase === 'warn';   // the shed's roller door is up for the build-up
       scan.visible = boss && snap.phase === 'hunt' && snap.target != null && (snap.mode === 'rev' || snap.mode === 'charge');   // the charge's lock-on (the laser draws its own strips)
       gunkBarTick(boss && snap.phase === 'hunt', snap.gunk ?? 0, !!snap.cough);
-      if (boss && snap.phase === 'hunt') { if (snap.gunk < lastGunk - 0.019 && (splatT = performance.now()) && was?.kind === 'boss') SFX.gunkSplat?.(); lastGunk = snap.gunk; } else lastGunk = 1;   // a chunk came off: a wet slap
+      // A chunk came off: a wet slap. fb4-tools (fb3-rev): counted from the last slap, not the last snapshot, so a solo Rat on the
+      // base nozzle (about 0.008 a snapshot, under the 0.019 step) hears it too. Joining mid-fight or gunk growing back resets it.
+      if (boss && snap.phase === 'hunt') {
+        if (was?.kind !== 'boss' || snap.gunk > lastGunk) lastGunk = snap.gunk;
+        else if (snap.gunk < lastGunk - 0.019) { splats++; SFX.gunkSplat?.(); lastGunk = snap.gunk; }
+      } else lastGunk = 1;
       flag.material = tame ? flagWhite : blue; flagMark.visible = !tame;
       const wasHunted = hunted;
       hunted = boss && snap.phase === 'hunt' && snap.target != null && snap.target === meId;
