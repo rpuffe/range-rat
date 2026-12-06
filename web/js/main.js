@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { createSky } from './sky.js';
-import { readPad, BTN, GLYPH, navTargets, navPick } from './pad.js';
+import { readPad, BTN, navTargets, navPick } from './pad.js';
 import { btn as bind, pageStep, titleHint, storeHint, driveHint, storyKeys } from './bindings.js';                                 // fb2 input: the one button map (every hint is generated from it)
 import { newJump, stepJump } from './jump.js';                                         // fb2 input: the hop
 import { inputHooks } from './inputhooks.js';                                          // fb2 input: hooks for the washer and dive lanes
