@@ -45,6 +45,8 @@ const atClub = (x, z, y) => w => ((w.endless || (w.venue ?? 0) >= 1) ? P(x, z, y
 const atPond = w => (w.pondOpen ? P(TUBE.BOX.x, TUBE.BOX.z, 2.2) : null);
 const atBay = w => { const m = LINE[Math.max(0, Math.min(LINE.length, w.nMats ?? 10) - 1)]; return m ? P(m.x, LINE_Z, 1.8) : null; };
 const atLift = w => ((w.endless || (w.venue ?? 0) >= MAP.LIFT.FROM) ? P(SPOTS.WINCH.x, SPOTS.WINCH.z, 3) : null);
+// fb4-orbit: the star named Gary's reveal stands on the Lift (views/landmarks.js tilts the view up from there to the word).
+const atStar = w => (!w.endless && (w.venue ?? 0) >= MAP.LIFT.FROM ? P(MAP.LIFT.x, MAP.LIFT.z, 4) : null);
 const ret = id => { const r = FIELD_RETURNS.find(f => f.id === id); return () => P(r.x, r.z, 2.6); };
 const atCabin = () => P((SHACK.x0 + SHACK.x1) / 2, (SHACK.z0 + SHACK.z1) / 2, 4.6);
 const T = (look, had, at = null, line = null) => ({ look, had, at, line });
@@ -122,7 +124,7 @@ export const VIS = {
     T('The green roof goes on over the bays', false, atClub(0, LINE_Z, 4), 'New: a roof over the bays.')] },
   landmark: { kind: 'map', tiers: [null,
     T("The Members' Bell by the return", true), T('The dimpl Tap Wall on the deck', true), T('Launch racks on the stand roof', true),
-    T("Site 13's inspector, in his jacket", true), T('GARY in stars over the Lift', true)] },
+    T("Site 13's inspector, in his jacket", true), T('GARY in stars over the Lift, and a plaque at its base', true, atStar)] },
   spruce: { kind: 'map', tiers: [null,
     T('White posts and rails on the yard fence', true), T('Bunting over the fence', true), T('Planters along the fence', true),
     T('Lamp posts on the lot path', true), T('A fountain in Rat Corner', true)] },

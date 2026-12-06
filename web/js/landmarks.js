@@ -63,7 +63,29 @@ export const inspect2Due = ({ left, done = false }) => !done && left <= INSPECT2
 export const INSPECTOR_MEMO = "Site 13's inspector works for us now.";   // 7 words (builder 4's memo note slot)
 
 // ---- 5. a star named Gary ----------------------------------------------------------------------------------------
-export const STAR = { x: -44, y: 150, z: 5 };                     // over the Lift (MAP.LIFT), above the car's 120 m
+// fb4-orbit (owner: "the star named gary is not super clear what we bought"): a constellation, face down, 70 m across
+// at 175 m (55 m over the EVA, so the word fills the view from the disc and reads from the bays), centred on the Lift's
+// tower (MAP.LIFT, the tower 1.9 m behind the car), which runs up the gap between A and R. UNIT: metres per grid step of
+// starStrokes over the Lift; ENDLESS_UNIT over the glass case (the case shot frames ~35 m, as before).
+export const STAR = { x: -44, y: 175, z: 6.9, UNIT: 3.2, ENDLESS_UNIT: 1.6 };
+// GARY's strokes, letter by letter, in a grid 4 wide and 6 tall (x right, y up), letters 6 apart. The Lift's tower runs
+// up the gap between A and R. -> { stars: [[x, y]] (each corner once), segs: [[a, b]] }, centred on 0, 0.
+const STROKES = {
+  G: [[[4, 5], [3, 6], [1, 6], [0, 5], [0, 1], [1, 0], [3, 0], [4, 1], [4, 3], [2, 3]]],
+  A: [[[0, 0], [0, 4], [2, 6], [4, 4], [4, 0]], [[0, 3], [4, 3]]],
+  R: [[[0, 0], [0, 6], [3, 6], [4, 5], [4, 4], [3, 3], [0, 3]], [[2, 3], [4, 0]]],
+  Y: [[[0, 6], [2, 3], [4, 6]], [[2, 3], [2, 0]]],
+};
+export function starStrokes(word = 'GARY') {
+  const stars = [], segs = [], seen = new Set(), w = word.length * 6 - 2;
+  [...word].forEach((ch, k) => {
+    for (const line of STROKES[ch] ?? []) {
+      const pts = line.map(([x, y]) => [k * 6 + x - w / 2, y - 3]);
+      pts.forEach((p, i) => { const key = p.join(); if (!seen.has(key)) { seen.add(key); stars.push(p); } if (i) segs.push([pts[i - 1], p]); });
+    }
+  });
+  return { stars, segs };
+}
 export const STAR_LINE = "A star. Named Gary. I'll allow it.";    // Gary's next bubble (7 words)
 export const STAR_PLAQUE = 'A star named Gary';                    // endless: the glass case's plaque line
 // Council round 14 #5c (builder 3): the card on the tier-5 buy (priority 2, the next centre item): 8 words with his name.

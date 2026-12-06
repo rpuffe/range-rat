@@ -234,6 +234,7 @@ export default {
       ctx.SFX?.ping?.();
       if (r.line) ctx.showMemo?.(r.line, null, 4);
       if (e.id === 'trophy') ctx.feed?.(trophyLine(e.level), '#e8c27a');
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('rr-reveal', { detail: r }));   // fb4-orbit: the star's look up (views/landmarks.js)
     };
     let newsDay = null;   // the day whose trophy news was checked (once a morning)
 
