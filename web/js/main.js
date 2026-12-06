@@ -114,6 +114,9 @@ import { SIGN_BY_ID, yawOf, tagSign, signActive } from './signs.js';   // sign f
 import { createDusk } from './duskview.js';                // end of the day: the overhead walk-off between the stamp and the report
 import { actPick } from './actpick.js';                    // playthrough 4 C1: Ball No. 1 before a full pocket
 import { poachShopTag } from './owner.js';               // council round 14 #5b (builder 3's hand-off): "Counts double today"
+import { badgesOf, iconsOf, gainNote } from './badgerules.js';   // wave 4 (report lane): the live leader badges
+import { createBadgeRow } from './badgeview.js';
+import { createDayBeats } from './daybeats.js';   // wave 4 (report lane): the end of the day, one thing at a time
 import { createRecap, reportRowsHtml } from './recap.js';  // round 11 (builder "today"): the night card, contracts, the locker; round 14 #0b: module rows
 import { duskLevel, duskBall, liftStep, LOW_WATER, lowPondColor } from './lookrules.js';
 import { installLowSigns } from './signlook.js';
@@ -703,9 +706,11 @@ function addMate(p) {
   g.add(body);
   const tag = nameTag(p.name, p.color); tag.position.y = (body.userData.height ?? 1.8) + 0.35; g.add(tag);
   if (p.helper) { body.scale.setScalar(0.88); tag.position.y -= 0.2; }
+  const badges = p.helper ? null : createBadgeRow();   // wave 4: the leader badges, over the name
+  if (badges) { badges.group.position.y = tag.position.y + 0.38; g.add(badges.group); }
   g.position.set(p.x, 0, p.z);
   scene.add(g);
-  others.set(p.id, { g, body, person, tag, gear: null, gearLevel: -1, helper: !!p.helper, lookKey: lookKeyOf(p), to: { x: p.x, z: p.z, yaw: p.yaw }, down: 0, last: { x: p.x, z: p.z } });
+  others.set(p.id, { g, body, person, tag, badges, gear: null, gearLevel: -1, helper: !!p.helper, lookKey: lookKeyOf(p), to: { x: p.x, z: p.z, yaw: p.yaw }, down: 0, last: { x: p.x, z: p.z } });
 }
 let canGeo = null, canMat = null;
 // What a crewmate is carrying: the bucket and tube are held; the push picker rolls ahead.
@@ -759,7 +764,8 @@ function feelEvent(e) {
 function onEvent(e) {
   r2?.onEvent(e);
   views?.onEvent(e);
-  if (e.t === 'story') storyCard.add(e.id);   // round 12: once per crew, the server decides when
+  if (e.t === 'story') storyCard.add(e.id);
+  if (e.t === 'badge') feed(gainNote(e.id, e.by === me.id ? 'You' : nameOf(e.by)), crew.players.find(p => p.id === e.by)?.color);   // wave 4: a badge changed hands (the feed, never the centre)   // round 12: once per crew, the server decides when
   feelEvent(e);
   fun.event(e);   // wave 3: the till, the goal's confetti, the haul's coins
   if (e.t === 'deckFall') onDeckFall(e);   // council round 10 #4: the Deck Cam (views/deck.js plays the fall)
@@ -1156,6 +1162,7 @@ function applySnapshot(s) {
     if (p.can && !o.canMesh) { o.canMesh = new THREE.Mesh(canGeo ??= new THREE.BoxGeometry(0.22, 0.3, 0.12), canMat ??= lambert(0xd8352a)); o.canMesh.position.set(0.42, 0.55, 0.1); o.body.add(o.canMesh); }   // a mate's gas can, in hand
     if (o.canMesh) o.canMesh.visible = !!p.can;
     o.person.setPack(!!s.pack && !p.helper);   // fb2-washer: the backpack washer shows on every Rat
+    o.badges?.set(badgesOf(s.badges, p.id));   // wave 4: only rewrites the row when this Rat's badges change
     if (!p.helper) { o.person.setShoes(s.up?.shoes ?? 0); o.person.setDive(p.dive ?? 0); o.person.setBoots(p.grime ?? 0); }   // fb2-washables: their boots, yellow to caked brown; fb3-vis: the shoes row's colour
   }
   for (const id of [...others.keys()]) if (!seen.has(id)) removeMate(id);
@@ -1206,6 +1213,8 @@ createFit(document.querySelector('#report > .split'), { watch: $('report') });
 createFit($('settings')); createFit($('pause'));   // fb2 qa: at 150% text both cards ran past the 720p safe area (settings scrolled 1008 > 720): fit them like the report
 function renderShop() {
   if (!storeOpen) return;
+  { const v = crew.venue ?? 0, rows = crew.endless ? null : crew.goals?.rows;   // wave 4 (report lane): the goal card beside the shop
+    shopView.goals(rows?.length ? { title: v >= LAST_CARD ? 'The Last Bucket' : `Goals for ${VENUE_RULES[v + 1]?.name ?? 'the next range'}`, rows } : null); }
   const size = Math.max(1, crew.players.filter(p => p.online).length);   // the server prices by Rats online
   const day = shopDay(crew.phase, crew.day ?? 1), vday = shopVday();
   const goalIds = goalShopIds(crew.goals?.rows);   // playthrough 5: a row the card asks for wears ✦ GOAL
@@ -1662,6 +1671,7 @@ function showPhase() {
       ${report.spotless ? `<p class="stamp hit"><b>${spotlessRow(report.spotless, money)}</b></p>` : ''}
       ${report.tomorrow ? `<p class="dim">${report.tomorrow}</p>` : ''}`;
   }
+  if (crew.phase === 'report' && report && !$('report').classList.contains('hidden')) startBeats();   // wave 4: the beats play over it, once
   if (crew.phase === 'shift') relockMouse();
   else releaseMouse();
 }
@@ -1675,7 +1685,15 @@ $('start').addEventListener('click', startShift);
 // fresh press (a held Space's key-up skipped the final report); it shows pressed at once, and a double press is one.
 const readyGate = createReadyGate();
 const readyNow = () => performance.now() / 1000;
-setInterval(() => readyGate.frame(readyNow(), !!document.querySelector('#story-card.on') || !!$('endcard')), 100);
+// Wave 4 (report lane): the day's beats (daybeats.js) over the report. Ready waits out the grace after them too, so the
+// Ⓐ / Space that skipped the last beat never readies.
+const dayBeats = createDayBeats({ centre: sayer.centre, onDone: () => { if (!$('report').classList.contains('hidden')) focusFirst($('report')); } });
+function startBeats() {
+  const v = crew.venue ?? 0, goals = crew.endless || !crew.goals?.rows?.length ? null : crew.goals;
+  dayBeats.start({ key: `${$('code').textContent}:${report.day}`, report, bank: crew.promotedTo ? crew.cash : report.bank, goals, callouts: report.callouts,
+    goalsTitle: v >= LAST_CARD ? 'The Last Bucket' : `The goal card: ${VENUE_RULES[v + 1]?.name ?? 'the next range'}` });
+}
+setInterval(() => readyGate.frame(readyNow(), !!document.querySelector('#story-card.on') || !!$('endcard') || dayBeats.up), 100);
 for (const [ev, fn] of [['keydown', e => readyGate.keyDown(readyNow(), e.repeat)], ['keyup', e => readyGate.keyUp(readyNow())]])
   document.addEventListener(ev, e => { if (e.key === ' ' || e.key === 'Enter') fn(e); }, true);
 $('next').addEventListener('click', e => {
@@ -1715,6 +1733,7 @@ addEventListener('keydown', e => {
   if (typing()) return;
   if (kitchen.isOpen) { if (kitchen.handleKey('down', e)) e.preventDefault(); if (!kitchen.isOpen && crew.phase === 'shift') lockMouse(); return; }
   if (garage.isOpen) { if (garage.handleKey('down', e)) e.preventDefault(); if (!garage.isOpen && crew.phase === 'shift') lockMouse(); return; }
+  if (dayBeats.up) { if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) dayBeats.next(); else if (e.code === 'Escape') dayBeats.summary(); e.preventDefault(); return; }   // wave 4: Space next, Esc to the report
   if (deckCam.on && !e.repeat) { deckCamEnd(); e.preventDefault(); return; }   // council round 10 #4: any key skips the Deck Cam
   // Round 12: a story card up (and no menu): Space / Enter next, Esc skips the beat. Nothing else sees the key.
   if (storyCard.up && !menuOpen() && ['Space', 'Enter', 'Escape'].includes(e.code)) { if (!e.repeat) (e.code === 'Escape' ? storyCard.skip() : storyCard.press()); e.preventDefault(); return; }
@@ -1885,6 +1904,12 @@ const padMode = createEmulationKeeper({ nav: navigator, targets: [window, docume
 function pollPad(dt) {
   padMode.tick(dt);
   pad = readPad(navigator.getGamepads?.(), pad);
+  if (dayBeats.up) {   // wave 4: the day's beats eat the pad: Ⓐ next, Ⓑ to the report
+    if (pad?.active) { document.body.classList.add('pad'); lastInput = 'pad'; }
+    if (pad?.pressed[BTN.A]) dayBeats.next();
+    else if (pad?.pressed[BTN.B]) dayBeats.summary();
+    rtSpray = false; return [0, 0];
+  }
   const root = menuRoot();
   const wasRoot = menuWas;
   trackMenu(root);
@@ -2086,9 +2111,9 @@ function renderTodo(dt) {
 
 function renderRoster() {
   renderLobby();   // the lobby's roster is live too
-  const rk = JSON.stringify([crew.players.map(p => [p.id, p.name, p.color, p.online, p.down > 0, p.pocket]), (crew.helpers ?? []).map(h => [h.name, h.down > 0]), me.id]);
+  const rk = JSON.stringify([crew.players.map(p => [p.id, p.name, p.color, p.online, p.down > 0, p.pocket]), (crew.helpers ?? []).map(h => [h.name, h.down > 0]), me.id, crew.badges ?? null]);
   H.html($('roster'), rk, () => crew.players.map(p => `<li style="--c:${p.color}" class="${p.online ? '' : 'off'}">
-    <span class="dot"></span>${esc(p.name)}${p.id === me.id ? ' <i>(you)</i>' : ''}
+    ${iconsOf(crew.badges, p.id) ? `<span class="bdg">${iconsOf(crew.badges, p.id)}</span>` : ''}<span class="dot"></span>${esc(p.name)}${p.id === me.id ? ' <i>(you)</i>' : ''}
     <span class="pk">${p.down > 0 ? '💫' : p.pocket > 3 ? p.pocket : '●'.repeat(p.pocket)}</span></li>`).join('')
     + (crew.helpers?.length ? `<li class="help">${crew.helpers.map(h => esc(h.name) + (h.down > 0 ? ' 💫' : '')).join(', ')} <i>(hired)</i></li>` : ''));   // wave 2: only when it changes
 }
@@ -2596,7 +2621,7 @@ function frameBody(now) {
   // note card and the epilogue. One pass, no allocation.
   {
     const bid = storyCard.up ? storyCard.beat?.id : null, hush = !!r2?.hushing || bid === 'note' || bid === 'epilogue';
-    for (const o of others.values()) if (o.tag) o.tag.visible = plateFade(o.g.position.x, o.g.position.z, SIM.STAND, hush) > 0;
+    for (const o of others.values()) if (o.tag) { o.tag.visible = plateFade(o.g.position.x, o.g.position.z, SIM.STAND, hush) > 0; if (o.badges) o.badges.group.visible = o.tag.visible; }
     if (garyView && hush && !plateFade(garyView.g.position.x, garyView.g.position.z, SIM.STAND, hush)) garyView.plate.sprite.visible = garyView.bubble.sprite.visible = false;
   }
   if (link) hud(dt);
@@ -2647,7 +2672,7 @@ if (!/[?&]noprewarm/.test(location.search)) TEX.ready.then(() => prewarm({ rende
 else TEX.ready.then(() => loadBar(1));
 
 // Dev hook: /?debug exposes live state for poking at from the console.
-if (new URLSearchParams(location.search).has('debug')) window.rr = { geoCacheStats /* recs #8 */, garage /* fb4 games: garage.debug for scripts/flows.mjs */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
+if (new URLSearchParams(location.search).has('debug')) window.rr = { geoCacheStats /* recs #8 */, garage /* fb4 games: garage.debug for scripts/flows.mjs */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, get report() { return report; }, dayBeats, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
   scene, mowe, renderer, perf, knifeView, SFX /* fb4-finale: scripts/finale-video.mjs records the music */ };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
 // ?signs: draw each sign's facing and log any mesh whose world normal disagrees with signs.js (loaded only then).
 if (new URLSearchParams(location.search).has('signs')) import('./signsdebug.js').then(m => m.installSignDebug({ scene, venue: () => crew ? (crew.endless ? 6 : crew.venue ?? 0) : 0 }));

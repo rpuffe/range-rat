@@ -85,6 +85,7 @@
   #roster i { color: var(--dim); font-style: normal; font-weight: 500; }
   #roster .dot { width: 0.7em; height: 0.7em; border-radius: 50%; background: var(--c); }
   #roster .pk { min-width: 3.2em; text-align: left; letter-spacing: 0.1em; }
+  #roster .bdg { letter-spacing: 0.05em; filter: drop-shadow(0 0 0.25em #ffb347); }   /* wave 4: the leader badges glow (cosmetic only) */
   #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--ink); opacity: 0.8; }
   #prompt { position: absolute; left: 0; right: 0; top: 58%; text-align: center; text-shadow: 0 0.06em 0.25em #000c; }
   #net { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; color: var(--bad); text-shadow: 0 0.06em 0.25em #000c; }
@@ -161,6 +162,15 @@
   .shop-foot .keys { margin: 0; flex: 1; }
   .shop-foot button { padding: 0.35em 1.2em; }
   #store:not(.in-shift) .shop-shift { display: none; }
+  /* Wave 4 (report lane): the goal card beside the shop, read-only. shoprules.js SIDE: its width and gap (--side). */
+  .shop-modal.has-goals { max-width: calc(62em + var(--side, 0em)); padding-right: calc(1.2em + var(--side, 0em)); }
+  .shop-goals { display: none; }
+  .shop-modal.has-goals .shop-goals { display: block; position: absolute; top: 1em; right: 1.2em; bottom: 1em; width: 14em; overflow: hidden;
+    padding: 0.6em 0.8em; border-radius: 0.6em; background: rgba(255, 248, 236, 0.06); font-size: 0.85em; }
+  .shop-goals h3 { margin: 0 0 0.4em; font-size: 1.1em; color: var(--accent); }
+  .shop-goals .goal-card li { margin: 0.35em 0; line-height: 1.3; }
+  .shop-goals .gt { flex: 1; min-width: 0; } .shop-goals .gt b { display: block; color: var(--gold); font-size: 0.9em; }
+  .shop-goals li.lit { outline: 0.12em solid var(--gold); outline-offset: 0.15em; border-radius: 0.3em; }
   #memo { position: fixed; top: 14%; left: 50%; transform: translateX(-50%); width: min(calc(100vw - 32px), 26em);
     background: #fbf6e8; color: #2a2418; border-radius: 0.3em; padding: 0.9em 1.2em; box-shadow: 0 0.2em 0 #0006;
     font-family: "Courier New", ui-monospace, monospace; pointer-events: none; }

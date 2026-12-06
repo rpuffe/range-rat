@@ -30,7 +30,7 @@ export const CENTRE = {
   MIN_SECS: 1.2,     // every item shows at least this long
   MAX_WAIT: { 2: 6, 4: 0 },   // by priority: a PA waits 6 s (then its caption goes to the feed); a tip never queues
   // The ?debug DOM counter (centrewatch.js): the centre-zone elements, sampled every SAMPLE s, "up" over OPACITY.
-  ZONE: ['story-card', 'pa-card', 'memo', 'hint', 'todo', 'toast', 'bell-stamp', 'mowe-stamp', 'endcard', 'ending-flash'],
+  ZONE: ['story-card', 'pa-card', 'memo', 'hint', 'todo', 'toast', 'bell-stamp', 'mowe-stamp', 'endcard', 'ending-flash', 'daybeats'],   // wave 4: the day's beats
   SAMPLE: 0.1,
   OPACITY: 0.3,
   // Council round 14 #0d (C #12): the centre zone on screen, as viewport fractions (x0, y0 top-left .. x1, y1). A world

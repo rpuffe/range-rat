@@ -132,7 +132,7 @@ export const STATE = `(() => { const c = rr.crew, me = rr.me, mine = c.players?.
   return { phase: c.phase, x: me.x, z: me.z, hop: rr.jmp?.y ?? 0, hand: me.hand, wand: !!me.wand, pack: !!c.pack, carts: c.carts?.length ?? 0,
     driving: !!c.carts?.some(k => k.driver === me.id), store: up('store'), shopTab: document.querySelector('#store .tab.on')?.dataset.tab ?? null,
     controls: up('controls'), ctlPage: document.querySelector('#controls [aria-selected="true"]')?.dataset.page ?? null, paused: up('pause'),
-    report: up('report'), lobby: up('lobby'), endcard: !!$('endcard'), story: !!document.querySelector('#story-card.on'), day: c.day, down: me.down ?? 0,
+    report: up('report'), beats: !!$('daybeats'), lobby: up('lobby'), endcard: !!$('endcard'), story: !!document.querySelector('#story-card.on'), day: c.day, down: me.down ?? 0,
     focus: document.activeElement?.id || document.activeElement?.tagName }; })()`;
 
 export const KEYS = { KeyW: ['w', 87], KeyA: ['a', 65], KeyS: ['s', 83], KeyD: ['d', 68], KeyQ: ['q', 81], KeyE: ['e', 69], KeyF: ['f', 70], KeyH: ['h', 72],
@@ -221,6 +221,7 @@ export async function reportNext(b, secs = 60) {
     if (t.phase !== 'report') { await sleep(500); continue; }
     if (t.endcard) { pressed.push('endcard'); break; }   // the Last Bucket's end card: no morning from here
     if (t.store || t.story) { pressed.push('Esc'); await tap(b, 'Escape'); await sleep(600); continue; }
+    if (t.beats) { pressed.push('Esc-beats'); await tap(b, 'Escape'); await sleep(300); continue; }   // wave 4: the day's beats, straight to the report
     if (!t.report) { await sleep(500); continue; }   // the card comes up a few seconds after the bell
     if (t.focus === 'next' || t.focus === 'sign-btn') {
       pressed.push(t.focus); await tap(b, 'Enter');

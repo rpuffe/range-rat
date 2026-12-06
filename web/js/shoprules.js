@@ -9,6 +9,8 @@
 // So: rows are sorted into a few tabs by kind, each tab is cut into pages that fit the screen (shopGrid measures it),
 // LB/RB (Q/E) step through every page of every tab, and a row that is maxed out leaves its tab for a compact Owned tab.
 
+import { GOALS, goalLine } from './goals.js';   // wave 4 (report lane): the goals panel beside the shop
+
 // The tabs, in order. A row id not listed here goes to 'range' (a new row still shows up somewhere).
 export const TABS = Object.freeze([
   { id: 'crew', name: 'Crew' },
@@ -38,9 +40,10 @@ export function rowState({ next, price, cash }) {
 // setting). The panel keeps 5% off every edge (the TV safe area), its header, tab strip and hint bar take CHROME_EM,
 // and a tile needs TILE_EM tall and COL_EM wide. Capped at 3 × 3: nine things at once is plenty to read from the couch.
 export const GRID = Object.freeze({ MAX_W_EM: 62, SAFE: 0.05, CHROME_EM: 9.5, TILE_EM: 6.2, COL_EM: 16, GAP_EM: 0.6, PAD_EM: 2.4, MAX_COLS: 3, MAX_ROWS: 3, LINE_EM: 1.6 });
-export function shopGrid({ w, h, font }) {
+// side: em the goals panel takes beside the grid (0: none; shopLayout decides).
+export function shopGrid({ w, h, font, side = 0 }) {
   const f = Math.max(1, Number(font) || 16);
-  const innerW = Math.min((w * (1 - 2 * GRID.SAFE)) / f, GRID.MAX_W_EM) - GRID.PAD_EM, innerH = (h * (1 - 2 * GRID.SAFE)) / f - GRID.CHROME_EM;
+  const innerW = Math.min((w * (1 - 2 * GRID.SAFE)) / f, GRID.MAX_W_EM + side) - GRID.PAD_EM - side, innerH = (h * (1 - 2 * GRID.SAFE)) / f - GRID.CHROME_EM;
   const cols = Math.max(1, Math.min(GRID.MAX_COLS, Math.floor((innerW + GRID.GAP_EM) / (GRID.COL_EM + GRID.GAP_EM))));
   const rows = Math.max(1, Math.min(GRID.MAX_ROWS, Math.floor((innerH + GRID.GAP_EM) / (GRID.TILE_EM + GRID.GAP_EM))));
   // The Owned tab is a compact list: one line a row, in as many columns as the tiles.
@@ -106,4 +109,24 @@ export function keepSheet(prev, sheets) {
   const order = TABS.findIndex(t => t.id === prev.tab);
   const after = sheets.findIndex(s => TABS.findIndex(t => t.id === s.tab) > order);
   return after >= 0 ? after : sheets.length - 1;
+}
+
+// Wave 4 (report lane): the owner: "we should have the goals to the side of the buy menu". While the shop is open the
+// venue's goal card sits in a read-only panel beside the grid (no buttons: the pad's focus walk never lands on it). It
+// takes SIDE_EM (and its gap); it shows only when the grid still gets 2 columns beside it (720p at normal text does:
+// 3 columns; at 150% text the shop keeps the whole width instead).
+export const SIDE = Object.freeze({ EM: 14, GAP_EM: 0.8, MIN_COLS: 2 });
+export function shopLayout({ w, h, font, goals = false }) {
+  if (goals) {
+    const side = SIDE.EM + SIDE.GAP_EM, grid = shopGrid({ w, h, font, side });
+    if (grid.cols >= SIDE.MIN_COLS) return { grid, side };
+  }
+  return { grid: shopGrid({ w, h, font }), side: 0 };
+}
+
+// The panel's rows: [{ id, text, done, shop }] from the card's rows (goals.js rowsOf). shop: the shop row a "buy" goal
+// asks for (its tile wears ✦ GOAL; focusing that tile lights the goal). Only buy goals: a purchase is what ticks them.
+export function shopGoalRows(rows) {
+  return (rows ?? []).map(r => ({ id: r.id, text: goalLine(r).replace(/ · ✓$/, ''), done: !!r.done,
+    shop: r.kind === 'buy' && !r.done ? GOALS[r.id]?.row ?? null : null }));
 }

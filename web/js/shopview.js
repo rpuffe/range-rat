@@ -2,7 +2,7 @@
 // One modal, #store, opens over whatever is up: the day-end report, the lobby, or the range mid-shift. It never
 // scrolls: the grid is measured once on open (and on resize), and LB / RB (Q / E) page through it.
 // Perf: it only writes the DOM when main.js hands it a changed model or the page changes; nothing per frame.
-import { shopSheets, shopGrid, tabBadges, startSheet, stepSheet, keepSheet } from './shoprules.js';
+import { shopSheets, shopLayout, shopGoalRows, tabBadges, startSheet, stepSheet, keepSheet } from './shoprules.js';
 import { focusMemo, focusRestore, primaryOf } from './menufocus.js';
 import { navTargets, navPick } from './pad.js';
 
@@ -12,10 +12,18 @@ export function createShopView({ root, esc = s => String(s) }) {
   const panel = root.querySelector('.shop-modal');
   const head = panel.querySelector('.shop-head'), tabs = panel.querySelector('.shop-tabs'), body = panel.querySelector('.shop-body');
   let grid = null, sheets = [], cur = 0, want = null, model = null, open = false, fresh = true;
+  // Wave 4 (report lane): the goal card beside the grid, read-only (no buttons: the focus walk never lands on it).
+  const aside = document.createElement('aside');
+  aside.className = 'shop-goals'; aside.setAttribute('aria-label', 'Goals');
+  panel.appendChild(aside);
+  let side = 0, goalsKey = '', lit = '', measuredGoals = false, goals = null;
 
   function measure() {
     const font = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    grid = shopGrid({ w: innerWidth, h: innerHeight, font });
+    measuredGoals = !!goals?.rows?.length;
+    ({ grid, side } = shopLayout({ w: innerWidth, h: innerHeight, font, goals: measuredGoals }));
+    panel.classList.toggle('has-goals', side > 0);
+    panel.style.setProperty('--side', side + 'em');
     panel.style.setProperty('--cols', grid.cols);
     panel.style.setProperty('--rows', grid.rows);
     panel.style.setProperty('--olines', grid.ownedLines);
@@ -33,8 +41,27 @@ export function createShopView({ root, esc = s => String(s) }) {
   };
   const ownedLine = r => `<li><b>${esc(r.title)}</b> <span>${esc(r.now)}</span>${r.n > 1 ? ` <i>${r.state === 'owned' ? 'max' : `${r.lvl}/${r.n}`}</i>` : ''}</li>`;
 
+  // The goals panel: written only when its rows change; lit: the goal the focused tile would tick.
+  function drawGoals() {
+    const g = side > 0 ? goals : null;
+    const key = g ? JSON.stringify([g.title, g.rows]) : '';
+    if (key === goalsKey) return;
+    goalsKey = key; lit = '';
+    aside.innerHTML = !g ? '' : `<h3>${esc(g.title)}</h3><ul class="goal-card">` + shopGoalRows(g.rows).map(r =>
+      `<li class="${r.done ? 'done' : 'open'}"${r.shop ? ` data-shop="${esc(r.shop)}"` : ''}><span class="tick">${r.done ? '✓' : '○'}</span><span class="gt">${esc(r.text)}${r.shop ? '<b>✦ in the shop</b>' : ''}</span></li>`).join('') + '</ul>';
+  }
+  function light(id) {
+    if (id === lit) return;
+    aside.querySelector('li.lit')?.classList.remove('lit');
+    lit = id;
+    if (id) aside.querySelector(`li[data-shop="${CSS.escape(id)}"]`)?.classList.add('lit');
+  }
+  root.addEventListener('focusin', e => light(e.target.closest?.('[data-buy]')?.dataset.buy ?? ''));
+
   function draw(keepFocus) {
     if (!model || !grid) return;
+    drawGoals();
+    if (!lit) light(root.contains(document.activeElement) ? document.activeElement.dataset?.buy ?? '' : '');
     sheets = shopSheets(model.rows, grid);
     cur = fresh ? startSheet(sheets) : keepSheet(want, sheets);
     fresh = false;
@@ -70,6 +97,12 @@ export function createShopView({ root, esc = s => String(s) }) {
     get isOpen() { return open; },
     // model: { title, cash (text), note, rows: [{ id, title, now, next, desc, lvl, n, state, priceText, lock, goal, tag }] }
     render(m) { model = m; if (open) draw(true); },
+    // g: { title, rows } (goals.js rowsOf) or null. Its own path: a count ticking never rebuilds the tiles.
+    goals(g) {
+      goals = g?.rows?.length ? g : null;
+      if (!open) return;
+      if (!!goals !== measuredGoals) { measure(); draw(true); } else drawGoals();
+    },
     open() { open = true; fresh = true; measure(); draw(false); focusPrimary(); },
     close() { open = false; sheets = []; want = null; },
     page(d) {

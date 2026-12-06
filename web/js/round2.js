@@ -401,7 +401,10 @@ export function setupRound2(ctx) {
     // Council round 12 #8: from the Owners' day 2 Site 13's race is the headline; yesterday stays as a row below.
     const head = c.promotedTo ? '' : c.endless && r.rival ? rivalLine(r.rival) : c.endless && r.race ? streakLine(r.race) : cardHeadline(c.goals);
     feeHead(head);   // round 10 #1: "3 of 5 done · 2 to go" leads the report (round 7 #10.1: it was the fee)
-    if (r.ledger?.length) {
+    if (r.callouts?.length) {   // wave 4 (report lane): the beats called every Rat out; the summary keeps one line each
+      html += '<div class="sheet ledger"><h3>Tonight’s callouts</h3>' + r.callouts.map(k =>
+        '<p style="color:' + esc(k.color) + '"><span>' + esc(k.name) + '</span><b>' + esc(k.title) + (k.value ? ' · ' + esc(k.value) : '') + '</b></p>').join('') + '</div>';
+    } else if (r.ledger?.length) {
       html += '<div class="sheet ledger"><h3>The ledger</h3>' + r.ledger.map(l =>
         '<p style="color:' + l.color + '"><span>' + esc(l.name) + ' · banked ' + l.banked + ' · ' + money(l.cash) + (l.hosed ? ' · hosed ' + l.hosed : '') + ' · knocked down ' + l.knockdowns + '</span><b>' + esc(l.award) + ' — Corporate</b></p>').join('') + '</div>';
     }
