@@ -368,7 +368,9 @@ const FLOWS = {
       for (let i = 0; i < 120 && ((await A.ev(cart0)).wear ?? 0) > 0; i++) {
         const rep = await A.ev('rr.crew.carts[0].rep ?? null'); for (const id of rep?.by ?? []) if (id) by.add(id);
         const sp = [await A.ev('rr.garage.debug()?.spot'), await B.ev('rr.garage.debug()?.spot')];
-        if (sp[0] >= 0 && sp[1] >= 0) apart.push(sp[0] !== sp[1]);
+        // fb4-qa: only while two or more spots are open: on the last one both Rats share it by design (garagegames pickSpot)
+        const open = (rep?.prog ?? []).filter(p => p < 3 - 1e-9).length;
+        if (sp[0] >= 0 && sp[1] >= 0 && open >= 2) apart.push(sp[0] !== sp[1]);
         if (!shot && i >= 6 && rep?.by?.filter(Boolean).length >= 2) { shot = true; await shopShot(A, 'coop'); }
         await sleep(250);
       }

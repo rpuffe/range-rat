@@ -208,7 +208,15 @@ export const domCount = async b => { await b.page.send('HeapProfiler.collectGarb
 export const walkTo = (b, x, z) => b.ev(`new Promise(res => { const me = rr.me, t0 = performance.now(); const iv = setInterval(() => { const dx = ${x} - me.x, dz = ${z} - me.z, d = Math.hypot(dx, dz);
   if (d < 1.2 || performance.now() - t0 > 40000) { clearInterval(iv); res(d); return; } const s = Math.min(d, 6 * 0.05); me.x += dx / d * s; me.z += dz / d * s; me.yaw = Math.atan2(-dx, -dz); }, 50); })`, 50000);
 // Shut any card that a story beat or a tip put up, so the keys reach play: Escape for a story card, a click for the deck cam.
-export async function clearCards(b) { for (let i = 0; i < 8; i++) { const s = await b.st(); if (!s.story && !s.paused && !s.store && !s.controls) return; if (s.story) await tap(b, 'Escape'); else if (s.store || s.paused || s.controls) await tap(b, 'Escape'); await sleep(400); } }
+// fb4-qa: a reveal morning chains beats (Gary's card, then the arrival briefing under the flyover), and a card's first
+// 1.2 s eats a press, so keep at it until nothing has been up for 1.5 s (at most ~40 s).
+export async function clearCards(b) {
+  for (let i = 0, calm = 0; i < 60 && calm < 2; i++) {
+    const s = await b.st();
+    if (!s.story && !s.paused && !s.store && !s.controls) { if (++calm < 2) await sleep(1500); continue; }
+    calm = 0; await tap(b, 'Escape'); await sleep(600);
+  }
+}
 export const pct = (a, q) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.ceil(q * s.length) - 1))]; };
 // On the report: press Sign (when the card is done) and then Next shift, as a keyboard player does. Esc shuts a shop or
 // story card first; when focus is on anything else (the Shop button after the shop closes), the arrow keys walk it.

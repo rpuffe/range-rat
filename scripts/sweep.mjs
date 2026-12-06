@@ -12,7 +12,7 @@
 //   spray    with the backpack: Q to the washer, the left mouse button held on the canvas 3 s, Q back
 //   shop     Tab opens it, E / E / E / Q page the tabs (the .tab.on label must change), the arrows move focus, Esc closes
 //   controls H opens the Controls screen, E x4 / Q page it (aria-selected must change), Esc closes and play resumes
-//   cart     if the crew owns a cart: F boards it, W with A / D drives 6 s, F gets out
+//   cart     if the crew owns a cart: E (Interact) boards it, W with A / D drives 6 s, E gets out
 //   night    the shift runs out (the sweep's server runs SHIFT_SECS, default 150 s), the report comes up, Enter presses
 //            Next shift, and the morning shift must start; 8 s of the morning are watched too
 //
@@ -101,21 +101,21 @@ async function run(cdpPort, preset, tier) {
       const at = await b.ev('(() => { const c = rr.cartViews[0]?.pose; return c ? [c.x, c.z] : null; })()'); if (!at) return { ok: false, why: 'no cart view' };
       await walkTo(b, 20, 5);   // back by the return first: a straight walk from the field can meet a wall (the Stadium's stands)
       // an autopilot cart (the County on) laps on its own, faster than a walk: run after it at sprint pace (9 m/s), and
-      // press F each time it is within a step
+      // press E (Interact; F is Call since the fb4 controls remap) each time it is within a step
       await b.ev(`window.__chase = setInterval(() => { const p = rr.cartViews[0].pose, me = rr.me, dx = p.x - me.x, dz = p.z - me.z, d = Math.hypot(dx, dz);
         if (d > 1.1) { const s = Math.min(d - 1, 0.45); me.x += dx / d * s; me.z += dz / d * s; } me.yaw = Math.atan2(-dx, -dz); }, 50), true`);
       try {
         for (let i = 0; i < 8 && !(await b.st()).driving; i++) {
           await b.waitFor('(() => { const p = rr.cartViews[0].pose; return Math.hypot(p.x - rr.me.x, p.z - rr.me.z) < 1.8 && !(rr.me.down > 0); })()', 15, 100);
-          await tap(b, 'KeyF', 100); await sleep(900);
+          await tap(b, 'KeyE', 100); await sleep(900);
         }
       } finally { await b.ev('clearInterval(window.__chase), true'); }
-      if (!(await b.st()).driving) return { ok: false, why: 'F did not board the cart: ' + await b.ev("JSON.stringify({ me: [rr.me.x, rr.me.z].map(v => +v.toFixed(1)), cart0: rr.crew.carts[0] && { x: +rr.crew.carts[0].x.toFixed(1), z: +rr.crew.carts[0].z.toFixed(1), driver: rr.crew.carts[0].driver ?? null, auto: rr.crew.carts[0].auto ?? null }, prompt: document.getElementById('prompt')?.textContent })") };
+      if (!(await b.st()).driving) return { ok: false, why: 'E did not board the cart: ' + await b.ev("JSON.stringify({ me: [rr.me.x, rr.me.z].map(v => +v.toFixed(1)), cart0: rr.crew.carts[0] && { x: +rr.crew.carts[0].x.toFixed(1), z: +rr.crew.carts[0].z.toFixed(1), driver: rr.crew.carts[0].driver ?? null, auto: rr.crew.carts[0].auto ?? null }, prompt: document.getElementById('prompt')?.textContent })") };
       const p0 = await b.ev('(() => { const i = rr.crew.carts.findIndex(c => c.driver === rr.me.id); const p = rr.cartViews[i].pose; return [p.x, p.z]; })()');
       await holdKeys(b, ['KeyW'], 2500); await holdKeys(b, ['KeyW', 'KeyA'], 1500); await holdKeys(b, ['KeyW', 'KeyD'], 1500); await holdKeys(b, ['KeyS'], 800);
       const p1 = await b.ev('(() => { const i = rr.crew.carts.findIndex(c => c.driver === rr.me.id); if (i < 0) return null; const p = rr.cartViews[i].pose; return [p.x, p.z]; })()');
       const gas = await b.ev('JSON.stringify(rr.crew.carts.map(c => c.gas ?? null))');
-      await tap(b, 'KeyF', 100); await sleep(1500); const z = await b.st();
+      await tap(b, 'KeyE', 100); await sleep(1500); const z = await b.st();
       const d = p1 ? Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) : 0;
       return { ok: d > 3 && !z.driving, why: `drove ${d.toFixed(1)} m, out ${!z.driving}, gas ${gas}` }; });
 
