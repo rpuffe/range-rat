@@ -16,7 +16,11 @@ import { btn as btnOf } from './bindings.js';   // fb2 input
 import { washerPrompt } from './hoppertext.js';   // round 11: the hopper counts in plain words
 import { siloFill } from './basket.js';   // round 11: the silo's fill (the washer's chute drops to it)
 import { createVenues, paintSign } from './venues.js';
-import { createEnding } from './ending.js';
+import { createEnding, ballTexture } from './ending.js';
+import { createGiants } from './giants.js';                                     // fb4-finale: the giant balls, the lift, the quake
+import { GIANT, homeSpot } from './giantrules.js';
+import { createFinale } from './finale.js';                                     // fb4-finale: the cinematic before the $∞ flash
+import { finaleShots } from './finalerules.js';
 import { createCCTV } from './cctv.js';
 import { createHuddleRing, createGatherBeacon, roar } from './huddle.js';                          // round 6 #5: the huddle beat
 import { HUDDLE, ringSlots, garyRingSlots, sweepNow, lastBucketLine } from './huddlerules.js';
@@ -45,6 +49,11 @@ export function setupRound2(ctx) {
   const washer = createWasher(scene, { onTick: () => SFX.scoop(), classic: new URLSearchParams(globalThis.location?.search ?? '').has('classic') });   // ?classic: the old washer
   const venues = createVenues(scene);
   const ending = createEnding({ scene, camera });   // its overlays mount on document.body; `root` would be a 3D parent
+  // fb4-finale: the giants (one per Rat) and the cinematic. `giantsHome` remembers the last snapshot's home list, so the
+  // giants stay on the return through the bank and the cinematic (the server's lastBucket is just { phase: 'done' } then).
+  const giants = createGiants(scene, { ballTexture });
+  const finale = createFinale({ camera, music: secs => SFX.finaleMusic?.(secs) ?? null, skipLabel: () => (ctx.pad?.() ? 'Any button: skip' : 'Any key: skip') });
+  let giantsHome = null, oneOpen = false;   // { need, home: [no] }; oneOpen: Ball No. 1 is the open locket (the crack)
   const cctv = createCCTV({ camera, root: $('hud'), onFlag: ({ x, z }) => link()?.act({ t: 'mark', x, z }) });
   // The huddle beat (council round 6 #5): the ring round the stand, the shared confetti pool, Use held at the stand.
   const ring = createHuddleRing(scene, SIM.STAND);
@@ -99,7 +108,7 @@ export function setupRound2(ctx) {
       SFX.duck?.(true); b.ducked = true;
     });
     // Council round 12 #3b: lifted clear of the chute's glass (y HUSH.LIP_Y), opening toward this Rat's camera.
-    at(BANK_SEQ.CRACK, () => { ending.crack(SIM.STAND.x, HUSH.LIP_Y, SIM.STAND.z, Math.atan2(-(camera.position.z - SIM.STAND.z), camera.position.x - SIM.STAND.x)); SFX.bonk?.(); });
+    at(BANK_SEQ.CRACK, () => { oneOpen = true; ending.crack(SIM.STAND.x, HUSH.LIP_Y, SIM.STAND.z, Math.atan2(-(camera.position.z - SIM.STAND.z), camera.position.x - SIM.STAND.x)); SFX.bonk?.(); });
     at(BANK_SEQ.NOTE + 0.3, () => { if (!b.note) bankFinale(); });                           // no note (seen): straight on
     // Never stuck behind a card, but never under it either (smoke, loop 4): a note that is coming (its turn held by a
     // PA line) keeps the $∞ flash waiting, NOTE_CAP s at most past WAIT; its 'end' starts the finale itself.
@@ -115,7 +124,20 @@ export function setupRound2(ctx) {
     if (b.ducked) { SFX.duck?.(false); b.ducked = false; }
     finaleUp = true;
     // Council round 12 4c (builder 4's hand-off): the last PA ~600 ms after the $∞ fade, never under the digits.
-    ending.finale({}, () => { finaleUp = false; if (lastWaits) { lastWaits = false; setTimeout(() => pa.say('last'), BANK_PA_GAP); } }).then(() => b.resolve());
+    const lastPA = () => { finaleUp = false; if (lastWaits) { lastWaits = false; setTimeout(() => pa.say('last'), BANK_PA_GAP); } };
+    // fb4-finale: the cinematic first (the deed, the Rats, the crowd, what they bought, the push into the gold ball);
+    // a skip goes straight to the end card on this client.
+    playFinale().then(r => (r?.skipped || bank !== b ? (lastPA(), null) : ending.finale({}, lastPA))).then(() => b.resolve());
+  }
+  function playFinale() {
+    const c = crew() ?? {};
+    const shots = finaleShots({ up: c.up ?? {}, w: { venue: c.venue ?? 5, endless: true, nMats: c.nMats ?? 10, pondOpen: !!c.pond?.unlocked },
+      helpers: c.helpers ?? [] });
+    return finale.play(shots, { onShot: s => {
+      if (s.id === 'deed') { ctx.arch?.(VENUE_RULES[5]?.name); setTimeout(() => { repaintSign(6); SFX.cash?.(10); }, 1800); }   // the arch flips to Range Rats LLC
+      if (s.id === 'rats' || s.id === 'gold') { ending.crack(null); oneOpen = false; }   // Ball No. 1 whole again, home on the return
+      if (s.id === 'gold') SFX.bell?.(523.25);
+    } });
   }
   function bankEnd() {
     if (!bank) return;
@@ -185,8 +207,11 @@ export function setupRound2(ctx) {
       case 'mark': cctv.showFlag({ x: e.x, z: e.z, by: nameOf(e.by), color: e.color }); break;
       case 'huddle': break;   // the Last Bucket banner (tick) shows who is still missing
       case 'lastbucket':
+        if (e.phase === 'clear') { giants.lift(ctx.balls().values()); SFX.liftAway?.(); giantsHome = null; }   // fb4-finale: the range's balls lift away
         if (e.phase === 'falling') toast('Corporate has paused the sun.', 3);
-        if (e.phase === 'carried' && !e.back) ctx.say('ALERT', e.by === me.id ? 'You have Ball No. 1. Walk it home.' : nameOf(e.by) + ' has Ball No. 1. To the return!', { key: 'one', secs: 4 });
+        if (e.phase === 'carried' && (e.no ?? 1) === 1) ctx.say('ALERT', e.by === me.id ? 'You have Ball No. 1. Walk it home.' : nameOf(e.by) + ' has Ball No. 1. To the return!', { key: 'one', secs: 4 });
+        if (e.phase === 'carried' && (e.no ?? 1) > 1 && e.by === me.id) ctx.say('ALERT', 'Heavy! Walk it to the return.', { key: 'one', secs: 3 });
+        if (e.phase === 'home') { SFX.clonk?.(); board.floatText(SIM.STAND.x, 2.4, SIM.STAND.z, e.home + ' / ' + e.need + ' home', '#ffe08a'); }
         if (e.phase === 'banked') {
           ring.hide(); holdingUse = false;
           // Two confetti cannons at the stand and the crowd's roar, then the $∞ finale (round 6 #5).
@@ -205,12 +230,16 @@ export function setupRound2(ctx) {
         if (e.huddle && g) confetti.burst(g.x, 2.6, g.z, { n: confettiCount(60, low(), 30), secs: 1.6, speed: 3, up: 5 });
         break;
       }
-      case 'rest': if (e.one) { ending.land(); SFX.bonk(); } break;
+      case 'rest': if (e.one) {   // fb4-finale: a giant lands: the dust, the quake (by distance) and the THUD; dropped: a bonk
+        if (e.drop) { SFX.bonk(); break; }
+        const near = Math.max(0, 1 - Math.hypot(e.x - camera.position.x, e.z - camera.position.z) / 120);
+        giants.land(e.x, e.z, near); SFX.thud?.(near);
+      } break;
       case 'shift':
         // Council round 11 #4: the end card waits on the finale (the note may hold it); a rejoin into it: at once.
         if (e.phase === 'report' && e.report?.ending) (bank?.done ?? Promise.resolve())
           .then(() => ctx.whenPaIdle?.(END_PA_WAIT)).then(() => showEndCard(e.report));   // council round 12 4c: no PA card under it
-        if (e.phase === 'shift') { if (endingCard) ctx.centre?.release('end'); endingCard?.remove?.(); endingCard = null; ending.crack(null); bankEnd(); finaleUp = false; }
+        if (e.phase === 'shift') { if (endingCard) ctx.centre?.release('end'); endingCard?.remove?.(); endingCard = null; ending.crack(null); bankEnd(); finaleUp = false; finale.stop(); giantsHome = null; oneOpen = false; }
         break;
     }
   }
@@ -439,6 +468,29 @@ export function setupRound2(ctx) {
     beacon.show(!!gt, 1 / 60);
   }
 
+  // fb4-finale: where each giant is this frame: on the field (its ball), in a Rat's arms (held in front, chest high), or
+  // home round the return. No allocation: a fixed loop over the balls map and the players.
+  const placed = [false, false, false, false, false];   // by number, 1..GIANT.MAX
+  function placeGiants(c, dt) {
+    const lb = c?.lastBucket;
+    if (lb?.home && lb.phase !== 'done') giantsHome = { need: lb.need ?? 1, home: lb.home };
+    if (!giantsHome && (!lb || lb.phase === 'sky' || lb.phase === 'done')) { if (placed.some(Boolean)) { placed.fill(false); for (let no = 1; no <= GIANT.MAX; no++) giants.hide(no); } return; }   // no Last Bucket: no per-frame cost
+    placed.fill(false);
+    for (const b of ctx.balls().values()) if (b.kind === 'one' && !b.hidden) {
+      const no = b.no ?? 1; if (no > GIANT.MAX) continue;
+      giants.place(no, b.x, b.y - SIM.BALL_R + GIANT.R, b.z, b.rest ? 0 : dt * 0.8); placed[no] = true;
+    }
+    if (c?.phase === 'shift') for (const p of c.players ?? []) if (p.one) {
+      const no = p.one === true ? 1 : p.one, q = ctx.ratPose?.(p.id) ?? p; if (!q || no > GIANT.MAX) continue;
+      const fwd = p.id === me.id ? 0.95 : 0.55, y = p.id === me.id ? 0.62 : 1.0;   // your own: low and out front, so it reads without filling the view
+      giants.place(no, q.x - Math.sin(q.yaw ?? 0) * fwd, y, q.z - Math.cos(q.yaw ?? 0) * fwd); placed[no] = true;
+    }
+    if (giantsHome) for (const no of giantsHome.home) if (!placed[no] && no <= GIANT.MAX && !(no === 1 && oneOpen)) {
+      const h = homeSpot(no); giants.place(no, h.x, GIANT.R, h.z); placed[no] = true;
+    }
+    for (let no = 1; no <= GIANT.MAX; no++) if (!placed[no]) giants.hide(no);
+  }
+
   let hopperEmptyFor = 0;   // round 13 #2b: shift seconds the washer hopper has sat empty
   function tick(dt, now) {
     { const c0 = crew(); hopperEmptyFor = c0?.phase === 'shift' && !(c0.washer?.n > 0) ? hopperEmptyFor + dt : 0; }
@@ -465,13 +517,14 @@ export function setupRound2(ctx) {
       }
     }
     if (crankTurns > 0 && now - crankSent > 250) { link()?.act({ t: 'crank', side: cranking ?? 'L', turns: +crankTurns.toFixed(3) }); crankTurns = 0; crankSent = now; }
-    // Ball No. 1: drawn here, big and gold, not by the instanced balls.
-    const one = [...ctx.balls().values()].find(b => b.kind === 'one');
-    if (one) ending.ballOne(one.x, one.y, one.z); else ending.hideBall();
-    const shake = ending.tick(dt);
+    // fb4-finale: the giants (Ball No. 1 among them), drawn here, not by the instanced balls.
+    placeGiants(c, dt);
+    ending.tick(dt);
+    const shake = giants.tick(dt, !!ctx.settings?.()?.reduceMotion);   // reduce motion: no quake (the dust and the THUD stay)
     tickHush();   // council round 12 #3b
-    if (shake?.lengthSq() > 0) camera.position.add(shake);
+    if (shake.lengthSq() > 0) camera.position.add(shake);
     if (reveal) tickReveal();
+    finale.tick(dt);   // fb4-finale: the cinematic drives the camera while it plays
     if (cctv.isOn) {
       if (me.down > 0 || c.phase !== 'shift') cctv.exit();
       else cctv.update(dt, { pad: ctx.pad(), keys: ctx.keys, mouse: { ...mouse }, width: innerWidth, height: innerHeight });
@@ -503,7 +556,7 @@ export function setupRound2(ctx) {
     pa, onEvent, onSnapshot, rejoin, press, release, unlatch, latched: () => latched, capturing, mouseMove, wheel, toggleCCTV, tick, hudLine, prompt,
     venueParts: venues.parts,   // round 4: what the venue views animate (venues.js parts)
     haulBegin, haulEnd,
-    get cctvOn() { return cctv.isOn; }, get revealing() { return !!reveal; }, cueReady: cue => cueReadyOf(reveal, cue, now() / 1000) /* round 13 #7b: storycard waits on the shot */, get hushing() { return hushing(); },
+    get cctvOn() { return cctv.isOn; }, get revealing() { return !!reveal; }, cueReady: cue => cueReadyOf(reveal, cue, now() / 1000) /* round 13 #7b: storycard waits on the shot */, get hushing() { return hushing() || finale.playing; } /* fb4-finale: the cinematic hides the hand gear and the floats too */,
     setMouseDown(v) { mouse.down = v; if (v) mouse.click = true; },
   };
 }

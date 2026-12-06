@@ -4,6 +4,7 @@
 
 import { skyBanner, skyToClear } from './orbit.js';
 import { SIM } from './sim.js';
+import { giantLine } from './giantrules.js';   // fb4-finale: one giant ball per Rat
 
 export const HUDDLE = {
   R: 8,              // the ring round the stand (crew.mjs HUDDLE_R, GARY.HUDDLE_R)
@@ -59,6 +60,11 @@ export function lastBucketLine(c, meId, glyph = 'Ⓐ', stand = SIM.STAND) {   //
     : `SKY CLEAR · NOW ${esc(lb.step).toUpperCase()}`;           // round 12: the sky is clear, a card step isn't (owner: "never cleared")
   // Playthrough 5 C10: solo it is just HOLD SPACE ("TOGETHER · 0/1" read oddly with nobody to hold with).
   if (lb.phase === 'huddle') return (lb.slots ?? []).length <= 1 ? `HOLD ${glyph}` : `HOLD ${glyph} TOGETHER · <b>${(lb.held ?? []).length} / ${(lb.slots ?? []).length}</b>`;
+  // fb4-finale: with more than one giant, the line counts the balls home and says what to do (giantrules.js).
+  if ((lb.need ?? 1) > 1) {
+    const carriers = (c.players ?? []).filter(p => p.one).length, mine = (c.players ?? []).find(p => p.id === meId);
+    return giantLine(lb, { one: mine?.one || false }, lb.need - (lb.home?.length ?? 0) - carriers) ?? '';
+  }
   const carrier = on.find(p => p.one);
   if (carrier) {
     // Council round 11 8.3: it clipped at 800 px. One name plus a count ("BALL NO. 1 · HOME · 3/4 · WAITING: RAT2 +1"),
@@ -83,12 +89,12 @@ export const ONE_BEAM = Object.freeze({ SY: 2.8, SR: 2, PULSE: 0.12, HZ: 0.5, CA
 // c: the snapshot; balls: the client's balls (an iterable of { kind, x, z }). No allocation: it runs every frame.
 export function oneBeam(c, balls, out = { x: 0, z: 0, carried: null }) {
   const ph = c?.phase === 'shift' ? c.lastBucket?.phase : null;
-  if (ph === 'down') {
-    for (const b of balls ?? []) if (b.kind === 'one') { out.x = b.x; out.z = b.z; out.carried = null; return out; }
-    return null;
+  // fb4-finale: the beam marks Ball No. 1 (no 1) wherever it is, down or carried; once it's home, none.
+  if (ph === 'down' || ph === 'carried') {
+    for (const b of balls ?? []) if (b.kind === 'one' && (b.no ?? 1) === 1) { out.x = b.x; out.z = b.z; out.carried = null; return out; }
   }
   if (ph === 'carried' || ph === 'huddle') {
-    for (const p of c.players ?? []) if (p.one) { out.x = p.x; out.z = p.z; out.carried = p.id; return out; }
+    for (const p of c.players ?? []) if (p.one === 1 || p.one === true) { out.x = p.x; out.z = p.z; out.carried = p.id; return out; }
   }
   return null;
 }

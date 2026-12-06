@@ -42,7 +42,7 @@ test('C1: Ball No. 1 is picked up with a full pocket; other balls still say "Ful
   const b = m.crew.addBall({ x: a.x + 0.3, y: 0.02, z: a.z, vx: 0, vy: 0, vz: 0, kind: 'one' });
   b.rest = true;
   assert.equal(m.crew.pickup(a, b.id), true);
-  assert.equal(a.one, true);
+  assert.equal(a.one, 1, 'fb4-finale: the giant number (Ball No. 1)');
 });
 
 // ---- A12 -----------------------------------------------------------------------------------------------------------

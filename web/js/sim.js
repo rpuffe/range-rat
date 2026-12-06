@@ -179,8 +179,10 @@ function stepOnce(b, world) {
     const h = Math.hypot(b.vx, b.vz);
     if (h > 1) { const a = 6 * b.curve * dt / h, vx = b.vx; b.vx -= b.vz * a; b.vz += vx * a; }
   }
+  if (b.slow) b.vy = Math.max(b.vy, -b.slow);   // fb4-finale: a giant's slow fall (giantrules.js slowVy)
   b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
   ballFeatures(b, world);                  // the nets (where they hang at this venue), Dimples Rock, the Old Tractor
+  if (b.y < R && b.slow) { b.y = R; b.vx = b.vy = b.vz = 0; return true; }   // fb4-finale: a giant lands dead, no bounce
   if (b.y < R) {
     const r = groundContact(b, world, k);  // fairway, gravel, mud, or the creek's water
     if (r === 'rest') return true;

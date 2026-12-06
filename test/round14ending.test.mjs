@@ -75,13 +75,15 @@ function lastBucket(n = 1) {
   const log = [];
   const run = secs => { for (let i = 0; i < Math.round(secs * 10); i++) { t += 0.1; for (const p of c.players.values()) if (p.online > 0) p.seenAt = t * 1000; c.tick(0.1); log.push(...c.events); c.events = []; } };
   if (c.phase !== 'shift') { for (const p of ps) c.readyUp(p); run(1); }
-  for (let i = 0; i < 400 && ![...c.balls.values()].some(b => b.kind === 'one' && b.y <= 0.4); i++) run(0.5);
+  // fb4-finale: one giant per Rat: wait for all of them
+  const down = () => { const g = [...c.balls.values()].filter(b => b.kind === 'one'); return g.length >= (c.lastBucket?.need ?? 1) && g.every(b => b.rest); };
+  for (let i = 0; i < 400 && !down(); i++) run(0.5);
   return { c, ps, run, log };
 }
 test('#3d: the bank builds the case FOUND BY the crew; the first Owners\' morning flags Gary; the save keeps it; an old save builds one', () => {
   const m = lastBucket(2), { c, ps, run } = m;
-  const b = [...c.balls.values()].find(x => x.kind === 'one');
-  ps[1].x = b.x; ps[1].z = b.z; assert.ok(c.pickup(ps[1], b.id));
+  // fb4-finale: R1 brings Ball No. 1 home, R0 the other giant
+  for (const b of [...c.balls.values()].filter(x => x.kind === 'one')) { const p = (b.no ?? 1) === 1 ? ps[1] : ps[0]; p.x = b.x; p.z = b.z; assert.ok(c.pickup(p, b.id)); p.x = SIM.STAND.x; p.z = SIM.STAND.z; c.deposit(p); }
   for (const p of ps) { p.x = SIM.STAND.x + 0.3; p.z = SIM.STAND.z; c.input(p, { a: [{ t: 'hold', on: true }] }); }
   run(3.4);
   assert.equal(c.lastBucket.phase, 'done');

@@ -230,13 +230,15 @@ function lastBucket(n = 1) {
   const log = [];
   const run = secs => { for (let i = 0; i < Math.round(secs * 10); i++) { t += 0.1; for (const p of c.players.values()) if (p.online > 0) p.seenAt = t * 1000; c.tick(0.1); log.push(...c.events); c.events = []; } };
   if (c.phase !== 'shift') { for (const p of ps) c.readyUp(p); run(1); }
-  for (let i = 0; i < 400 && ![...c.balls.values()].some(b => b.kind === 'one' && b.y <= 0.4); i++) run(0.5);   // landed
+  // fb4-finale: one giant per Rat: wait for all of them
+  const down = () => { const g = [...c.balls.values()].filter(b => b.kind === 'one'); return g.length >= (c.lastBucket?.need ?? 1) && g.every(b => b.rest); };
+  for (let i = 0; i < 400 && !down(); i++) run(0.5);
   return { c, ps, run, log };
 }
 function bank({ c, ps, run, log }) {
-  const b = [...c.balls.values()].find(x => x.kind === 'one');
-  assert.ok(b, 'Ball No. 1 is on the field');
-  ps[0].x = b.x; ps[0].z = b.z; assert.ok(c.pickup(ps[0], b.id));
+  const gs = [...c.balls.values()].filter(x => x.kind === 'one');
+  assert.ok(gs.length, 'Ball No. 1 is on the field');
+  for (const b of gs) { ps[0].x = b.x; ps[0].z = b.z; assert.ok(c.pickup(ps[0], b.id)); ps[0].x = SIM.STAND.x; ps[0].z = SIM.STAND.z; c.deposit(ps[0]); }   // fb4-finale: every giant home
   for (const p of ps) { p.x = SIM.STAND.x + 0.3; p.z = SIM.STAND.z; c.input(p, { a: [{ t: 'hold', on: true }] }); }
   log.length = 0;
   run(3.4);

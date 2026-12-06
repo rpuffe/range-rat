@@ -13,14 +13,19 @@ function room(save, players = ['A']) {
   const ps = players.map(n => { const p = c.join(n); c.connect(p); return p; });
   return { c, run, ps, clock: () => t, advance: s => { t += s; } };
 }
-const one = c => [...c.balls.values()].find(b => b.kind === 'one');
+// fb4-finale: the giants are kind 'one' (one per Rat online, giantrules.js); Ball No. 1 is no 1.
+const one = c => [...c.balls.values()].find(b => b.kind === 'one' && (b.no ?? 1) === 1) ?? [...c.balls.values()].find(b => b.kind === 'one');
+const giants = c => [...c.balls.values()].filter(b => b.kind === 'one');
+const landed = c => giants(c).length > 0 && giants(c).every(b => b.rest);
 const toStand = p => { p.x = SIM.STAND.x; p.z = SIM.STAND.z; };
 const hold = (c, p, on = true) => c.input(p, { a: [{ t: 'hold', on }] });   // Use held (Ⓐ / Space / click)
 const done = c => c.lastBucket?.phase === 'done';
-// Walk A to Ball No. 1 and pick it up, then carry it to the stand.
+// Walk A to every giant on the field in turn (Ball No. 1 among them), pick it up and carry it home to the stand.
+// fb4-finale: the huddle opens once every giant is home; a giant in hand is home once its carrier reaches the return.
 function carryHome(c, a) {
-  const b = one(c); assert.ok(b, 'Ball No. 1 is on the field');
-  a.x = b.x; a.z = b.z; assert.ok(c.pickup(a, b.id), 'picked up');
+  const bs = giants(c); assert.ok(bs.length, 'Ball No. 1 is on the field');
+  if (a.one) { toStand(a); c.deposit(a); }
+  for (const b of bs) { a.x = b.x; a.z = b.z; assert.ok(c.pickup(a, b.id), 'picked up'); toStand(a); c.deposit(a); }
   toStand(a);
 }
 // ...and bank it: the huddle (council round 6 #5), every online Rat holding Use for 3 s.
@@ -68,9 +73,9 @@ test('Q1: a lost Ball No. 1 is sent again while the Last Bucket is active (the c
   const b = one(c); assert.ok(b);
   c.balls.delete(b.id);                         // any future lost-ball path
   run(1);
-  assert.equal(c.lastBucket.phase, 'falling', 'self-healed back to falling');
+  assert.ok(one(c) && one(c).y > 5 && !one(c).rest, 'fb4-finale: self-healed: it is falling again');
   run(20);
-  assert.ok(one(c), 'it fell again');
+  assert.ok(one(c)?.rest, 'it fell again');
   assert.equal(c.lastBucket.phase, 'down');
   assert.ok(bankOne(c, a, run));
 });
@@ -88,7 +93,7 @@ test('Q2: a Rat on the EVA when the Last Bucket begins is brought down, and the 
   run(ORBIT.RIDE + 1);
   assert.equal(st.riders.has(b.id), false, 'B landed within the ride time');
   assert.equal(b.pocket, 1, 'the bag came home');
-  run(8);
+  for (let i = 0; i < 30 && !landed(c); i++) run(1);   // fb4-finale: both giants down (one per Rat)
   toStand(b);
   assert.ok(bankOne(c, a, run), 'the huddle completes');
 });
@@ -182,7 +187,7 @@ test('playtest: the Rat who carries Ball No. 1 is credited, and an idle Rat cann
   const { c, run, ps: [a, b] } = room({ day: 30, venue: 5, venueDay: 2, outstanding: 2 }, ['A', 'B']);
   c.readyUp(a); c.readyUp(b); run(1);
   a.pocket = 1; a.pocketW = 1; toStand(a); c.deposit(a); c.countDebris(1);   // round 11: only debris counts down here
-  for (let i = 0; i < 60 && !(one(c) && one(c).rest); i++) run(1);
+  for (let i = 0; i < 60 && !landed(c); i++) run(1);
   b.x = -40; b.z = -100; b.movedAt = c.now();        // B is away and just moved: the huddle waits
   assert.equal(bankOne(c, a, run), false, 'B is not at the stand yet');
   b.movedAt = c.now() - 61_000;                       // B has not moved for a minute: counted present
@@ -201,7 +206,7 @@ function huddleRoom(names = ['A', 'B']) {
   run(1);
   const [a] = ps;
   a.pocket = 1; a.pocketW = 1; toStand(a); c.deposit(a); c.countDebris(1);   // round 11: only debris counts down here
-  for (let i = 0; i < 60 && !(one(c) && one(c).rest); i++) run(1);
+  for (let i = 0; i < 60 && !landed(c); i++) run(1);
   carryHome(c, a);
   for (const p of ps) { toStand(p); p.movedAt = c.now(); }
   run(0.1);
@@ -213,7 +218,7 @@ const snapLB = c => c.snapshot().lastBucket;
 test('huddle: no bank before 3.0 s of everyone holding (the bucket button alone does nothing)', () => {
   const { c, run, ps: [a, b] } = huddleRoom();
   c.deposit(a);
-  assert.equal(a.one, true, 'a deposit does not bank it any more');
+  assert.ok(!done(c), 'a deposit does not bank it any more');
   hold(c, a); run(3.5);
   assert.ok(!done(c), 'B is not holding');
   assert.equal(snapLB(c).sweep, 0);
@@ -288,37 +293,41 @@ test('huddle: a Rat who disconnects mid-sweep frees the ring as well', () => {
   assert.ok(done(c));
 });
 
-test('huddle: a ball hitting the carrier drops Ball No. 1 and returns the phase to down; picking it up again resumes', () => {
-  const { c, run, ps: [a, b] } = huddleRoom();
-  hold(c, a); hold(c, b); run(2);
+// fb4-finale: nobody carries a giant in the huddle (every one is home), so these are about the carry now.
+test('carry: a ball hitting a carrier drops their giant at their feet and the phase goes back to down; picking it up resumes', () => {
+  const r = room({ day: 30, venue: 5, venueDay: 2, outstanding: 2 }, ['A', 'B']);
+  const { c, run, ps: [a, b] } = r;
+  c.readyUp(a); c.readyUp(b); run(1);
+  a.pocket = 1; a.pocketW = 1; toStand(a); c.deposit(a); c.countDebris(1);
+  for (let i = 0; i < 60 && !landed(c); i++) run(1);
+  const g = one(c); a.x = g.x; a.z = g.z; assert.ok(c.pickup(a, g.id)); run(0.1);
+  assert.equal(c.lastBucket.phase, 'carried');
+  assert.equal(a.one, 1, 'A has Ball No. 1');
   c.addBall({ x: a.x - 3, y: 1, z: a.z, vx: 30, vy: 0, vz: 0, kind: 'range', by: b.id });
   run(0.3);
   assert.ok(a.down > 0, 'the carrier was hit');
   assert.equal(a.one, false);
   assert.equal(c.lastBucket.phase, 'down');
-  run(3.5);
-  assert.ok(!done(c), 'nobody banks a ball on the ground');
-  a.down = 0; a.movedAt = c.now();
-  const ball = one(c); assert.ok(ball, 'Ball No. 1 lies at the stand');
-  a.x = ball.x; a.z = ball.z; assert.ok(c.pickup(a, ball.id));
-  toStand(a); run(0.1);
-  assert.equal(c.lastBucket.phase, 'huddle', 'back in the huddle');
-  run(3.1);
-  assert.ok(done(c), 'still holding: banked');
+  const ball = one(c); assert.ok(ball && Math.hypot(ball.x - a.x, ball.z - a.z) < 1, 'Ball No. 1 lies at their feet');
+  assert.equal(ball.no, 1, 'still Ball No. 1');
+  b.x = ball.x; b.z = ball.z; assert.ok(c.pickup(b, ball.id), 'anyone may pick it up'); run(0.1);
+  assert.equal(c.lastBucket.phase, 'carried');
+  toStand(b); run(0.1);
+  assert.deepEqual(c.lastBucket.home, [1], 'walking it to the return puts it home');
+  assert.equal(c.lastBucket.oneBy, b.id, 'and B gets the credit for Ball No. 1');
+  assert.equal(c.lastBucket.phase, 'down', 'one giant is still out there');
 });
 
-test('huddle: the carrier walking away from the stand ends the huddle; going offline does too', () => {
+test('huddle: a Rat walking out of the ring mid-sweep resets it; going offline frees their slot', () => {
   const { c, run, ps: [a, b] } = huddleRoom();
-  hold(c, a); hold(c, b);
+  hold(c, a); hold(c, b); run(1);
   a.x = SIM.STAND.x + 20; a.movedAt = c.now(); run(0.1);
-  assert.equal(c.lastBucket.phase, 'carried');
+  assert.equal(c.lastBucket.phase, 'huddle', 'every giant is still home: the huddle stays open');
+  assert.equal(snapLB(c).sweep, 0, 'the sweep starts again');
   run(4);
   assert.ok(!done(c));
-  toStand(a); run(0.1);
-  assert.equal(c.lastBucket.phase, 'huddle');
-  c.disconnect(a); run(4);
-  assert.ok(!done(c), 'an offline carrier never banks');
-  assert.equal(c.lastBucket.phase, 'carried');
+  c.disconnect(a); run(3.2);
+  assert.ok(done(c), 'an offline Rat has no slot: B banks it');
 });
 
 test('huddle: solo banks after 3 s of holding alone', () => {
@@ -331,13 +340,16 @@ test('huddle: solo banks after 3 s of holding alone', () => {
 });
 
 test('huddle: the self-heal still recovers a lost ball', () => {
-  const { c, run, ps: [a] } = huddleRoom(['A']);
-  hold(c, a); run(1);
+  const { c, run, ps: [a] } = room({ day: 30, venue: 5, venueDay: 2, outstanding: 2 });
+  c.readyUp(a); run(1);
+  a.pocket = 1; a.pocketW = 1; toStand(a); c.deposit(a); c.countDebris(1);
+  for (let i = 0; i < 60 && !landed(c); i++) run(1);
+  const g = one(c); a.x = g.x; a.z = g.z; assert.ok(c.pickup(a, g.id)); run(0.1);
   a.one = false;                                  // any future lost-ball path
   run(0.2);
-  assert.equal(c.lastBucket.phase, 'falling', 'self-healed back to falling');
+  assert.ok(one(c) && one(c).y > 5, 'fb4-finale: self-healed: Ball No. 1 falls again');
   run(20);
-  assert.ok(one(c), 'it fell again');
+  assert.ok(one(c)?.rest, 'it fell again');
   assert.ok(bankOne(c, a, run), 'and the huddle banks it');
 });
 
@@ -462,8 +474,18 @@ test('sky: the self-heal never sends Ball No. 1 while the sky holds', () => {
 });
 
 // ---- round 7 #10.2: the huddle waits less for a missing Rat ----------------------------------------------------------
+// fb4-finale: the carry (nobody carries in the huddle now: every giant is home first).
+function carryRoom() {
+  const r = room({ day: 30, venue: 5, venueDay: 2, outstanding: 2 }, ['A', 'B']);
+  const { c, run, ps: [a, b] } = r;
+  c.readyUp(a); c.readyUp(b); run(1);
+  a.pocket = 1; a.pocketW = 1; toStand(a); c.deposit(a); c.countDebris(1);
+  for (let i = 0; i < 60 && !landed(c); i++) run(1);
+  const g = one(c); a.x = g.x; a.z = g.z; assert.ok(c.pickup(a, g.id)); a.x += 3; run(0.1);
+  return r;
+}
 test('10.2: an offline carrier drops Ball No. 1 where they stood after 5 s; another Rat picks it up and banks it', () => {
-  const { c, run, ps: [a, b] } = huddleRoom();
+  const { c, run, ps: [a, b] } = carryRoom();
   const at = { x: a.x, z: a.z };
   c.disconnect(a); run(4.8);
   assert.ok(a.one, 'still carrying inside the grace');
@@ -472,19 +494,19 @@ test('10.2: an offline carrier drops Ball No. 1 where they stood after 5 s; anot
   assert.equal(c.lastBucket.phase, 'down');
   const ball = one(c);
   assert.ok(ball && Math.hypot(ball.x - at.x, ball.z - at.z) < 0.01, 'where they stood');
-  b.x = ball.x; b.z = ball.z; assert.ok(c.pickup(b, ball.id), 'B picks it up');
-  toStand(b); b.movedAt = c.now(); run(0.1);
-  assert.equal(c.lastBucket.phase, 'huddle');
+  carryHome(c, b); b.movedAt = c.now(); run(0.1);
+  assert.equal(c.lastBucket.phase, 'huddle', 'B carried both home: the huddle opens');
   hold(c, b); run(3.2);
   assert.ok(done(c), 'B banks it (A is offline: no slot)');
+  assert.ok(b.shift.banked >= 1, 'B brought Ball No. 1 home: B gets the credit');
 });
 
 test('10.2: a reconnect inside 5 s keeps the ball', () => {
-  const { c, run, ps: [a] } = huddleRoom();
+  const { c, run, ps: [a] } = carryRoom();
   c.disconnect(a); run(3);
   c.connect(a); run(5);
   assert.ok(a.one, 'still carrying');
-  assert.equal(one(c), undefined);
+  assert.equal(giants(c).length, 1, 'only the other giant is on the field');
 });
 
 test('10.2: a Rat idle for 20 s counts as present and holding (19 s does not)', () => {

@@ -742,3 +742,49 @@ export function dash(tier = 0) {
   const k = Math.max(0, Math.min(3, tier | 0));
   burst(c, { dur: 0.22 - k * 0.03, vol: 0.035 + k * 0.008, type: 'bandpass', f: 500 + k * 250, fEnd: 1600 + k * 600, q: 1.2, attack: 0.03 });
 }
+
+// ---- owner wave 4, the finale lane (design/fb4-finale.md) ----
+// A giant ball lands: a sub-bass drop, a ground-shaking rumble and a dull crack of turf. near: 0..1, louder up close.
+export function thud(near = 1) {
+  const c = live();
+  if (!c) return;
+  const k = 0.45 + 0.55 * Math.max(0, Math.min(1, near));
+  tone(c, { freq: 62, endFreq: 28, dur: 0.9, vol: 0.55 * k, attack: 0.004 });
+  tone(c, { freq: 110, endFreq: 48, dur: 0.35, vol: 0.3 * k, attack: 0.002 });
+  burst(c, { dur: 1.1, vol: 0.32 * k, type: 'lowpass', f: 420, fEnd: 90, q: 0.7, attack: 0.004 });
+  burst(c, { dur: 0.06, vol: 0.18 * k, type: 'bandpass', f: 900, q: 1.2, attack: 0.001 });
+}
+// The range's balls lift away: a soft rising shimmer of noise and a few high notes, over about two seconds.
+export function liftAway() {
+  const c = live();
+  if (!c) return;
+  burst(c, { dur: 2.2, vol: 0.08, type: 'bandpass', f: 600, fEnd: 5200, q: 1.4, attack: 0.5 });
+  [1047, 1319, 1568, 2093, 2637].forEach((f, i) => tone(c, { freq: f, t: 0.25 + i * 0.22, dur: 0.7, vol: 0.035, attack: 0.02 }));
+}
+// The finale's music: a slow I-V-vi-IV in C on soft pads with a bell melody, then a long major chord for the push into
+// the gold ball. Returns stop() (a skip fades it out). secs: the cinematic's length.
+export const FINALE_CHORDS = Object.freeze([[261.63, 329.63, 392], [196, 246.94, 293.66], [220, 261.63, 329.63], [174.61, 220, 261.63]]);
+export function finaleMusic(secs = 40) {
+  const c = live();
+  if (!c) return () => {};
+  const bus = c.createGain(); bus.gain.value = 0.0001; bus.connect(master);
+  const t0 = c.currentTime;
+  bus.gain.exponentialRampToValueAtTime(1, t0 + 1.5);
+  const bar = 3.2, bars = Math.max(1, Math.floor((secs - 6) / bar));
+  for (let i = 0; i < bars; i++) {
+    const ch = FINALE_CHORDS[i % 4], t = i * bar;
+    for (const f of ch) { tone(c, { freq: f, type: 'triangle', t, dur: bar + 0.4, vol: 0.035, attack: 0.6, dest: bus }); tone(c, { freq: f / 2, t, dur: bar + 0.4, vol: 0.03, attack: 0.8, dest: bus }); }
+    [0, 1, 2, 1].forEach((n, j) => tone(c, { freq: ch[n] * 2, t: t + j * bar / 4, dur: 0.9, vol: 0.025, attack: 0.01, dest: bus }));
+  }
+  const end = bars * bar;   // the last chord: C major, held, swelling into the gold
+  for (const f of [130.81, 261.63, 329.63, 392, 523.25]) tone(c, { freq: f, type: 'triangle', t: end, dur: Math.max(4, secs - end + 2), vol: 0.05, attack: 2.5, dest: bus });
+  let stopped = false;
+  const stop = () => {
+    if (stopped) return; stopped = true;
+    const n = c.currentTime;
+    bus.gain.cancelScheduledValues(n); bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), n); bus.gain.exponentialRampToValueAtTime(0.0001, n + 0.6);
+    setTimeout(() => bus.disconnect(), 900);
+  };
+  setTimeout(stop, (secs + 3) * 1000);
+  return stop;
+}

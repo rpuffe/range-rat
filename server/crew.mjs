@@ -32,6 +32,7 @@ import { cachedAreas, spreadPick } from '../web/js/spread.js';   // fb4-auto: th
 import { shortfall, shortfalls, clubDuskJobs, dealJobs, gaugeOk as gaugeHolds, gaugeMiss, RALLY_LINES, RALLY_MARGIN, RALLY_RECHECK, RALLY_PICK, rallyAt, RALLY_AT, UPKEEP_MARGIN } from '../web/js/rally.js';
 import { GARY_INTRO, introDue, newIntro, stepIntro, garyNext, garyMorning, stepChat, pingStall, commendFor, bossSlip } from '../web/js/garyvisit.js';   // owner playtest 3 §6
 import { GARY_COUNT, huddleCalls } from '../web/js/huddlerules.js';
+import { GIANT, giantCount, giantDrops, allHome, lostNos, giantPhase } from '../web/js/giantrules.js';   // fb4-finale: one giant ball per Rat
 import { newGather, stepGather, speechIndex, signIndex, GATHER } from '../web/js/garyhorn.js';   // fb-gary: the horn huddle
 //   // playthrough 3 #2: the Board's count is the last 5 s
 import { maxMult, curveStep, finishCurve, cleanCurve, paceAt, OWNER, yesterdayPace, cleanYesterday, raceYesterday, ownerRecord, cleanOwner,
@@ -564,9 +565,10 @@ export class Crew {
     if (b.hands) return this.mods.first('take', p, b);   // round 11: a Rats-only ball (a souvenir, a hazard): its venue module takes it
     if (b.kind === 'one') {                                // Ball No. 1 rides in your hands, outside the pocket
       if (p.one || p.diving) return false;
-      this.balls.delete(id); p.one = true;
-      if (this.lastBucket) { this.lastBucket.phase = 'carried'; this.lastBucket.by = p.id; }
-      this.events.push({ t: 'gone', id, by: p.id }, { t: 'lastbucket', phase: 'carried', by: p.id });
+      this.balls.delete(id); p.one = b.no ?? 1;   // fb4-finale: which giant (1: Ball No. 1)
+      if (this.lastBucket && this.lastBucket.phase !== 'huddle') { this.lastBucket.phase = 'carried'; this.lastBucket.by = p.id; }
+      this.events.push({ t: 'gone', id, by: p.id }, { t: 'lastbucket', phase: 'carried', by: p.id, no: p.one });
+      this.dirty = true;
       return true;
     }
     if (p.pocket >= g.pocket) return false;
@@ -595,7 +597,7 @@ export class Crew {
   deposit(p) {
     if (p.down > 0 || !atStand(p)) return;
     if (p.treasure) this.bankTreasure(p);
-    if (p.one) return this.depositOne(p);
+    if (p.one) return this.homeGiant(p);   // fb4-finale: a giant goes home (the huddle banks them all)
     if (p.pocket <= 0) return;
     const n = p.pocket, w = p.pocketW ?? n;
     p.pocket = 0; p.pocketW = 0;
@@ -2306,8 +2308,11 @@ export class Crew {
       this.dirty = true;
       return;
     }
-    this.lastBucket = { phase: 'falling', t: 3 };
-    this.events.push({ t: 'lastbucket', phase: 'falling' });
+    // fb4-finale: the range is cleared (the client lifts every ball away), then one giant per Rat online falls.
+    this.events.push({ t: 'lastbucket', phase: 'clear' });
+    for (const [id, b] of this.balls) if (!b.sunk && b.kind !== 'one') { this.balls.delete(id); this.events.push({ t: 'gone', id, lift: true }); }
+    this.lastBucket = { phase: 'falling', t: GIANT.CLEAR_SECS, need: giantCount(this.onlineCount()), home: [] };
+    this.events.push({ t: 'lastbucket', phase: 'falling', need: this.lastBucket.need });
     this.pa('one', { once: true });
     this.dirty = true;
   }
@@ -2322,7 +2327,7 @@ export class Crew {
 
   stepLastBucket(dt) {
     let lb = this.lastBucket;
-    if (!lb || this.phase !== 'shift') return;
+    if (!lb || this.phase !== 'shift' || lb.phase === 'done') return;
     if (lb.phase === 'sky') {        // round 7 #5: the sky is clear enough: Ball No. 1 falls
       if (this.skyBlocked()) return;
       this.beginLastBucket();
@@ -2332,20 +2337,23 @@ export class Crew {
     const now = this.now();
     for (const p of this.players.values()) if (p.one && p.online === 0 && now - p.seenAt > DRIVER_GRACE_MS) this.dropOne(p);
     lb = this.lastBucket;
-    // Self-healing: if Ball No. 1 is neither on the field nor in anyone's hands, find it or send it again.
-    if ((lb.phase === 'down' || lb.phase === 'carried' || lb.phase === 'huddle') && !this.balls.has(lb.id) && ![...this.players.values()].some(p => p.one)) {
-      const b = [...this.balls.values()].find(o => o.kind === 'one');
-      if (b) { lb.phase = 'down'; lb.id = b.id; }
-      else { lb = this.lastBucket = { phase: 'falling', t: 3 }; this.dirty = true; }
+    lb.need ??= 1; lb.home ??= [];
+    // fb4-finale: the giants fall, one per Rat (giantrules.js): slowly, from high up, and land STAGGER s apart.
+    if (lb.phase === 'falling' && (lb.t -= dt) <= 0) {
+      for (const d of giantDrops(lb.need, this.rng)) this.addBall({ x: d.x, y: d.y, z: d.z, vx: 0, vy: 0, vz: 0, kind: 'one', no: d.no, slow: GIANT.FALL_V });
+      lb.phase = 'down'; this.dirty = true;
     }
-    if (lb.phase === 'falling' && (lb.t -= dt) <= 0 && !lb.id) {
-      // Ball No. 1 comes home: high above the field, landing 90–120 m out, away from the pond.
-      const tx = (this.rng() - 0.5) * 70, tz = -(90 + this.rng() * 30), secs = 6;
-      const vy = (0 - 120 + 0.5 * SIM.G * secs * secs) / secs;
-      const b = this.addBall({ x: tx, y: 120, z: tz + 8, vx: 0, vy, vz: -8 / secs, kind: 'one' });
-      if (b) { lb.id = b.id; lb.phase = 'down'; }
-    }
-    if (lb.phase === 'carried' || lb.phase === 'huddle') this.stepHuddle(lb, dt);
+    if (lb.phase === 'falling') return;
+    // A carrier at the return puts their giant home (no button: walking it in is the whole job).
+    for (const p of this.players.values()) if (p.one && p.down <= 0 && p.online > 0 && atStand(p)) this.homeGiant(p);
+    // Self-healing: a giant that is neither home, on the field nor in anyone's hands falls again.
+    const field = [...this.balls.values()].filter(o => o.kind === 'one').map(o => o.no ?? 1), carried = [...this.players.values()].filter(p => p.one).map(p => p.one === true ? 1 : p.one);
+    const lost = lostNos(lb, field, carried);
+    if (lost.length) for (const d of giantDrops(lb.need, this.rng)) if (lost.includes(d.no)) this.addBall({ x: d.x, y: GIANT.DROP_Y, z: d.z, vx: 0, vy: 0, vz: 0, kind: 'one', no: d.no, slow: GIANT.FALL_V });
+    const ph = giantPhase(lb, carried.length);
+    if (ph !== 'huddle' && lb.phase === 'huddle') Object.assign(lb, { sweep: 0, slots: null, in: null, held: null, key: null });
+    if (ph !== 'huddle') { if (lb.phase !== ph) { lb.phase = ph; this.dirty = true; } return; }
+    this.stepHuddle(lb, dt);
   }
 
   // The huddle beat (council round 6 #5). The carrier at the stand turns 'carried' into 'huddle': one ring slot per
@@ -2354,17 +2362,10 @@ export class Crew {
   // returns it to 'carried'. Idle Rats count as present and holding (playtest: one AFK Rat stalled the ending).
   huddleIn(o, now) { return Math.hypot(o.x - SIM.STAND.x, o.z - SIM.STAND.z) < HUDDLE_R || now - (o.movedAt ?? now) > HUDDLE_IDLE_MS; }
   huddleHeld(o, now) { return now - (o.movedAt ?? now) > HUDDLE_IDLE_MS || (!!o.holding && o.down <= 0 && this.huddleIn(o, now)); }
+  // fb4-finale: the huddle opens once every giant is home (allHome); Ball No. 1's bringer is the one the bank credits.
   stepHuddle(lb, dt) {
-    const carrier = [...this.players.values()].find(p => p.one);
-    const ring = carrier && Math.hypot(carrier.x - SIM.STAND.x, carrier.z - SIM.STAND.z);
-    const there = carrier && carrier.online > 0 && carrier.down <= 0 && (lb.phase === 'huddle' ? ring < HUDDLE_R : atStand(carrier));
-    if (!there) {
-      if (lb.phase === 'huddle') {
-        Object.assign(lb, { phase: 'carried', sweep: 0, slots: null, in: null, held: null, key: null });
-        this.events.push({ t: 'lastbucket', phase: 'carried', by: carrier?.id ?? lb.by, back: true });
-      }
-      return;
-    }
+    const carrier = this.players.get(lb.oneBy) ?? this.online()[0];
+    if (!carrier || !allHome(lb)) return;
     if (lb.phase !== 'huddle') {
       Object.assign(lb, { phase: 'huddle', by: carrier.id, sweep: 0, key: null });
       this.events.push({ t: 'lastbucket', phase: 'huddle', by: carrier.id });
@@ -2379,6 +2380,19 @@ export class Crew {
     if (lb.sweep >= HUDDLE_HOLD - 1e-6) this.depositOne(carrier);
   }
 
+  // fb4-finale: a giant reaches the return: it sits there (giantrules.js homeSpot) until the bank. Ball No. 1's bringer
+  // is credited with the bank. The last one home opens the huddle (stepLastBucket).
+  homeGiant(p) {
+    const lb = this.lastBucket, no = p.one === true ? 1 : p.one;
+    p.one = false;
+    if (!lb || lb.phase === 'done') return false;
+    if (!lb.home.includes(no)) lb.home.push(no);
+    if (no === 1) lb.oneBy = p.id;
+    this.events.push({ t: 'lastbucket', phase: 'home', by: p.id, no, home: lb.home.length, need: lb.need });
+    this.dirty = true;
+    return true;
+  }
+
   // Banking Ball No. 1: the huddle's sweep calls this at 3 s. The bucket button alone only says who is missing.
   depositOne(p) {
     const online = this.online(), now = this.now(), lb = this.lastBucket;
@@ -2386,7 +2400,7 @@ export class Crew {
     if (near < online.length) { this.events.push({ t: 'huddle', n: near, of: online.length, by: p.id }); return false; }
     if (lb?.phase !== 'huddle' || !(lb.sweep >= HUDDLE_HOLD - 1e-6)) return false;
     for (const o of this.players.values()) o.holding = false;
-    p.one = false;
+    p.one = false;   // fb4-finale: the giants are all home by now; nobody carries one
     const v = this.valueNow();
     const pay = cents(ONE_YEAR * v.bv);
     p.shift.banked++; p.shift.cash = cents(p.shift.cash + pay);   // the end card credits the Rat who carried it
@@ -2410,7 +2424,7 @@ export class Crew {
     if (this.balls.size >= SIM.MAX_BALLS) return null;
     const b = { id: this.nextBall++, ...s, rest: false, acc: 0 };
     this.balls.set(b.id, b);
-    this.events.push({ t: 'spawn', id: b.id, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, kind: b.kind, curve: b.curve || undefined });
+    this.events.push({ t: 'spawn', id: b.id, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, kind: b.kind, curve: b.curve || undefined, no: b.no || undefined, slow: b.slow || undefined });
     return b;
   }
 
@@ -2578,7 +2592,7 @@ export class Crew {
         break;
       }
       if (this.pondOpen() && b.kind !== 'one' && b.y <= SIM.BALL_R + 0.05 && inPond(b)) { this.sink(b); continue; }
-      if (stopped) { this.events.push({ t: 'rest', id: b.id, x: b.x, z: b.z, ...(b.kind === 'one' ? { one: true } : {}) }); this.mods.call('onRest', b); }
+      if (stopped) { if (b.slow) b.slow = 0; this.events.push({ t: 'rest', id: b.id, x: b.x, z: b.z, ...(b.kind === 'one' ? { one: true, no: b.no ?? 1 } : {}) }); this.mods.call('onRest', b); }
     }
     // The creek carries balls: inflow to the Delta (they sink: the diver's pile), outflow to the Grate (the cart's pile).
     for (const b of this.balls.values()) {
@@ -2668,12 +2682,13 @@ export class Crew {
   // Ball No. 1 leaves your hands at rest beside you, or on the dock if that's in the pond: a diver can't
   // pick it up, so a ball in the water would be lost for good.
   dropOne(p, off = 0) {
+    const no = p.one === true ? 1 : p.one;   // fb4-finale: which giant
     p.one = false;
     let x = p.x + off, z = p.z;
     if (inPond({ x, z })) { x = POND.DOCK.x; z = POND.DOCK.z + 1.5; }
-    const b = this.addBall({ x, y: SIM.BALL_R, z, vx: 0, vy: 0, vz: 0, kind: 'one' });
-    if (b) { b.rest = true; this.events.push({ t: 'rest', id: b.id, x: b.x, z: b.z, one: true }); }
-    if (this.lastBucket && this.lastBucket.phase !== 'done') { this.lastBucket.phase = 'down'; this.lastBucket.id = b?.id; }
+    const b = this.addBall({ x, y: SIM.BALL_R, z, vx: 0, vy: 0, vz: 0, kind: 'one', no });
+    if (b) { b.rest = true; this.events.push({ t: 'rest', id: b.id, x: b.x, z: b.z, one: true, no, drop: true }); }
+    if (this.lastBucket && this.lastBucket.phase !== 'done' && this.lastBucket.phase !== 'huddle') this.lastBucket.phase = [...this.players.values()].some(o => o.one) ? 'carried' : 'down';
     this.dirty = true;
     return b;
   }
@@ -2884,7 +2899,7 @@ export class Crew {
       ...(this.phase === 'report' && this.notYet ? { notYet: true } : {}),
       // Playthrough 5: "Card done · clock out" — null unless the card is done mid-shift; n of `of` Rats are holding it.
       clockOut: this.canClockOut() ? { n: this.clockOut?.size ?? 0, of: this.onlineCount() } : null,
-      lastBucket: this.lastBucket && { phase: this.lastBucket.phase, by: this.lastBucket.by ?? null,
+      lastBucket: this.lastBucket && { phase: this.lastBucket.phase, by: this.lastBucket.by ?? null, need: this.lastBucket.need ?? 1, home: this.lastBucket.home ?? [],
         ...(this.lastBucket.phase === 'sky' ? { debris: this.skyDebris(), step: this.skyStep() } : {}),
         ...(this.lastBucket.phase === 'huddle' ? { sweep: +this.lastBucket.sweep.toFixed(2), slots: this.lastBucket.slots ?? [], in: this.lastBucket.in ?? [], held: this.lastBucket.held ?? [] } : {}) },
       washer: this.perks.washer ? { n: this.hopper.n, credit: this.hopper.credit, auto: this.perks.washAuto,
@@ -2937,7 +2952,7 @@ export class Crew {
       k: 'welcome', code: this.code, you, report: this.report, s: this.snapshot(),
       // Round 11: a saved crew coming back (no shift yet this session): "Previously on Range Rat" and the next goal.
       ...(this.previously && !this.night ? { previously: { ...this.previously, next: this.goalWire()?.strip?.next ?? (this.endless ? 'NEXT: PICK A CONTRACT' : null) } } : {}),
-      balls: [...this.balls.values()].map(b => ({ id: b.id, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, rest: b.rest, kind: b.kind, sunk: !!b.sunk, ...(b.creek ? { creek: true } : {}) })),
+      balls: [...this.balls.values()].map(b => ({ id: b.id, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, rest: b.rest, kind: b.kind, sunk: !!b.sunk, ...(b.creek ? { creek: true } : {}), ...(b.no ? { no: b.no } : {}), ...(b.slow ? { slow: b.slow } : {}) })),
     };
   }
 

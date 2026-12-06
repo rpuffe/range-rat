@@ -77,7 +77,7 @@ test('6.5: your own banks route to the HUD and count up', () => {
 
 test('6.7: the ending report holds Ready until the end card has been up 10 s; 30 s countdown', () => {
   assert.equal(ENDCARD_HOLD, 10); assert.equal(ENDING_READY_SECS, 30);
-  assert.ok(ENDCARD_AT > 20 && ENDCARD_AT < 40);
+  assert.ok(ENDCARD_AT > 20 && ENDCARD_AT < 80, 'fb4-finale: the cinematic (≤ FINALE_MAX s) plays before the flash');
   assert.equal(endingReadyFrom(1000), 1000 + (ENDCARD_AT + 10) * 1000);
 });
 

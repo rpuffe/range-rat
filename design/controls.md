@@ -65,6 +65,13 @@ which main.js sets true each frame while in water and A / Space is held. The inp
 The ui lane implements LB / RB paging in the shop; use `pageStep(event|pad)` from `bindings.js` if you need
 the same pairing elsewhere (returns -1 / 0 / +1).
 
+## The finale (fb4-finale)
+
+The Last Bucket's cinematic (after the note from inside Ball No. 1) shows "Any button: skip" in its lower bar. Any pad
+button, key or mouse click skips it to the end card, on your own screen only; a button already held when it starts
+must be let go first, and nothing skips in its first second. Carrying a giant ball uses the usual pick-up (Use) and
+walking it into the return puts it home (no button).
+
 ## Modals (kitchen, garage minigames)
 
 Kitchen: A / Space / Enter is the action, B / Esc leaves, as those cards say on screen.

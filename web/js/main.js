@@ -64,7 +64,8 @@ import { nearestReturn as moweReturn } from './layout.js';   // council round 13
 import { menuFor, GARY_LINE } from './menu.js';
 import { setupRound2 } from './round2.js';
 import { gatherBoard, hornShout, gatherSign, signSecs, speechLine } from './garyhorn.js';   // fb-gary: the horn huddle
-import { garyCountdown, oneBeam, oneBeamScale, ONE_BEAM, huddleLine, HUDDLE_CALL } from './huddlerules.js';   // round 6 #5: the Board's GARY 3 · 2 · 1; council round 12 #3a: Ball No. 1's beam
+import { garyCountdown, oneBeam, oneBeamScale, ONE_BEAM, huddleLine, HUDDLE_CALL } from './huddlerules.js';
+import { carryMul } from './giantrules.js';   // fb4-finale: a giant ball is heavy   // round 6 #5: the Board's GARY 3 · 2 · 1; council round 12 #3a: Ball No. 1's beam
 import { createScuba } from './scuba.js';
 import { createCave } from './cavebuild.js';   // fb2-dive: Gary's Grotto
 import { CAVE, WALL_ARC, inCaveOnly, floorEye, topEye, buoyStep, canOpenChest } from './cave.js';
@@ -765,7 +766,7 @@ function onEvent(e) {
   if (e.t === 'poach') board.rivalTick('−5 %', 3);   // round 14 #5b (builder 3's hand-off): SITE 13's red tick, 3 s
   if (e.t === 'dispatch') { if (e.by === me.id) { toast('Drones, here!', 2); } else feed(`${nameOf(e.by)}: "Drones, here!"`); dispatchRing.show(e); }
   switch (e.t) {
-    case 'spawn': addBall({ id: e.id, x: e.x, y: e.y, z: e.z, vx: e.vx, vy: e.vy, vz: e.vz, rest: false, kind: e.kind, curve: e.curve ?? 0 }); customerSwing(e.x, e.y, e.z); break;
+    case 'spawn': addBall({ id: e.id, x: e.x, y: e.y, z: e.z, vx: e.vx, vy: e.vy, vz: e.vz, rest: false, kind: e.kind, curve: e.curve ?? 0, ...(e.no ? { no: e.no } : {}), ...(e.slow ? { slow: e.slow } : {}) }); if (e.kind !== 'one') customerSwing(e.x, e.y, e.z); break;   // fb4-finale: a giant's number and its slow fall
     case 'sink': {
       let b = balls.get(e.id);
       if (!b) { addBall({ id: e.id, x: e.x, y: bedAt(e.x, e.z), z: e.z, vx: 0, vy: 0, vz: 0, rest: true, kind: e.kind }); b = balls.get(e.id); }
@@ -1105,7 +1106,7 @@ function applySnapshot(s) {
     cave.setOpen(!!s.pond?.unlocked); cave.setChest(!!s.pond?.cave?.chest);
     scuba.setMates(s.players.filter(p => p.diving && inPond(p)));   // round 6 #9: the surface boil over every diver
   }
-  me.grime = mine?.grime ?? 0; me.one = !!mine?.one;
+  me.grime = mine?.grime ?? 0; me.one = mine?.one || false;   // fb4-finale: the giant's number (1: Ball No. 1)
   shedSign.boards.visible = !s.fries?.open;
   shedSign.fries.scale.y = Math.max(0.05, (s.fries?.stock ?? 0) / FRIES.MAX);
   gp = gearPerks(me.gear);
@@ -2158,7 +2159,7 @@ function hud(dt = 0) {
     : bossFighting(crew.mower) && me.wand && Math.hypot(crew.mower.x - me.x, crew.mower.z - me.z) > (my.washReach ?? WASH.RANGE) + 1.5 + BOSS.BODY_R ? BOSS_LINES.closer
     : crew.lastBucket?.phase === 'huddle' ? ''          // round 6 #5: the banner says HOLD Ⓐ TOGETHER (one text)
     : me.one ? ''   // the Last Bucket banner says it
-    : nearestBall()?.kind === 'one' ? `${btn}  Pick up Ball No. 1`
+    : nearestBall()?.kind === 'one' ? `${btn}  Pick up Ball No. ${nearestBall().no ?? 1}`   // fb4-finale: the giants are numbered
     : chatting ? ''   // §6.3: his bubble is the exchange
     : canChat() ? `Hold ${btn}: chat to Gary`
     : canFill() ? (crew.filling?.includes(me.id) ? `Basket ${crew.basket ?? 0}/${crew.basketMax ?? BUCKETS.BASKET}` : (crew.basket ?? 0) >= (crew.basketMax ?? BUCKETS.BASKET) ? 'Basket full' : (crew.filling?.length ?? 0) >= 2 ? 'Both chutes busy' : `Hold ${btn}: fill a bucket`)
@@ -2383,7 +2384,7 @@ function frameBody(now) {
     if (wantSprint && stamina > 0) { stamina = Math.max(0, stamina - dt); restT = 0; if (!stamina) padSprint = false; }
     else if ((restT += dt) > SPRINT.REGEN_DELAY) stamina = Math.min(maxStam, stamina + dt * maxStam / 3);
     sprinting = wantSprint && stamina > 0;
-    const speed = my.walk * (sprinting ? SPRINT.SPEED : 1) * (wetPond(me) || creekDiving(me) ? diveTiers(me.dive).swim : (views?.speedMul(me) ?? wadeFactor(me.x, me.z, world())) * handSpeedMul(me.hand, me.pack));   // fb2-washer: the knife out runs faster
+    const speed = my.walk * (sprinting ? SPRINT.SPEED : 1) * (wetPond(me) || creekDiving(me) ? diveTiers(me.dive).swim : (views?.speedMul(me) ?? wadeFactor(me.x, me.z, world())) * handSpeedMul(me.hand, me.pack)) * carryMul(me.one);   // fb2-washer: the knife out runs faster; fb4-finale: a giant ball is heavy
     me.x += (fx * cy + fz * sy) * speed * dt;
     me.z += (-fx * sy + fz * cy) * speed * dt;
     if (m > 0.05) { const drum = myGear.getObjectByName('drum'); if (drum) drum.rotation.x -= m * my.walk * dt / 0.28; }
@@ -2619,6 +2620,8 @@ r2 = setupRound2({
   get sign() { return signRef; },
   link: () => link, crew: () => crew, report: () => report, driving, pad: () => pad, balls: () => balls,
   views: () => views,
+  ratPose: id => { if (id === me.id) return me; const o = others.get(id); return o ? { x: o.g.position.x, z: o.g.position.z, yaw: o.g.rotation.y } : null; },   // fb4-finale: who holds a giant
+  settings: SET.get,   // fb4-finale: reduce motion calms the quake
   perfLow: () => perf.low,   // round 6 #5: half the confetti on the low tier
 });
 // Round 4: the venue views (views/index.js). Everything a view may touch comes in through this ctx.
@@ -2649,6 +2652,6 @@ else TEX.ready.then(() => loadBar(1));
 
 // Dev hook: /?debug exposes live state for poking at from the console.
 if (new URLSearchParams(location.search).has('debug')) window.rr = { geoCacheStats /* recs #8 */, garage /* fb4 games: garage.debug for scripts/flows.mjs */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
-  scene, mowe, renderer, perf };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
+  scene, mowe, renderer, perf, SFX /* fb4-finale: scripts/finale-video.mjs records the music */ };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
 // ?signs: draw each sign's facing and log any mesh whose world normal disagrees with signs.js (loaded only then).
 if (new URLSearchParams(location.search).has('signs')) import('./signsdebug.js').then(m => m.installSignDebug({ scene, venue: () => crew ? (crew.endless ? 6 : crew.venue ?? 0) : 0 }));

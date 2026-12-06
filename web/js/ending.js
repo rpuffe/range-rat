@@ -1,5 +1,6 @@
 // "The Last Bucket" ending visuals (design/council-round2.md §4.8).
-// Ball No. 1 mesh + trail, landing thump, huddle banner, $∞ finale, end card.
+// The crack, the huddle banner, the $∞ finale, the end card. (fb4-finale: the giant balls, Ball No. 1 among them, their
+// landings and the quake are giants.js; the cinematic before the $∞ flash is finale.js.)
 // No top-level DOM access: everything is created lazily inside createEnding().
 import * as THREE from 'three';
 
@@ -21,7 +22,6 @@ function whenClear(ids, cap = ENDING_FOLLOW.CAP) {
 // THREE, so the server can read them); re-exported here, where the cinematic is.
 export { ENDCARD_AT, ENDCARD_HOLD, ENDING_READY_SECS } from './dayend.js';
 
-const TRAIL_N = 48;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const safeColor = c => (/^#[0-9a-f]{3,8}$/i.test(c) || /^[a-z]+$/i.test(c) ? c : '#fff8ec');
 
@@ -48,7 +48,7 @@ const CSS = `
 #endcard .sig { color: var(--dim, #e8d6bd); font-weight: 500; font-size: 0.85em; text-align: center; }
 `;
 
-function ballTexture() {
+export function ballTexture() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
   const g = c.getContext('2d');
   g.fillStyle = '#fff3c4'; g.fillRect(0, 0, 512, 256);
@@ -75,46 +75,6 @@ export function createEnding({ scene, root, camera }) {
     if (styleEl || typeof document === 'undefined') return;
     styleEl = document.createElement('style'); styleEl.textContent = CSS; document.head.appendChild(styleEl);
   };
-
-  // ---- Ball No. 1 ----
-  let ball = null, trail = null, trailPos = null, trailCol = null, trailAge = null, trailHead = 0;
-  const lastP = new THREE.Vector3(); let haveLast = false, trailFade = 0;
-  function makeBall() {
-    const tex = ballTexture();
-    const mat = new THREE.MeshStandardMaterial({ color: 0xfff1c0, map: tex, emissive: 0xffd878, emissiveMap: tex, emissiveIntensity: 1.6, roughness: 0.35, metalness: 0.1 });
-    ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 32, 20), mat); // ~3× a normal ball
-    ball.visible = false; ball.name = 'ball-one'; group.add(ball);
-    const light = new THREE.PointLight(0xffd878, 6, 14, 2); ball.add(light); ball.userData.light = light;
-    trailPos = new Float32Array(TRAIL_N * 3); trailCol = new Float32Array(TRAIL_N * 3); trailAge = new Float32Array(TRAIL_N).fill(99);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(trailCol, 3));
-    trail = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.5, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true }));
-    trail.frustumCulled = false; group.add(trail);
-  }
-  function ballOne(x, y, z) {
-    if (!ball) makeBall();
-    ball.visible = true; ball.position.set(x, y, z);
-    if (haveLast && lastP.distanceToSquared(ball.position) > 0.0004) {
-      const i = trailHead; trailHead = (trailHead + 1) % TRAIL_N;
-      trailPos[i * 3] = lastP.x; trailPos[i * 3 + 1] = lastP.y; trailPos[i * 3 + 2] = lastP.z; trailAge[i] = 0;
-      trailFade = 1;
-    }
-    lastP.copy(ball.position); haveLast = true;
-  }
-  function hideBall() { if (ball) ball.visible = false; haveLast = false; }
-
-  // ---- landing: shake + dust ring ----
-  let shakeT = 0; const SHAKE = 0.6; const shake = new THREE.Vector3();
-  const dust = [];
-  function land() {
-    shakeT = SHAKE;
-    const p = ball ? ball.position : new THREE.Vector3();
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48),
-      new THREE.MeshBasicMaterial({ color: 0xe8d6bd, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
-    m.rotation.x = -Math.PI / 2; m.position.set(p.x, 0.06, p.z); group.add(m);
-    dust.push({ m, t: 0 });
-  }
 
   // ---- the crack (council round 11 #4): Ball No. 1 opens on the return's lip and the note rises out of it ----
   // Three meshes (two gold halves and the curl of paper), built on first use, plus a warm light. Only now.
@@ -247,35 +207,13 @@ export function createEnding({ scene, root, camera }) {
 
   // ---- per-frame ----
   function tick(dt) {
-    if (ball?.visible) { ball.rotation.y += dt * 1.5; ball.userData.light.intensity = 5 + Math.sin(performance.now() * 0.01); }
-    if (trail) {
-      let any = false;
-      for (let i = 0; i < TRAIL_N; i++) {
-        trailAge[i] += dt;
-        const f = Math.max(0, 1 - trailAge[i] / 1.2);
-        trailCol[i * 3] = f; trailCol[i * 3 + 1] = f * 0.85; trailCol[i * 3 + 2] = f * 0.4;
-        if (f > 0) any = true;
-      }
-      trail.geometry.attributes.position.needsUpdate = true; trail.geometry.attributes.color.needsUpdate = true;
-      trail.visible = any;
-    }
-    for (let i = dust.length - 1; i >= 0; i--) {
-      const d = dust[i]; d.t += dt; const k = d.t / 1.4;
-      d.m.scale.setScalar(1 + k * 18); d.m.material.opacity = Math.max(0, 0.8 * (1 - k));
-      if (k >= 1) { group.remove(d.m); d.m.geometry.dispose(); d.m.material.dispose(); dust.splice(i, 1); }
-    }
     if (glowT > 0 && glowEl) {
       glowT += dt; const k = glowT / 2.4;
       glowEl.style.opacity = k >= 1 ? '0' : String(Math.sin(k * Math.PI) * 0.9);
       if (k >= 1) glowT = 0;
     }
     tickCrack(dt);
-    if (shakeT > 0) {
-      shakeT = Math.max(0, shakeT - dt); const a = (shakeT / SHAKE) ** 2 * 0.45;
-      shake.set((Math.random() - 0.5) * 2 * a, (Math.random() - 0.5) * 2 * a, (Math.random() - 0.5) * a);
-    } else shake.set(0, 0, 0);
-    return shake;
   }
 
-  return { ballOne, hideBall, land, crack, huddle, finale, endCard, tick };
+  return { crack, huddle, finale, endCard, tick };
 }

@@ -3,6 +3,7 @@
 // crew records, the Last Bucket and endless mode, the CCTV mark, and the round-2 fixes.
 import { test } from 'node:test';
 import { ENDCARD_AT, ENDCARD_HOLD } from '../web/js/dayend.js';   // round 14 6.7
+import { GIANT } from '../web/js/giantrules.js';   // fb4-finale: one giant per Rat
 import assert from 'node:assert/strict';
 import { Crew } from '../server/crew.mjs';
 import { SIM, CART, WASH, FRIES, POND, VENUES, VENUE_RULES, ONE_YEAR, BALLS_OUTSTANDING, WASHER, WASHER_HANDLES,
@@ -1195,12 +1196,15 @@ function lastBucketCrew(extra = {}) {
   m.crew.flush();
   return { ...m, a, b };
 }
-// Bring Ball No. 1 home: bank down to 1, wait for the fall and the rest.
+// Bring Ball No. 1 home: bank down to 1, wait for the fall and the rest. fb4-finale: one giant falls per Rat; the
+// other Rats' giants are taken as already home, so these tests are about Ball No. 1's carry and the huddle.
+const oneBall = crew => [...crew.balls.values()].find(b => b.kind === 'one' && (b.no ?? 1) === 1);
 function landTheBall({ crew, run }) {
   crew.countDebris(1);   // round 11: at the Orbital only debris counts down (10 a piece)
   run(3.2);
   run(20);
-  const b = crew.balls.get(crew.lastBucket.id);
+  for (const g of [...crew.balls.values()]) if (g.kind === 'one' && g.no > 1) { crew.balls.delete(g.id); crew.lastBucket.home.push(g.no); }
+  const b = oneBall(crew);
   assert.ok(b && b.rest, 'Ball No. 1 has landed');
   return b;
 }
@@ -1252,29 +1256,30 @@ test('Last Bucket: not before the Orbital Range', () => {
   assert.ok(!crew.paused());
 });
 
-test('Last Bucket: mats stop, and after 3 s Ball No. 1 spawns high and falls', () => {
+// fb4-finale: the range clears, then one giant per Rat online falls slowly from high up and stops dead in front of the mats.
+test('Last Bucket: mats stop, the range clears, and one giant per Rat falls slowly (Ball No. 1 first)', () => {
   const m = lastBucketCrew();
   const { crew, run } = m;
   crew.countDebris(1);
+  assert.ok(events(crew).find(e => e.t === 'lastbucket' && e.phase === 'clear'), 'the range clears first');
   crew.flush();
   crew.mats[0].next = 0;
-  run(2.8);
+  run(GIANT.CLEAR_SECS - 0.3);
   assert.equal(events(crew).filter(e => e.t === 'spawn').length, 0, 'nothing yet');
   run(0.5);
   const spawn = events(crew).filter(e => e.t === 'spawn');
-  assert.equal(spawn.length, 1, 'a customer swing did not sneak in');
-  assert.equal(spawn[0].kind, 'one');
-  assert.equal(spawn[0].y, 120);
+  assert.equal(spawn.length, 2, 'two Rats online: two giants (a customer swing did not sneak in)');
+  assert.deepEqual(spawn.map(e => [e.kind, e.no]), [['one', 1], ['one', 2]]);
+  assert.ok(spawn.every(e => e.y >= GIANT.DROP_Y && e.slow === GIANT.FALL_V));
   assert.equal(crew.lastBucket.phase, 'down');
-  const ball = crew.balls.get(crew.lastBucket.id);
-  assert.ok(Math.abs(ball.x) < 40);
+  const ball = oneBall(crew);
   run(2.5);
-  assert.ok(ball.y < 120 && ball.vy < 0, `falling: y ${ball.y.toFixed(1)} vy ${ball.vy.toFixed(1)}`);
-  run(10);
+  assert.ok(ball.y < GIANT.DROP_Y && ball.vy >= -GIANT.FALL_V - 1e-9, `slowly: y ${ball.y.toFixed(1)} vy ${ball.vy.toFixed(1)}`);
+  run(12);
   assert.equal(ball.rest, true);
-  assert.ok(ball.z < -85 && ball.z > -140, `landed ${ball.z.toFixed(0)} m out`);
+  assert.ok(ball.z < -15 && ball.z > -60, `landed ${ball.z.toFixed(0)} m out`);
   assert.ok(!(Math.hypot(ball.x - POND.x, ball.z - POND.z) < POND.r), 'not in the pond');
-  assert.ok(events(crew).find(e => e.t === 'rest' && e.one === true));
+  assert.ok(events(crew).find(e => e.t === 'rest' && e.one === true && e.no === 1));
   assert.equal(events(crew).filter(e => e.t === 'spawn').length, 0, 'the range stayed quiet');
   assert.equal(crew.shiftT, 0, 'the whole time the clock was held');
 });
@@ -1286,12 +1291,12 @@ test('Last Bucket: only a hand picks it up, outside the pocket', () => {
   a.x = ball.x; a.z = ball.z; a.pocket = 25; a.pocketW = 25;   // a full bucket
   crew.flush();
   assert.deepEqual(act(crew, a, { t: 'pickup', ball: ball.id }).denied, []);
-  assert.equal(a.one, true);
+  assert.equal(a.one, 1, 'fb4-finale: the giant number');
   assert.equal(a.pocket, 25, 'the pocket is untouched');
   assert.equal(crew.balls.has(ball.id), false);
   assert.equal(crew.lastBucket.phase, 'carried');
   assert.equal(crew.lastBucket.by, a.id);
-  assert.equal(crew.snapshot().players.find(p => p.id === a.id).one, true);
+  assert.equal(crew.snapshot().players.find(p => p.id === a.id).one, 1);
   assert.ok(events(crew).find(e => e.t === 'lastbucket' && e.phase === 'carried' && e.by === a.id));
   assert.equal(b.one, false);
 });
@@ -1330,7 +1335,7 @@ test('Last Bucket: the carrier cannot board the cart, and a knockdown drops it',
   const ball = landTheBall(m);
   a.x = ball.x; a.z = ball.z;
   act(crew, a, { t: 'pickup', ball: ball.id });
-  assert.equal(a.one, true);
+  assert.equal(a.one, 1);
   a.x = CART.PARK.x - 1; a.z = CART.PARK.z;
   assert.equal(crew.board(a), false, 'both hands are full');
 
@@ -1338,7 +1343,7 @@ test('Last Bucket: the carrier cannot board the cart, and a knockdown drops it',
   crew.flush();
   crew.knockDown(a, 'test');
   assert.equal(a.one, false);
-  const dropped = crew.balls.get(crew.lastBucket.id);
+  const dropped = oneBall(crew);
   assert.ok(dropped && dropped.kind === 'one' && dropped.rest, 'it drops at the feet and does not fly');
   assert.ok(Math.hypot(dropped.x - a.x, dropped.z - a.z) < 1);
   assert.equal(crew.lastBucket.phase, 'down');
@@ -1347,7 +1352,7 @@ test('Last Bucket: the carrier cannot board the cart, and a knockdown drops it',
 
   b.x = dropped.x; b.z = dropped.z;                     // a crewmate scoops it up
   assert.deepEqual(act(crew, b, { t: 'pickup', ball: dropped.id }).denied, []);
-  assert.equal(b.one, true);
+  assert.equal(b.one, 1);
   assert.equal(crew.lastBucket.by, b.id);
 });
 
@@ -1363,21 +1368,23 @@ test('Last Bucket: banking it needs every online Rat within 8 m of the stand', (
   crew.flush();
   const cash = crew.cash;
   act(crew, a, { t: 'deposit' });
-  const ev = events(crew);
-  const huddle = ev.find(e => e.t === 'huddle');
-  assert.deepEqual({ n: huddle.n, of: huddle.of, by: huddle.by }, { n: 1, of: 2, by: a.id });
-  assert.equal(a.one, true, 'refused');
+  // fb4-finale: at the return the giant goes home; every giant home opens the huddle, and the huddle needs everyone.
+  assert.equal(a.one, false, 'home');
+  m.run(0.1);
+  assert.equal(crew.lastBucket.phase, 'huddle');
+  act(crew, a, { t: 'hold', on: true }); act(crew, b, { t: 'hold', on: true }); m.run(3.2);
+  assert.equal(crew.lastBucket.phase, 'huddle', 'refused: B is 80 m out');
   assert.equal(crew.cash, cash);
   assert.equal(crew.endless, false);
   assert.equal(crew.phase, 'shift');
 
   b.x = STAND.x + 8.5; b.movedAt = crew.now();
-  act(crew, a, { t: 'hold', on: true }); act(crew, b, { t: 'hold', on: true }); m.run(3.2);   // the huddle (round 6 #5)
-  assert.equal(a.one, true, '8.5 m is too far');
+  m.run(3.2);
+  assert.equal(crew.lastBucket.phase, 'huddle', '8.5 m is too far');
   b.x = STAND.x + 7.9; b.movedAt = crew.now();
   const bv = crew.valueNow().bv;
   m.run(3.2);                                     // both still holding: the sweep fills
-  assert.equal(a.one, false);
+  assert.equal(crew.lastBucket.phase, 'done');
   near(crew.cash - cash, 1958 * bv, 0.01);
 });
 
