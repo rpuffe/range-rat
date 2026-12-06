@@ -1,6 +1,7 @@
 // The first-person knife (fb4-tools, owner wave 4): a karambit (karambit.js), original and authored in code, in its
-// photo skin (knifeskin.js, fb4-skin): the Fade over a steel-plate photo on the blade, leather on the grip and ring. Held reverse-grip on the left (the right hand holds the retriever or
-// bucket): the ring round the index finger on top of the fist, the claw curving down and out from the bottom of it.
+// photo skin (knifeskin.js, fb4-skin): the Fade over a steel-plate photo on the blade, leather on the grip and ring.
+// Held reverse-grip on the left (the right hand holds the retriever or bucket): the ring round the index finger on top
+// of the fist, the claw curving down and out from the bottom of it.
 //   swing()    a hooked slash: the fist rakes across and the claw hooks down and back (KNIFE.ANIM).
 //   inspect()  the twirl: two spins round the finger ring (INSPECT.SECS). It plays when the knife comes out and after
 //              INSPECT.IDLE s standing still with it out. Transforms only; a swing or putting the knife away cuts it.
