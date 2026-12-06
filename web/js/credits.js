@@ -12,8 +12,9 @@ export function parseCredits(md) {
   };
 }
 
-// "3D models: Quaternius, Eric Wilson (CC0 1.0 / CC BY 3.0)", or '' when there is nothing to credit.
+// "3D models and textures: Quaternius, Eric Wilson, Rob Tuytel (CC0 1.0 / CC BY 3.0)", or '' when there is nothing to credit
+// (fb4-skin: the karambit's photo textures made the label "and textures").
 export function creditsLine({ authors, licences }) {
   if (!authors.length) return '';
-  return `3D models: ${authors.join(', ')}${licences.length ? ` (${licences.join(' / ')})` : ''}`;
+  return `3D models and textures: ${authors.join(', ')}${licences.length ? ` (${licences.join(' / ')})` : ''}`;
 }

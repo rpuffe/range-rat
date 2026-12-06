@@ -23,7 +23,7 @@
 // (down range, for an unrotated root). personAddress() stands them at a ball.
 
 import * as THREE from 'three';
-import { karambitGeometry, bladeT } from './karambit.js';
+import { skinnedKarambit } from './knifeskin.js';   // fb4-skin: the karambit in its photo skin
 import { bootGeo } from './washmodel.js';   // fb2-washables: the Rats' boots
 import { bootHex } from './washrules.js';
 import { createPuppet, rigReady, whenRigReady } from './rigmodel.js';   // design/assets-people.md: a rigged CC0 character driven by this pose code
@@ -306,17 +306,12 @@ const wandGeo = () => cached('wand', () => merge([
   cyl(0.017, 0.017, 0.2, 6, 0, -0.08, 0, 0x1d1d22), cyl(0.011, 0.011, 1.0, 6, 0, -0.65, 0, 0xc8ccd2),
   paint(new THREE.TorusGeometry(0.06, 0.012, 5, 10).rotateX(Math.PI / 2).translate(0, -1.15, 0), 0xf2c230),
 ]));
-// fb2-washer: the backpack pressure washer (a yellow tank, a blue pump block, a black hose loop) and the knife (a Fade blade:
-// violet at the hilt through magenta and orange to cyan at the tip; per-triangle vertex colours, one merged mesh each).
+// fb2-washer: the backpack pressure washer (a yellow tank, a blue pump block, a black hose loop), one merged mesh.
 const packGeo = () => cached('pack', () => merge([
   paint(new THREE.BoxGeometry(0.3, 0.42, 0.16).translate(0, 0.05, 0), 0xf2c230), cyl(0.09, 0.09, 0.3, 10, 0, 0.05, -0.06, 0xf6d96b),
   paint(new THREE.BoxGeometry(0.26, 0.12, 0.12).translate(0, -0.2, -0.02), 0x2d6cc0), cyl(0.03, 0.03, 0.1, 6, 0.08, 0.3, 0, 0x1d1d22),
   paint(new THREE.TorusGeometry(0.07, 0.014, 5, 10).translate(-0.12, -0.12, 0.09), 0x1d1d22),
 ]));
-const FADE = [0x5b2bd6, 0xd8239a, 0xff7a1a, 0xffd23f, 0x2de2e6];
-// fb4-tools: the karambit (karambit.js, the same shape as the first-person one), the fade along the claw.
-const fadeAt = t => { const k = t * (FADE.length - 1), i = Math.min(FADE.length - 2, Math.floor(k)); return new THREE.Color(FADE[i]).lerp(new THREE.Color(FADE[i + 1]), k - i).getHex(); };
-const knifeGeo = () => cached('knife', () => { const k = karambitGeometry(); return merge([paint(k.blade, (x, y) => fadeAt(bladeT(x, y))), paint(k.grip, 0x1d1d22), paint(k.ring, 0x1d1d22)]); });
 const bagGeo = (col) => cached(`bag|${col}`, () => {
   const parts = [cyl(0.09, 0.075, 0.7, 10, 0, 0, 0, col), cyl(0.1, 0.1, 0.06, 10, 0, 0.35, 0, 0xf4f1ea), cyl(0.078, 0.078, 0.06, 10, 0, -0.34, 0, 0x2a2a30),
     paint(new THREE.BoxGeometry(0.12, 0.28, 0.05).translate(0, -0.05, -0.085), shade(col, 0.8))];
@@ -406,7 +401,7 @@ function buildPersonNow(opts) {
   const bucket = mk(bucketGeo(), body); bucket.visible = false;
   const tube = mk(tubeGeo(), torso); tube.visible = false;
   const wand = mk(wandGeo(), torso); wand.visible = false;
-  const knife = mk(knifeGeo(), torso); knife.visible = false; knife.scale.setScalar(2.2);   // fb4-tools: the karambit at 2.2x real size, so it reads across the range
+  const knife = skinnedKarambit(); torso.add(knife); knife.visible = false; knife.scale.setScalar(2.2);   // fb4-tools: the karambit at 2.2x real size, so it reads across the range; fb4-skin: the same photo skin as first person
   const pack = mk(packGeo(), torso, 0, 0.3, -0.2); pack.visible = false;   // fb2-washer: on the back (-z), under the head
   const bag = mk(bagGeo(bagCol), torso, 0.03, 0.3, -0.19); bag.rotation.set(-0.14, 0, 0.32); bag.visible = false;
 

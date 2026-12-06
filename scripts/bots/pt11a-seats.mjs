@@ -1,7 +1,7 @@
 // Playtest round 11, reviewer A (copied from pt10a-seats) (review only): three bot seats that join a LIVE crew over the real HTTP/SSE API, the
 // way a browser seat does, so a 4P sofa crew can be played from one fronted browser seat.
 //
-//   node scripts/bots/pt10a-seats.mjs <base url> <crew code> [n=3] [--ready early|late|off] [--nobank]
+//   node scripts/bots/pt10a-seats.mjs <base url> <crew code> [n=3] [--ready early|late|off] [--nobank] [--hand hands]
 //
 // Each seat: joins, streams the snapshots, tracks the range balls (welcome + spawn/rest/gone), and plays a simple
 // policy: an event's hands-balls first (any venue module whose snapshot has `balls`: the Gold Rush, the Tournament,
@@ -13,6 +13,7 @@ const [base, code, nArg] = process.argv.slice(2);
 const N = +(nArg ?? 3);
 const opt = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; };
 const READY = opt('--ready', 'early');
+const HAND = opt('--hand', null);   // fb4-skin: keep this hand slot out (e.g. hands: the karambit), for the knife perf runs
 const FIGHT = process.argv.includes('--fight');   // fight MOW-E: wand, its back, the plug (the rematch)
 const REPO = new URL('../../', import.meta.url).href;
 const { nearestReturn } = await import(REPO + 'web/js/layout.js');
@@ -64,6 +65,7 @@ class Seat {
   }
   step(dt) {
     const s = this.s, me = this.me(); if (!s || !me || !this.pos) return null;
+    if (HAND && s.phase === 'shift' && me.hand !== HAND && Date.now() - (this.handAt ?? 0) > 700) { this.handAt = Date.now(); this.acts.push({ t: 'hand' }); }
     if (s.phase === 'report' || s.phase === 'lobby') {
       const t = (Date.now() - (this.readyAtPhase ?? Date.now())) / 1000;
       if (s.promo?.ready && !this.sent.sign) { this.sent.sign = 1; this.acts.push({ t: 'sign', on: true }); }

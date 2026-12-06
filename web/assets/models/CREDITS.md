@@ -35,3 +35,16 @@ creativecommons.org link.
   its own pose code), nothing else. At load the game scales each to 1.75 m, gives every person its own materials (the
   Rat's crew colour on the shirt, a skin and a hair colour), and poses the bones from the procedural rig.
 - `web/lib/SkeletonUtils.js` is three r170's (MIT, like the other vendored files), used to clone a skinned model per person.
+
+## Textures
+
+### karambit-blade.jpg and karambit-grip.jpg: the karambit's photo skin (web/assets/textures, web/js/knifeskin.js)
+
+- **"Metal Plate"** (karambit-blade.jpg, the blade) and **"Brown Leather"** (karambit-grip.jpg, the grip and finger
+  ring), both by **Rob Tuytel**, public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+  (Poly Haven: "Our assets are all licensed as CC0"). No attribution is required; we credit them anyway.
+- Sources: <https://polyhaven.com/a/metal_plate> and <https://polyhaven.com/a/brown_leather> (the 1K diffuse / albedo
+  JPGs).
+- Changes: resized in headless Edge's canvas from 1024 px to 512 px (blade, 43 KB) and 256 px (grip, 7 KB), re-saved as
+  JPEG. At draw time the blade shader keeps mostly the plate photo's brightness and tints it with the Fade colours; the
+  leather keeps its own colours. Both get a baked matcap shine (web/js/knifeskin.js).

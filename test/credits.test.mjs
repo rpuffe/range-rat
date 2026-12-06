@@ -27,7 +27,7 @@ test('the join credits carry no model, file or venue names (no spoilers)', () =>
   const banned = [...titles, ...files, ...roles, ...VENUES.map(v => v.name), 'MOW-E', 'Gary', 'WayMow', 'boss'];
   assert.ok(titles.length >= 4 && files.length >= 8 && roles.length >= 3, 'the spoiler list is read from CREDITS.md');
   for (const b of banned) assert.doesNotMatch(LINE, word(b), `"${b}" must not appear on the join screen`);
-  assert.match(LINE, /^3D models: /);
+  assert.match(LINE, /^3D models and textures: /);   // fb4-skin: the karambit's photo textures are credited too
   // fb4-bugfix: Settings opens before play too, so it shows this same line (creditsText: GET /api/credits) and writes no
   // credit of its own: no model title, file, hidden character or author is spelled out in settings.js.
   const settings = readFileSync(new URL('../web/js/settings.js', import.meta.url), 'utf8');
@@ -37,6 +37,6 @@ test('the join credits carry no model, file or venue names (no spoilers)', () =>
 });
 
 test('creditsLine: authors and licences only, empty when nothing is credited', () => {
-  assert.equal(creditsLine({ authors: ['A', 'B C'], licences: ['CC0 1.0'] }), '3D models: A, B C (CC0 1.0)');
+  assert.equal(creditsLine({ authors: ['A', 'B C'], licences: ['CC0 1.0'] }), '3D models and textures: A, B C (CC0 1.0)');
   assert.equal(creditsLine({ authors: [], licences: ['CC0 1.0'] }), '');
 });

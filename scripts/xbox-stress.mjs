@@ -8,7 +8,9 @@
 //   node scripts/xbox-stress.mjs [--scenarios cart-muni,cart-club,club4p,endless,mowe] [--secs 60] [--throttle 6] [--up '{"robot":1}']
 //                                [--graphics auto|low|high|xbox] [--ua xbox|desktop] [--size 1920x1080]
 //                                [--url http://localhost:8094] [--browser <exe>] [--headful] [--json out.json] [--keep]
-//                                [--profile] [--trail] [--leaks] [--calls] [--shot <path prefix>] [--eval <js>]
+//                                [--profile] [--trail] [--leaks] [--calls] [--shot <path prefix>] [--eval <js>] [--knife]
+//   --knife    fb4-skin: the crew owns Karambits, and after the scenario's setup this seat keeps its knife out (the hands slot;
+//              club4p's bot seats too, scripts/bots/pt11a-seats.mjs --hand hands), so the karambit's cost is in the numbers.
 //   --eval     an expression evaluated in the page at the end of each scenario; its JSON is printed.
 //   --shot     saves a JPEG of each scenario's last frame to <prefix>-<scenario>.jpg.
 //   --calls    the visible drawables, shadow casters and objects under each of the scene's top-level groups.
@@ -232,6 +234,7 @@ async function openPage(cdpPort, preset, tweak = s => s) {
   const file = JSON.parse(readFileSync(join(ROOT, 'server', 'presets', `${preset}.json`), 'utf8'));
   const save = tweak(structuredClone(file.save));
   if (opt('--up')) save.up = { ...save.up, ...JSON.parse(opt('--up')) };   // fb4-robot: e.g. --up '{"robot":1}' (an upgrade the preset lacks)
+  if (flag('--knife')) save.up = { ...save.up, knife: 1 };   // fb4-skin
   const made = await http('POST', base + '/api/dev/crew', { name: 'Stress', save, freeGas: true });   // recs #2: a tank is a third of a shift; the drive bot never refuels
   if (made.status !== 200) throw new Error(`/api/dev/crew: ${made.status} (is RR_DEV set on the server?)`);
   const seat = { code: made.json.code, p: made.json.p, k: made.json.k };
@@ -294,7 +297,7 @@ const SCEN = {
   'cart-club': { preset: 'club4', tweak: s => ({ ...s, up: { ...s.up, amph: 2 }, cash: Math.max(s.cash, 50000) }),
     async setup(b) { if (!await board(b)) return 'could not board the cart'; await b.ev(`__drive(${JSON.stringify(ROUTES.amph)}), true`); } },
   club4p: { preset: 'club4', async setup(b) {
-    const bots = spawn(process.execPath, [join(ROOT, 'scripts', 'bots', 'pt11a-seats.mjs'), base, b.seat.code, '3'], { stdio: 'ignore', env: { ...process.env, SEAT_NAMES: 'Bot B,Bot C,Bot D' } });
+    const bots = spawn(process.execPath, [join(ROOT, 'scripts', 'bots', 'pt11a-seats.mjs'), base, b.seat.code, '3', ...(flag('--knife') ? ['--hand', 'hands'] : [])], { stdio: 'ignore', env: { ...process.env, SEAT_NAMES: 'Bot B,Bot C,Bot D' } });
     kids.push(bots); b.bots = bots;
     await b.waitFor('(rr.crew.players?.filter(p => p.online).length ?? 0) >= 4', 30);
     await b.ev('__walkLoop([[-10, -20], [10, -45], [25, -20], [0, -5]]), true');
@@ -369,6 +372,7 @@ async function run(cdpPort, name) {
   try {
     await startDay(b);
     out.note = await sc.setup(b) || '';
+    if (flag('--knife')) await b.ev("clearInterval(window.__kn), window.__kn = setInterval(() => { if (rr.crew.players.find(p => p.id === rr.me.id)?.hand !== 'hands') rr.link.act({ t: 'hand' }); }, 400), true");
     await sleep(5000);   // the shift's first seconds: shader compiles, texture uploads
     if (THROTTLE > 1) await b.page.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
     await sleep(2000);

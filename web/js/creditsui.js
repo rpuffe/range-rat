@@ -1,4 +1,4 @@
-// fb4-polish: the title card's "Credits" button (next to Controls) unfolds one quiet line: the 3D models' authors and
+// fb4-polish: the title card's "Credits" button (next to Controls) unfolds one quiet line: the 3D models' and textures' authors and
 // licences, from GET /api/credits (server/server.mjs reads CREDITS.md at start; web/js/credits.js). A plain <button>, so
 // the pad's menu focus walks to it like Controls. The DOM is written once, when the line arrives.
 // The line, fetched once and shared by the title card and the Settings screen (fb4-bugfix); '' when it can't be had.
