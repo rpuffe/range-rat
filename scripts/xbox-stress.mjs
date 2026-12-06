@@ -5,7 +5,7 @@
 // "Auto" picks the console's tier. Each scenario makes a fresh dev crew from a preset, plays a scripted stretch, and
 // prints the frame-time numbers plus anything that would read as a "crash" on the console.
 //
-//   node scripts/xbox-stress.mjs [--scenarios cart-muni,cart-club,club4p,endless,mowe] [--secs 60] [--throttle 6]
+//   node scripts/xbox-stress.mjs [--scenarios cart-muni,cart-club,club4p,endless,mowe] [--secs 60] [--throttle 6] [--up '{"robot":1}']
 //                                [--graphics auto|low|high|xbox] [--ua xbox|desktop] [--size 1920x1080]
 //                                [--url http://localhost:8094] [--browser <exe>] [--headful] [--json out.json] [--keep]
 //                                [--profile] [--trail] [--leaks] [--calls] [--shot <path prefix>] [--eval <js>]
@@ -231,6 +231,7 @@ window.__gpu = () => { const r = window.rr?.renderer; if (!r) return null; const
 async function openPage(cdpPort, preset, tweak = s => s) {
   const file = JSON.parse(readFileSync(join(ROOT, 'server', 'presets', `${preset}.json`), 'utf8'));
   const save = tweak(structuredClone(file.save));
+  if (opt('--up')) save.up = { ...save.up, ...JSON.parse(opt('--up')) };   // fb4-robot: e.g. --up '{"robot":1}' (an upgrade the preset lacks)
   const made = await http('POST', base + '/api/dev/crew', { name: 'Stress', save, freeGas: true });   // recs #2: a tank is a third of a shift; the drive bot never refuels
   if (made.status !== 200) throw new Error(`/api/dev/crew: ${made.status} (is RR_DEV set on the server?)`);
   const seat = { code: made.json.code, p: made.json.p, k: made.json.k };

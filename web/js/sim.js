@@ -17,6 +17,7 @@ import { OWNER_ROW, POACH_ROW } from './owner.js';
 import { LANDMARK_ROW } from './landmarks.js';   // council round 13 #4a (builder 2's row; builder 4 lists it)
 import { SPRUCE_ROW } from './spruce.js';   // pacing lane: Spruce up, a visible cash sink (council-upkeep.md #5)
 import { CABIN_ROW } from './cabin.js';   // pacing lane: the Rat Cabin's silly toys
+import { ROBOT_ROW } from './robotrules.js';   // fb4-robot: GERALD, the range robot (Stadium on)
 import { clubOpen, clubDayLabel } from './clubdays.js';   // round 11 (builder "feel"): stagger the Club, one idea a day   // endless (round 7 #9): the Owner's projects
 import { ARMOUR, HARDHAT_ROW, MATTRESS_ROW, SUIT_ROW, armourOf } from './armourrules.js';   // fb2-armour: hats and mattresses, one knockdown rule
 import { BUILD_ROW, WING_X, builtMats, builtUpper, LINE_Z, TEE_Z } from './bays.js';   // round 11 (owner): Build more bays
@@ -291,6 +292,7 @@ export const SHOP = [
     { name: 'Turbo nozzle', cost: 150, minDay: 4, desc: 'Cleans twice as fast and reaches 9 m. Corporate approved this nozzle after a brief incident.' },
     { name: 'Foam cannon', cost: 20000, minVenue: 2, desc: 'Foams every fixture in a 2 m cone at once. Sweep a row of mats in one pass.' },
   ] },
+  ROBOT_ROW,     // fb4-robot: GERALD cranks the washer (robotrules.js)
   // Owner playtest 3 §3.3, round 11: the basket's automatic filler (machineSecs): a slow, cheap Muni filler from day 2,
   // the fast machine at the Club. It was the row `bucket` (the machine only); crew.mjs migrates old saves.
   { id: 'filler', title: 'Bucket filler', minDay: 2, tiers: [

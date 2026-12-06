@@ -12,6 +12,8 @@ import * as TEX from './textures.js';             // painted corrugated sheet an
 import { softBox, mergeKit } from './returnkit.js';   // build what's missing #2: the shaped body
 
 export const WASHER_POS = { x: WASHER.x, z: WASHER.z };
+// fb4-robot: each handle's spin (its arm's rotation.x), so Gerald's crank arm turns in step with it (views/robot.js).
+export const CRANK_ANG = { L: 0, R: 0 };
 // Where a Rat stands to crank: about 0.9 m out from each side of the box.
 export const HANDLES = { L: { x: WASHER_POS.x - 1.4, z: WASHER_POS.z }, R: { x: WASHER_POS.x + 1.4, z: WASHER_POS.z } };
 
@@ -358,6 +360,7 @@ export function createWasher(scene, opts = {}) {
         const sign = side === 'L' ? 1 : -1;   // mirrored so both crank the same way from outside
         h.ang += sign * r * TAU * dt;
         h.arm.rotation.x = h.ang * out;       // same world spin whichever way the group faces
+        CRANK_ANG[side] = h.arm.rotation.x;
       }
       // Chute balls ride the curve, then (round 11) drop inside the clear silo down to its fill.
       for (const b of chuteBalls) {

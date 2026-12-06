@@ -62,6 +62,7 @@ import goldrush from './goldrush.mjs';   // council round 14 #1 (builder 2): the
 import happyhour from './happyhour.mjs';   // council round 14 #2 (builder 2): Happy Hour on the Tiered deck, the bell's bonus one, the solo bowls read
 //
 import washables from './washables.mjs';   // fb2-washables: muddy boots, and the weird things to wash at every venue
+import robot from './robot.mjs';   // fb4-robot: GERALD, the range robot (Stadium on)
 //
 
 export const MODULES = [
@@ -88,6 +89,7 @@ export const MODULES = [
   happyhour,
   //
   washables,
+  robot,
 ];
 
 export const HOOKS = ['init', 'startShift', 'tick', 'endShift', 'serve', 'ping', 'knockDown', 'input', 'launchMod', 'onRest',

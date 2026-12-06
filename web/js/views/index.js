@@ -56,6 +56,7 @@ import happyhour from './happyhour.js';   // council round 14 #2a (builder 2): H
 import spruce from './spruce.js';   // pacing lane: Spruce up (spruce.js)
 import cabin from './cabin.js';   // pacing lane: the Rat Cabin toys (cabin.js)
 import washables from './washables.js';   // fb2-washables: the weird things, the boots' prints and your own boots
+import robot from './robot.js';   // fb4-robot: GERALD, the range robot
 import upgrades from './upgrades.js';   // fb3-vis: the upgrades that act on the range show there (upgradevis.js), and the purchase reveal
 import spraymarks from './spraymarks.js';   // fb4-spray: a drop over everything that needs spraying, and the HUD's "3 TO SPRAY"
 
@@ -86,6 +87,7 @@ export const VIEWS = [
   spruce,
   cabin,
   washables,
+  robot,
   upgrades,
   spraymarks,
 ];
