@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { SIGN_BY_ID, yawOf, tagSign } from './signs.js';
 import { MAP, creekProject } from './map.js';
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
-import { FENCE, FENCE_RUNS, fenceXs } from './spruce.js';   // map review R9: the fence's gaps and stretches, one copy
+import { FENCE, FENCE_RUNS, fenceXs } from './spruce.js';
+import { treeSpots } from './treespots.js';   // fb4-polish: where the trees stand   // map review R9: the fence's gaps and stretches, one copy
 
 // Key coordinates for the customer-arrival feature (metres, world space).
 // path runs from a parked car, across the lot, through the gate, to the stand.
@@ -159,45 +160,8 @@ export function createScenery(scene, { lowDetail = false } = {}) {
   // ---------- 2. Trees ----------
   const sway = { mesh: null, items: [], acc: 0 };
   {
-    const N = lowDetail ? 110 : 220;
-    const blocked = (x, z) => {
-      if (x > -36 && x < 16 && z > 6 && z < 50) return true;          // reserved lot
-      if (Math.hypot(x - 52, z - 22) < 16) return true;               // clubhouse
-      if (x > 12 && x < 42 && z < 20) return true;                    // stand, cart, sign
-      if (Math.abs(x) < 68 && z < 12) return true;                    // field and nets
-      if (Math.abs(x) < 68 && z < -215 && z > -225) return true;
-      return false;
-    };
-    // cluster centres
-    const zones = [];
-    for (let i = 0; i < 16; i++) {
-      const side = i % 2 ? 1 : -1;
-      zones.push([side * R(80, 160), R(-265, 30)]);
-    }
-    for (let i = 0; i < 8; i++) zones.push([R(-130, 130), R(22, 55)]);
-    for (let i = 0; i < 4; i++) zones.push([R(-100, 100), R(-282, -235)]);
-    const trees = [];
-    let guard = 0;
-    while (trees.length < N && guard++ < 6000) {
-      const zc = zones[(rnd() * zones.length) | 0];
-      const x = zc[0] + (rnd() + rnd() + rnd() - 1.5) * 26;
-      const z = zc[1] + (rnd() + rnd() + rnd() - 1.5) * 26;
-      if (blocked(x, z)) continue;
-      if (Math.abs(x) < 70 && z < 12 && z > -225) continue;
-      if (z < -288 || Math.abs(x) > 175) continue;
-      if (z > 62) continue;
-      const cone = rnd() < 0.55;
-      const s = R(0.8, 1.6);
-      const greens = [0x4f7f33, 0x5d8f3a, 0x6b9a3f, 0x3f6f35, 0x78a043];
-      const autumn = [0xd98a2b, 0xc8692a, 0xe0a33a];
-      const pr = rnd();
-      const base = pr < 0.09 ? autumn[(rnd() * 3) | 0]
-        : pr < 0.17 ? 0xe9a3b8                     // blossom pink
-        : pr < 0.23 ? 0xb8662f                     // copper beech
-        : greens[(rnd() * 5) | 0];
-      const col = new THREE.Color(base).offsetHSL(R(-0.025, 0.025), R(-0.06, 0.08), R(-0.05, 0.06));
-      trees.push({ x, z, s, cone, col, ph: R(0, 6.28), trunkH: 1.6 * s });
-    }
+    // fb4-polish: placement lives in treespots.js (pure, tested), same seeded draws; none near a County house.
+    const trees = treeSpots(rnd, lowDetail).map(t => ({ ...t, col: new THREE.Color(t.base).offsetHSL(...t.hsl), trunkH: 1.6 * t.s }));
     const trunks = trees.map(t => ({ p: [t.x, 0, t.z], s: [t.s, t.trunkH, t.s] }));
     const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 1, 6).translate(0, 0.5, 0);
     inst(trunkGeo, TEX.mat('bark', 0x6b4a2e, { world: 0.8, bump: 1.5 }), trunks);

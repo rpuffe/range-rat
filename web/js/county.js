@@ -232,3 +232,14 @@ export function houseLayout(Y = MAP.YARDS) {
     return { i, zc: (z0 + z1) / 2, w: Math.min(HOUSE.MAX_W, Math.abs(z1 - z0) - 2 * HOUSE.END_PAD), ...look };
   });
 }
+// fb4-polish: a house's ground footprint, roof overhang and porch included (views/countyhouses.js: the roof is D + 0.9
+// by w + 0.9, the porch or patio reaches up to PORCH toward the net): { x0, x1, z0, z1 }.
+const EAVES = 0.45;
+export const houseFootprint = h => ({
+  x0: HOUSE.X - HOUSE.PORCH, x1: HOUSE.X + HOUSE.DEPTH + EAVES, z0: h.zc - h.w / 2 - EAVES, z1: h.zc + h.w / 2 + EAVES,
+});
+const FOOTPRINTS = houseLayout().map(houseFootprint);
+// True when a circle of radius r at (x, z) stays out of every house footprint (scenery.js trees use it).
+export function houseClear(x, z, r = 0) {
+  return FOOTPRINTS.every(f => x + r <= f.x0 || x - r >= f.x1 || z + r <= f.z0 || z - r >= f.z1);
+}
