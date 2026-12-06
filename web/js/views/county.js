@@ -88,6 +88,7 @@ function inspector(shirt = 0x5b6470, seed = 'fhi-inspector') {
   const board = box(0.24, 0.32, 0.03, mat(0xa77b45), -0.12, 0.02, 0.2);
   board.add(box(0.2, 0.24, 0.005, mat(0xf4f1ea), 0, -0.01, 0.02));
   (p.parts.torso?.isObject3D ? p.parts.torso : p.root).add(board);   // held at the chest (armR is a { up, fo } pair, not a node)
+  p.root.add(clipBadge());   // fb4-spray
   p.root.visible = false;
   return p;
 }
@@ -101,11 +102,34 @@ const beamMesh = () => {
   return m;
 };
 const NUDGE = { SECS: 2, YAW: 15 * Math.PI / 180 };   // 1P only: the camera eases 15° toward him for 2 s (control stays)
+// fb4-spray (owner: "what does the inspector do in the county level"): his patch reads from the mats now, a broad amber
+// ring with a faint amber floor inside it (one more mesh, a child of the ring, so it shows and hides with it).
+const PATCH_HEX = 0xffd23f;
 const ringMesh = () => {
-  const m = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: PATCH_HEX, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.05; m.renderOrder = 2; m.visible = false;
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.9, 48), new THREE.MeshBasicMaterial({ color: PATCH_HEX, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  floor.renderOrder = 1; m.add(floor);
   return m;
 };
+// fb4-spray: a clipboard badge over his head (one sprite on each inspector, one shared material), so he reads as "the man
+// with the clipboard" from across the range, not one more grey suit among the customers.
+let clipMat = null;
+function clipBadge() {
+  if (!clipMat) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.beginPath(); g.arc(32, 32, 29, 0, Math.PI * 2); g.fillStyle = 'rgba(28,22,8,0.85)'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#ffd23f'; g.stroke();
+    g.fillStyle = '#c8955a'; g.fillRect(19, 14, 26, 36);                       // the board
+    g.fillStyle = '#fbf6e8'; g.fillRect(22, 19, 20, 28);                       // the paper
+    g.fillStyle = '#9aa3ad'; g.fillRect(26, 10, 12, 7);                        // the clip
+    g.fillStyle = '#2a2a2a'; for (const y of [24, 30, 36, 42]) g.fillRect(25, y, y === 42 ? 9 : 14, 2);   // the lines
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    clipMat = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false });
+  }
+  const sp = new THREE.Sprite(clipMat); sp.scale.set(0.9, 0.9, 1); sp.position.y = 2.55; sp.renderOrder = 5;
+  return sp;
+}
 
 export default {
   id: 'county',
