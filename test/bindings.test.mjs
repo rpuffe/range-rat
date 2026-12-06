@@ -49,7 +49,8 @@ test('fb4 answers: R3 / V for the knife, Y / Q swap collection and the washer, r
   assert.equal(btn('knife', 'pad'), 'R-click'); assert.equal(btn('knife', 'key'), 'V');
   const keys = keyRows('foot');
   assert.ok(keys.some(([k, l]) => k === 'V' && /Knife/.test(l)), 'V: the knife');
-  assert.ok(keys.some(([k, l]) => k === 'Right click' && /Interact/.test(l)), 'the right button interacts');
+  assert.ok(keys.some(([k, l]) => k === 'E / Right click' && /Interact/.test(l)), 'the right button interacts');
+  assert.ok(keys.some(([k, l]) => k === 'Q / Wheel' && /washer/.test(l)), 'the wheel swaps like Q');
   assert.ok(keys.some(([k, l]) => k === '1 / 2 / 3' && /knife/.test(l)), '3 still picks the knife');
   assert.equal(btn('interact', 'key'), 'E', 'prompts still name E');
   assert.match(padMap('swim').X, /Treasure/); assert.doesNotMatch(padMap('swim').RT, /treasure/i);

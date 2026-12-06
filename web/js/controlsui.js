@@ -34,9 +34,9 @@ const CSS = `
 #controls svg .pc.dim { opacity: 0.35; }
 #controls svg .pc.on { stroke: var(--accent); stroke-width: 3.5; }
 #controls svg text { font: 800 14px system-ui, sans-serif; fill: #1b1308; stroke: none; text-anchor: middle; dominant-baseline: central; }
-#controls .cx-keys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.8em; width: min(96vw, 72em); margin: 0 auto; font-size: 0.85em; text-align: left; }
+#controls .cx-keys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.6em; width: min(98vw, 110em); margin: 0 auto; font-size: 0.72em; text-align: left; }   /* fb4 answers: six columns (the chest's too) wrapped every label to 2-3 lines and pushed the title off the top at 1080p and 720p */
 #controls .cx-keys h3 { margin: 0 0 0.3em; font-size: 1.05em; color: var(--accent); }
-#controls .cx-keys .cx-row { margin-bottom: 0.25em; justify-content: space-between; }
+#controls .cx-keys .cx-row { margin-bottom: 0.1em; justify-content: space-between; }
 #controls kbd { font: inherit; font-weight: 800; background: #d9d3c8; color: #1b1308; border-radius: 0.35em; padding: 0 0.45em; white-space: nowrap; }
 #controls .cx-foot { font-size: 0.85em; }
 #controls .cx-rule { margin: 0; color: var(--accent); font-weight: 700; }

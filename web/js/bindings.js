@@ -29,13 +29,12 @@ export const ACTIONS = [
   { id: 'jump', ctx: ['foot'], pad: 'A', key: 'Space', label: 'Jump' },
   // fb4 controls: Ⓧ / E works every fixed thing (tap: do it or open it; hold: keep doing it); RT / click uses your hand.
   { id: 'use', ctx: ['foot'], pad: 'RT', key: 'Click', label: 'Hand: pick up, spray, knife' },
-  { id: 'interact', ctx: ['foot'], pad: 'X', key: 'E', label: 'Interact (hold: keep at it)' },
-  { id: 'interact2', ctx: ['foot'], pad: null, key: 'Right click', label: 'Interact too (like E)' },   // fb4 answers: keyboard / mouse only
+  // fb4 answers: the right mouse button is a second Interact. keyRow: the Controls screen's keyboard spelling (prompts keep `key`).
+  { id: 'interact', ctx: ['foot'], pad: 'X', key: 'E', keyRow: 'E / Right click', label: 'Interact (hold: keep at it)' },
   // fb4 answers (owner): Y / Q / the wheel swap collection <-> the washer; the knife has its own button, Call of Duty style.
-  { id: 'hand', ctx: ['foot'], pad: 'Y', key: 'Q', label: 'Collect / washer swap' },
-  { id: 'knife', ctx: ['foot'], pad: 'R3', key: 'V', label: 'Knife out / put away' },
+  { id: 'hand', ctx: ['foot'], pad: 'Y', key: 'Q', keyRow: 'Q / Wheel', label: 'Collect / washer swap' },
+  { id: 'knife', ctx: ['foot'], pad: 'R3', key: 'V', label: 'Knife out / away' },
   { id: 'slot', ctx: ['foot'], pad: null, key: '1 / 2 / 3', label: 'Collect, washer, knife' },   // keyboard only (CS:GO style)
-  { id: 'wheel', ctx: ['foot'], pad: null, key: 'Wheel', label: 'Collect / washer swap' },       // keyboard only
   { id: 'call', ctx: ['foot'], pad: 'LB', key: 'F', label: 'Hold: clock out, drones' },
   { id: 'cancel', ctx: ['foot'], pad: 'B', key: null, label: 'Let go, cancel swing' },   // on keys Esc lets go first (the pause row says so)
   { id: 'swing', ctx: ['foot'], pad: 'RS', key: 'Drag, flick', label: 'Swing at a bay', diagram: false },
@@ -119,7 +118,7 @@ export function padMap(ctx) {
   return out;
 }
 // Keyboard rows for a context: [[keys, label], ...].
-export const keyRows = ctx => ACTIONS.filter(a => a.ctx.includes(ctx) && a.id !== 'page' && a.key).map(a => [a.key, a.label]);
+export const keyRows = ctx => ACTIONS.filter(a => a.ctx.includes(ctx) && a.id !== 'page' && a.key).map(a => [a.keyRow ?? a.key, a.label]);
 
 // LB / RB (or Q / E) as a page step: -1, 0, +1. src is a pad snapshot (pressed[]) or a keydown event.
 export function pageStep(src) {
