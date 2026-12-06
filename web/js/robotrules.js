@@ -30,8 +30,10 @@ export const ROBOT = {
   CRANK_AT: 6,        // dirty balls in the hopper before he leaves other work to crank
   STOP_R: 1.8,        // m: someone on foot this close and in front of him: he waits
   AHEAD: 0.35,        // ...in front: the cosine of the angle off his heading
+  OVERLAP: 0.6,       // m: someone closer than this is standing in him (a Rat on his handle): he walks off, he doesn't wait
   STEP_ASIDE: 4,      // s waiting before he steps sideways round them
   REPLAN: 1,          // s between two re-plans
+  LINGER: 12,         // s he stays at his handle once the hopper is empty (an auto washer empties it fast: no pacing to and fro)
   ARRIVE: 0.35,       // m: close enough to a walk goal
   HANDLE_OUT: 0.1,    // m past a Rat's crank spot (he is a little wider than a Rat)
   RAT_AT_HANDLE: 1.8, // m: a Rat this close to a handle has it
@@ -82,7 +84,7 @@ export function blockedBy(r, people) {
   const fx = -Math.sin(r.yaw), fz = -Math.cos(r.yaw);
   for (const o of people ?? []) {
     const dx = o.x - r.x, dz = o.z - r.z, d = Math.hypot(dx, dz);
-    if (d < 1e-6 || d > ROBOT.STOP_R) continue;
+    if (d < ROBOT.OVERLAP || d > ROBOT.STOP_R) continue;   // already on top of him: walking off is the fix
     if ((dx * fx + dz * fz) / d > ROBOT.AHEAD) return o;
   }
   return null;

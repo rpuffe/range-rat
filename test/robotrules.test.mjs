@@ -5,6 +5,8 @@ import { ROBOT, ROBOT_ROW, ROBOT_DOCK, robotOwned, freeSide, crankSpot, crankSte
 import { SHOP_BY_ID, WASHER, WASHER_HANDLES, nextPrice, shopShows } from '../web/js/sim.js';
 import { tabOf } from '../web/js/shoprules.js';
 import { revealFor, REVEAL } from '../web/js/upgradevis.js';
+import { Crew } from '../server/crew.mjs';
+import robotMod from '../server/venues/robot.mjs';
 
 const words = s => s.trim().split(/\s+/).length;
 
@@ -72,6 +74,7 @@ test('he waits for someone in front of him, not beside or behind', () => {
   assert.equal(blockedBy(r, [{ x: 0, z: 1 }]), null);
   assert.equal(blockedBy(r, [{ x: 1.5, z: 0 }]), null);
   assert.equal(blockedBy(r, [{ x: 0, z: -3 }]), null);
+  assert.equal(blockedBy(r, [{ x: 0, z: -0.3 }]), null);   // standing in him: he walks off
 });
 
 test('walking: there, blocked, then a step aside', () => {
@@ -115,4 +118,41 @@ test('the spray round: the yard only, the most worthwhile, not what a Rat is spr
   assert.ok(st.z > 0, 'a mat from behind the line');
   assert.ok(Math.abs(Math.hypot(st.x - slots[1].x, st.z - slots[1].z) - (SPRAY.STAND + 0.55)) < 1e-9);
   assert.ok(SPRAY.RATE < 1, 'a modest rate: under one Rat');
+});
+
+// ---- on a real crew (server/venues/robot.mjs) ----------------------------------------------------------------------------
+function robotCrew(up = { washer: 1, robot: 1 }) {
+  const clock = { t: 1_000_000 };
+  const crew = new Crew('ROBO', { venue: 3, day: 9, venueDay: 1, up: { shed: 1, ...up } }, { shiftSecs: 400, seed: 5, now: () => clock.t, modules: [robotMod] });
+  const p = crew.join('Pat'); crew.connect(p);
+  crew.startShift();
+  p.x = -30; p.z = 5;   // out of the way
+  const run = secs => { for (let i = 0; i < secs * 20; i++) { clock.t += 50; crew.tick(0.05); } };
+  return { crew, p, run, st: crew.mods.state('robot'), clock };
+}
+
+test('on a crew: he cranks the hopper at his rate, pays like a crank, then lingers and goes home', () => {
+  const { crew, run, st } = robotCrew();
+  crew.hopper.n = 20; crew.hopper.credit = 20;
+  const cash0 = crew.cash;
+  run(4);                                      // the walk over (about 2 s)
+  assert.equal(st.mode, 'crank');
+  const n0 = crew.hopper.n;
+  run(10);
+  assert.equal(n0 - crew.hopper.n, Math.round(ROBOT.CRANK * 10), 'his rate');
+  assert.ok(crew.cash > cash0, 'the washed balls paid');
+  assert.equal(crew.snapshot().washer[st.side], 'robot', 'his handle spins on every screen');
+  run(30);
+  assert.equal(crew.hopper.n, 0);
+  assert.equal(st.mode, 'idle');
+  run(ROBOT.LINGER + 6);
+  assert.ok(Math.hypot(st.x - ROBOT_DOCK.x, st.z - ROBOT_DOCK.z) < 0.5, 'home to his dock');
+});
+
+test('on a crew: not owned, nothing; the snapshot is null', () => {
+  const { crew, run } = robotCrew({ washer: 1 });
+  crew.hopper.n = 20; crew.hopper.credit = 20;
+  run(10);
+  assert.equal(crew.hopper.n, 20);
+  assert.equal(crew.snapshot().mods?.robot ?? null, null);
 });

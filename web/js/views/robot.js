@@ -22,14 +22,18 @@ const TAU = Math.PI * 2;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 function build() {
-  const lam = c => new THREE.MeshLambertMaterial({ color: c });
-  const cream = lam(0xf1ead8), blue = lam(0x2a5db0), grey = lam(0x6d747c), dark = lam(0x23272d);
+  // One vertex-coloured material for every painted part, so each moving part merges into ONE draw (the perf rule).
+  const vc = new THREE.MeshLambertMaterial({ vertexColors: true }), col = new THREE.Color();
+  const cream = 0xf1ead8, blue = 0x2a5db0, grey = 0x6d747c, dark = 0x23272d, yellow = 0xf2c230;
   const eyeM = new THREE.MeshBasicMaterial({ color: 0x5ff3ff }), bulbM = new THREE.MeshBasicMaterial({ color: 0xff8a1a });
-  const mesh = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); return o; };
+  const paint = (geo, hex) => { col.setHex(hex); const n = geo.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); return geo; };
+  const mesh = (geo, m, x, y, z) => { const o = typeof m === 'number' ? new THREE.Mesh(paint(geo, m), vc) : new THREE.Mesh(geo, m); o.position.set(x, y, z); return o; };
   const box = (w, h, d, m, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z);
   const cyl = (rt, rb, h, m, x, y, z, seg = 14) => mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m, x, y, z);
 
   const root = new THREE.Group(), body = new THREE.Group();
+  root.name = 'robot';
   root.add(body);
   const torso = new THREE.Group();
   torso.add(cyl(0.3, 0.34, 0.95, cream, 0, 1.02, 0));          // the water-heater torso
@@ -70,7 +74,7 @@ function build() {
   // The spray arm (his right, +x): a nozzle, and the mist.
   const sprayArm = new THREE.Group(); sprayArm.position.set(0.36, SHOULDER_Y, -0.05); body.add(sprayArm);
   sprayArm.add(box(0.09, 0.09, 0.56, grey, 0, 0, -0.28));
-  sprayArm.add(cyl(0.035, 0.05, 0.18, lam(0xf2c230), 0, 0, -0.62, 8).rotateX(Math.PI / 2));
+  sprayArm.add(cyl(0.035, 0.05, 0.18, yellow, 0, 0, -0.62, 8).rotateX(Math.PI / 2));
   const mist = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.4, 10, 1, true),
     new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }));
   mist.rotation.x = -Math.PI / 2; mist.position.z = -1.9; mist.visible = false; sprayArm.add(mist);
@@ -83,6 +87,10 @@ function build() {
     leg.add(box(0.2, 0.09, 0.32, dark, 0, -0.49, -0.05));
     legs.push(leg);
   }
+  mergeStatic(head, { keep: o => o === eyes || o === bulb }); mergeStatic(eyes);
+  mergeStatic(crankArm, { keep: o => o === wrist }); mergeStatic(wrist);
+  mergeStatic(sprayArm, { keep: o => o === mist });
+  for (const l of legs) mergeStatic(l);
   root.visible = false;
   return { root, body, head, eyes, bulb, crankArm, wrist, sprayArm, mist, legs };
 }

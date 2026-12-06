@@ -47,6 +47,9 @@ most one every 40 s per client):
 - His crank goes through `crew.washBalls(n, 'robot')` (the same pay path as a Rat's crank), and he marks his handle in
   `crew.cranking`, so the washer's handle spins at his rate on every screen.
 - He walks round the washer's box (never through it) going from one handle to the other (`viaWasher`).
+- When the hopper empties he **lingers at his handle for 12 s** (`ROBOT.LINGER`), head swivelling, and cranks again
+  the moment a ball lands; then he walks home. Without this, Brent (5 a second) emptied the hopper in a second and
+  Gerald paced dock-to-washer every few seconds (seen in the Low-tier check).
 - No crank when the washer is broken (a breakdown), outside the working shift, or with no washer.
 
 ### 4. A good co-worker
@@ -55,7 +58,8 @@ most one every 40 s per client):
   Judgement call: a robot that falls over would just stop helping; the comedy is in the hop and the lines instead.
 - **Stops for people:** anyone on foot (Rats not driving, down or diving, and the teenagers) within 1.8 m and in front
   of him: he waits (the startled hop and an "Excuse me"). After 4 s of waiting he side-steps to his right for a second
-  and tries again.
+  and tries again. Someone standing right in him (closer than 0.6 m, a Rat on his handle) doesn't stop him: walking
+  off is the fix.
 - **Cheap:** stepped on the server at 20 Hz with a re-plan every 1 s (`ROBOT.REPLAN`); the snapshot is
   `s.mods.robot = { x, z, yaw, m, s }`, ~60 bytes, null until owned. The client allocates nothing per frame.
 
@@ -78,9 +82,19 @@ On Low graphics, or further than 40 m from the camera, only his position and hea
 
 ### 6. Checked in headless Edge
 
-`stadium1` with `robot: 1` and the hand-crank washer: he waits at his dock until the hopper reaches 6, walks to the R
-handle (2 s), cranks at 0.8 (the handle spins at 0.8 on the snapshot). A Rat pinned on his handle: within 4 s he is
-cranking the L handle instead. 0 page errors. Shots: `design/shots/fb4-robot-crank0..2.jpg`.
+A scratch CDP script (`scripts/cdpkit.mjs` openPage, `stadium1` with `robot: 1`):
+
+- Hand-crank washer: he waits at his dock until the hopper reaches 6, walks to the R handle (about 1.5 s), cranks at
+  0.8 (the snapshot's `rateR` is 0.8, so the handle spins at his rate). A Rat pinned on his handle: within 4 s he is
+  cranking the L handle instead, having walked round the washer. 0 page errors.
+- Bought mid-shift (`{t:'buy', id:'robot'}`): he appears at his dock, the reveal beacon stands over it
+  (`design/shots/fb4-robot-buy-reveal.jpg`), and he goes to work. 0 centre overlaps.
+- Low graphics with Brent: he cranks, lingers, goes home; position only, no limb animation. 0 page errors.
+- Shot sequences: the crank from behind (`fb4-robot-crank0..2.jpg`, his arm on the far side reaching the handle) and
+  from the field side (`fb4-robot-front0..2.jpg`: badge, eyes, the crank arm out to the hub); Low:
+  `fb4-robot-low-crank0.jpg`. The spray sequence waits for the spray part.
+- Draw calls in the same view, Gerald shown vs hidden: **308 vs 300** (11 meshes: the torso, head, eyes, bulb, two arms,
+  wrist, mist, two legs; one vertex-coloured material, each moving part merged to one draw).
 
 ## Perf
 
