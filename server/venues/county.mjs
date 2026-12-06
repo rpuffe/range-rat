@@ -1,11 +1,12 @@
 // The County (venue 4): customers slice into the Yards, Zoning Compliance counts the strays, drones fetch them.
 // Council round 4, section 3.3. Pure rules live in web/js/county.js; the look is web/js/views/county.js.
 import { SIM, KIND_W, WASH, QUOTA_KPI } from '../../web/js/sim.js';
-import { SLICE, ZONING, DRONES, DISPATCH, strayCount, zoning, droneCount, droneTarget, droneStep, newZone, zoneLive,
+import { SLICE, ZONING, DRONES, DISPATCH, isStray, strayCount, zoning, droneCount, droneTarget, droneStep, newZone, zoneLive,
   HAZ, VAN, hazChance, inHazZone, hazardCount, zoningWith, vanTow, vanPick, hazDealDue, hazPair, zoningLabel,
   INSPECT, INSPECT_MEMO, inspectSecs, inspectDue, inPatch, inspectPatch, secondPatch, zoningInspected, inspectWhere, CHAIN, sweepStep } from '../../web/js/county.js';
 import { RALLY_LINES } from '../../web/js/rally.js';
 import { nearestReturn } from '../../web/js/layout.js';
+import { cachedAreas, spreadPick } from '../../web/js/spread.js';   // fb4-auto: drones go where the balls are, one patch each
 import { tubeFeed } from '../../web/js/dive.js';
 import { hash32 } from '../../web/js/today.js';   // council round 14 #3c: the second patch's fallback
 import { LANDMARK, hasLandmark, INSPECT2, inspect2Due, INSPECTOR_MEMO } from '../../web/js/landmarks.js';   // council round 13 #4 (builder 2)
@@ -45,6 +46,14 @@ export function stepDrones(crew, st, dt) {
       if (!b || !b.rest) {
         claimed.delete(d.target); d.target = null;
         b = droneTarget(d, crew.balls.values(), claimed, zone);
+        // fb4-auto: the dispatch zone and the strays still come first; otherwise the thickest patch no other drone
+        // has claimed (spread.js, K 25 m), else the nearest ball as before.
+        if (b && !(zone && Math.hypot(b.x - zone.x, b.z - zone.z) <= zone.r) && !isStray(b)) {
+          const takes = o => !(!o.rest || o.sunk || o.creek || o.kind === 'one' || o.hands);
+          const areas = cachedAreas(st.areas ??= {}, st.t, crew.balls.values(), takes);
+          b = spreadPick(d, d, crew.balls.values(), o => takes(o) && !claimed.has(o.id),
+            { areas, claims: st.drones.filter(o => o !== d).map(o => o.area), t: st.t, k: 25 }) ?? b;
+        }
         if (b) { d.target = b.id; claimed.add(b.id); }
       }
       if (b) goal = { x: b.x, z: b.z, grab: true, ball: b };

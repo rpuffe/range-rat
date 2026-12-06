@@ -149,3 +149,50 @@ test('the Stadium: a crew\'s two autopilot carts harvest by default, from differ
   assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 40, 'one patch each');
   assert.deepEqual(crew.snapshot().mods.stadium.auto, ['harvest', 'harvest']);
 });
+
+// ---- item 3: the drones and the teenagers ----------------------------------------------------------------------------
+const twoPatches = crew => {
+  const rest = (x, z) => { const b = crew.addBall({ x, y: 0.06, z, vx: 0, vy: 0, vz: 0, kind: 'range' }); b.rest = true; return b; };
+  const a = [], b = [];
+  for (let i = 0; i < 15; i++) a.push(rest(-25 + (i % 5), -45 - Math.floor(i / 5)));
+  for (let i = 0; i < 15; i++) b.push(rest(25 + (i % 5), -60 - Math.floor(i / 5)));
+  return [a, b];
+};
+const apart = (p, q) => Math.hypot(p.x - q.x, p.z - q.z) >= SPREAD.CLAIM_R;
+
+test('drones (no zone, no strays): each takes its own patch', async () => {
+  const { default: county } = await import('../server/venues/county.mjs');
+  const clock = { t: 1_000_000 };
+  const crew = new Crew('DRSP', { venue: 4, day: 12, venueDay: 1, up: { shed: 1, drones: 1 } }, { shiftSecs: 300, seed: 3, now: () => clock.t, modules: [county] });
+  const p = crew.join('Pat'); crew.connect(p); crew.startShift(); p.x = -60; p.z = 30;
+  for (const b of [...crew.balls.values()]) crew.balls.delete(b.id);
+  const [pa, pb] = twoPatches(crew);
+  crew.mods.call('tick', 0.05);
+  const st = crew.mods.state('county');
+  assert.equal(st.drones.length, 2);
+  const [d0, d1] = st.drones;
+  assert.ok(d0.area && d1.area && apart(d0.area, d1.area), 'two patches');
+  const inA = id => pa.some(b => b.id === id), inB = id => pb.some(b => b.id === id);
+  assert.ok((inA(d0.target) && inB(d1.target)) || (inB(d0.target) && inA(d1.target)), 'one drone per patch');
+});
+
+test('teenagers: each takes its own patch when there are enough of them', () => {
+  const clock = { t: 1_000_000 };
+  const crew = new Crew('TNSP', { venue: 1, day: 5, venueDay: 1, up: { shed: 1, helpers: 2 } }, { shiftSecs: 300, seed: 3, now: () => clock.t });
+  const p = crew.join('Pat'); crew.connect(p); crew.startShift(); p.x = -60; p.z = 30;
+  for (const b of [...crew.balls.values()]) crew.balls.delete(b.id);
+  twoPatches(crew);
+  crew.stepHelpers(0.05);
+  const hs = crew.helpers.filter(h => h.area);
+  assert.ok(hs.length >= 2, `${crew.helpers.length} teenagers, ${hs.length} with a patch`);
+  for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) assert.ok(apart(hs[i].area, hs[j].area), 'no two on one patch');
+});
+
+test('a harvesting cart with no patch of its own cruises the Track (it never sits idle)', () => {
+  const c = { x: 20, z: -5, yaw: 0, load: 0, tipT: 0 }, a = newAuto();
+  const only = patch(-20, -40, 10);
+  let moved = 0;
+  for (let i = 0; i < 40; i++) moved += stepAutopilot(c, a, ctx({ t: i * 0.05, balls: only, claims: [{ x: -18, z: -39 }] })).moved;
+  assert.equal(a.target, null, 'the only patch is the other cart\'s');
+  assert.ok(moved > 5, `it drives (${moved.toFixed(1)} m in 2 s)`);
+});

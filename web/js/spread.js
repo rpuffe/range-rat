@@ -74,8 +74,10 @@ export function nearestIn(from, balls, ok, area, r = SPREAD.AREA_R) {
 // One actor's next ball. mem ({ area?, areaSkip? }) is the actor's own memory: it keeps its area while the area has a
 // ball for it, else marks it empty and picks again (a few tries, so one call stays cheap). o: { areas, claims, t, k,
 // claimR, areaR }. Returns the ball or null (nothing left that is not someone else's).
-export function spreadPick(from, mem, balls, ok, o = {}) {
-  const t = o.t ?? 0;
+export function spreadPick(from, mem, ballsIn, ok, o = {}) {
+  const t = o.t ?? 0, balls = Array.isArray(ballsIn) ? ballsIn : [...ballsIn];   // (an iterator is read once)
+  if (t < (mem.areaT ?? -Infinity)) { mem.area = null; mem.areaSkip = null; }   // a new shift's clock: forget yesterday
+  mem.areaT = t;
   for (let tries = 0; tries < 4; tries++) {
     if (!mem.area) {
       mem.area = pickArea(from, o.areas ?? [], { claims: o.claims, claimR: o.claimR, skip: mem.areaSkip, t, k: o.k });

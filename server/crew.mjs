@@ -28,6 +28,7 @@ import { halfLapPose } from '../web/js/autopilot.js';   // playthrough 5 C6
 import { debrisLeft } from './venues/orbit.mjs';
 import { ORBIT, debrisBalls, skyToClear } from '../web/js/orbit.js';
 import { isStray } from '../web/js/county.js';
+import { cachedAreas, spreadPick } from '../web/js/spread.js';   // fb4-auto: the teenagers go where the balls are, one patch each
 import { shortfall, shortfalls, clubDuskJobs, dealJobs, gaugeOk as gaugeHolds, gaugeMiss, RALLY_LINES, RALLY_MARGIN, RALLY_RECHECK, RALLY_PICK, rallyAt, RALLY_AT, UPKEEP_MARGIN } from '../web/js/rally.js';
 import { GARY_INTRO, introDue, newIntro, stepIntro, garyNext, garyMorning, stepChat, pingStall, commendFor, bossSlip } from '../web/js/garyvisit.js';   // owner playtest 3 §6
 import { GARY_COUNT, huddleCalls } from '../web/js/huddlerules.js';
@@ -1324,9 +1325,14 @@ export class Crew {
         if (!b || !b.rest) {
           claimed.delete(h.target);
           h.target = null; b = null;
+          const takes = c => !(!c.rest || c.sunk || c.creek || c.kind === 'one' || c.hands || (lawns && isStray(c)));   // round 11: b.hands is Rats only
+          // fb4-auto: the thickest patch no other teenager has claimed (spread.js; K 8 m: they walk, so distance weighs heavily), else the nearest ball.
+          const areas = cachedAreas(this.helperAreas ??= {}, this.shiftT, this.balls.values(), takes);
+          b = spreadPick(h, h, this.balls.values(), c => takes(c) && !claimed.has(c.id),
+            { areas, claims: this.helpers.filter(o => o !== h).map(o => o.area), t: this.shiftT, k: 8 });
           let bd = Infinity;
-          for (const c of this.balls.values()) {
-            if (!c.rest || c.sunk || c.creek || c.kind === 'one' || c.hands || claimed.has(c.id) || (lawns && isStray(c))) continue;   // round 11: b.hands is Rats only
+          if (!b) for (const c of this.balls.values()) {
+            if (!takes(c) || claimed.has(c.id)) continue;
             const d = Math.hypot(c.x - h.x, c.z - h.z);
             if (d < bd) { bd = d; b = c; }
           }

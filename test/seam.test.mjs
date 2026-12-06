@@ -120,18 +120,21 @@ test('GOLDEN: a whole seeded crew plays out identically at the Muni and the Club
   // and a vent (no spray fight, no loss), so an idle seeded crew's Club day 3 plays out differently.
   // fb3-rev: re-recorded for one cause, MOW-E's knockdowns count in stats.runOver again (30eed48 had lost the ++ to a
   // comment; drop it and 60acf977 / e6d9d4ed come out again).
-  assert.equal(fnv(crewRun(CLUB_SAVE)), '7078b56f');   // layout lane LINE_Z = -2, then fb2-washer: the backpack starts the gunk fight 6 s into Club day 3 (one cause each)
+  // fb4-auto: the Club pair re-recorded for one cause, the teenagers picking the thickest unclaimed patch (spread.js)
+  // instead of the nearest ball: origin/main plus only the stepHelpers change (crew.mjs, spread.js) gives exactly these;
+  // without it, 7078b56f / 3b4a45c5 again. The Muni run has no teenagers and is unchanged.
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '4090ab26');   // was 7078b56f (layout lane LINE_Z = -2, fb2-washer's gunk fight)
 });
 
 test('GOLDEN: with the creek snags off, the Club run is the pre-round-10 fingerprint', (t) => {
   SNAG.ON = 0; t.after(() => { SNAG.ON = 1; });
-  assert.equal(fnv(crewRun(CLUB_SAVE)), '3b4a45c5');   // layout + fb2-washer + fb3-rev's runOver (as above)
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '5efb2704');   // layout + fb2-washer + fb3-rev's runOver + fb4-auto's teenagers (as above; was 3b4a45c5)
 });
 
 test('GOLDEN: a module that lives at venue 2+ changes nothing at venues 0-1', () => {
   const noisy = { id: 'noisy', venue: 2, kpi: () => 0, launchMod: (c, st, shot) => ({ ...shot, vx: shot.vx + 9 }), tick: c => { c.cash += 1000; } };
   assert.equal(fnv(crewRun(null, { modules: [noisy] })), '39024192');
-  assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), '7078b56f');
+  assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), '4090ab26');
 });
 
 // ---- the fourth gauge ------------------------------------------------------------------------------------------------

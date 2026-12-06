@@ -102,6 +102,14 @@ export function lapSpacing(th, others) {
   return g >= want ? 1 : AUTO.GAP_SLOW + (1 - AUTO.GAP_SLOW) * g / want;
 }
 
+// Round the Ping Track (on it: the steering point ahead, spaced from the other lapping carts; off it: onto it, round
+// the return). Returns the metres moved.
+function cruise(c, ctx, v) {
+  const lg = lapGoal(c.x, c.z), on = onTrack(c.x, c.z, 0.5);
+  const k = on ? lapSpacing(trackTh(c.x, c.z), ctx.lappers ?? []) : 1;   // fb4-auto: no nose-to-tail
+  return k > 0 ? driveToward(c, on ? lg : detour(c, lg, ctx.avoid, ctx.world), v * k, ctx.dt, ctx.world).moved : 0;   // C6: round the return
+}
+
 // One step of an autopilot cart. c: { x, z, yaw, load, tipT } (the crew's cart). a: its autopilot state (newAuto()). ctx: { dt, t, world,
 // speed (the cart's own m/s), mul(x, z) (the Track's ×1.3), cap, balls (iterable), people (on foot), stand, reach
 // (the unload reach), underReels(c, b), areas (spread.js ballAreas of the scoopable balls: the caller caches them; built
@@ -121,12 +129,7 @@ export function stepAutopilot(c, a, ctx) {
     out.moved = driveToward(c, ctx.stand, v, ctx.dt, ctx.world).moved;
     return out;
   }
-  if (a.mode === 'lap') {
-    const lg = lapGoal(c.x, c.z), on = onTrack(c.x, c.z, 0.5);
-    const k = on ? lapSpacing(trackTh(c.x, c.z), ctx.lappers ?? []) : 1;   // fb4-auto: no nose-to-tail
-    if (k > 0) out.moved = driveToward(c, on ? lg : detour(c, lg, ctx.avoid, ctx.world), v * k, ctx.dt, ctx.world).moved;   // C6: round the return
-    return out;
-  }
+  if (a.mode === 'lap') { out.moved = cruise(c, ctx, v); return out; }
   // Harvest (fb4-auto): to the thickest patch no other cart has claimed, then ball by ball through it (the nearest it
   // can drive straight to); a new patch once it's swept. Scoop whatever passes under the reels on the way.
   const balls = Array.isArray(ctx.balls) ? ctx.balls : [...ctx.balls];   // (an iterator is read once)
@@ -147,6 +150,7 @@ export function stepAutopilot(c, a, ctx) {
     out.moved = r.moved;
     if (r.stuck) { a.skip.set(b.id, ctx.t + AUTO.SKIP_SECS); a.target = null; }
   } else if (c.load > 0 && ctx.stand) out.moved = driveToward(c, ctx.stand, v, ctx.dt, ctx.world).moved;   // nothing left: tip it
+  else out.moved = cruise(c, ctx, v);   // fb4-auto: no patch of its own (or none at all): it cruises the Track till one opens (no lap credit)
   let load = c.load;
   for (const o of balls) {
     if (load >= ctx.cap) break;

@@ -36,7 +36,10 @@ function others(crew, st, carts, i) {
     if (j === i) return;
     if (o.driver) claims.push({ x: o.x, z: o.z });
     else if (o.auto === 'lap') { if (onTrack(o.x, o.z, 0.5)) lappers.push(trackTh(o.x, o.z)); else returnBusy = true; }
-    else if (o.auto) { const k = claimOf(st.auto[j]); if (k) claims.push(k); }
+    else if (o.auto) {   // harvesting: its patch is taken; on the Track (cruising till a patch opens) it is spaced like a lapper
+      const k = claimOf(st.auto[j]); if (k) claims.push(k);
+      if (onTrack(o.x, o.z, 0.5)) lappers.push(trackTh(o.x, o.z));
+    }
   });
   return { claims, lappers, returnBusy };
 }
