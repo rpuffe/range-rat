@@ -7,6 +7,7 @@ import { CROWD, gateAt, newLap, stepLap, stepSentiment, bump, pingDelta, newWind
   autoCeil, bumpAuto, ROBOT_LINE, STRETCH, stretchDue, reqPaused, stretchSections, stretchPay, stretchCrowd, reqRot } from '../../web/js/stadium.js';
 import { AUTO, newAuto, stepAutopilot, nextMode, canScoop, claimOf, trackTh, waitLineName } from '../../web/js/autopilot.js';
 import { cachedAreas } from '../../web/js/spread.js';
+import { robotOwned } from '../../web/js/robotrules.js';   // fb4-polish: WayMow carts wait for Gerald
 import { BOSS, bossLive, bossSettled } from '../../web/js/mowe.js';
 import { LANDMARK, hasLandmark, FIREWORKS, GRAND_SLAM } from '../../web/js/landmarks.js';   // council round 13 #4 (builder 2): Stretch fireworks   // council round 11 §2.7: MOW-E 2.0, the encore (builder 1)
 
@@ -48,6 +49,8 @@ function autopilot(crew, st, c, i, dt, carts) {
   const { claims, lappers, returnBusy } = others(crew, st, carts, i);
   const grid = st.grid ??= {};
   const people = [...crew.players.values()].filter(o => o.online > 0 && !crew.driving(o) && o.down <= 0).concat(crew.helpers ?? []);
+  const gerald = robotOwned(crew.up) ? crew.mods.state('robot') : null;   // fb4-polish: carts stop for Gerald too (never named)
+  if (gerald) people.push(gerald);
   const r = stepAutopilot(c, a, { dt, t: st.t, world: crew.world(), speed: crew.perks.cartSpeed, mul: (x, z) => cartSpeedAt(x, z, crew.world()),
     cap: crew.perks.cartCap, balls: crew.balls.values(), people, stand: SIM.STAND, reach: SIM.STAND_REACH + 2,
     avoid: { x: SIM.STAND.x, z: SIM.STAND.z, r: SIM.STAND_REACH + AUTO.STOP_R },   // playthrough 5 C6: lap routes swing round the return

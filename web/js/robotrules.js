@@ -22,6 +22,10 @@ export const ROBOT_ROW = {
 // His dock: east of the washer's R handle, out of the return's queue and clear of the cart park (z 10).
 export const ROBOT_DOCK = Object.freeze({ x: 30.6, z: 6.2, yaw: Math.PI * 0.75 });
 export const robotOwned = up => (up?.robot ?? 0) >= 1;
+// fb4-polish (owner asked for Gerald's animation; the Xbox runs Low): how near the camera he animates in full. Past it
+// only his position and heading move. His animations are transforms on a few merged parts, so Low keeps the near ones.
+export const ROBOT_ANIM_M = Object.freeze({ high: 40, low: 20 });
+export const robotAnimates = (d2, low) => d2 <= (low ? ROBOT_ANIM_M.low : ROBOT_ANIM_M.high) ** 2;
 
 export const ROBOT = {
   NAME: 'Gerald',

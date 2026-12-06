@@ -10,13 +10,14 @@
 //   idle    the head swivels slowly and the eyes blink
 //   beats   a wave when a Rat comes close, a startled hop when he stops for someone, a happy spin when a spray of his
 //           makes something clean
-// On Low graphics, or further than LOD_M from the camera, only his position and heading move.
+// Further than robotrules ROBOT_ANIM_M from the camera (40 m; 20 m on Low, the Xbox's tier), only his position and heading
+// move (fb4-polish: Low used to drop his animation everywhere, so Xbox players never saw it).
 import * as THREE from 'three';
 import { mergeStatic } from '../staticmerge.js';
 import { CRANK_ANG } from '../washer.js';
-import { LINE_GAP, lineFor } from '../robotrules.js';
+import { LINE_GAP, lineFor, robotAnimates } from '../robotrules.js';
 
-const LOD_M = 40, WAVE_R = 3, WAVE_GAP = 10, HOP_SECS = 0.45, SPIN_SECS = 0.9, WAVE_SECS = 1.4;
+const WAVE_R = 3, WAVE_GAP = 10, HOP_SECS = 0.45, SPIN_SECS = 0.9, WAVE_SECS = 1.4;
 const SHOULDER_Y = 1.25, ARM_REST = -1.35;
 const TAU = Math.PI * 2;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -138,7 +139,7 @@ export default {
         r.rotation.y += wrap(to.yaw - r.rotation.y) * k;
         if (waveGap > 0) waveGap -= dt;
         const cam = ctx.camera.position, dx = cam.x - r.position.x, dz = cam.z - r.position.z;
-        if (ctx.perf?.low || dx * dx + dz * dz > LOD_M * LOD_M) { g.mist.visible = false; return; }
+        if (!robotAnimates(dx * dx + dz * dz, !!ctx.perf?.low)) { g.mist.visible = false; return; }
 
         // Walk: legs swing, a bob and a waddle. Standing: the feet come together.
         const walking = mode === 'walk';
