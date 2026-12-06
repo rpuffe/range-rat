@@ -95,11 +95,11 @@ test('rev #5: Float up held as you enter the pond is kept until the server ducks
 test('rev #6: the knife swings from one place, pressAct, after every other Use (a pad RT pick-up, crank or pump was also a swing)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../web/js/main.js', import.meta.url), 'utf8');
-  const calls = [...src.matchAll(/(?<!function )knifeSlash\(\)/g)].map(m => m.index);
+  const calls = [...src.matchAll(/(?<!function )\bknifeSlash\b/g)].map(m => m.index);
   assert.equal(calls.length, 1, 'one call site');
-  const press = src.indexOf('function pressAct('), end = src.indexOf('function releaseAct(');
-  assert.ok(calls[0] > press && calls[0] < end, 'inside pressAct');
-  const body = src.slice(press, calls[0]);
-  for (const first of ['canFill()', 'canPour()', 'canCan()', 'r2?.press(fromPad)', 'canSwing()']) assert.ok(body.includes(first), `${first} is handled before the swing`);
+  // fb4 controls: the knife is the 'slash' entry of the one use table, after every fixed thing and the swing (actpick.js).
+  assert.ok(calls[0] > src.indexOf('const ACTS = {'), 'in the use table');
+  const { USE } = await import('../web/js/actpick.js');
+  for (const first of ['fill', 'pour', 'can', 'crank', 'swing']) assert.ok(USE.indexOf(first) < USE.indexOf('slash'), `${first} is handled before the swing`);
   assert.ok(!/fromPad\s*&&\s*canSlash/.test(src), 'the pad is not excluded from the guarded swing');
 });

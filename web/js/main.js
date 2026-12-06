@@ -112,7 +112,7 @@ import { debrisBalls, LIFT } from './orbit.js';
 import { createFallAgg } from './feedagg.js';                // council round 11 8.10: helper falls, one feed line a minute             // council round 11 8.8: "+10 balls home" over a landed piece         // council round 10 #1: the pause menu's Goals panel
 import { SIGN_BY_ID, yawOf, tagSign, signActive } from './signs.js';   // sign facings (test/signs.test.mjs; ?signs checks the meshes)
 import { createDusk } from './duskview.js';                // end of the day: the overhead walk-off between the stamp and the report
-import { actPick } from './actpick.js';                    // playthrough 4 C1: Ball No. 1 before a full pocket
+import { actPick, USE, INTERACT, pickFirst } from './actpick.js';                    // playthrough 4 C1: Ball No. 1 before a full pocket
 import { poachShopTag } from './owner.js';               // council round 14 #5b (builder 3's hand-off): "Counts double today"
 import { badgesOf, iconsOf, gainNote } from './badgerules.js';   // wave 4 (report lane): the live leader badges
 import { createBadgeRow } from './badgeview.js';
@@ -1333,17 +1333,12 @@ function cartHoldTick(dt) {
 //   jump   (Space / Ⓐ): a hop (jump.js); float up while swimming
 function interact(only = null) {
   if (!playing() || me.down > 0) return;
-  if (only !== 'cart' && views?.interact()) return;      // a venue view's own action (ride the Lift, ...)
-  if (only !== 'bucket') {
-    if (driving()) { link.act({ t: 'leave' }); return; }
-    if (nearCart()) { link.act({ t: 'board' }); return; }
+  if (only === 'cart') {
+    if (driving()) link.act({ t: 'leave' });
+    else if (nearCart()) link.act({ t: 'board' });
+    return;
   }
-  if (only === 'cart') return;
-  if (me.diving) { if (me.bag > 0) link.act({ t: 'send' }); return; }                      // clip the bag to the line
-  if (dockOpen(me) && (crew.pond?.line ?? 0) > 0) { r2?.haulBegin(); return; }            // hold to haul the bag up
-  if (crew.pond?.unlocked && hasTube(crew.up) && atTube(me) && (carrying() > 0 || me.treasure)) { link.act({ t: 'feed' }); return; }
-  if (atFieldRet(me) && (carrying() > 0 || me.treasure)) { link.act({ t: 'feed' }); return; }   // council round 10 §C: send them home
-  if (atStand(me) && (carrying() > 0 || me.one || me.treasure)) { link.act({ t: 'deposit' }); return; }   // Ball No. 1 rides outside the pocket
+  runPick(INTERACT, 'interact');
 }
 // fb2 input: Y / Q cycles the hand slot (swapHand).
 function cycleHand() { swapHand(); }
@@ -1481,28 +1476,86 @@ const canChat = () => playing() && me.down <= 0 && !driving() && !me.diving && g
 // Owner playtest 3 §3.3: hold Use at the dispenser's side to fill buckets (the server checks the reach and the chutes).
 let filling = false;
 const canFill = () => playing() && crew.phase === 'shift' && me.down <= 0 && !driving() && !me.diving && !me.wand && atFill(me);
-function pressAct(fromPad = false) {
-  SFX.unlock();
-  if (canWhistle() || canBlowWhistle()) { link.act({ t: 'whistle' }); return; }   // council round 12 #5d; round 13 #5a: take it at the post, blow it in the field
-  if (canChat()) { chatting = true; link.act({ t: 'chat', on: true }); return; }
-  if (canFill()) { filling = true; link.act({ t: 'fill', on: true }); return; }
-  if (fromPad && r2?.unlatch()) return;                  // a latched crank: this tap lets go
-  if (playing() && me.diving && me.down <= 0 && !driving() && !creekDiving(me)) {   // fb2-dive: under the pond, a tap grabs what is in reach; held (or with nothing in reach) you float up
+// fb4 controls: the one table behind both act buttons. actpick.js orders it (USE for RT / click, INTERACT for Ⓧ / E); the
+// HUD prompt names the first entry that applies and the press runs that same entry, so the two can't disagree.
+//   can()       it applies here and now
+//   say(b, pad) the prompt line (b: the text of the button whose list it is in); null: no line of its own
+//   press(pad)  do it; false hands the press to the next entry (a venue view that didn't take it)
+//   hand        true: the use button's hand-item actions; their prompt comes after every fixed thing's
+const diveOk = () => playing() && me.diving && me.down <= 0 && !driving() && !creekDiving(me);
+const kitchenOk = () => playing() && crew.fries?.open && atShed(me) && !me.wand;
+const viewLine = () => views?.prompt(B('use'), B('interact'), me.wand || !me.pack || nearestBall() ? null : B('hand')) ?? null;   // the hand button for the knife's washer hint (recs #7), none with a ball in reach
+const treasureName = () => TREASURE_BY_ID[crew.pond?.treasure?.id]?.name ?? 'treasure';
+function fillLine(b) {
+  return crew.filling?.includes(me.id) ? `Basket ${crew.basket ?? 0}/${crew.basketMax ?? BUCKETS.BASKET}` : (crew.basket ?? 0) >= (crew.basketMax ?? BUCKETS.BASKET) ? 'Basket full'
+    : (crew.filling?.length ?? 0) >= 2 ? 'Both chutes busy' : `Hold ${b}: fill a bucket`;
+}
+function diveLine(b, pad) {
+  const ibtn = B('interact');
+  const main = chestNear() ? `${b}  Open the chest`
+    : treasureNear() ? `${b}  Take the ${treasureName()}`
+    : nearestBall(POND.REACH) && !afloatNow ? `${b}  Grab`
+    : afloatNow ? 'Catching your breath' : `Hold ${B('float')}  Float up`;
+  return chestNear() ? main : `${main}${me.bag > 0 ? `  ·  ${ibtn}  Send up ${me.bag}/${diveTiers(me.dive).bag}` : ''}`;   // air is the bar
+}
+function wandLine(b) {
+  const hbtn = B('hand'), fresh = performance.now() - wandAt < 3000;
+  if ((me.grime ?? 0) > 0 && fresh) return bootsPrompt(b);   // fb2-washables: the first seconds with the washer out and muddy boots: how to rinse them (look down)
+  if (spraying || rtSpray) return '';   // recs #7 (fb2-qa UX 4): already spraying, no "Hold RT to spray"
+  return fresh ? `Hold ${b} to spray · ${hbtn} ${me.pack ? 'swap' : 'put it back'}` : `Hold ${b} to spray`;
+}
+function swingLine(pad) {
+  const how = `${pad ? 'Pull back, push through' : 'Flick'} to swing`;
+  return me.pocket > 0 ? `${how} · ${(crew.venue ?? 0) >= 2 ? 'land it in a green' : 'hit the cart'} (${me.pocket})` : `${how} · land close to a flag`;
+}
+const pickNow = () => actPick({ near: nearestBall(), carrying: carrying(), pocket: gp.pocket, scoop: !!gp.scoop, holdingOne: me.one });
+const ACTS = {
+  whistle: { can: () => canWhistle() || canBlowWhistle(), say: b => (canWhistle() ? BOSS_LINES.whistle(b) : BOSS_LINES.blow(b)), press: () => link.act({ t: 'whistle' }) },   // council round 12 #5d; round 13 #5a: take it at the post, blow it in the field
+  chat: { can: canChat, say: b => (chatting ? '' : `Hold ${b}: chat to Gary`), press: () => { chatting = true; link.act({ t: 'chat', on: true }); } },   // §6.3: while chatting his bubble is the exchange
+  fill: { can: canFill, say: fillLine, press: () => { filling = true; link.act({ t: 'fill', on: true }); } },
+  dive: { can: diveOk, say: (b, pad) => (creekDiving(me) ? null : diveLine(b, pad)), press: () => {   // fb2-dive: under the pond, a tap grabs what is in reach; held (or with nothing in reach) you float up
     swimHeld = true; swimT = 0; swimGrabbed = afloatNow ? chestNear() || treasureNear() : diveTarget();   // fb3-rev: floating, the chest and the treasure still open (the prompt offers them; the server allows it), loose balls wait
     if (swimGrabbed) act();
-    return;
+  } },
+  view: { can: () => playing() && me.down <= 0 && !!viewLine(), say: viewLine, use: pad => views.use(pad), interact: () => views.interact() },   // a venue view's own action (the Lift, debris, the bell, toys)
+  mend: { can: canMend, say: b => `${b}: fix the ${BREAK_AT[crew.broken.machine].label}`, press: openMend },
+  pour: { can: canPour, say: b => `${b}: pour the gas into the cart`, press: () => link.act({ t: 'pour' }) },
+  garage: { can: canGarage, say: (b, pad) => (driving() && pad ? `${B('cart')} get out, then ${b}: ${garageJobs(garageCart()).gas ? 'fill up' : 'repair'}` : `${b}: ${garageJobs(garageCart()).gas ? 'fill up' : 'repair'} the cart`), press: openGarage },   // a pad's RT is the throttle while driving
+  can: { can: canCan, say: b => `${b}: fill a gas can`, press: () => { releaseMouse(); keys.clear(); garageMach = null; garageCan = true; garage.open({ can: true }); } },
+  kitchen: { can: kitchenOk, say: b => `${b}: kitchen · fries ${crew.fries.stock}/${crew.fries.max}`, press: openKitchen },
+  spray: { hand: true, can: () => me.wand && playing() && me.down <= 0, say: wandLine, press: () => { spraying = true; } },   // fb4-tools: the washer only sprays (picking up is the collection slot's)
+  huddle: { can: () => playing() && r2?.target() === 'huddle', say: () => '', press: pad => r2.press(pad) },   // round 6 #5: the banner says HOLD … TOGETHER (one text)
+  crank: { can: () => playing() && r2?.target() === 'crank', say: b => r2.prompt(b), press: pad => r2.press(pad) },   // the ball washer crank (the pad latches it)
+  swing: { hand: true, can: () => playing() && me.down <= 0 && canSwing(), say: (b, pad) => swingLine(pad), press: () => {} },   // the swing module handles the bay
+  slash: { hand: true, can: canSlash, say: b => (performance.now() - handAt < 4000 ? `${b} swing the karambit · ${B('hand')} swap` : null), press: knifeSlash },   // fb2-washer: Click or RT with nothing else to do swings the knife; fb4-tools: the knife's hint, just after it comes out
+  pickup: { hand: true, can: () => playing() && me.down <= 0 && !driving() && !me.diving && canCollect(me.hand) && !!pickNow(), say: b => {   // fb4-tools: only the collection slot picks up
+    const p = pickNow();
+    if (!p?.grab) return null;   // full: the bottom line says where to go
+    if (p.grab.kind === 'one') return `${b}  Pick up Ball No. ${p.grab.no ?? 1}`;   // fb4-finale: the giants are numbered
+    return `${b}  Pick up${nearCart() ? `   ·   ${B('cart')}  Drive the cart` : ''}`;
+  }, press: act },
+  send: { can: () => playing() && me.diving && me.down <= 0 && me.bag > 0, say: b => `${b}  Send up ${me.bag}/${diveTiers(me.dive).bag}`, press: () => link.act({ t: 'send' }) },   // clip the bag to the line
+  haul: { can: () => playing() && !me.diving && dockOpen(me) && (crew.pond?.line ?? 0) > 0, say: b => `Hold ${b}  Haul up the bag (${crew.pond.line})`, press: () => r2?.haulBegin() },   // hold to haul the bag up
+  tube: { can: () => playing() && !me.diving && crew.pond?.unlocked && hasTube(crew.up) && atTube(me) && (carrying() > 0 || !!me.treasure), say: b => `${b}  Feed the tube${crew.pond.tube ? ` (${crew.pond.tube} in flight)` : ''}`, press: () => link.act({ t: 'feed' }) },
+  fieldret: { can: () => playing() && !me.diving && atFieldRet(me) && (carrying() > 0 || !!me.treasure), say: b => `${b}  Send them home`, press: () => link.act({ t: 'feed' }) },   // council round 10 §C (3 words)
+  deposit: { can: () => playing() && !me.diving && atStand(me) && (carrying() > 0 || me.one || !!me.treasure), say: b => (carrying() ? `${b}  Drop ${carrying()} in the bucket` : null), press: () => link.act({ t: 'deposit' }) },   // Ball No. 1 rides outside the pocket
+};
+const canDo = id => !!ACTS[id].can();
+const pickUse = () => pickFirst(USE, canDo), pickInteract = () => pickFirst(INTERACT, canDo);
+// Run the first entry of `order` that applies and takes the press. which: 'use' | 'interact' (a view has one of each).
+function runPick(order, which, pad) {
+  for (const id of order) {
+    if (!canDo(id)) continue;
+    const a = ACTS[id], f = a[which] ?? a.press;
+    if (f(pad) !== false) return id;
   }
-  if (playing() && me.down <= 0 && views?.use(fromPad)) return; // a venue view's own use (grab debris, ...)
-  if (canMend()) { openMend(); return; }
-  if (canPour()) { link.act({ t: 'pour' }); return; }
-  if (canGarage()) { openGarage(); return; }
-  if (canCan()) { releaseMouse(); keys.clear(); garageMach = null; garageCan = true; garage.open({ can: true }); return; }
-  if (playing() && crew.fries?.open && atShed(me) && !me.wand) { openKitchen(); return; }
-  if (me.wand && playing() && me.down <= 0) { spraying = true; return; }   // fb4-tools: the washer only sprays (picking up is the collection slot's)
-  if (playing() && r2?.press(fromPad)) return;           // the ball washer crank (the pad latches it)
-  if (playing() && me.down <= 0 && canSwing()) return;   // the swing module handles the bay
-  if (canSlash() && knifeSlash()) return;   // fb2-washer: Click or RT with nothing else to do swings the knife (fb3-rev: the pad comes here too, so a crank or pump press is never also a swing; fb4-tools: the knife slot never picks up, so a ball in reach no longer matters)
-  act();
+  return null;
+}
+function pressAct(fromPad = false) {
+  SFX.unlock();
+  if (!playing()) return;
+  if (fromPad && (canWhistle() || canBlowWhistle() || canChat() || canFill() ? false : r2?.unlatch())) return;   // a latched crank: this tap lets go
+  runPick(USE, 'use', fromPad);
 }
 function releaseAct(fromPad = false) {
   spraying = false; swimHeld = false;
@@ -2173,48 +2226,29 @@ function hud(dt = 0) {
   const load = (mc?.load ?? 0) + pendingCart.size;
   if ((promptT -= dt) <= 0) { promptT = 0.1;
     const collecting = canCollect(me.hand);   // fb4-tools: is the ball-collection slot out?
-    const kbtn = me.wand || !me.pack || nearestBall() ? null : hbtn;   // recs #7: the knife is out and RT would swing it
+    const u = pickUse(), ix = pickInteract(), useAt = u && !ACTS[u].hand ? u : null, useHand = u && ACTS[u].hand ? u : null;
+    const sayOf = (id, b) => (id ? ACTS[id].say(b, pad) ?? null : null);
+    let line;
     H.text($('prompt'), !playing() || r2?.cctvOn || storyCard.up || promptBlocked() || crew.phase !== 'shift' || dusk.active ? ''   // ambient: it hides under a full centre card or a stamp, or an item whose box meets it (recs #1; was any centre item, round 7 #3), and in the walk-off (playthrough 5 A9: a stale "Full")
     : me.down > 0 ? 'Seeing stars…'
-    : canWhistle() ? BOSS_LINES.whistle(btn)   // council round 12 #5d; round 13 #5a: take it
-    : canBlowWhistle() ? BOSS_LINES.blow(btn)   // round 13 #5a: blow it here
     : bossFighting(crew.mower) && me.pack && !me.wand && !driving() && !me.diving ? BOSS_LINES.needWasher(hbtn)   // fb3-rev: Y does nothing in a cart or the pond   // fb2-washer: how to start washing
     : bossFighting(crew.mower) && me.wand && Math.hypot(crew.mower.x - me.x, crew.mower.z - me.z) > (my.washReach ?? WASH.RANGE) + 1.5 + BOSS.BODY_R ? BOSS_LINES.closer
     : crew.lastBucket?.phase === 'huddle' ? ''          // round 6 #5: the banner says HOLD Ⓐ TOGETHER (one text)
     : me.one ? ''   // the Last Bucket banner says it
-    : nearestBall()?.kind === 'one' ? collecting ? `${btn}  Pick up Ball No. ${nearestBall().no ?? 1}` : `${hbtn}  Switch to collecting`   // fb4-finale: the giants are numbered; fb4-tools: only the collection slot picks up
-    : chatting ? ''   // §6.3: his bubble is the exchange
-    : canChat() ? `Hold ${btn}: chat to Gary`
-    : canFill() ? (crew.filling?.includes(me.id) ? `Basket ${crew.basket ?? 0}/${crew.basketMax ?? BUCKETS.BASKET}` : (crew.basket ?? 0) >= (crew.basketMax ?? BUCKETS.BASKET) ? 'Basket full' : (crew.filling?.length ?? 0) >= 2 ? 'Both chutes busy' : `Hold ${btn}: fill a bucket`)
-    : views?.prompt(btn, ibtn, kbtn) ? views.prompt(btn, ibtn, kbtn)   // kbtn: the hand button for the knife's washer hint (recs #7), none with a ball in reach
-    : r2?.prompt(btn) ? r2.prompt(btn)
-    : me.diving && chestNear() ? `${btn}  Open the chest`
-    : me.diving ? `${crew.pond?.treasure && !me.treasure && Math.hypot(crew.pond.treasure.x - me.x, crew.pond.treasure.z - me.z) <= POND.REACH + 0.5 ? `${btn}  Take the ${TREASURE_BY_ID[crew.pond.treasure.id]?.name ?? 'treasure'}`   : nearestBall(POND.REACH) && !afloatNow ? `${btn}  Grab`   : afloatNow ? 'Catching your breath' : creekDiving(me) ? 'Walk out of the creek sideways to surface' : `Hold ${pad ? GLYPH.A : 'Space'}  Float up`}${me.bag > 0 ? `  ·  ${ibtn}  Send up ${me.bag}/${diveTiers(me.dive).bag}` : ''}`   // air is the bar
-    : dockOpen(me) && (crew.pond?.line ?? 0) > 0 ? `Hold ${ibtn}  Haul up the bag (${crew.pond.line})`
-    : crew.pond?.unlocked && hasTube(crew.up) && atTube(me) && (carrying() > 0 || me.treasure) ? `${ibtn}  Feed the tube${crew.pond.tube ? ` (${crew.pond.tube} in flight)` : ''}`
-    : atFieldRet(me) && (carrying() > 0 || me.treasure) ? `${ibtn}  Send them home`   // council round 10 §C (3 words)
+    : r2?.hauling() ? r2.prompt(btn)   // the dock haul's progress
+    : (line = sayOf(useAt, btn)) != null ? line   // fb4 controls: the pick the press runs (actpick.js): fixed things first
+    : (line = sayOf(ix, ibtn)) != null ? line
+    : me.diving && creekDiving(me) ? 'Walk out of the creek sideways to surface'
     : dockOpen(me) ? 'Walk into the pond to dive for sunk balls'
-    : canMend() ? `${btn}: fix the ${BREAK_AT[crew.broken.machine].label}`
-    : canPour() ? `${btn}: pour the gas into the cart`
-    : canGarage() ? (driving() && pad ? `${cbtn} get out, then ${btn}: ${garageJobs(garageCart()).gas ? 'fill up' : 'repair'}` : `${btn}: ${garageJobs(garageCart()).gas ? 'fill up' : 'repair'} the cart`)   // a pad's RT is the throttle while driving
-    : canCan() ? `${btn}: fill a gas can`
-    : atShed(me) && crew.fries?.open ? `${btn}: kitchen · fries ${crew.fries.stock}/${crew.fries.max}`
-    : atShed(me) && (crew.up?.shed ?? 0) >= 1 ? 'The kitchen is boarded up'   // recs #5: one name, KITCHEN. Owner notes: no shed in the world until it opens (stations.js)
+    : atShed(me) && !crew.fries?.open && (crew.up?.shed ?? 0) >= 1 ? 'The kitchen is boarded up'   // recs #5: one name, KITCHEN. Owner notes: no shed in the world until it opens (stations.js)
     : driving() && crew.garage?.gas && tankPrompt(fuelOf(mc), cbtn) ? tankPrompt(fuelOf(mc), cbtn)   // a dry cart: get out, fetch a can (wave 3 run lane)
     : driving() ? (load >= my.cartCap ? 'Hopper full: drive to the ball return' : `${pad ? 'RT/LT drive · stick steer' : 'W/S drive · A/D steer'} · ${cbtn} get out`)
-    : atStand(me) && n ? `${ibtn}  Drop ${n} in the bucket`
-    : me.wand && (me.grime ?? 0) > 0 && performance.now() - wandAt < 3000 ? bootsPrompt(btn)   // fb2-washables: the first seconds with the washer out and muddy boots: say how to rinse them (look down)
-    : me.wand && (spraying || rtSpray) ? ''   // recs #7 (fb2-qa UX 4): already spraying, no "Hold RT to spray"
-    : me.wand && me.pack ? performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · ${hbtn} swap` : `Hold ${btn} to spray`   // fb2-washer: the backpack
-    : me.wand ? performance.now() - wandAt < 3000 ? `Hold ${btn} to spray · ${hbtn} put it back` : `Hold ${btn} to spray`   // fb2-washables: boots are said above, only when they are muddy
+    : (line = sayOf(useHand, btn)) != null ? line   // then the hand item: spray, swing at a bay, the knife, pick up
     : me.pack && performance.now() - packAt < 14000 && collecting ? `${hbtn}  Washer out`   // fb2-washer: the backpack's hint, for a while
-    : knifeOut(me.hand, my.knife) && performance.now() - handAt < 4000 ? `${btn} swing the karambit · ${hbtn} swap`   // fb4-tools: the knife's hint, just after it comes out
     : nearStation() && !me.pack ? `${hbtn}  Grab the pressure washer${crewCarts().some(c => (c.mud ?? 0) > 0.05) ? crewCarts().length > 1 ? ' (a cart is muddy)' : ' (the cart is muddy)' : ''}`
-    : n < cap && (!gp.scoop || !collecting) && nearestBall() ? `${collecting ? `${btn}  Pick up` : `${hbtn}  Switch to collecting`}${nearCart() ? `   ·   ${cbtn}  Drive the cart` : ''}`
+    : !collecting && nearestBall() ? `${hbtn}  Switch to collecting`   // fb4-tools: only the collection slot picks up
     : nearCart() && autoOwned() ? `${cbtn}  Drive · hold ${cbtn}: ${nearAutoMode() === 'harvest' ? 'lap the Track' : 'harvest'}`   // council round 10 §D
     : nearCart() ? `${cbtn}  Drive the cart`
-    : atBay(me) && crew.phase === 'shift' ? (me.pocket > 0 ? `${pad ? 'Pull back, push through' : 'Flick'} to swing · ${(crew.venue ?? 0) >= 2 ? 'land it in a green' : 'hit the cart'} (${me.pocket})` : `${pad ? 'Pull back, push through' : 'Flick'} to swing · land close to a flag`)
-    : n < cap && (!gp.scoop || !collecting) && nearestBall() ? collecting ? `${btn}  Pick up` : `${hbtn}  Switch to collecting`
     : me.can ? 'Carrying gas · take it to the dry cart'
     : n >= cap ? 'Full: head to the ball return' : ''); }   // fb2-perf: worked out at 10 Hz; H.text writes only on change
   { // playthrough 5: the clock-out button (the server offers it once the card is done)

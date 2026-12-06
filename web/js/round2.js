@@ -277,6 +277,14 @@ export function setupRound2(ctx) {
     }
     return false;
   }
+  // What a press would take here (actpick.js 'huddle' / 'crank'), so the prompt and the press agree.
+  function target() {
+    const c = crew();
+    if (c.phase !== 'shift' || me.down > 0 || ctx.driving()) return null;
+    if (c.lastBucket?.phase === 'huddle' && inRing(me)) return 'huddle';
+    if (cranking || (c.up?.washer && (atHandle(me, 'L') || atHandle(me, 'R')))) return 'crank';
+    return null;
+  }
   function release() {
     if (cranking) { washer.crank.end(); cranking = null; }
     if (holdingUse) { holdingUse = false; link()?.act({ t: 'hold', on: false }); }
@@ -556,7 +564,7 @@ export function setupRound2(ctx) {
   }
 
   return {
-    pa, onEvent, onSnapshot, rejoin, press, release, unlatch, latched: () => latched, capturing, mouseMove, wheel, toggleCCTV, tick, hudLine, prompt,
+    pa, onEvent, onSnapshot, rejoin, press, target, release, unlatch, hauling: () => haulOn, latched: () => latched, capturing, mouseMove, wheel, toggleCCTV, tick, hudLine, prompt,
     venueParts: venues.parts,   // round 4: what the venue views animate (venues.js parts)
     haulBegin, haulEnd,
     get cctvOn() { return cctv.isOn; }, get revealing() { return !!reveal; }, cueReady: cue => cueReadyOf(reveal, cue, now() / 1000) /* round 13 #7b: storycard waits on the shot */, get hushing() { return hushing() || finale.playing; } /* fb4-finale: the cinematic hides the hand gear and the floats too */,

@@ -40,7 +40,7 @@ test('recs #4 (fb4-tools): no knife before the Knife upgrade: no swing, no speed
   assert.equal(knifeOut(a.hand, crew.perks.knife), false); assert.equal(handSpeedMul(a.hand, crew.perks.knife), 1);
   // the client: every knife line, the blade and the swing are gated on the crew's knife (my.knife: perks(up).knife)
   const m = src('web/js/main.js');
-  assert.ok(m.includes('knifeOut(me.hand, my.knife) && performance.now() - handAt < 4000 ? `${btn} swing the karambit'), 'the swing hint needs the knife');
+  assert.ok(m.includes('slash: { hand: true, can: canSlash,'), 'the swing hint needs the knife (fb4 controls: the slash entry is gated by canSlash)');
   assert.ok(m.includes('knifeView.update(dt, knifeOut(me.hand, my.knife)'), 'the blade needs the knife');
   assert.ok(/const canSlash = \(\) => [^\n]*knifeOut\(me\.hand, my\.knife\)/.test(m), 'the swing needs the knife');
   assert.ok(m.includes('heldOf(p.hand, p.gear, my.knife)'), "a mate's blade needs the knife");
@@ -61,10 +61,9 @@ test('recs #7: the small UX fixes from fb2-qa (the knife hint, no spray line mid
   const view = src('web/js/views/washables.js');
   assert.ok(/knife = !me\.wand && !!me\.pack && !!hbtn/.test(view), 'only with the backpack and the knife out');
   const m = src('web/js/main.js');
-  assert.ok(m.includes("const kbtn = me.wand || !me.pack || nearestBall() ? null : hbtn;"), 'no knife hint over a ball in reach');
-  assert.ok(m.includes('views?.prompt(btn, ibtn, kbtn)'));
+  assert.ok(m.includes("views?.prompt(B('use'), B('interact'), me.wand || !me.pack || nearestBall() ? null : B('hand'))"), 'no knife hint over a ball in reach');
   // UX 4: no "Hold RT to spray" while spraying (the line comes before every spray line)
-  const spray = m.indexOf("me.wand && (spraying || rtSpray) ? ''"), hold = m.indexOf('`Hold ${btn} to spray`');
+  const spray = m.indexOf("if (spraying || rtSpray) return '';"), hold = m.indexOf('`Hold ${b} to spray`');
   assert.ok(spray > 0 && spray < hold);
   // UX 6: a job that needs doing is a warning (amber) or bad, never green
   assert.equal(jobTone('fix', { wear: 0.2 }), 'warn', 'DENTED');

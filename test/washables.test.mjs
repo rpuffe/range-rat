@@ -30,7 +30,7 @@ test('boots: every line is 8 words or fewer and says what the code does', () => 
   assert.match(bootsPrompt('RT'), /look down/i); assert.ok(BOOTS.LOOK_DOWN > -1.4 && BOOTS.LOOK_DOWN < -0.5, 'reachable on a stick (the pitch clamp is -1.4)');
   const main = src('../web/js/main.js');
   assert.ok(!/look down to rinse your boots/.test(main), 'the old prompt is gone');
-  assert.ok(main.includes('me.pitch < BOOTS.LOOK_DOWN') && main.includes('bootsPrompt(btn)'), 'main uses the same constant and line');
+  assert.ok(main.includes('me.pitch < BOOTS.LOOK_DOWN') && main.includes('bootsPrompt(b)'), 'main uses the same constant and line');
   assert.ok(src('../web/js/round2.js').includes('e.up) toast(bootLine(e.v)'), 'the grime toast fires only when they got dirtier');
 });
 
