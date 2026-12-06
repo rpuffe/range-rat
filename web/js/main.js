@@ -1809,7 +1809,11 @@ addEventListener('keydown', e => {
   if (chestCheck.isOpen) { if (chestCheck.handleKey(e)) e.preventDefault(); return; }
   if (kitchen.isOpen) { if (kitchen.handleKey('down', e)) e.preventDefault(); if (!kitchen.isOpen && crew.phase === 'shift') lockMouse(); return; }
   if (garage.isOpen) { if (garage.handleKey('down', e)) e.preventDefault(); if (!garage.isOpen && crew.phase === 'shift') lockMouse(); return; }
-  if (dayBeats.up) { if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) dayBeats.next(); else if (e.code === 'Escape') dayBeats.summary(); e.preventDefault(); return; }   // wave 4: Space next, Esc to the report
+  if (dayBeats.up) {   // wave 4: Space next, Esc to the report; fb4-qa: Tab still opens the shop (the report under it)
+    if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) dayBeats.next(); else if (e.code === 'Escape') dayBeats.summary();
+    else if (e.code === 'Tab' && !e.repeat && link) { dayBeats.summary(); toggleStore(true); }
+    e.preventDefault(); return;
+  }
   if (deckCam.on && !e.repeat) { deckCamEnd(); e.preventDefault(); return; }   // council round 10 #4: any key skips the Deck Cam
   // Round 12: a story card up (and no menu): Space / Enter next, Esc skips the beat. Nothing else sees the key.
   // fb4 story: under the arrival flyover any other key skips the briefing too (keySkips).

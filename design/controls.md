@@ -73,7 +73,7 @@ which main.js sets true each frame while in water and A / Space is held. The inp
 | Back, close, fold the shop | B | Esc |
 | **Page tabs** (shop, Controls screen, any tabbed card) | **LB / RB** | **Q / E** (also Left / Right on the Controls screen) |
 | Ready / Next shift (on the report) | Y | Enter |
-| End-of-day beats (before the report): next beat / straight to the report | A / B | Space or Enter / Esc |
+| End-of-day beats (before the report): next beat / straight to the report | A / B | Space or Enter / Esc (Tab: the report and its shop) |
 | Close the pause menu | Menu or B | Esc |
 
 The ui lane implements LB / RB paging in the shop; use `pageStep(event|pad)` from `bindings.js` if you need
