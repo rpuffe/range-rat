@@ -98,8 +98,26 @@ A scratch CDP script (`scripts/cdpkit.mjs` openPage, `stadium1` with `robot: 1`)
 
 ## Perf
 
-(filled in below from `node scripts/xbox-stress.mjs --scenarios endless,washer --secs 40`, before and after; the new
-`--up '{"robot":1}'` flag gives a preset an upgrade it lacks.)
+`node scripts/xbox-stress.mjs --scenarios endless,washer --secs 40` (6× CPU throttle, Xbox UA), origin/main in a scratch
+worktree vs this branch with the new `--up '{"robot":1}'` flag (it gives a preset an upgrade it lacks). The machine was
+at 100 % CPU with the other wave-4 lanes' tests and browsers the whole time, so every number swings ±40 % run to run;
+the A/B was interleaved to share the noise:
+
+| run | endless p50 / p95 (ms) | washer p50 / p95 (ms) | errors |
+|---|---|---|---|
+| main #1 | 38.7 / 159.1 | 57.5 / 216.7 | 0 |
+| Gerald #1 | 78.2 / 157.7 | 59.1 / 159.8 | 0 |
+| main #2 | 95.7 / 194.4 | | 0 |
+| Gerald #2 | 60.1 / 130.4 | | 0 |
+| main #3 | 76.2 / 130.4 | | 0 |
+| Gerald #3 | 89.2 / 150.0 | | 0 |
+
+No difference shows above the noise (main ranges 39-96 p50, Gerald 60-89). The washer scenario is at the Club, where
+Gerald doesn't exist (his view is created from venue 3), so it is unchanged by construction. What he costs, measured
+directly: **+8 draw calls** when he is in view (308 vs 300, the same frame with him hidden), 11 meshes, no lights, no
+shadows, no per-frame allocation; limbs not animated on Low or past 40 m. Server: one walk step and one free-handle check
+a tick, a re-plan a second, a ~60-byte snapshot. The baseline table in the wave rules (endless 50 / 89) could not be
+reproduced on this loaded machine by main itself.
 
 ## Tests
 
