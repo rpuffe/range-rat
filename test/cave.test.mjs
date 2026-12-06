@@ -104,6 +104,13 @@ const cave = crew => [...crew.balls.values()].filter(b => b.cave);
 
 // A diver swims in: the pond, then the tunnel (the stash is laid the first time, each shift).
 function swimIn(crew, step, p) { p.x = POND.x; p.z = POND.z; step(); step(); p.x = -2; p.z = POND.z; step(); step(); }
+// fb4 chest: opening the chest runs the skill check (checkrules.js); the opener rolls at each wait until the chest pays.
+function playCheck(crew, step, p, { roll = true } = {}) {
+  for (let i = 0; i < 4000 && crew.cave.check && !crew.cave.check.paid; i++) {
+    if (roll && ['ready', 'fail'].includes(crew.cave.check.phase)) act(crew, p, { t: 'check', act: 'roll' });
+    step(0.1);
+  }
+}
 
 test('each shift the first diver in lays the cave stash: more with a bigger crew, topped up not doubled, and not counted as pond clutter', () => {
   const { crew, step } = makeCrew();
@@ -146,6 +153,8 @@ test('the chest pays the whole crew once a shift, the first one 2x, and only a d
   const far = crew.cash; act(crew, b, { t: 'chest' }); assert.equal(crew.cash, far, 'a Rat across the pond cannot');
   crew.flush();
   const before = crew.cash; act(crew, a, { t: 'chest' });
+  assert.equal(crew.cash, before, 'fb4 chest: nothing yet, the skill check runs first');
+  playCheck(crew, step, a);
   const bv = crew.valueNow().bv, fee = chestFee(bv, true);
   assert.equal(crew.cash, Math.round((before + fee) * 100) / 100, 'the wallet got the first chest at 2x');
   const ev = crew.flush().ev.find(e => e.t === 'chest');
@@ -157,7 +166,7 @@ test('the chest pays the whole crew once a shift, the first one 2x, and only a d
   a.diving = false; crew.endShift(); crew.phase = 'report'; crew.startShift();
   assert.equal(crew.cave.chest, true, 'back again next shift');
   a.x = CAVE.CHEST.x - 1; a.z = CAVE.CHEST.z; a.diving = true;
-  const b4 = crew.cash; act(crew, a, { t: 'chest' });
+  const b4 = crew.cash; act(crew, a, { t: 'chest' }); playCheck(crew, step, a);
   assert.equal(crew.cash, Math.round((b4 + chestFee(crew.valueNow().bv, false)) * 100) / 100, 'the second pays 1x');
   assert.equal(crew.save?.().caveChests ?? crew.caveChests, 2);
 });
@@ -167,4 +176,43 @@ test('fb2 qa: every chest toast ("<name>: $X for the crew", main.js) is 8 words 
     const line = `${chestName(d, first)}: $10,976 for the crew`;
     assert.ok(line.split(/\s+/).length <= 8, line);
   }
+});
+
+// ---- fb4 chest: the Sleight of Paw skill check, on the server ----------------------------------------------------
+test('fb4 chest: the check is the server\'s; air pauses for divers; a mate cheers from the cave; the wire carries it all', () => {
+  const { crew, step } = makeCrew({ venue: 1, day: 3, cash: 0 }); const a = addPlayer(crew, 'A', POND.x, POND.z), b = addPlayer(crew, 'B', POND.x, POND.z); openShift(crew); step(); step();
+  a.x = CAVE.CHEST.x - 1; a.z = CAVE.CHEST.z; a.diving = true;
+  b.x = CAVE.CHEST.x - 2; b.z = CAVE.CHEST.z; b.diving = true;
+  act(crew, a, { t: 'chest' });
+  const chk = crew.cave.check;
+  assert.ok(chk && chk.first && chk.by === a.id && chk.party.length === 5);
+  assert.equal(crew.flush().ev.filter(e => e.t === 'check').length, 1);
+  act(crew, b, { t: 'chest' }); assert.equal(crew.cave.check, chk, 'one check at a time');
+  const airA = a.air = 5, airB = b.air = 3;
+  for (let i = 0; i < 100; i++) step(0.1);   // 10 s: longer than a 5 s tank
+  assert.equal(a.air, airA, 'no drowning mid-roll'); assert.equal(b.air, airB); assert.ok(a.diving);
+  act(crew, b, { t: 'check', act: 'roll' }); assert.equal(chk.rolls.length, 0, 'only the opener rolls');
+  act(crew, b, { t: 'check', act: 'cheer' }); assert.equal(chk.cheers.length, 1);
+  assert.equal(chk.cheers[0].name, 'B');
+  const w = crew.snapshot().pond.cave.check;
+  assert.equal(w.seq, chk.seq); assert.equal(w.cheers.length, 1); assert.equal(w.dc, chk.dc);
+  playCheck(crew, step, a);
+  assert.equal(chk.rolls.length, 2); assert.equal(chk.rolls[0].pass, false); assert.equal(chk.rolls[1].pass, true);
+  assert.ok(crew.snapshot().pond.cave.check.fee > 0, 'the success card shows the pay');
+  for (let i = 0; i < 60; i++) step(0.1);
+  assert.equal(crew.cave.check, null, 'over'); assert.equal(crew.snapshot().pond.cave.check, null);
+  a.air = 5; step(0.5); assert.ok(a.air < 5, 'air drains again');
+});
+
+test('fb4 chest: an opener who leaves never strands it; the bell pays a check still rolling', () => {
+  const { crew, step } = makeCrew({ venue: 1, day: 3, cash: 0 }); const a = addPlayer(crew, 'A', POND.x, POND.z); openShift(crew); step(); step();
+  a.x = CAVE.CHEST.x - 1; a.z = CAVE.CHEST.z; a.diving = true;
+  act(crew, a, { t: 'chest' }); a.online = 0;
+  const before = crew.cash; playCheck(crew, step, a, { roll: false });
+  assert.ok(crew.cash > before, 'the timeouts roll for them');
+  a.online = 1; a.diving = false; crew.endShift(); crew.phase = 'report'; crew.startShift();
+  a.x = CAVE.CHEST.x - 1; a.z = CAVE.CHEST.z; a.diving = true;
+  act(crew, a, { t: 'chest' }); const b4 = crew.cash, n = crew.caveChests;
+  a.diving = false; crew.endShift(); crew.phase = 'report'; crew.startShift();
+  assert.ok(crew.cash > b4 && crew.caveChests === n + 1 && crew.cave.check === null && crew.cave.chest === true, 'paid at the bell, a fresh chest');
 });

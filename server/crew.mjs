@@ -60,6 +60,7 @@ import { kindsOpening, kindNewLine, memoSecond, MEMO_LINES, contractMemo, clockI
 import { goalText } from '../web/js/today.js';   // council round 12 (builder 4): the endless memo names the contract
 //     council round 11 #3 (builder 4): one morning, one memo   // round 11: stagger the Club, one idea a day            // round 11: the sweep's bonus
 import { inCaveOnly, canOpenChest, stashSize, stashSpots, chestFee, chestName } from '../web/js/cave.js';   // fb2-dive: Gary's Grotto
+import { newCheck, checkAct, checkTick, checkWire } from '../web/js/checkrules.js';   // fb4 chest: the Sleight of Paw skill check
 import { creekStep, bankSpot, creekAir, breathMul } from '../web/js/creekdive.js';   // council round 10 #5: the creek dive
 import { diveTiers, MAX_DIVE_LEVEL, FLOAT, airStep, newLine, canSend, sendBag, haulReady, takeLine, nightCrew,
   newTube, tubeFeed, tubeArrivals, hasTube, hasPondPump, atTube, pondPumpStep, sinksDeep, deepEndSpot, bedAt,
@@ -197,7 +198,8 @@ export class Crew {
     this.badges = {}; this.badgeAcc = 0;                   // wave 4: { badgeId: playerId }, picked every LEADER_SECS
     this.lostFound = cleanLostFound(save?.lostFound);      // save v3: the treasure ids in the glass case
     this.caveChests = Math.max(0, Math.min(9999, (save?.caveChests | 0) || 0));   // fb2-dive: chests opened in Gary's Grotto, ever (the first has the photograph)
-    this.cave = { chest: false, stocked: false };    // the chest still holds this shift's pay; the stash is laid on first entry
+    this.cave = { chest: false, stocked: false, check: null, checkRng: null };   // check: the chest's skill check while it runs (fb4 chest)
+    this.checkSeq = 0;    // the chest still holds this shift's pay; the stash is laid on first entry
     this.treasure = null;            // the one lying in the Deep End now: { id, x, z }
     this.treasureSeed = (seed ?? 1) | 0;
     this.line = newLine();           // the bag line: sent by divers, hauled up from the dock
@@ -529,6 +531,7 @@ export class Crew {
       else if (a?.t === 'feed') this.feedTube(p);
       else if (a?.t === 'treasure') this.treasurePickup(p);
       else if (a?.t === 'chest') this.openChest(p);
+      else if (a?.t === 'check') this.checkInput(p, a.act);   // fb4 chest: roll, cheer, skip
       else if (a?.t === 'serve') this.serve(p, a);
       else if (a?.t === 'deposit') this.deposit(p);
       else if (a?.t === 'hold') p.holding = !!a.on;    // Use held for the Last Bucket huddle (stepHuddle)
@@ -1480,6 +1483,8 @@ export class Crew {
       openMats(this.upperMats(), { now: this.custT, rng: this.rng, venue: this.venue, isOpen: i => open.has(i), nextCust: () => ++this.nextCust });
     }
     this.rollTreasureToday();
+    if (this.cave.check && !this.cave.check.paid) this.payChest(this.cave.check);   // fb4 chest: a check still rolling at the bell still pays
+    this.cave.check = null; this.cave.checkRng = null;
     this.cave.chest = this.pondOpen(); this.cave.stocked = false;   // fb2-dive: the chest is full again; the stash is laid when a diver first swims in
     this.revealT = 0;
     const revealMorning = !!this.pendingReveal || !!this.endlessFresh;   // round 12: no mid-venue beat on a reveal morning
@@ -1795,7 +1800,7 @@ export class Crew {
       if (p.diving) {
         const inCreek = !!p.creekDiving;   // the snorkel breaks the surface: air x0.5
         p.lastCreek = inCreek;
-        const st = airStep({ air: p.air, dt: p.afloat ? 0 : inCreek ? creekAir(dt) : dt, tier, x: p.x, z: p.z, gain: p.afloat ? dt * tier.air / FLOAT.BREATH_SECS : 0 });
+        const st = airStep({ air: p.air, dt: p.afloat || this.cave.check ? 0 : inCreek ? creekAir(dt) : dt, tier, x: p.x, z: p.z, gain: p.afloat ? dt * tier.air / FLOAT.BREATH_SECS : 0 });
         p.air = st.air;
         if (st.gasp && inCreek) {   // out of air in the creek: up on the nearest bank, the bag spills back onto the creekbed there
           for (const k of p.bagKinds) this.snagNew(k, p);
@@ -1886,11 +1891,37 @@ export class Crew {
     this.dirty = true;
   }
 
-  // The chest pays the whole crew's wallet once a shift (150 x BV; 3x for the first ever, which has a photograph in it).
+  // fb4 chest: opening the chest starts the Sleight of Paw skill check (checkrules.js). The server rolls every die from its
+  // own seeded rng; the overlay only draws what it is told. Winning the check pays exactly what the chest always paid.
   openChest(p) {
-    if (!this.cave.chest || !canOpenChest(p, this.cave)) return false;
+    if (!this.cave.chest || this.cave.check || !canOpenChest(p, this.cave)) return false;
     this.cave.chest = false;
-    const first = this.caveChests === 0, fee = cents(chestFee(this.valueNow().bv, first));
+    const rng = seeded((this.treasureSeed ^ Math.imul(this.day | 0, 7919) ^ Math.imul(this.caveChests + 1, 104729)) + 29);
+    this.cave.check = newCheck({ seq: ++this.checkSeq, by: p.id, first: this.caveChests === 0, opened: this.caveChests, rng, now: this.now() / 1000 });
+    this.cave.checkRng = rng;
+    this.events.push({ t: 'check', by: p.id, seq: this.checkSeq });
+    this.dirty = true;
+    return true;
+  }
+  checkInput(p, act) {
+    const chk = this.cave.check;
+    if (!chk || !['roll', 'cheer', 'skip'].includes(act)) return;
+    if (act === 'cheer' && !(p.diving && inCaveOnly(p.x, p.z))) return;   // a cheer comes from the cave
+    if (checkAct(chk, act, p.id, this.now() / 1000, this.cave.checkRng, p.name)) this.dirty = true;
+  }
+  stepCheck() {
+    const chk = this.cave.check;
+    if (!chk) return;
+    const r = checkTick(chk, this.now() / 1000, this.cave.checkRng);
+    if (r === 'won' && !chk.paid) this.payChest(chk);
+    else if (r === 'done') { this.cave.check = null; this.cave.checkRng = null; }
+    if (r) this.dirty = true;
+  }
+  // The chest pays the whole crew's wallet once a shift (chestFee: 100 x BV; 2x for the first ever, which has a photograph in it).
+  payChest(chk) {
+    chk.paid = true;
+    const p = { id: chk.by }, first = chk.first, fee = cents(chestFee(this.valueNow().bv, first));
+    chk.fee = fee;
     this.caveChests++;
     this.cash = cents(this.cash + fee); this.stats.cash = cents(this.stats.cash + fee); this.dirty = true;
     const crew = [...this.players.values()].filter(q => q.online > 0), each = cents(fee / Math.max(1, crew.length));
@@ -2448,6 +2479,7 @@ export class Crew {
     if (this.phase === 'shift' && (this.badgeAcc += dt) >= LEADER_SECS) { this.badgeAcc = 0; this.updateBadges(); }   // wave 4: the live leader badges
     if (this.revealT > 0) this.revealT = Math.max(0, this.revealT - dt);
     this.stepLastBucket(dt);
+    this.stepCheck();   // fb4 chest: the skill check's beats run on the server clock
     this.stepContract();   // council round 12 #6c (builder 3): the endless contract, live
     const paused = this.paused();
     const lastCall = this.lastCall();
@@ -2963,7 +2995,7 @@ export class Crew {
       garyIntro: this.garyIntro && !this.garyIntro.done ? { x: +this.garyIntro.x.toFixed(2), z: +this.garyIntro.z.toFixed(2), yaw: +this.garyIntro.yaw.toFixed(3), first: true }
         : this.garyRide ? { x: +this.garyRide.x.toFixed(2), z: +this.garyRide.z.toFixed(2), yaw: +this.garyRide.yaw.toFixed(3), first: true, ride: true } : null,   // round 11: Promotion Day's ride-along   // round 6 #5: the Board's GARY 3 · 2 · 1
       pond: { sunk: this.sunkCount(), unlocked: this.pondOpen(), lostFound: this.lostFound, treasure: this.treasure,
-        line: this.line.n, tube: this.tube.q.reduce((s, e) => s + e.n, 0), clarity: this.pondOpen() ? pondClarity(this.sunkCount()) : null, cave: { chest: this.cave.chest } },
+        line: this.line.n, tube: this.tube.q.reduce((s, e) => s + e.n, 0), clarity: this.pondOpen() ? pondClarity(this.sunkCount()) : null, cave: { chest: this.cave.chest, check: checkWire(this.cave.check, this.now() / 1000) } },
       fries: { stock: this.fries, max: FRIES.MAX, open: !!this.perks.shed },
       todo: this.todoWire(),
       fixtures: Object.fromEntries(Object.entries(this.fixtures).map(([k, v]) => [k, +v.toFixed(2)])),
