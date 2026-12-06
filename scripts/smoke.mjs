@@ -275,14 +275,14 @@ const BEAT = {
       check('bank', !!got, `the seat picks up Ball No. 1 (walked to ${Number(off).toFixed(1)} m of it)` + (got ? '' : ' ' + await where(b)));
       if (!got) return;
       await b.ev('__smoke.walkTo(27, 1.8, 1.0)', 130000);   // sim.js SIM.STAND
-      // HOLD SPACE TOGETHER (idle Rats count as holding): a press before the huddle phase lands is lost, so press
+      // HOLD INTERACT (X / E) TOGETHER (idle Rats count as holding): a press before the huddle phase lands is lost, so press
       // again (release first) until the server lists the seat as holding or the huddle is over
-      await b.waitFor("(() => { const lb = rr.crew.lastBucket; if (lb && lb.phase !== 'huddle' && lb.phase !== 'carried') return true; if (lb?.phase === 'huddle' && (lb.held ?? []).length) return true; rr.releaseAct?.(); rr.pressAct(); return false; })()", 30, 1000);
+      await b.waitFor("(() => { const lb = rr.crew.lastBucket; if (lb && lb.phase !== 'huddle' && lb.phase !== 'carried') return true; if (lb?.phase === 'huddle' && (lb.held ?? []).length) return true; rr.interactRelease(); rr.interactPress(); return false; })()", 30, 1000);
       const card = await b.waitFor("!!document.getElementById('endcard') && __smoke.up().some(x => x.id === 'endcard')", 240, 200);
       check('bank', !!card, 'the end card comes up' + (card ? '' : ' ' + await where(b) + ' ' + await b.ev("JSON.stringify({ lb: rr.crew.lastBucket, me: [rr.me.x, rr.me.z].map(Math.round) })").catch(e => e.message)));
       if (!card) return;
       const cardAt = Date.now();
-      await b.ev('rr.releaseAct?.(), true');
+      await b.ev('rr.interactRelease(), true');
       // a world-space pay float drifting through the centre box is logged, not failed: the gate is text on text
       const ov = await b.ev(`(() => { const all = __centre.log.slice(); const text = all.filter(o => !o.up.some(u => /^payfloat/.test(u)));
         return { n: text.length, floats: all.length - text.length, log: text.slice(0, 3), bank: __bankLog }; })()`);
