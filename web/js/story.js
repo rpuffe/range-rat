@@ -146,6 +146,10 @@ export const BEATS = Object.freeze([
   // Just in time, not up front: the first Inspection Hour (after its ALERT), and the first bag in his ring (×3).
   { id: 'find:inspect', trigger: { kind: 'find', venue: 4 }, delay: 4, cards: [M('Inspection Hour: clear the hazards in his ring.')] },
   { id: 'find:triple', trigger: { kind: 'find', venue: 4 }, cards: [M('Bagged under inspection: triple pay. He’s thrilled.')] },
+  // fb4 secrets: one hidden prop each at Tiered, the Stadium and the Orbital (views/secrets.js draws them; design/fb4-secrets.md).
+  { id: 'find:post', trigger: { kind: 'find', venue: 2 }, cards: [C('“GARY WAS HERE, ’87.”', 'CARVED IN AN OLD BAY POST')] },
+  { id: 'find:binos', trigger: { kind: 'find', venue: 3 }, cards: [C('Site 13’s binoculars. Still focused on our Board.')] },
+  { id: 'find:mulligan', trigger: { kind: 'find', venue: 5 }, cards: [C('The founder’s mulligan, 1958. Also never landed.')] },
   // ---- the note: at the bank, in the huddle, before the $∞ finale (council round 11 #4) ---------------------------
   { id: 'note', trigger: { kind: 'note', venue: 6 }, delay: NOTE.DELAY, cards: [
     C('“Whoever finds this: the range is yours.”', 'INSIDE BALL No. 1 · 1958', { style: 'note', pos: 'high', grace: NOTE.GRACE, min: NOTE.MIN, secs: NOTE.SECS }),
@@ -216,11 +220,22 @@ export const FIND_SPOTS = Object.freeze([
   { id: 'find:rock', venue: 0, x: 34, z: -150, r: 4.5 },     // map.js ROCKS dimples: the 1962 boulder in a necktie
   { id: 'find:grate', venue: 1, x: 63, z: -114, r: 4.5 },    // map.js GRATE: where the outflow's balls pile up
   { id: 'find:gnome', venue: 4, x: 84, z: -128, r: 3 },      // map.js YARDS.GNOME, in Yard 3
+  // fb4 secrets: each prop stays from its venue on, so its find does too (`to`: the last venue it counts at).
+  // The post stands under the Tiered deck between two legs, off the customers' walks and clear of the weird things;
+  // the binoculars lie inside the left net past the crowd rail's end; the mulligan floats at the EVA disc's rim behind
+  // the Lift tower, 120 m up. Its x, z are off the field (z > 9): only a Rat floating in the disc (orbit.js clampDisc,
+  // R 11) gets that close.
+  { id: 'find:post', venue: 2, to: 5, x: -9.5, z: 5.0, r: 2 },
+  { id: 'find:binos', venue: 3, to: 5, x: -63.2, z: -127, r: 2.5 },
+  { id: 'find:mulligan', venue: 5, x: -44, z: 15.3, r: 2.2 },
 ]);
+export const FIND_BY_ID = Object.freeze(Object.fromEntries(FIND_SPOTS.map(s => [s.id, s])));
+// The mulligan's height: a little over the EVA's eye line (orbit.js ORBIT.TOP 120; debris floats ±1.5 round it).
+export const MULLIGAN_Y = 120.4;
 // The first spot found by any of these Rats ([{ x, z }]) at this venue that the crew hasn't seen, or null.
 export function findAt(rats, venue, seen) {
   for (const s of FIND_SPOTS) {
-    if (s.venue !== venue || seen.has(s.id)) continue;
+    if (venue < s.venue || venue > (s.to ?? s.venue) || seen.has(s.id)) continue;
     for (const p of rats) if (Math.hypot(p.x - s.x, p.z - s.z) <= s.r) return s.id;
   }
   return null;

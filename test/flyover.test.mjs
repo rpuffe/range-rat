@@ -114,7 +114,8 @@ test('the find spots sit on their map things, and findAt finds each once, at its
   for (const s of FIND_SPOTS) {
     assert.ok(BEAT_BY_ID[s.id], s.id);
     assert.equal(BEAT_BY_ID[s.id].cards.length, 1);
-    assert.ok(Math.hypot(s.x - at[s.id].x, s.z - at[s.id].z) < 0.01, s.id);
+    // fb4 secrets: find:post / find:binos / find:mulligan are props of their own (views/secrets.js; test/secrets.test.mjs)
+    if (at[s.id]) assert.ok(Math.hypot(s.x - at[s.id].x, s.z - at[s.id].z) < 0.01, s.id);
     assert.equal(findAt([{ x: s.x + s.r * 0.9, z: s.z }], s.venue, new Set()), s.id);
     assert.equal(findAt([{ x: s.x + s.r * 0.9, z: s.z }], s.venue, new Set([s.id])), null, 'once');
     assert.equal(findAt([{ x: s.x + s.r * 1.2, z: s.z }], s.venue, new Set()), null, 'too far');

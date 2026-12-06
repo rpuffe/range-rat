@@ -61,6 +61,7 @@ import washables from './washables.js';   // fb2-washables: the weird things, th
 import robot from './robot.js';   // fb4-robot: GERALD, the range robot
 import upgrades from './upgrades.js';   // fb3-vis: the upgrades that act on the range show there (upgradevis.js), and the purchase reveal
 import spraymarks from './spraymarks.js';   // fb4-spray: a drop over everything that needs spraying, and the HUD's "3 TO SPRAY"
+import secrets from './secrets.js';   // fb4 secrets: the hidden props for three finds (story.js FIND_SPOTS)
 
 export const VIEWS = [
   tiered,
@@ -92,6 +93,7 @@ export const VIEWS = [
   robot,
   upgrades,
   spraymarks,
+  secrets,
 ];
 
 // main.js: createViews(ctx) runs the list above (views/registry.js has the runner; tests use it directly).
