@@ -77,7 +77,7 @@ export const VIS = {
     T('A motor, a 240V plate and a status lamp', true, () => P(WASHER.x, WASHER.z, 2.6), 'The ball washer has a motor now.'),
     T('Brent: a steel hood, brushes and a beacon', true, () => P(WASHER.x, WASHER.z, 2.6), 'Meet Brent, the industrial ball wash.')] },
   robot: { kind: 'actor', tiers: [null,
-    T('Gerald the robot cranks the washer, docked beside it', false, () => P(ROBOT_DOCK.x, ROBOT_DOCK.z, 3.2), 'Meet Gerald, your new range robot.')] },
+    T('Gerald the robot cranks the washer and hoses the yard, docked beside it', false, () => P(ROBOT_DOCK.x, ROBOT_DOCK.z, 3.2), 'Meet Gerald, your new range robot.')] },
   filler: { kind: 'map', tiers: [null,
     T('The old bucket filler by the basket', true, () => P(FILLER.x, FILLER.z, 2.4), 'New: a bucket filler by the basket.'),
     T('The bucket machine replaces it', true, () => P(FILLER.x, FILLER.z, 2.4), 'The bucket filler got an upgrade.')] },

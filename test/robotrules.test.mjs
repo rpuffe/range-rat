@@ -1,11 +1,12 @@
 // fb4-robot: GERALD's rules (web/js/robotrules.js) and his row in the shop.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ROBOT, ROBOT_ROW, ROBOT_DOCK, robotOwned, freeSide, crankSpot, crankStep, wantsCrank, blockedBy, walkToward, viaWasher, WASHER_R, SPRAY, sprayPick, sprayStand, LINES, lineFor } from '../web/js/robotrules.js';
+import { ROBOT, ROBOT_ROW, ROBOT_DOCK, robotOwned, freeSide, crankSpot, crankStep, wantsCrank, blockedBy, walkToward, viaWasher, WASHER_R, SPRAY, sprayPick, sprayStand, LINES, lineFor, robotSpotless } from '../web/js/robotrules.js';
 import { SHOP_BY_ID, WASHER, WASHER_HANDLES, nextPrice, shopShows } from '../web/js/sim.js';
 import { tabOf } from '../web/js/shoprules.js';
 import { revealFor, REVEAL } from '../web/js/upgradevis.js';
 import { Crew } from '../server/crew.mjs';
+import washablesMod from '../server/venues/washables.mjs';
 import robotMod from '../server/venues/robot.mjs';
 
 const words = s => s.trim().split(/\s+/).length;
@@ -86,9 +87,21 @@ test('walking: there, blocked, then a step aside', () => {
   const b = { x: 0, z: 0, yaw: 0, waitT: 0 }, rat = { x: 0, z: -1 };
   assert.equal(walkToward(b, { x: 0, z: -10 }, 0.1, [rat]), 'wait');
   assert.equal(b.z, 0);
-  let aside = false;
-  for (let i = 0; i < 50; i++) if (walkToward(b, { x: 0, z: -10 }, 0.1, [rat]) === 'aside') aside = true;
-  assert.ok(aside, 'he steps round a Rat who stays put');
+  let aside = false, there = false, minD = Infinity, side = 0;
+  for (let i = 0; i < 300 && !there; i++) {
+    const res = walkToward(b, { x: 0, z: -10 }, 0.1, [rat]);
+    if (res === 'aside') aside = true; there = res === 'there';
+    minD = Math.min(minD, Math.hypot(b.x - rat.x, b.z - rat.z));
+    if (Math.abs(b.z - rat.z) < 0.3) side = b.x;
+  }
+  assert.ok(aside && there, 'he walks round a Rat who stays put, and gets there');
+  assert.ok(minD > ROBOT.OVERLAP, 'never through them');
+  for (const rx of [0.4, -0.4]) {                       // a Rat a little to one side: he passes on the other
+    const c = { x: 0, z: 0, yaw: 0, waitT: 0 }, q = { x: rx, z: -1.2 };
+    let px = null;
+    for (let i = 0; i < 300; i++) { if (walkToward(c, { x: 0, z: -10 }, 0.1, [q]) === 'there') break; if (px == null && Math.abs(c.z - q.z) < 0.2) px = c.x; }
+    assert.ok(px != null && Math.sign(px - q.x) === -Math.sign(rx), `passes away from a Rat at x ${rx} (${px})`);
+  }
 });
 
 test('his words are short and the reveal lands on his dock', () => {
@@ -123,16 +136,18 @@ test('the spray round: the yard only, the most worthwhile, not what a Rat is spr
 // ---- on a real crew (server/venues/robot.mjs) ----------------------------------------------------------------------------
 function robotCrew(up = { washer: 1, robot: 1 }) {
   const clock = { t: 1_000_000 };
-  const crew = new Crew('ROBO', { venue: 3, day: 9, venueDay: 1, up: { shed: 1, ...up } }, { shiftSecs: 400, seed: 5, now: () => clock.t, modules: [robotMod] });
+  const crew = new Crew('ROBO', { venue: 3, day: 9, venueDay: 1, up: { shed: 1, ...up } }, { shiftSecs: 400, seed: 5, now: () => clock.t, modules: [washablesMod, robotMod] });
   const p = crew.join('Pat'); crew.connect(p);
   crew.startShift();
   p.x = -30; p.z = 5;   // out of the way
+  const clean = () => { for (const k of Object.keys(crew.fixtures)) crew.fixtures[k] = 0; for (const c of crew.carts) c.mud = 0; const w = crew.mods.state('washables'); if (w) for (const k of Object.keys(w.dirt)) w.dirt[k] = 0; };
   const run = secs => { for (let i = 0; i < secs * 20; i++) { clock.t += 50; crew.tick(0.05); } };
-  return { crew, p, run, st: crew.mods.state('robot'), clock };
+  return { crew, p, run, clean, st: crew.mods.state('robot'), clock };
 }
 
 test('on a crew: he cranks the hopper at his rate, pays like a crank, then lingers and goes home', () => {
-  const { crew, run, st } = robotCrew();
+  const { crew, run, st, clean } = robotCrew();
+  clean();
   crew.hopper.n = 20; crew.hopper.credit = 20;
   const cash0 = crew.cash;
   run(4);                                      // the walk over (about 2 s)
@@ -155,4 +170,52 @@ test('on a crew: not owned, nothing; the snapshot is null', () => {
   run(10);
   assert.equal(crew.hopper.n, 20);
   assert.equal(crew.snapshot().mods?.robot ?? null, null);
+});
+
+test('on a crew: with the hopper empty he walks the yard spraying THE dirty list (dirtrules), most worthwhile first', () => {
+  const { crew, run, st, clean } = robotCrew();
+  clean();
+  crew.fixtures.mat3 = 0.9;                               // one muddy mat
+  const spotless = [];
+  const push = crew.events.push.bind(crew.events); crew.events.push = (...e) => { for (const x of e) if (x.t === 'spotless') spotless.push(x); return push(...e); };
+  run(1);
+  assert.equal(st.target?.key, 'mat3');
+  run(40);
+  assert.ok(crew.fixtures.mat3 < 0.05, 'he hosed it Spotless (customers scuff it again after)');
+  assert.ok(spotless.some(e => e.by === 'robot' && e.target === 'mat3'), 'the Spotless is his');
+  assert.ok(st.z > 0 || st.target?.key !== 'mat3', 'from behind the mat line');
+});
+
+test('on a crew: the weird things through the washables registry; not while MOW-E is a live boss', () => {
+  const { crew, run, st, clean } = robotCrew();
+  clean();
+  const w = crew.mods.state('washables');
+  crew.mower = { kind: 'boss', phase: 'hunt', x: 0, z: -50, gunk: 1 };
+  run(3);
+  assert.equal(st.job, null, 'the boss fight is the crew own');
+  crew.mower = null;
+  const id = Object.keys(w.dirt).find(k => k === 'scoreboard');
+  w.dirt[id] = 1;
+  run(120);
+  assert.equal(w.dirt[id], 0, 'he washed the scoreboard');
+});
+
+test('on a crew: crank beats spray, and a Rat spraying a thing has it', () => {
+  const { crew, run, st, clean, p } = robotCrew();
+  clean();
+  crew.fixtures.sign = 0.9;
+  p.wand = true; p.x = 14; p.z = 8;                       // a Rat at the sign, spraying
+  const keep = () => { p.washAt = crew.now(); };
+  for (let i = 0; i < 40; i++) { keep(); run(0.05); }
+  assert.notEqual(st.target?.key, 'sign');
+  crew.hopper.n = 20; crew.hopper.credit = 20;
+  run(3);
+  assert.equal(st.job, 'crank');
+});
+
+test('his Spotless lines name the thing in plain words, 8 words or fewer', () => {
+  assert.equal(robotSpotless('mat3'), 'Gerald hosed mat 4. Spotless.');
+  assert.equal(robotSpotless('cart1'), 'Gerald hosed a cart. Spotless.');
+  assert.equal(robotSpotless('stand'), 'Gerald hosed the ball return. Spotless.');
+  for (const t of ['mat12', 'cart', 'sign', 'stand']) assert.ok(words(robotSpotless(t)) <= 8);
 });

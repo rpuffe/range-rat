@@ -90,6 +90,7 @@ import { checkGate } from './morning.js';   // council round 12, 9.4 (builder 4)
 import { clampBubbleY, clampBubbleSize } from './bubbleclamp.js';   // council round 12, 9.5 (builder 4): Gary's bubble clear of the HUD
 import { contractLineOf, rivalLineOf, gaugeChip } from './bvtext.js';   // council round 12 (builder 4): the endless Board lines, the HUD gauge
 import { goalText, starText } from './today.js';
+import { robotSpotless } from './robotrules.js';   // fb4-robot
 import { spotlessRow } from './dayend.js';   // round 11: the SPOTLESS RANGE stamp on the report   // owner playtest 3 §1 (builder 1): Ball Value in one look
 import { atFill, siloFill } from './basket.js';   // owner playtest 3 §3.3: the bucket basket (builder 2)
 import { nudgeLine, nudgeTarget, GARY_STALLED, garyExtra, createGaryLineGate, GARY_LINES } from './nudge.js';    // council round 6 #10 / round 7 #4: day 2, Gary's dealt stops, day 3
@@ -959,6 +960,7 @@ function onEvent(e) {
       }, 450);
       break;
     case 'spotless':
+      if (e.by === 'robot') { feed(robotSpotless(e.target)); break; }   // fb4-robot: Gerald's cleans go to the feed, not the centre
       SFX.jackpot();
       toast(e.target && !/^cart\d?$/.test(e.target)
         ? `Spotless ${e.target.startsWith('mat') ? 'mat' : e.target}! The range is cleaner.`

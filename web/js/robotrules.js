@@ -16,7 +16,7 @@
 export const ROBOT_ROW = {
   id: 'robot', title: 'Range robot', minVenue: 3, needs: 'washer', tiers: [
     { name: 'No robot', desc: 'The crew cranks and sprays everything by hand.' },
-    { name: 'GERALD, range robot', cost: 300000, desc: 'Cranks the ball washer at a third of a Rat’s speed. Never knocked down. He stops for Rats.' },
+    { name: 'GERALD, range robot', cost: 300000, desc: 'Cranks the ball washer at a third of a Rat’s speed, then walks the yard hosing muddy things. Never knocked down. He stops for Rats.' },
   ],
 };
 // His dock: east of the washer's R handle, out of the return's queue and clear of the cart park (z 10).
@@ -31,7 +31,9 @@ export const ROBOT = {
   STOP_R: 1.8,        // m: someone on foot this close and in front of him: he waits
   AHEAD: 0.35,        // ...in front: the cosine of the angle off his heading
   OVERLAP: 0.6,       // m: someone closer than this is standing in him (a Rat on his handle): he walks off, he doesn't wait
-  STEP_ASIDE: 4,      // s waiting before he steps sideways round them
+  STEP_ASIDE: 2.5,    // s waiting before he walks round them
+  ROUND_SECS: 1.4,    // s he walks round: his heading turned ROUND_TURN away from the one in his way
+  ROUND_TURN: 1.2,    // rad
   REPLAN: 1,          // s between two re-plans
   LINGER: 12,         // s he stays at his handle once the hopper is empty (an auto washer empties it fast: no pacing to and fro)
   ARRIVE: 0.35,       // m: close enough to a walk goal
@@ -90,17 +92,25 @@ export function blockedBy(r, people) {
   return null;
 }
 // Walk r toward goal for dt. Mutates r { x, z, yaw, waitT }. Returns 'there' | 'walk' | 'wait' | 'aside'.
-// Waiting longer than STEP_ASIDE, he sidesteps (to his right) for this tick instead.
+// Waiting longer than STEP_ASIDE, he walks round them: ROUND_SECS on a heading turned away from their side, then on.
 export function walkToward(r, goal, dt, people) {
   const dx = goal.x - r.x, dz = goal.z - r.z, d = Math.hypot(dx, dz);
   if (d <= ROBOT.ARRIVE) { r.waitT = 0; return 'there'; }
-  r.yaw = Math.atan2(-dx, -dz);
   const step = Math.min(d, ROBOT.WALK * dt);
-  if (blockedBy(r, people)) {
+  if (r.roundT > 0) {                              // walking round someone
+    r.roundT -= dt;
+    r.yaw = Math.atan2(-dx, -dz) + r.roundDir * ROBOT.ROUND_TURN;
+    r.x += -Math.sin(r.yaw) * step; r.z += -Math.cos(r.yaw) * step;
+    return 'aside';
+  }
+  r.yaw = Math.atan2(-dx, -dz);
+  const o = blockedBy(r, people);
+  if (o) {
     r.waitT = (r.waitT ?? 0) + dt;
     if (r.waitT < ROBOT.STEP_ASIDE) return 'wait';
-    r.x += -dz / d * step; r.z += dx / d * step;   // his right: (fz, -fx) with f = -(dx, dz)/d
-    if (r.waitT > ROBOT.STEP_ASIDE + 1) r.waitT = 0;
+    // Turn away from their side: cross > 0 is someone on his right, so he turns left (yaw up), and the other way round.
+    const cross = -Math.sin(r.yaw) * (o.z - r.z) - -Math.cos(r.yaw) * (o.x - r.x);
+    r.roundDir = cross > 0 ? 1 : -1; r.roundT = ROBOT.ROUND_SECS; r.waitT = 0;
     return 'aside';
   }
   r.waitT = 0;
@@ -115,6 +125,8 @@ export const LINES = Object.freeze({
   crank: ['Gerald: "Cranking. Please hold."', 'Gerald: "Turning the handle. Gerald loves handles."'],
   stop: ['Gerald: "Excuse me. Gerald coming through."', 'Gerald: "Pardon. Gerald will wait."'],
 });
+// A thing he hosed Spotless, in the feed: "Gerald hosed mat 4. Spotless." (cartN: "a cart").
+export const robotSpotless = target => `Gerald hosed ${/^cart\d?$/.test(target ?? '') ? 'a cart' : /^mat\d+$/.test(target ?? '') ? 'mat ' + (+target.slice(3) + 1) : target === 'stand' ? 'the ball return' : 'the ' + (target ?? 'sign')}. Spotless.`;
 export const lineFor = (kind, n) => { const l = LINES[kind]; return l ? l[Math.abs(n | 0) % l.length] : null; };
 
 // ---- the spray round -----------------------------------------------------------------------------------------------------

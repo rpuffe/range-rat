@@ -1,11 +1,44 @@
 // fb4-robot: GERALD, the range robot (web/js/robotrules.js has the rules and the why). Stadium on (venue 3), crew-wide,
 // one robot. Stepped here every server tick, re-planned every ROBOT.REPLAN s; never in crew.helpers, so balls, carts and
 // MOW-E never knock him down.
-import { WASHER, WASHER_HANDLES } from '../../web/js/sim.js';
-import { ROBOT, ROBOT_DOCK as DOCK, robotOwned, freeSide, crankSpot, crankStep, wantsCrank, walkToward, viaWasher } from '../../web/js/robotrules.js';
+import { WASHER, WASHER_HANDLES, FIXTURE_BY_ID } from '../../web/js/sim.js';
+import { ROBOT, ROBOT_DOCK as DOCK, SPRAY, robotOwned, freeSide, crankSpot, crankStep, wantsCrank, walkToward, viaWasher,
+  sprayPick, sprayStand } from '../../web/js/robotrules.js';
+import { collectDirty } from '../../web/js/dirtrules.js';   // fb4-spray: THE list of things that need spraying (one list, not two)
+import { fixtureBuilt } from '../../web/js/bays.js';
+import { weirdAt, venueKey } from '../../web/js/washrules.js';
+import { bossLive } from '../../web/js/mowe.js';
 
 const r2 = v => Math.round(v * 100) / 100;
-const fresh = () => ({ x: DOCK.x, z: DOCK.z, yaw: DOCK.yaw, mode: 'idle', job: null, side: null, frac: 0, planT: 0, waitT: 0, linger: 0, washed: 0 });
+const fresh = () => ({ x: DOCK.x, z: DOCK.z, yaw: DOCK.yaw, mode: 'idle', job: null, side: null, frac: 0, planT: 0, waitT: 0, linger: 0, washed: 0,
+  target: null, sprayed: 0 });
+// The spray list's scratch (dirtrules.collectDirty fills reused slots), kept off the module state's JSON-able fields.
+const scratch = new WeakMap();
+function dirty(crew, st) {
+  let k = scratch.get(st);
+  if (!k) { k = { slots: [], marked: new Set(), weird: [], weirdKey: -1, src: null }; scratch.set(st, k); }
+  const key = venueKey(crew);
+  if (k.weirdKey !== key) { k.weirdKey = key; k.weird = weirdAt(key).map(w => ({ id: w.id, x: w.x, z: w.z, r: w.r, dirt: 1 })); }
+  for (const w of k.weird) w.dirt = crew.washables.dirt(w.id) ?? 0;
+  k.src ??= { fixtures: null, built: null, fixturePos: FIXTURE_BY_ID, carts: null, weird: null, balls: null, county: false };
+  k.src.fixtures = crew.fixtures; k.src.built = id => fixtureBuilt(id, crew.openBays()); k.src.carts = crew.carts; k.src.weird = k.weird;
+  const n = collectDirty(k.src, k.marked, k.slots);
+  k.marked.clear();
+  for (let i = 0; i < n; i++) k.marked.add(k.slots[i].key);
+  return { slots: k.slots, n };
+}
+// What a spraying Rat is already at (the "don't bunch up" claim): every listed thing within SPRAY.CLAIM_R of a Rat whose
+// spray is on.
+function claimedBy(crew, slots, n, now) {
+  let out = null;
+  for (const p of crew.players.values()) {
+    if (!(p.online > 0) || !p.wand || now - (p.washAt ?? 0) > 400) continue;
+    for (let i = 0; i < n; i++) if (Math.hypot(slots[i].x - p.x, slots[i].z - p.z) < SPRAY.CLAIM_R) (out ??= new Set()).add(slots[i].key);
+  }
+  return out;
+}
+// The wash target crew.wash knows: a fixture's id, 'cart<i>', or a washable 'w:<id>'. Never 'mower'.
+const washTarget = t => (t.kind === 'weird' ? 'w:' + t.key : t.key);
 
 // Everyone on foot he should not walk into: Rats (not driving, not down, not diving) and the teenagers.
 function onFoot(crew) {
@@ -19,8 +52,22 @@ function plan(crew, st, rats, now) {
   const ok = crew.bd?.machine !== 'washer' && (crew.up.washer ?? 0) >= 1;
   const side = freeSide(WASHER_HANDLES, rats, crew.cranking, now, st.side);
   if (side && wantsCrank(crew.hopper.n, st.job === 'crank' || st.linger > 0, ok)) { st.job = 'crank'; st.side = side; return; }
-  if (side && st.linger > 0 && st.side === side) { st.job = 'linger'; return; }   // the hopper is empty: he waits at his handle a while
-  st.job = null; st.side = null; st.linger = 0;
+  if (side && st.linger > 0 && st.side === side && !(crew.hopper.n <= 0 && pickSpray(crew, st, now))) { st.job = 'linger'; return; }   // the hopper is empty: he waits at his handle a while (unless there is spraying to do)
+  st.side = null; st.linger = 0;
+  st.job = pickSpray(crew, st, now) ? 'spray' : null;
+}
+// The most worthwhile dirty thing in the yard no Rat is spraying; keeps his current one while it is still listed.
+function pickSpray(crew, st, now) {
+  if (bossLive(crew.mower)) { st.target = null; return false; }   // the boss fight is the crew's (and MOW-E's gunk is never his)
+  const { slots, n } = dirty(crew, st);
+  let claimed = claimedBy(crew, slots, n, now);
+  for (let i = 0; i < n; i++) if (slots[i].cart >= 0 && crew.carts[slots[i].cart]?.driver) (claimed ??= new Set()).add(slots[i].key);   // a driven cart isn't his
+  if (st.target) for (let i = 0; i < n; i++) if (slots[i].key === st.target.key && !claimed?.has(st.target.key)) { Object.assign(st.target, { x: slots[i].x, z: slots[i].z }); return true; }
+  const i = sprayPick(st, slots, n, claimed);
+  if (i < 0) { st.target = null; return false; }
+  const t = slots[i];
+  st.target = { key: t.key, kind: t.kind, x: t.x, z: t.z, r: t.r };
+  return true;
 }
 
 function step(crew, st, dt) {
@@ -45,6 +92,18 @@ function step(crew, st, dt) {
     if (crew.hopper.n <= 0) { st.job = 'linger'; st.linger = ROBOT.LINGER; }
     return;
   }
+  if (st.job === 'spray' && st.target) {
+    const t = st.target, stand = sprayStand(st, t);
+    const goal = viaWasher(st, stand, WASHER);
+    const r = walkToward(st, goal, dt, people);
+    if (r !== 'there' || goal !== stand) { st.mode = r === 'wait' ? 'wait' : 'walk'; return; }
+    st.yaw = Math.atan2(st.x - t.x, st.z - t.z); st.mode = 'spray';
+    const p = st.p ??= { id: 'robot', name: ROBOT.NAME, x: 0, z: 0, wand: true, down: 0, washAt: 0, grime: 0, hoseAcc: 0, rinseAcc: 0, shift: { hosed: 0 } };
+    p.x = st.x; p.z = st.z; p.washAt = now - dt * 1000;
+    if (crew.wash(p, dt * SPRAY.RATE, washTarget(t))) st.sprayed += dt;
+    else st.planT = 0;                                   // out of reach, or gone: plan again now
+    return;
+  }
   const r = walkToward(st, DOCK, dt, people);
   if (r === 'there') { st.mode = 'idle'; if (Math.hypot(st.x - DOCK.x, st.z - DOCK.z) < ROBOT.ARRIVE) st.yaw = DOCK.yaw; }
   else st.mode = r === 'wait' ? 'wait' : 'walk';
@@ -61,5 +120,6 @@ export default {
     step(crew, st, dt);
   },
   // s.mods.robot: { x, z, yaw, m: 'idle' | 'walk' | 'wait' | 'crank' | 'spray', s: his crank side }. Null until owned.
-  snapshot: (crew, st) => (robotOwned(crew.up) ? { x: r2(st.x), z: r2(st.z), yaw: r2(st.yaw), m: st.mode, ...(st.mode === 'crank' ? { s: st.side } : {}) } : null),
+  snapshot: (crew, st) => (robotOwned(crew.up) ? { x: r2(st.x), z: r2(st.z), yaw: r2(st.yaw), m: st.mode, ...(st.mode === 'crank' ? { s: st.side } : {}),
+    ...(st.mode === 'spray' && st.target ? { tx: r2(st.target.x), tz: r2(st.target.z) } : {}) } : null),
 };

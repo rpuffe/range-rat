@@ -6,7 +6,7 @@
 // are groups he moves. Every animation is a transform on one of those parts, no allocation per frame:
 //   walk    the legs swing, the body bobs and waddles
 //   crank   the left arm reaches the handle; its wrist turns with the washer's own handle (washer.js CRANK_ANG)
-//   spray   the right arm raises its nozzle at the target and a mist cone pulses (once the spray part is in)
+//   spray   the right arm raises its nozzle at the target and a mist cone pulses
 //   idle    the head swivels slowly and the eyes blink
 //   beats   a wave when a Rat comes close, a startled hop when he stops for someone, a happy spin when a spray of his
 //           makes something clean
@@ -76,8 +76,8 @@ function build() {
   sprayArm.add(box(0.09, 0.09, 0.56, grey, 0, 0, -0.28));
   sprayArm.add(cyl(0.035, 0.05, 0.18, yellow, 0, 0, -0.62, 8).rotateX(Math.PI / 2));
   const mist = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.4, 10, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }));
-  mist.rotation.x = -Math.PI / 2; mist.position.z = -1.9; mist.visible = false; sprayArm.add(mist);
+    new THREE.MeshBasicMaterial({ color: 0xc8f0ff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
+  mist.rotation.x = Math.PI / 2; mist.position.z = -1.9; mist.visible = false; sprayArm.add(mist);   // the tip at the nozzle, wide at the target
   crankArm.rotation.x = sprayArm.rotation.x = ARM_REST;
 
   const legs = [];
