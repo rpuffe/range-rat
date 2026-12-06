@@ -7,12 +7,12 @@
 //   reveal-night Muni day 4: the shift runs out, the report's shop (Tab) buys a tier, Next shift (Enter); the beacon must
 //                light on its own early in the morning (about 6 s in).
 //   gas          Club day 4: board the cart (F), drive until the tank is dry (a short shift burns fast: the burn scales
-//                with the shift), check W no longer moves it, get out, walk to the pump, Use opens the gas can, Space
-//                pumps it full, walk to the cart, Use pours it: the cart has gas and drives again.
+//                with the shift), check W no longer moves it, get out, walk to the pump, Use opens the gas can, W / S in
+//                turn pump it full (garage.js), walk to the cart, Use pours it: the cart has gas and drives again.
 //   dent         Club day 4: drive into the field's east fence until the cart is DENTED (garagerules wearTone 'worn'), park
-//                at the pump, get out, Use opens the garage, pick FIX, tap the wrench until it is LIKE NEW again; the
-//                cart's dent mesh shows while it is dented and hides after.
-//   turbo        Club day 4: a PERFECT fill at the pump (Space held only while the needle is in the green) gives TURBO;
+//                at the pump, get out, Use opens the garage, pick FIX, play the damage spots until it is LIKE NEW again;
+//                the cart's dent mesh shows while it is dented and hides after.
+//   turbo        Club day 4: a PERFECT fill at the pump (a steady W / S rhythm that keeps the pressure green) gives TURBO;
 //                the chase cam's FOV must widen while it lasts and come back after.
 //   crew         Club day 4 with the suit of armour: three browser seats on one crew. B swings the knife at C (CLANG: no
 //                fall); A buys mid-shift and B's page sees it; C leaves and rejoins mid-shift (same seat); the shift runs
@@ -23,6 +23,8 @@
 //                the pond.
 //   float        Club day 4: hold Space as you walk into the pond: you rise, and "Catching your breath" means the server
 //                has you afloat (the air holds).
+//   shop         fb4 games: a Club crew whose cart starts low and beat up (RR_DEV carts): the pump and every repair spot
+//                played through by keyboard, then by a fake pad, then a crew of two sharing one repair; small shots of each.
 //   promote      a Club crew with its card done and no backpack (MOW-E never fought): Sign, Next; the next venue's
 //                morning has the backpack without a reload, and Q takes the washer out.
 // Errors (page errors, console errors, "[frame] kept running after", context loss, server stderr) fail any flow.
@@ -34,7 +36,7 @@ import { sleep, startServer, startBrowser, openPage, presetSave, devCrew, joinSe
 const args = process.argv.slice(2);
 const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
 const flag = k => args.includes(k);
-const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'crew', 'padknife', 'boss', 'float', 'floatgrab', 'promote'];
+const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'shop', 'crew', 'padknife', 'boss', 'float', 'floatgrab', 'promote'];
 const ONLY = (opt('--only') ?? ALL.join(',')).split(',').filter(f => ALL.includes(f));
 const SHIFT = Number(opt('--shift', '150'));
 const log = (...a) => console.log(`[flows ${new Date().toISOString().slice(11, 19)}]`, ...a);
@@ -111,6 +113,40 @@ const fakePad = b => b.ev(`(() => { const btn = () => ({ pressed: false, touched
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.__pad, null, null, null] }); return true; })()`);
 const padBtn = (b, i, on) => b.ev(`(__pad.buttons[${i}] = { pressed: ${on}, touched: ${on}, value: ${on ? 1 : 0} }, __pad.timestamp++, true)`);
 const padTap = async (b, i, ms = 200) => { await padBtn(b, i, true); await sleep(ms); await padBtn(b, i, false); await sleep(200); };
+// fb4 games: a bot that plays the shop overlay (garage.js) the way a player does, reading the card (rr.garage.debug) and
+// pressing real inputs: window key events ('key') or the fake pad's sticks, triggers and A ('pad'). want: the menu card
+// to take ('gas' | 'fix'). It stops when the overlay shuts; window.__gbot keeps its counts.
+const garageBot = (b, dev, want = null) => b.ev(`(() => { const dev = ${JSON.stringify(dev)}, want = ${JSON.stringify(want)}, G = rr.garage;
+  const st = window.__gbot = { strokes: 0, knocks: 0, spins: 0, jacks: 0, kickT: 0, kinds: [], done: false };
+  const held = new Set(), key = (code, on) => { if (on === held.has(code)) return; if (on) held.add(code); else held.delete(code);
+    dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, key: code === 'Space' ? ' ' : code.replace('Key', '').toLowerCase(), bubbles: true })); };
+  const tapKey = code => { key(code, true); setTimeout(() => key(code, false), 60); };
+  const P = () => window.__pad, btn = (i, on) => { P().buttons[i] = { pressed: on, touched: on, value: on ? 1 : 0 }; P().timestamp++; };
+  const tapBtn = i => { btn(i, true); setTimeout(() => btn(i, false), 90); }, axes = (x, y) => { P().axes[0] = x; P().axes[1] = y; P().timestamp++; };
+  let last = 0, side = -1, ang = 0, knockAt = 0, chose = false, prev = performance.now();
+  const f = now => { const dt = Math.min(0.05, (now - prev) / 1000), t = now / 1000; prev = now;
+    if (!G.isOpen || st.stop) { st.why = { open: G.isOpen, down: rr.me.down ?? 0, stage: G.debug()?.stage, at: [+rr.me.x.toFixed(1), +rr.me.z.toFixed(1)], phase: rr.crew.phase }; for (const k of [...held]) key(k, false); if (dev === 'pad') { axes(0, 0); btn(6, false); btn(7, false); } st.done = true; return; }
+    const d = G.debug();
+    if (d.kind && st.kinds[st.kinds.length - 1] !== d.kind) st.kinds.push(d.kind);
+    if (d.stage === 'menu') { if (!chose) { chose = true; if (want === 'fix') dev === 'pad' ? tapBtn(15) : tapKey('KeyD'); setTimeout(() => (dev === 'pad' ? tapBtn(0) : tapKey('Space')), 450); } }
+    else if (d.stage === 'gas') { if (d.kick > 0) st.kickT += dt;
+      if (t - last > 0.2 && d.pressure < 0.6) { last = t; side = -side; st.strokes++; if (dev === 'pad') axes(0, side); else { key(side < 0 ? 'KeyW' : 'KeyS', true); key(side < 0 ? 'KeyS' : 'KeyW', false); } } }
+    else if (d.stage === 'fix' || d.stage === 'mfix') {
+      if (d.kind === 'dent') { const ph = (d.ring / 1.1) % 1; if (ph > 0.63 && ph < 0.71 && t - knockAt > 0.4) { knockAt = t; st.knocks++; dev === 'pad' ? tapBtn(0) : tapKey('Space'); } }
+      else if (d.kind === 'bolt') { ang += dt * Math.PI * 2 * 1.3; st.spins = ang / (2 * Math.PI);
+        if (dev === 'pad') axes(Math.cos(ang), Math.sin(ang)); else { const code = ['KeyD', 'KeyS', 'KeyA', 'KeyW'][Math.floor((ang % (2 * Math.PI)) / (Math.PI / 2))]; for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) key(k, k === code); } }
+      else if (d.kind === 'tire') { if (t - last > 0.22) { last = t; side = -side; st.jacks++; if (dev === 'pad') { btn(6, side < 0); btn(7, side > 0); } else { key('KeyA', side < 0); key('KeyD', side > 0); } } } }
+    requestAnimationFrame(f); };
+  requestAnimationFrame(f); return true; })()`);
+const overlayOpen = "[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')";
+// A small JPEG of the shop card (design/shots/fb4-games-<name>.jpg): the canvas's box, at half size.
+async function shopShot(b, name) {
+  const r = await b.ev("(() => { const c = document.querySelector('.garage-overlay canvas'); const r = c?.getBoundingClientRect(); return r?.width ? [r.left, r.top, r.width, r.height] : null; })()");
+  if (!r) return;
+  const { data } = await b.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 70, clip: { x: r[0], y: r[1], width: r[2], height: r[3], scale: 0.5 } });
+  writeFileSync(new URL(`../design/shots/fb4-games-${name}.jpg`, import.meta.url), Buffer.from(data, 'base64'));
+  log(`    shot fb4-games-${name}.jpg (${Math.round(data.length * 0.75 / 1024)} KB)`);
+}
 
 // ---------------------------------------------------------------- the flows
 const FLOWS = {
@@ -188,8 +224,9 @@ const FLOWS = {
       await click(b);
       const open = await b.waitFor("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')", 3);
       if (!check(!!open, 'Use at the pump opens the gas can')) return;
-      await down(b, 'Space'); const can = await b.waitFor("rr.crew.players.find(p => p.id === rr.me.id)?.can", 12, 200); await up(b, 'Space');
-      check(!!can, 'holding Space fills the can');
+      await garageBot(b, 'key'); await sleep(1500); await shopShot(b, 'can');
+      const can = await b.waitFor("rr.crew.players.find(p => p.id === rr.me.id)?.can", 15, 200);
+      check(!!can, `W / S in turn fill the can (${JSON.stringify(await b.ev('window.__gbot'))})`);
       await b.waitFor("[...document.querySelectorAll('.garage-overlay')].every(e => e.style.display === 'none')", 6);
       if ((await b.ev("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')"))) await tap(b, 'Escape');
       await walkTo(b, dry.x - 1.6, dry.z); await sleep(500);
@@ -204,7 +241,8 @@ const FLOWS = {
     } finally { await noErrors(pages); await b.close(); }
   },
   async dent(port) {
-    const b = await openPage(port, base, { preset: 'club4', tier: 'low' }); const pages = [b];
+    const seat = await devCrew(base, presetSave('club4'), { name: 'Dent', freeGas: true });   // fb4 games: ramming laps used to run the tank dry before it could park
+    const b = await openPage(port, base, { seat, tier: 'low' }); const pages = [b];
     try {
       await openRange(b);
       check(await board(b), 'F boards the cart');
@@ -231,11 +269,11 @@ const FLOWS = {
       log(`    at the pump: ${await b.ev(`JSON.stringify({ me: [rr.me.x, rr.me.z].map(v => +v.toFixed(1)), driving: rr.crew.carts.some(c => c.driver === rr.me.id), hand: rr.me.hand, wand: rr.me.wand, garage: rr.crew.garage, broken: rr.crew.broken, cart: ${cart0} })`)}`);
       await click(b);
       if (!check(!!await b.waitFor("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')", 3), 'Use at the pump opens the garage')) return;
-      // a club cart that drove is also short of gas: the menu offers GAS | FIX. D picks FIX, Space takes it; then tap the wrench.
-      await sleep(400); await tap(b, 'KeyD'); await sleep(200); await tap(b, 'Space'); await sleep(500);
-      for (let i = 0; i < 40 && (await b.ev(cart0)).wear > 0; i++) { await tap(b, 'Space', 60); await sleep(450); }
+      // a club cart that drove is also short of gas: the menu offers GAS | FIX. D picks FIX, Space takes it; then the spots.
+      await sleep(400); await garageBot(b, 'key', 'fix');
+      await b.waitFor('(rr.crew.carts[0].wear ?? 0) === 0', 40, 250);
       const w = (await b.ev(cart0)).wear;
-      check(w === 0, `tapping the wrench clears the wear (${w})`);
+      check(w === 0, `playing the damage spots clears the wear (${w}; ${JSON.stringify(await b.ev('window.__gbot'))})`);
       await sleep(4000); if (await b.ev("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')")) await tap(b, 'Escape');
       await sleep(600);
       const dentsOff = await dents();
@@ -243,28 +281,18 @@ const FLOWS = {
     } finally { await noErrors(pages); await b.close(); }
   },
   async turbo(port) {
-    const b = await openPage(port, base, { preset: 'club4', tier: 'low' }); const pages = [b];
+    // fb4 games: the cart starts the shift parked at the pump with under half a tank (RR_DEV carts), so the pump serves it
+    // and no other (driving laps to burn gas used to park it beside the pump, where the other cart was nearer)
+    const seat = await devCrew(base, presetSave('club4'), { name: 'Turbo', carts: [{ fuel: 0.45, wear: 0 }] });
+    const b = await openPage(port, base, { seat, tier: 'low' }); const pages = [b];
     try {
       await openRange(b);
-      check(await board(b), 'F boards the cart');
-      const lap = [[20, -30], [-20, -30], [-20, -15], [20, -15]]; let k = 0;
-      const t0 = Date.now(); let c = await b.ev(myCart);
-      while (c && c.fuel > 0.5 && Date.now() - t0 < 60000) { await driveTo(b, ...lap[k++ % lap.length], { secs: 12 }); c = await b.ev(myCart); }
-      log(`    fuel ${c?.fuel}`);
-      await driveTo(b, 33, 6.5, { r: 2.5, secs: 40 });
-      await tap(b, 'KeyF', 100); await sleep(1200); await walkTo(b, 33, 9.2); await sleep(400);
-      // the needle: 0.5 + 0.5 sin(2pi * 0.84 * t) from the moment the overlay opens (garage.js); hold Space only in the
-      // green (0.38..0.62). The page's own frame clock times it; the key events go to the game's window listeners.
-      await b.ev(`(() => { const ov = () => [...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none'); let t = -1, last = 0, held = false, n = 0;
-        const key = (type) => dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true }));
-        const f = now => { if (ov()) { if (t < 0) { t = 0; last = now; } else { t += Math.min(0.05, (now - last) / 1000); last = now; }
-            const g = Math.abs(Math.sin(t * Math.PI * 2 * 0.84)) <= 0.235 && t > 0.35; if (g !== held) { held = g; key(g ? 'keydown' : 'keyup'); } if (++n < 3000) requestAnimationFrame(f); }
-          else if (t >= 0) { if (held) key('keyup'); window.__pumped = true; } else requestAnimationFrame(f); };
-        requestAnimationFrame(f); window.__pumped = false; })(), true`);
+      log(`    fuel ${(await b.ev(cart0)).fuel}`);
+      await walkTo(b, 33, 9.2); await sleep(400);
       const fov0 = await b.ev('rr.camera.fov');
-      await click(b);
+      await click(b); await b.waitFor(overlayOpen, 3); await garageBot(b, 'key', 'gas');   // a steady W / S rhythm: the pressure stays green
       const fueled = await b.waitFor("rr.crew.carts[0].fuel == null", 30, 200);
-      check(!!fueled, 'a timed pump fills the tank');
+      check(!!fueled, `a steady pump fills the tank (${JSON.stringify(await b.ev('window.__gbot'))}; cart ${JSON.stringify(await b.ev(cart0))}; ${JSON.stringify(await b.ev("__sw.ev.filter(e => e.t === 'fueled')"))})`);
       const boost = await b.waitFor('(rr.crew.carts[0].boost ?? 0) > 0 && rr.crew.carts[0].boost', 3, 100);
       if (!check(!!boost, `the fill is PERFECT: TURBO ${boost} s`)) return;
       await sleep(3500); if (await b.ev("[...document.querySelectorAll('.garage-overlay')].some(e => e.style.display !== 'none')")) await tap(b, 'Escape');
@@ -277,6 +305,69 @@ const FLOWS = {
       const fov1 = await b.ev('rr.camera.fov');
       check(Math.abs(fov1 - fov0) < 0.6, `and eases back after: fov ${fov1.toFixed(1)}`);
     } finally { await noErrors(pages); await b.close(); }
+  },
+  async shop(port) {
+    // 1. keyboard: a cart at the pump, a third of a tank, beat up (four spots): the pump, then every spot
+    const save = presetSave('club4');
+    const solo = async (dev, name) => {
+      const seat = await devCrew(base, save, { name, carts: [{ fuel: 0.3, wear: 0.95 }] });
+      const b = await openPage(port, base, { seat, tier: 'low' });
+      try {
+        if (dev === 'pad') await fakePad(b);
+        await openRange(b);
+        const c0 = await b.ev(cart0); log(`    ${dev}: cart fuel ${c0.fuel}, wear ${c0.wear}`);
+        await walkTo(b, 33, 9.2); await sleep(500);
+        if (dev === 'pad') await padTap(b, BTN_RT); else await click(b);
+        if (!check(!!await b.waitFor(overlayOpen, 3), `${dev}: Use at the pump opens the shop`)) return;
+        await sleep(500); if (dev === 'key') await shopShot(b, 'menu');
+        const t0 = Date.now(); await garageBot(b, dev, 'gas');
+        await sleep(2200); await shopShot(b, `pump-${dev}`);
+        const full = await b.waitFor('rr.crew.carts[0].fuel == null', 20, 100); const tGas = (Date.now() - t0) / 1000;
+        const gb = await b.ev('window.__gbot');
+        check(!!full, `${dev}: the pump fills the tank in ${tGas.toFixed(1)} s (${gb.strokes} strokes, kicked off ${gb.kickT.toFixed(1)} s)`);
+        check(tGas < 12, `${dev}: a fill takes seconds`);
+        check(!!await b.waitFor('(rr.crew.carts[0].boost ?? 0) > 0', 3, 100), `${dev}: a steady rhythm is a PERFECT fill (TURBO)`);
+        // the card says FULL, then goes on to the repair by itself (the cart still needs it)
+        const t1 = Date.now(); let shot = 0;
+        await b.waitFor("rr.garage.debug()?.stage === 'fix'", 6, 100); await garageBot(b, dev);
+        for (let i = 0; i < 160 && ((await b.ev(cart0)).wear ?? 0) > 0; i++) {
+          const d = await b.ev('rr.garage.debug()');
+          if (dev === 'key' && d?.kind && !(shot & (1 << ['dent', 'bolt', 'tire'].indexOf(d.kind)))) { await sleep(250); await shopShot(b, `fix-${d.kind}`); shot |= 1 << ['dent', 'bolt', 'tire'].indexOf(d.kind); }
+          await sleep(250);
+        }
+        const tFix = (Date.now() - t1) / 1000, kinds = (await b.ev('window.__gbot')).kinds;
+        check((await b.ev(cart0)).wear === 0, `${dev}: four damage spots fixed in ${tFix.toFixed(1)} s (${kinds.join(', ')})`);
+        check(new Set(kinds).size === 3, `${dev}: a beat-up cart is a dent, a bolt and a tire`);
+        check(!!await b.waitFor("rr.garage.debug()?.stage === 'done' || !rr.garage.isOpen", 3), `${dev}: the card says ALL TIGHT once the server agrees`);
+        if (dev === 'key') await shopShot(b, 'done');
+        await sleep(3500); check(!(await b.ev(overlayOpen)), `${dev}: and closes when there is nothing left to do`);
+      } finally { await noErrors([b]); await b.close(); }
+    };
+    await solo('key', 'Kay'); await solo('pad', 'Pat');
+    // 3. a crew of two on one beat-up cart: each takes a spot of their own, and it goes faster than one
+    const sa = await devCrew(base, save, { name: 'Ana', carts: [{ fuel: 1, wear: 0.95 }] }), sb = await joinSeat(base, sa.code, 'Bea');
+    const A = await openPage(port, base, { seat: sa, tier: 'low' }), B = await openPage(port, base, { seat: sb, tier: 'low' });
+    try {
+      await fakePad(B);
+      await openRange(A); await B.waitFor("rr.crew.phase === 'shift'", 10); await sleep(2000); await clearCards(B);
+      await walkTo(A, 32.2, 9.2); await walkTo(B, 33.8, 9.2); await sleep(600);
+      await click(A); await padTap(B, BTN_RT);
+      check(!!await A.waitFor(overlayOpen, 3) && !!await B.waitFor(overlayOpen, 3), 'two Rats open the shop on one cart');
+      await sleep(400);
+      const t0 = Date.now(); await garageBot(A, 'key'); await garageBot(B, 'pad');
+      const by = new Set(), apart = []; let shot = false;
+      for (let i = 0; i < 120 && ((await A.ev(cart0)).wear ?? 0) > 0; i++) {
+        const rep = await A.ev('rr.crew.carts[0].rep ?? null'); for (const id of rep?.by ?? []) if (id) by.add(id);
+        const sp = [await A.ev('rr.garage.debug()?.spot'), await B.ev('rr.garage.debug()?.spot')];
+        if (sp[0] >= 0 && sp[1] >= 0) apart.push(sp[0] !== sp[1]);
+        if (!shot && i >= 6 && rep?.by?.filter(Boolean).length >= 2) { shot = true; await shopShot(A, 'coop'); }
+        await sleep(250);
+      }
+      const t = (Date.now() - t0) / 1000;
+      check((await A.ev(cart0)).wear === 0, `two Rats fix a beat-up cart in ${t.toFixed(1)} s`);
+      check(by.size === 2, `both Rats did steps on it (${[...by].join(', ')})`);
+      check(apart.filter(Boolean).length > apart.length / 2, `mostly each on a spot of their own (${apart.filter(Boolean).length} of ${apart.length} looks)`);
+    } finally { await noErrors([A, B]); await A.close(); await B.close(); }
   },
   async crew(port) {
     const save = presetSave('club4'); save.up = { ...save.up, hardhat: 1, mattress: 1, suit: 1 }; save.cash = Math.max(save.cash, 200000);

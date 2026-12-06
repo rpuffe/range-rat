@@ -157,8 +157,8 @@ export const mouse = async (b, type) => {
 
 export const presetSave = preset => structuredClone(JSON.parse(readFileSync(join(ROOT, 'server', 'presets', `${preset}.json`), 'utf8')).save);
 // A new dev crew from a save -> its first seat { code, p, k }. A second seat joins over the real API (joinSeat).
-export async function devCrew(base, save, { name = 'Sweep', freeGas = false } = {}) {
-  const made = await http('POST', base + '/api/dev/crew', { name, save, freeGas });
+export async function devCrew(base, save, { name = 'Sweep', freeGas = false, carts } = {}) {
+  const made = await http('POST', base + '/api/dev/crew', { name, save, freeGas, ...(carts ? { carts } : {}) });
   if (made.status !== 200) throw new Error(`/api/dev/crew: ${made.status} (is RR_DEV set on the server?)`);
   return { code: made.json.code, p: made.json.p, k: made.json.k };
 }

@@ -114,6 +114,7 @@ function readJson(req) {
 
 // Dev fixtures (perf testing): only when RR_DEV is set in the environment, never in the manifest.
 //   POST /api/dev/crew  {name?, fixture: 'stadium-day2'}  or  {name?, save: {...}}  or a bare save body
+//   {carts: [{fuel, wear}]} sets the carts' tank and wear when its first shift starts (the shop minigame checks).
 //   -> {code, p, k}: a new crew loaded from tools/fixtures/<fixture>.json (or the save), with you on it.
 //   GET  /api/dev/fixtures -> {fixtures: [names]}
 const FIXTURES = fileURLToPath(new URL('../tools/fixtures/', import.meta.url));
@@ -136,7 +137,8 @@ async function devApi(req, res, parts) {
   for (let i = 0; i < 20 && !code; i++) { const c = newCode(); if (!crews.has(c) && !(await store.load(c))) code = c; }
   if (!code) return send(res, 503, { error: 'Could not find a free crew code.' });
   const c = { crew: new Crew(code, save, { shiftSecs: SHIFT_SECS }), subs: new Set(), savedAt: Date.now() };
-  if (body.freeGas === true) c.crew.freeGas = true;   // recs #2: the stress bot's long drives (a tank is a third of a shift now)
+  if (body.freeGas === true) c.crew.freeGas = true;
+  if (Array.isArray(body.carts)) c.crew.devCarts = body.carts.slice(0, 4).map(k => ({ fuel: Number(k?.fuel), wear: Number(k?.wear) }));   // fb4 games: the shop minigame checks start with a tank and dents   // recs #2: the stress bot's long drives (a tank is a third of a shift now)
   crews.set(code, c);
   const p = c.crew.join(body.name);
   saveCrew(c);
