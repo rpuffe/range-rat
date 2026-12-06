@@ -109,3 +109,10 @@ An earlier branch run before the Gerald change: boots 38.6 / 69.8, cart-club 67.
 No difference shows above the noise, and draw calls are unchanged (the tree instances share their draw).
 
 ## Commits
+- `01b4161` the tree rule; `3a4f6c1` + `4761b46` the join credits; `7582b71` WayMow names players only;
+  `5a1863f` Gerald on Low and carts stop for him; `cd32b9a` this log.
+
+## Open question
+The Settings screen's credit line (`settings.js MODEL_CREDIT`) still names the models and what they are (MOW-E, Gary,
+"Round Rover"). Recommendation: switch it to the same spoiler-free line as the join screen and move the per-model
+detail into CREDITS.md only (two tests in `models.test.mjs` / `people-rig.test.mjs` pin the old wording).
