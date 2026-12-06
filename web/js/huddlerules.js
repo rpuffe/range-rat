@@ -4,6 +4,7 @@
 
 import { skyBanner, skyToClear } from './orbit.js';
 import { SIM } from './sim.js';
+import { PAD } from './bindings.js';
 import { giantLine } from './giantrules.js';   // fb4-finale: one giant ball per Rat
 
 export const HUDDLE = {
@@ -51,8 +52,8 @@ export function sweepNow(lb, since) {
 export const LB_NAME = 8;   // council round 11 8.3: the waiting name's most characters (then '…')
 const cutName = n => { const s = String(n ?? '').toUpperCase(); return s.length > LB_NAME ? s.slice(0, LB_NAME - 1) + '…' : s; };
 // The Last Bucket's one banner line (round2.js shows it; one centre text at a time). '' hides it.
-// `glyph` is the Use control (Ⓐ on a pad, SPACE on a keyboard). The huddle line is ≤ 8 words.
-export function lastBucketLine(c, meId, glyph = 'Ⓐ', stand = SIM.STAND) {   // the ball return (owner layout)
+// `glyph` is the Interact control (round2.js passes bindings' button, upper-cased on a keyboard). The huddle line is ≤ 8 words.
+export function lastBucketLine(c, meId, glyph = PAD.X, stand = SIM.STAND) {   // the ball return (owner layout)
   const lb = c?.lastBucket;
   if (!lb || lb.phase === 'done' || c.phase !== 'shift') return '';
   const on = (c.players ?? []).filter(p => p.online);

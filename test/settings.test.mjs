@@ -58,9 +58,9 @@ test('nextHint: shop first, then sprint, CCTV only at venue 1+', () => {
   assert.equal(nextHint({ seen: [], playSecs: 99, sinceLast: HINT_GAP - 1 }), null);
 });
 test('hint text differs for keyboard and pad', () => {
-  assert.match(hintText('shop', false), /Tab/); assert.match(hintText('shop', true), /D-pad up/);
+  assert.match(hintText('shop', false), /Tab/); assert.match(hintText('shop', true), /D-pad ↑/);
   assert.match(hintText('sprint', false), /Shift/); assert.match(hintText('sprint', true), /left stick/);
-  assert.match(hintText('cctv', false), /Press C/); assert.match(hintText('cctv', true), /D-pad down/);
+  assert.match(hintText('cctv', false), /Press C/); assert.match(hintText('cctv', true), /D-pad ↓/);
 });
 test('hinter shows each hint once ever, persisting across instances', () => {
   const st = mem(), shown = [];

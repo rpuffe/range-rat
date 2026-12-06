@@ -5,6 +5,7 @@
 import { shopSheets, shopLayout, shopGoalRows, tabBadges, startSheet, stepSheet, keepSheet } from './shoprules.js';
 import { focusMemo, focusRestore, primaryOf } from './menufocus.js';
 import { navTargets, navPick } from './pad.js';
+import { hintHtml } from './bindings.js';
 
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
@@ -70,9 +71,9 @@ export function createShopView({ root, esc = s => String(s) }) {
     const memo = keepFocus ? focusMemo(document.activeElement, root) : null;
     const order = keepFocus ? [...root.querySelectorAll('[data-buy]')].map(el => el.dataset.buy) : [];
     head.innerHTML = `<h2>${esc(model.title)}</h2><span class="shop-cash">${esc(model.cash)} to spend</span>${model.note ? `<span class="shop-note">${esc(model.note)}</span>` : ''}`;
-    tabs.innerHTML = `<span class="bump"><span class="gp">LB</span><span class="kb">Q</span></span>`
+    tabs.innerHTML = `<span class="bump">${hintHtml('pageL')}</span>`
       + tabBadges(sheets).map(b => `<span class="tab${s && b.tab === s.tab ? ' on' : ''}" data-tab="${b.tab}">${esc(b.name)}${b.tab === 'owned' ? ` <i>${b.count}</i>` : b.buy ? ` <i class="${b.goal ? 'goal' : ''}">${b.goal ? '✦' : b.buy}</i>` : ''}</span>`).join('')
-      + `<span class="bump"><span class="gp">RB</span><span class="kb">E</span></span>`
+      + `<span class="bump">${hintHtml('pageR')}</span>`
       + (s && s.pages > 1 ? `<span class="pageno">Page ${s.page + 1} of ${s.pages}</span>` : '');
     body.innerHTML = !s ? '<p class="shop-empty">Nothing in the shop yet.</p>'
       : s.tab === 'owned' ? `<ul class="owned">${s.rows.map(ownedLine).join('')}</ul>`

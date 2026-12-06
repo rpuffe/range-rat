@@ -11,6 +11,7 @@
 // Every button is a real <button>, so the pad's D-pad + Ⓐ menu (menufocus.js) drives it; nothing here touches the
 // pointer lock or full screen.
 import { cardRows, daysText } from './awards.js';
+import { bothHtml, closeKeys } from './bindings.js';
 import { MODS, todayName, goalText, starText, COSMETIC_BY_ID, unlockedLooks, nextLook, cycleLook } from './today.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -76,7 +77,7 @@ export function createRecap({ link, crew, report, me }) {
       ${previously && c.next ? `<p class="next">${esc(c.next)}</p>` : ''}
     </div>
     <div class="row"><button type="button" id="recap-close" data-primary>${previously ? 'Back to work' : 'Back to the report'}</button></div>
-    <p class="keys"><span class="gp">Ⓐ or Ⓑ</span><span class="kb">Esc</span> to close${previously ? '' : '. The crew code is your save.'}</p>`;
+    <p class="keys">${bothHtml(closeKeys)} to close${previously ? '' : '. The crew code is your save.'}</p>`;
     doc.body.appendChild(cardEl);
     $('recap-close')?.addEventListener('click', close);
   }

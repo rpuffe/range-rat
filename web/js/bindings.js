@@ -8,6 +8,8 @@ export const PAD = {
   A: 'Ⓐ', B: 'Ⓑ', X: 'Ⓧ', Y: 'Ⓨ', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT',
   LS: 'L stick', RS: 'R stick', L3: 'L-click', DU: 'D-pad ↑', DD: 'D-pad ↓', DPAD: 'D-pad', MENU: '☰', VIEW: '⧉', PAGE: 'LB / RB',
 };
+// fb4 controls: the raw keyboard names a minigame's own hint uses (the kitchen), spelled here like PAD (scripts/buttonlint.mjs).
+export const KEY = { SPACE: 'Space', ESC: 'Esc', CLICK: 'Click' };
 
 export const CONTEXTS = [
   { id: 'foot', name: 'On foot' },
@@ -100,6 +102,10 @@ export const closeKeys = dev => (dev === 'pad' ? `${PAD.A} or ${PAD.B}` : 'Esc')
 export const skipKey = dev => (dev === 'pad' ? PAD.B : 'any key');
 export const storyKeys = dev => (dev === 'pad' ? { next: PAD.A, skip: PAD.B } : { next: 'Space', skip: 'Esc' });
 export const driveHint = dev => (dev === 'pad' ? `${PAD.RT}/${PAD.LT} drive · stick steer` : 'W/S drive · A/D steer');
+// fb4 controls: the day's beats, the CCTV's help line (scripts/buttonlint.mjs keeps every button name in this file).
+export const beatKeys = dev => (dev === 'pad' ? `${PAD.A} next · ${PAD.B} to the report` : 'Space next · Esc to the report');
+export const cctvHelp = dev => (dev === 'pad' ? `${PAD.LB}/${PAD.RB} feed · R-stick pan · ${PAD.LT}/${PAD.RT} zoom · ${PAD.A} flag · ${PAD.B} leave`
+  : `Q/E feed · WASD pan · wheel zoom · click flag · ${btn('cctv', 'key')} leave`);
 export const storeHint = dev => dev === 'pad'
   ? `${btn('shop', 'pad')} store · ${PAD.L3} sprint` : `${btn('shop', 'key')} store · ${btn('sprint', 'key')} sprint`;
 

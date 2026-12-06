@@ -89,7 +89,7 @@ test('the lines: the intro card, the Seal, the chat line, the plate', () => {
   assert.ok(wordCount(PA_LINES.garyIntro.caption) <= 8);
   assert.equal(SEAL_LINE, 'Gary approves! ×1.25 a ball till the bell.');
   assert.ok(wordCount(SEAL_LINE) <= 8);
-  assert.equal(GARY_TEXT.chat, 'Keep Gary talking: hold Ⓐ!');
+  assert.equal(GARY_TEXT.chat, 'Keep Gary talking: hold {interact}!');   // fb4 controls: main.js fills in Interact's button (bindings.js)
   assert.equal(nudgeLine(garyExtra('gary:stall', true)), GARY_TEXT.chat);
   assert.equal(nudgeLine(garyExtra('gary:stall', false)), GARY_TEXT.stall);
   assert.equal(garyExtra('gary:sign', true), 'gary:sign');

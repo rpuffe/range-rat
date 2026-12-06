@@ -589,7 +589,7 @@ const FLOWS = {
       check(!!await b.waitFor('(rr.crew.up?.knife ?? 0) === 1', 4), 'buying it gives the crew knives');
       await tap(b, 'Escape'); await sleep(600); await clearCards(b);
       await walkTo(b, 0, -6);
-      const toastIs = re => b.waitFor(`${re}.test(document.getElementById('toast')?.textContent ?? '')`, 3);   // a boots line may be up first
+      const toastIs = re => b.waitFor(`${re}.test(document.getElementById('toast')?.textContent ?? '')`, 5);   // a boots line may be up first
       await tap(b, 'KeyQ'); const t1 = await toastIs(/Karambit out/), k1 = await hand();
       await tap(b, 'Digit1'); const t2 = await toastIs(/Push picker out/), k2 = await hand();
       await tap(b, 'Digit3'); await sleep(400); const k3 = await hand();
@@ -609,7 +609,7 @@ const FLOWS = {
         log(`    the knife on the ball: pocket ${n0} -> ${n1}, prompt "${pr}"`);
         check(await hand() === 'hands' && n1 === n0, 'the knife out: no pick-up');
         check(/Switch to collecting/.test(pr), 'the prompt says how to pick up');
-        await tap(b, 'Digit1'); await sleep(300); await walkTo(b, ball[0] + 0.3, ball[1] - 0.6); await sleep(1200); const n2 = await pocket();
+        await tap(b, 'Digit1'); await sleep(300); await walkTo(b, ball[0] + 0.3, ball[1] - 0.6); await b.waitFor(`(rr.me.pocket ?? 0) > ${n1}`, 4); const n2 = await pocket();
         log(`    collecting: pocket ${n1} -> ${n2}`);
         check(n2 > n1, 'collecting: the picker scoops it');
       }

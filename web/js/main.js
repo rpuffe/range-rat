@@ -2196,7 +2196,7 @@ function renderTodo(dt) {
   const key = show ? JSON.stringify([nudge, cur?.id, cur?.n, pad, me.wand, crew.cash >= cheapest(), cur?.id === 'buy' ? crew.cash : 0, todoDoneT > 0, !!tg]) : '';
   if (key === todoKey) return;
   todoKey = key;
-  el.innerHTML = !show ? '' : nudge ? `<b>${tg ? '<span id="todo-dir">↑</span> ' : ''}${(nudgeLine(nudge) ?? '').replace('Ⓐ', k.ibtn)}${nudge === 'shop' ? ` · ${k.shop}` : ''}</b>`
+  el.innerHTML = !show ? '' : nudge ? `<b>${tg ? '<span id="todo-dir">↑</span> ' : ''}${(nudgeLine(nudge) ?? '').replace('{interact}', k.ibtn)}${nudge === 'shop' ? ` · ${k.shop}` : ''}</b>`
     : todoDoneT > 0 || !cur ? '<b>You know the job. Go.</b>'
     : `<b>${todoTarget(cur.id) ? '<span id="todo-dir">↑</span> ' : ''}${TODO_TEXT[cur.id](cur, k)}</b><span class="dots">${list.map(t => t.done ? '●' : '○').join(' ')}</span>`;
 }

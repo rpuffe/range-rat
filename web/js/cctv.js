@@ -3,6 +3,7 @@
 // opening it (D-pad down / C), the unlock, and exiting when the Rat is knocked
 // flat; this module owns feeds, pan/zoom, flagging and the grainy overlay.
 import * as THREE from 'three';
+import { bothHtml, cctvHelp } from './bindings.js';
 
 // Fixed feed poses. Council doc wins over the brief: MAST / POND / FAR FIELD.
 export const FEEDS = [
@@ -59,7 +60,7 @@ export function createCCTV({ camera, root, onFlag }) {
     el.className = 'cctv';
     el.innerHTML = '<canvas class="noise" width="128" height="72"></canvas><div class="scan"></div><div class="vig"></div>' +
       '<div class="ret"></div><div class="hdr"></div><div class="ts"></div>' +
-      '<div class="help"><span class="gp">LB/RB feed · R-stick pan · LT/RT zoom · Ⓐ flag · Ⓑ leave</span><span class="kb">Q/E feed · WASD pan · wheel zoom · click flag · C leave</span></div><div class="layer"></div>';
+      `<div class="help">${bothHtml(cctvHelp)}</div><div class="layer"></div>`;
     el.prepend(css);
     root.appendChild(el);
     const n = el.querySelector('.noise');

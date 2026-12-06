@@ -34,7 +34,7 @@ test('RT starts above 0.35 and stops below 0.2 (no flicker in between)', () => {
 });
 
 test('the pad sprint tip names the left stick, in 8 words', () => {
-  assert.equal(hintText('sprint', true), 'Click the left stick to sprint. Costs stamina.');
+  assert.equal(hintText('sprint', true), 'L-click: press the left stick to sprint.');   // fb4 controls: the button name comes from bindings.js
   assert.ok(wordCount(hintText('sprint', true)) <= 8);
 });
 

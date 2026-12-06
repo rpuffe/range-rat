@@ -102,8 +102,8 @@ export const BOSS_LINES = {
   stamp2: 'MOW-E 2.0 CLEAN',                     // the Promotion Day crash, won
   crash: 'MOW-E heard about the ceremony.',      // the crash's PA caption (pa.js 'crash')
   regards: 'MOW-E says thanks. Whistle at his post.',   // the memo after the win
-  whistle: (btn = 'Ⓐ') => `${btn}: take MOW-E's whistle`,   // at the post
-  blow: (btn = 'Ⓐ') => `${btn}: whistle MOW-E here`,         // out in the field, carrying it
+  whistle: btn => `${btn}: take MOW-E's whistle`,   // at the post
+  blow: btn => `${btn}: whistle MOW-E here`,         // out in the field, carrying it
   // the feed (edge text)
   took: name => `${name} has the whistle.`,
   blew: name => `${name} whistled. MOW-E's on his way.`,

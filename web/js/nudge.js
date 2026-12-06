@@ -87,7 +87,7 @@ export const GARY_TEXT = {
   // Council round 8 #2: no duplicate stops. An extra Rat stalls him while something fails, else meets him at the
   // stand (a full huddle counts twice). 'meet', not 'stand': gary:stand is already the hose-the-stand line.
   stall: 'Stall Gary: ping his cart!',
-  chat: 'Keep Gary talking: hold Ⓐ!',   // owner playtest 3 §6.3: the stall line while he's parked (garyExtra)
+  chat: 'Keep Gary talking: hold {interact}!',   // main.js puts Interact's button in (bindings.js)   // owner playtest 3 §6.3: the stall line while he's parked (garyExtra)
   meet: 'All clean. Meet Gary at the return!',
 };
 // Owner playtest 3 §6.3: the dealt stall line reads by what Gary is doing: parked (the warning, a stop) he can be

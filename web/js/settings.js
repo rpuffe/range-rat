@@ -64,15 +64,15 @@ export function set(patch, storage) {
 }
 
 // ---- first-time hints: each shown once ever per browser -------------------------
-import { btn } from './bindings.js';
+import { btn, hintHtml } from './bindings.js';
 import { creditsText } from './creditsui.js';
 // fb2 input: the button names come from bindings.js, so a tip can't name a button the game doesn't have.
 const K = id => btn(id, 'key'), P = id => btn(id, 'pad');
 export const HINTS = Object.freeze({
   // Playthrough 4 A16: shop, sprint and bv are 8 words or fewer, and only on the Muni's days 1-2 (EARLY_HINTS).
-  shop: { kb: `${K('shop')} opens the shop. The range keeps going.`, pad: 'D-pad up: the shop. The range keeps going.' },
-  sprint: { kb: 'Hold Shift to sprint. It costs stamina.', pad: 'Click the left stick to sprint. Costs stamina.' },
-  cctv: { kb: `Press ${K('cctv')} for Corporate CCTV.`, pad: 'D-pad down for Corporate CCTV.' },
+  shop: { kb: `${K('shop')} opens the shop. The range keeps going.`, pad: `${P('shop')}: the shop. The range keeps going.` },
+  sprint: { kb: 'Hold Shift to sprint. It costs stamina.', pad: `${P('sprint')}: press the left stick to sprint.` },
+  cctv: { kb: `Press ${K('cctv')} for Corporate CCTV.`, pad: `${P('cctv')} for Corporate CCTV.` },
   wand: { kb: `The sign is filthy. Grab the pressure washer by the cart bay: ${K('interact')}.`, pad: `The sign is filthy. Grab the pressure washer by the cart bay: ${P('interact')}.` },
   bank: { kb: `Full. The ball return pays per ball: ${K('interact')} there.`, pad: `Full. The ball return pays per ball: ${P('interact')} there.` },
   // Owner notes (2026-11-24): one tip per new thing, 8 words or fewer; crank and dive fold in "it just appeared".
@@ -233,7 +233,7 @@ export function render(root, { onBack } = {}) {
     <div class="srow"><span>Deck replays</span><button type="button" class="quiet" data-toggle="deckReplays"></button><output></output></div>
   </div>
   <div class="row"><button type="button" id="settings-back">Back</button></div>
-  <p class="keys"><span class="kb">Esc</span><span class="gp">Ⓑ</span> to go back. Settings are kept in this browser.</p>
+  <p class="keys">${hintHtml('back')} to go back. Settings are kept in this browser.</p>
   <p class="keys hidden" data-credits></p>`;
   creditsText().then(t => { const el = root.querySelector('[data-credits]'); if (el && t) { el.textContent = t; el.classList.remove('hidden'); } });
   const paint = () => {

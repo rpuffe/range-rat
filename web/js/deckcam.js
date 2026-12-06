@@ -3,6 +3,7 @@
 // at the bottom-left edge. Any button, or a stick past 0.5, skips it. It is the main camera, moved, then put back
 // (main.js owns it); views/deck.js slows the drop to ×0.4 while it runs and calls the cut off on the BONK.
 // Pure: no THREE, no DOM. test/deckcam.test.mjs.
+import { PAD } from './bindings.js';
 
 export const DECKCAM = {
   SECS: 2.6,          // the first fall of a shift
@@ -21,7 +22,7 @@ export const DECKCAM = {
   FROM_LATER: { dx: 2, y: 3.4, z: -4.5 },
   AT_LATER: { y: 1.6, z: 1.6 },
 };
-export const CUT_LABEL = { pad: 'DECK CAM · Ⓑ skip', kb: 'DECK CAM · any key skips' };
+export const CUT_LABEL = { pad: `DECK CAM · ${PAD.B} skip`, kb: 'DECK CAM · any key skips' };
 
 // The shot for a fall at x (later: the short cut's shot).
 export const shotFor = (x, later = false) => {

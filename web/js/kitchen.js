@@ -18,6 +18,7 @@ import { MENU_UNLOCK, menuPayoff } from './menu.js';
 import { DECK, mugTone, MUG_CAPTION, tabFor } from './deck.js';
 import { FRIES, FED } from './sim.js';
 import { TRAY } from './tray.js';   // round 11: the warm tray
+import { PAD, KEY } from './bindings.js';   // fb4 controls: button names come from the one map
 const PAYOFF = '#7fe07f';   // council round 10 #2: the card's one payoff, in money
 
 const W = 640, H = 420;
@@ -598,17 +599,17 @@ export function createKitchen({ root, onServe, onSound, state } = {}) {
   function hint() {
     const padOn = (typeof document !== 'undefined' && document.body && document.body.classList.contains('pad')) || dev === 'pad';
     const d = padOn ? 'pad' : dev;
-    const use = d === 'pad' ? 'Ⓐ' : d === 'touch' ? 'Tap' : 'Space or click';
-    const leave = d === 'pad' ? 'Ⓑ to leave' : 'Esc to leave';
-    if (S.stage === 'menu') return `${d === 'pad' ? 'D-pad or stick' : d === 'touch' ? 'Tap a card' : '← → or click'} to choose  ·  ${d === 'touch' ? 'tap again' : use} to order  ·  ${leave}`;
+    const use = d === 'pad' ? PAD.A : d === 'touch' ? 'Tap' : `${KEY.SPACE} or click`;
+    const leave = `${d === 'pad' ? PAD.B : KEY.ESC} to leave`;
+    if (S.stage === 'menu') return `${d === 'pad' ? `${PAD.DPAD} or stick` : d === 'touch' ? 'Tap a card' : '← → or click'} to choose  ·  ${d === 'touch' ? 'tap again' : use} to order  ·  ${leave}`;
     if (S.stage === 'result') return `${use} for same again  ·  or wait for the menu  ·  ${leave}`;
     if (S.item === 'hotdog') {
       switch (S.stage) {
         case 'grill': return `Press ${use} to roll a quarter turn. Brown all four sides.`;
         case 'bun': return `Press ${use} when the bun is under the sausage`;
         case 'mustard': return S.wasSq || S.squirtT > 0 ? (S.cells && mustCov() < MUS.min ? 'More! Cover the sausage' : 'Release when covered. Do not overdo it.')
-          : d === 'pad' ? 'Hold Ⓐ and wave the left stick to squiggle' : d === 'touch' ? 'Hold your finger down and drag to squiggle'
-            : d === 'key' ? 'Hold Space and steer with the arrow keys' : 'Hold click (or Space) and move the mouse to squiggle';
+          : d === 'pad' ? `Hold ${PAD.A} and wave the left stick to squiggle` : d === 'touch' ? 'Hold your finger down and drag to squiggle'
+            : d === 'key' ? `Hold ${KEY.SPACE} and steer with the arrow keys` : `Hold click (or ${KEY.SPACE}) and move the mouse to squiggle`;
         default: return `${use === 'Tap' ? 'Tap' : 'Press ' + use} to slide it out the window`;
       }
     }
@@ -616,8 +617,8 @@ export function createKitchen({ root, onServe, onSound, state } = {}) {
       if (S.stage === 'pour') {
         if (S.over) return 'Foam-over!';
         if (!S.finished && S.liq > 0.05 && S.liq < BEER.minStop && S.flow < 0.05) return 'Top it up to the line';
-        return d === 'pad' ? 'Hold Ⓐ to pour. Left stick up/down tilts the glass.' : d === 'touch' ? 'Hold your finger down to pour. Stop at the line.'
-          : d === 'key' ? 'Hold Space to pour, ↑ ↓ tilts. Stop at the line.' : 'Hold Space or click to pour. Stop at the line.';
+        return d === 'pad' ? `Hold ${PAD.A} to pour. Left stick up/down tilts the glass.` : d === 'touch' ? 'Hold your finger down to pour. Stop at the line.'
+          : d === 'key' ? `Hold ${KEY.SPACE} to pour, ↑ ↓ tilts. Stop at the line.` : `Hold ${KEY.SPACE} or click to pour. Stop at the line.`;
       }
       return `${use === 'Tap' ? 'Tap' : 'Press ' + use} to slide it across`;
     }
@@ -626,9 +627,9 @@ export function createKitchen({ root, onServe, onSound, state } = {}) {
         return d === 'pad' ? 'Circle the right stick to peel' : d === 'touch' ? 'Circle your finger around the potato'
           : d === 'key' ? 'Tap A and D, one then the other, to peel' : 'Circle the mouse around the potato (or tap A and D)';
       case 'slice': return `Press ${use} as the knife crosses a dashed line`;
-      case 'fry': return S.tooPale > 0 ? 'Too pale. Lower it again.' : `${d === 'pad' ? 'Hold Ⓐ' : d === 'touch' ? 'Hold your finger down' : 'Hold Space or click'} to lower the basket. Let go when golden.`;
+      case 'fry': return S.tooPale > 0 ? 'Too pale. Lower it again.' : `${d === 'pad' ? `Hold ${PAD.A}` : d === 'touch' ? 'Hold your finger down' : `Hold ${KEY.SPACE} or click`} to lower the basket. Let go when golden.`;
       default: return S.salt < SALT_TAPS ? `${use === 'Tap' ? 'Tap' : 'Press ' + use} to shake the salt (${S.salt}/${SALT_TAPS})`
-        : `${d === 'touch' ? 'Flick' : d === 'pad' ? 'Flick the stick or press Ⓐ' : 'Flick or press ' + use} to slide it out the window`;
+        : `${d === 'touch' ? 'Flick' : d === 'pad' ? `Flick the stick or press ${PAD.A}` : 'Flick or press ' + use} to slide it out the window`;
     }
   }
 

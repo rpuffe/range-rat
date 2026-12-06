@@ -11,6 +11,7 @@ import { cardHtml } from './goals.js';
 import { signedMoney, targetStamp } from './bvtext.js';
 import { money } from './sim.js';
 import { PRI } from './centre.js';
+import { bothHtml, beatKeys } from './bindings.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const safeColor = c => (/^#[0-9a-f]{3,8}$/i.test(c) ? c : '#fff8ec');
@@ -51,7 +52,7 @@ export function createDayBeats({ centre, onDone = () => {} }) {
         ${c.value ? `<p class="val">${esc(c.value)}</p>` : ''}${c.line ? `<p class="sub">${esc(c.line)}</p>` : ''}`;
     }
     const pips = plan.map((_, k) => (k === i ? '<b>●</b>' : k < i ? '●' : '○')).join('');
-    return body + `<p class="pips">${pips}</p><p class="keys"><span class="gp">Ⓐ next · Ⓑ to the report</span><span class="kb">Space next · Esc to the report</span></p>`;
+    return body + `<p class="pips">${pips}</p><p class="keys">${bothHtml(beatKeys)}</p>`;
   }
 
   function step() {
