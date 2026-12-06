@@ -1347,7 +1347,7 @@ The full record is `design/round13-mowe.md`; the rules are `web/js/mowe.js` (pur
 - **Poach a Site 13 regular** (endless, `owner.js` `POACH`, `server/venues/poach.mjs`, `crew.buyPoach`): once a day,
   25 % of yesterday's bank. Today their regulars hit from their own bay (+7 % of the day's customer balls, no crew RNG
   draw), Site 13's target drops 5 %, and a day you poach and win counts 2 of the "4 of 7".
-- **The inspector's place** (7a): the ALERT names it ("Inspector at the far left Yard!", `inspectAlertAt`), the Board's
+- **The inspector's place** (7a): the ALERT names it ("Inspector on the far left ground!", `inspectAlertAt`: his patch is on the hose's ground, never a back Yard; fb4-bugfix), the Board's
   label is `INSPECTION · FAR LEFT · 0:45` (`inspectWhere(x, z)`), a white clipboard-beam stands over him, a chevron
   points to him (builder 1's `ctx.chevron`), and solo the camera eases 15° toward him for 2 s (control stays).
 

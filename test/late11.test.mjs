@@ -323,9 +323,9 @@ test('round 12 9.16: the Orbital with every step done names Ball No. 1 (strip an
 // ---- council round 13 #7a (builder 2): the inspector's place ------------------------------------------------------------
 test('round 13 #7a: inspectWhere names his patch by side and depth; the ALERT is ≤ 8 words', () => {
   assert.equal(inspectWhere(11.3, -42.2), 'NEAR MIDDLE');
-  assert.equal(inspectAlertAt(11.3, -42.2), 'Inspector at the near middle Yard!');
+  assert.equal(inspectAlertAt(11.3, -42.2), 'Inspector on the near middle ground!');
   assert.equal(inspectWhere(-40, -90), 'FAR LEFT');
   assert.equal(inspectWhere(WHERE.SIDE_X + 1, WHERE.NEAR_Z - 1), 'FAR RIGHT');
-  assert.equal(inspectAlertAt(-40, -90), 'Inspector at the far left Yard!');
+  assert.equal(inspectAlertAt(-40, -90), 'Inspector on the far left ground!');
   for (const [x, z] of [[-50, -10], [0, -100], [50, -150]]) assert.ok(wordCount(inspectAlertAt(x, z)) <= 7);
 });

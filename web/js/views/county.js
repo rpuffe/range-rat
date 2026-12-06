@@ -3,7 +3,7 @@
 // server/venues/county.mjs; the numbers are web/js/county.js.
 import * as THREE from 'three';
 import { MAP } from '../map.js';
-import { DRONES, VAN, vanToast, inspectAlertAt } from '../county.js';
+import { DRONES, VAN, vanToast, inspectAlertAt, hazbagLine } from '../county.js';
 import { armAgain } from '../settings.js';
 import { buildPerson, animatePerson } from '../people.js';
 import { addYardNumbers } from '../yardnums.js';   // wave 3, the fun lane: YARD N on the boards and the lawns
@@ -230,7 +230,7 @@ export default {
         else if (e.t === 'hazbag') {
           const who = e.by === ctx.me?.id ? 'You' : ctx.nameOf?.(e.by) ?? 'A Rat';
           if (e.sweep) { ctx.feed?.(`CLEAN SWEEP! ${who}: three in six seconds. Double!`, '#9be88a'); ctx.SFX?.bell?.(1047); }   // council round 12 #7b
-          else ctx.feed?.(`${who} bagged a hazard${e.team ? ' (team job)' : ''}${e.insp ? '. Inspected: triple!' : '. Zoning approves.'}`);
+          else ctx.feed?.(hazbagLine(who, { team: !!e.team, insp: !!e.insp, pay: e.pay }));   // fb4-bugfix: the real multiplier
           if (e.by === ctx.me?.id) ctx.SFX?.glint?.();
         } else if (e.t === 'van') {
           if (!vanSaid) { vanSaid = true; ctx.toast?.(vanToast(e.n), 3); }   // council round 11 #2: the first tow says why

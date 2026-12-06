@@ -266,7 +266,7 @@ export default {
     if (insp) { st.ins.bagged++; st.zAdj = (st.zAdj ?? 0) + INSPECT.BONUS; }
     if (insp && (st.ins.pay ?? INSPECT.PAY) === INSPECT.PAY) crew.storyBeat?.('find:triple');   // fb4 story: the ×3, found (once per crew)
     if (sweep) { st.sweeps = (st.sweeps ?? 0) + 1; crew.stats.sweeps = (crew.stats.sweeps ?? 0) + 1; }
-    crew.events.push({ t: 'gone', id: b.id, by: p.id }, { t: 'hazbag', id: b.id, by: p.id, name: p.name, ...(team ? { team: b.sprayBy } : {}), ...(insp ? { insp: true } : {}), ...(sweep ? { sweep: true } : {}) });
+    crew.events.push({ t: 'gone', id: b.id, by: p.id }, { t: 'hazbag', id: b.id, by: p.id, name: p.name, ...(team ? { team: b.sprayBy } : {}), ...(insp ? { insp: true, pay: st.ins.pay ?? INSPECT.PAY } : {}), ...(sweep ? { sweep: true } : {}) });
     const c0 = crew.stats.cash;
     crew.bank(1, p.id, null, HAZ.W * (insp ? st.ins.pay ?? INSPECT.PAY : 1) * (sweep ? CHAIN.PAY : 1), null, { haz: 1 });
     crew.stats.hazCash = Math.round(((crew.stats.hazCash ?? 0) + crew.stats.cash - c0) * 100) / 100;

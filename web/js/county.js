@@ -196,7 +196,13 @@ export function inspectWhere(x, z) {
   const side = x < -WHERE.SIDE_X ? 'LEFT' : x > WHERE.SIDE_X ? 'RIGHT' : 'MIDDLE';
   return `${z >= WHERE.NEAR_Z ? 'NEAR' : 'FAR'} ${side}`;
 }
-export const inspectAlertAt = (x, z) => `Inspector at the ${inspectWhere(x, z).toLowerCase()} Yard!`;   // 6 words
+// fb4-bugfix (story lane's find): his patch is on the hose's ground, short of the kerb, never in a back Yard. 6 words.
+export const inspectAlertAt = (x, z) => `Inspector on the ${inspectWhere(x, z).toLowerCase()} ground!`;
+// The feed line for a bagged hazard (views/county.js). `pay` is the inspection's multiplier the server paid (INSPECT.PAY
+// ×3, or the Site 13 retainer's INSPECT2.PAY ×4); fb4-bugfix: the line says that one, not always "triple".
+const TIMES = { 2: 'double', 3: 'triple', 4: 'quadruple' };
+export const hazbagLine = (who, { team = false, insp = false, pay = INSPECT.PAY } = {}) =>
+  `${who} bagged a hazard${team ? ' (team job)' : ''}${insp ? `. Inspected: ${TIMES[pay] ?? `×${pay}`}!` : '. Zoning approves.'}`;
 // The memo flavour after a clean inspection (builder 4's slot; 8 words).
 export const INSPECT_MEMO = "The inspector was impressed. He's from Site 13.";
 
