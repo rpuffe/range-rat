@@ -43,7 +43,7 @@ import { sleep, startServer, startBrowser, openPage, presetSave, devCrew, joinSe
 const args = process.argv.slice(2);
 const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
 const flag = k => args.includes(k);
-const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'shop', 'crew', 'padknife', 'boss', 'float', 'floatgrab', 'promote', 'hands', 'handspack', 'bossknife'];
+const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'shop', 'crew', 'padknife', 'boss', 'float', 'floatgrab', 'chest', 'promote', 'hands', 'handspack', 'bossknife'];
 const ONLY = (opt('--only') ?? ALL.join(',')).split(',').filter(f => ALL.includes(f));
 const SHIFT = Number(opt('--shift', '150'));
 const log = (...a) => console.log(`[flows ${new Date().toISOString().slice(11, 19)}]`, ...a);
@@ -525,6 +525,27 @@ const FLOWS = {
       const got = await b.waitFor('!!rr.crew.players.find(p => p.id === rr.me.id)?.treasure', 4);
       await up(b, 'Space');
       check(!!got, 'a click while floating takes it');
+    } finally { await noErrors(pages); await b.close(); }
+  },
+  // fb4 controls: Gary's chest is Interact's (design/controls.md "One rule"). Under the pond at the chest a click does not
+  // open it; E does, and the chest lane's skill check (chestcheck.js) takes the screen.
+  async chest(port) {
+    const save = presetSave('club4'); save.caveChests = 0;
+    const b = await openPage(port, base, { save, tier: 'low' }); const pages = [b];
+    try {
+      await openRange(b);
+      if (!check(await b.ev('!!rr.crew.pond?.cave?.chest'), 'Gary\'s chest is in the Grotto')) return;
+      const C = await b.ev("import('/js/cave.js').then(M => ({ t: M.CAVE.TUNNEL, ch: M.CAVE.CHEST }))");
+      await walkTo(b, -12, -64); await b.waitFor('rr.me.diving', 6);   // into the pond, east through the mouth and the tunnel, to the chest
+      for (const [x, z] of [[C.t.x0 - 3, C.t.z], [C.t.x0 + 1, C.t.z], [C.t.x1, C.t.z], [C.ch.x - 0.8, C.ch.z]]) await walkTo(b, x, z);
+      await sleep(1500);
+      const pr = await b.ev("document.getElementById('prompt')?.textContent ?? ''");
+      log(`    at the chest: "${pr}"`);
+      check(/E\s+Open the chest/.test(pr), 'the prompt names E for the chest');
+      await click(b); await sleep(1200);
+      check(!await b.ev('rr.chestCheck.isOpen || !!rr.crew.pond?.cave?.check'), 'a click does not open it');
+      await tap(b, 'KeyE');
+      check(!!await b.waitFor('rr.chestCheck.isOpen', 4), 'E opens it: the skill check takes the screen');
     } finally { await noErrors(pages); await b.close(); }
   },
   // fb4-tools: the three hand slots (design/fb4-tools.md). Muni day 3, no backpack: Q cycles collection <-> empty hands; at

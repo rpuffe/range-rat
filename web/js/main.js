@@ -1345,14 +1345,12 @@ const wetPond = p => !!crew.pond?.unlocked && (inPond(p) || (!!p.diving && inCav
 // Council round 10 #5: diving in Dimple Creek (from the Club; the server ducks you under after 2 s in the water).
 const creekDiving = p => !!p.diving && !!p.creek;   // the snapshot's players[].creek (crew.mjs creekStep)
 const nearStation = () => Math.hypot(me.x - WASH.STATION.x, me.z - WASH.STATION.z) < WASH.GRAB;
-// Something under the pond that a tap would take: the chest, the treasure, or a ball in reach.
+// Under the pond: the chest (Interact opens it) and the treasure (a grab takes it).
 const chestNear = () => canOpenChest({ x: me.x, z: me.z, diving: me.diving, down: me.down, creekDiving: creekDiving(me) }, crew.pond?.cave);
 const treasureNear = () => { const tr = crew.pond?.treasure; return !!tr && !me.treasure && Math.hypot(tr.x - me.x, tr.z - me.z) <= POND.REACH + 0.5; };
-const diveTarget = () => chestNear() || treasureNear() || !!nearestBall(POND.REACH);
 function act() {
   if (!playing() || me.down > 0 || driving()) return;
   if (me.diving) {
-    if (chestNear()) { link.act({ t: 'chest' }); return; }
     const tr = crew.pond?.treasure;
     if (tr && !me.treasure && Math.hypot(tr.x - me.x, tr.z - me.z) <= POND.REACH + 0.5) { link.act({ t: 'treasure' }); return; }
     if (me.bag + pending.size >= diveTiers(me.dive).bag) { toast(`Bag full: send it up (${B('send')}) or surface`); return; }
@@ -1494,8 +1492,9 @@ function diveLine(b, pad) {
   const ibtn = B('interact');
   const main = treasureNear() ? `${b}  Take the ${treasureName()}`
     : nearestBall(POND.REACH) && !afloatNow ? `${b}  Grab`
+    : chestNear() ? `${ibtn}  Open the chest`   // fb4 controls: the chest is Interact's (ACTS.chest)
     : afloatNow ? 'Catching your breath' : `Hold ${B('float')}  Float up`;
-  return `${main}${me.bag > 0 ? `  ·  ${ibtn}  Send up ${me.bag}/${diveTiers(me.dive).bag}` : ''}`;   // air is the bar
+  return `${main}${me.bag > 0 && !chestNear() ? `  ·  ${ibtn}  Send up ${me.bag}/${diveTiers(me.dive).bag}` : ''}`;   // air is the bar
 }
 function wandLine(b) {
   const hbtn = B('hand'), fresh = performance.now() - wandAt < 3000;
