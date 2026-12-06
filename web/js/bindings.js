@@ -15,6 +15,7 @@ export const CONTEXTS = [
   { id: 'swim', name: 'Swimming' },
   { id: 'menu', name: 'Menus and shop' },
   { id: 'garage', name: 'Pump and repairs' },
+  { id: 'chest', name: "Gary's chest" },
 ];
 
 // control: which physical control (for the pad diagram); several actions may share one in different contexts.
@@ -59,6 +60,9 @@ export const ACTIONS = [
   { id: 'gknock', ctx: ['garage'], pad: 'A', key: 'Space', label: 'Knock a dent, choose' },
   { id: 'gspot', ctx: ['garage'], pad: 'PAGE', key: 'Tab', label: 'Next damage spot' },
   { id: 'gleave', ctx: ['garage'], pad: 'B', key: 'Esc', label: 'Leave the shop' },
+  // Gary's chest: the Sleight of Paw skill check (fb4 chest: chestcheck.js, design/fb4-chest.md).
+  { id: 'croll', ctx: ['chest'], pad: 'A', key: 'Space', label: 'Roll, Inspiration, cheer' },
+  { id: 'cskip', ctx: ['chest'], pad: 'B', key: 'Esc', label: 'Skip (your view)' },
 ];
 
 const BY_ID = new Map(ACTIONS.map(a => [a.id, a]));

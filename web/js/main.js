@@ -47,6 +47,7 @@ import * as SET from './settings.js';
 import { createSwing, strikeToLaunch } from './swing.js';
 import { createScenery } from './scenery.js';
 import { createKitchen } from './kitchen.js';
+import { createChestCheck } from './chestcheck.js';   // fb4 chest: the Sleight of Paw skill check on Gary's chest
 import { createGarage } from './garage.js';   // the machine shop: the pump and the repair games (garagerules.js, garagegames.js)
 import { createGarageView } from './garageview.js';
 import { createCartWear } from './cartwear.js';   // gas gauge, dents and smoke on the cart itself (fb2 carts)
@@ -809,10 +810,11 @@ function onEvent(e) {
       break;
     case 'chest': {   // fb2-dive: Gary's Grotto pays the whole crew
       SFX.jackpot();
-      toast(`${e.name}: ${money(e.fee ?? 0)} for the crew`, 5);
+      if (!chestCheck.isOpen) toast(`${e.name}: ${money(e.fee ?? 0)} for the crew`, 5);   // fb4 chest: the overlay shows the pay itself
       if (e.by !== me.id) feed(`${nameOf(e.by)} opened the chest`);
       break;
     }
+    case 'check': if (e.by !== me.id) feed(`${nameOf(e.by)} is rolling for the chest`); break;   // fb4 chest
     case 'gasp':
       SFX.bonk();
       if (e.id === me.id) { me.placed = false; toast('Out of air! Your bag spilled.', 3); }   // the server put us on the dock: take its position
@@ -1408,6 +1410,8 @@ const kitchen = createKitchen({
     else if (name === 'sizzle-off') SIZZLE.on?.set(0);
   },
 });
+// fb4 chest: Gary's chest runs a skill check (chestcheck.js draws it; the server rolls). Only the opener and divers in the cave see it.
+const chestCheck = createChestCheck({ onAct: a => link.act({ t: 'check', act: a }), sound: (n, arg) => SFX[n]?.(arg), meId: () => me.id, money, onOpen: () => { keys.clear(); releaseAct(); releaseMouse(); } });
 // The machine shop (garage.js): Ⓐ at the pump, on foot or in a parked cart, opens the pump and the repairs for that cart.
 const garageView = createGarageView(scene);
 const garage = createGarage({
@@ -1786,6 +1790,7 @@ addEventListener('keydown', e => {
   lastInput = 'mouse';   // keyboard and mouse are one device here
   document.body.classList.remove('pad');   // fb2 input: the hints follow the device last used
   if (typing()) return;
+  if (chestCheck.isOpen) { if (chestCheck.handleKey(e)) e.preventDefault(); return; }
   if (kitchen.isOpen) { if (kitchen.handleKey('down', e)) e.preventDefault(); if (!kitchen.isOpen && crew.phase === 'shift') lockMouse(); return; }
   if (garage.isOpen) { if (garage.handleKey('down', e)) e.preventDefault(); if (!garage.isOpen && crew.phase === 'shift') lockMouse(); return; }
   if (dayBeats.up) { if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) dayBeats.next(); else if (e.code === 'Escape') dayBeats.summary(); e.preventDefault(); return; }   // wave 4: Space next, Esc to the report
@@ -1805,7 +1810,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Tab' && link) { e.preventDefault(); toggleStore(); }
   if (e.code === 'KeyC' && !e.repeat && link && !r2?.cctvOn) r2?.toggleCCTV();   // Corporate CCTV (from the Club)
 });
-addEventListener('keyup', e => { if (kitchen.isOpen) { kitchen.handleKey('up', e); return; } if (garage.isOpen) { garage.handleKey('up', e); return; } keys.delete(e.code); if (e.code === 'KeyE') releaseBucket(); if (e.code === 'KeyF') cartRelease(); });
+addEventListener('keyup', e => { if (chestCheck.isOpen) return; if (kitchen.isOpen) { kitchen.handleKey('up', e); return; } if (garage.isOpen) { garage.handleKey('up', e); return; } keys.delete(e.code); if (e.code === 'KeyE') releaseBucket(); if (e.code === 'KeyF') cartRelease(); });
 addEventListener('blur', () => keys.clear());
 addEventListener('pointerdown', () => SFX.unlock());
 // Pointer lock can be refused (embedded views, no user gesture): swallow that
@@ -1924,7 +1929,7 @@ function pause(on) {
 
 // ---------------------------------------------------------------- controller
 // Menus are driven with the D-pad or left stick plus Ⓐ, like a console app.
-const menuOpen = () => kitchen.isOpen || garage.isOpen || !!$('endcard') || !!recap.el() || ['title', 'lobby', 'report', 'pause', 'settings', 'controls', 'store'].some(id => !$(id).classList.contains('hidden'));
+const menuOpen = () => kitchen.isOpen || garage.isOpen || chestCheck.isOpen || !!$('endcard') || !!recap.el() || ['title', 'lobby', 'report', 'pause', 'settings', 'controls', 'store'].some(id => !$(id).classList.contains('hidden'));
 const menuRoot = () => $('endcard') ?? recap.el() ?? ['controls', 'settings', 'pause', 'store', 'report', 'lobby', 'title'].map($).find(el => !el.classList.contains('hidden')) ?? null;
 // Owner playtest 3 §7.3: a card's primary button ([data-primary], the shop's first affordable Buy) takes focus.
 const focusPrimary = root => { if (root) primaryOf(navTargets(root), root.id)?.focus(); };
@@ -1973,6 +1978,7 @@ function pollPad(dt) {
   padlog.update({ down: pad?.down, root, active: document.activeElement, fullscreen: document.fullscreenElement, lock: document.pointerLockElement });
   if (!pad) { rtSpray = false; return [0, 0]; }
   if (pad.active) { document.body.classList.add('pad'); lastInput = 'pad'; }
+  if (chestCheck.isOpen) { rtSpray = false; chestCheck.stepPad(pad); return [0, 0]; }
   if (kitchen.isOpen) { rtSpray = false; kitchen.stepPad(pad, dt); return [0, 0]; }
   if (garage.isOpen) { rtSpray = false; garage.stepPad(pad, dt); return [0, 0]; }
   if (root) {
@@ -2594,6 +2600,7 @@ function frameBody(now) {
   mowe.update(crew.mower ?? null, me.id); mowe.setPost(crew.moweWhistle > 0, crew.moweWhistle === 1, crew.moweWhistle === 3 && crew.moweWhistleBy !== me.id ? crew.moweWhistleBy : null);   // round 13 #5a: the whistle on its post, or on a mate's lanyard
   garyMarks.tick(sceneT);
   mowe.tick(dt, sceneT, me);   // playtest round 9: this call had slipped into the comment above (MOW-E froze at the origin)
+  chestCheck.sync(crew.pond?.cave?.check ?? null, !!me.diving && inCaveOnly(me.x, me.z)); chestCheck.tick(dt);   // fb4 chest (not playing(): that is false while the overlay is up)
   kitchen.tick(dt);
   if (kitchen.isOpen && (!atShed(me) || me.down > 0)) kitchen.close();
   garage.tick(dt);
@@ -2665,7 +2672,7 @@ function frameBody(now) {
   props.tick(dt, sceneT, crew.phase === 'shift' ? crew.shiftT / crew.shiftSecs : crew.phase === 'report' ? 1 : 0);   // station details (props.js)
   perf.tick(now);
   window.rr?.shotCam?.(camera);   // ?debug only: overview shots place the camera here (nothing sets it in play)
-  renderer.render(scene, camera);
+  if (!chestCheck.isOpen) renderer.render(scene, camera);   // fb4 chest: the check's overlay covers the whole screen; skip the 3D frame under it
 }
 // The perf lane (glguard.js): the next frame is asked for first, so one throw can never freeze the picture for good.
 const frame = guardFrame(frameBody, { render: () => renderer.render(scene, camera) });
@@ -2708,7 +2715,7 @@ if (!/[?&]noprewarm/.test(location.search)) TEX.ready.then(() => prewarm({ rende
 else TEX.ready.then(() => loadBar(1));
 
 // Dev hook: /?debug exposes live state for poking at from the console.
-if (new URLSearchParams(location.search).has('debug')) window.rr = { geoCacheStats /* recs #8 */, garage /* fb4 games: garage.debug for scripts/flows.mjs */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, get report() { return report; }, dayBeats, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
+if (new URLSearchParams(location.search).has('debug')) window.rr = { geoCacheStats /* recs #8 */, chestCheck /* fb4 chest */, garage /* fb4 games: garage.debug for scripts/flows.mjs */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, get report() { return report; }, dayBeats, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
   scene, mowe, renderer, perf, knifeView, SFX /* fb4-finale: scripts/finale-video.mjs records the music */ };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
 // ?signs: draw each sign's facing and log any mesh whose world normal disagrees with signs.js (loaded only then).
 if (new URLSearchParams(location.search).has('signs')) import('./signsdebug.js').then(m => m.installSignDebug({ scene, venue: () => crew ? (crew.endless ? 6 : crew.venue ?? 0) : 0 }));

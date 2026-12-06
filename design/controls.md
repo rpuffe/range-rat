@@ -91,6 +91,16 @@ Bindings ids `gpump`, `gspin`, `gjack`, `gknock`, `gspot`, `gleave` (context `ga
 | Choose a card (GAS / FIX) | D-pad or left stick, A | A / D or arrows, Space / Enter | Click |
 | Leave | B | Esc | |
 
+### Gary's chest: the Sleight of Paw skill check (fb4 chest lane: `web/js/chestcheck.js`, `design/fb4-chest.md`)
+
+Bindings ids `croll`, `cskip` (context `chest`, a column on the keyboard Controls page). The overlay owns the input while it is up.
+
+| Action | Pad | Keyboard | Mouse |
+|---|---|---|---|
+| Roll the d20, or use Inspiration (the Rat who opened the chest) | A | Space (or Enter) | Click |
+| Cheer them on, +1 (any other Rat in the cave, once per check) | A | Space (or Enter) | Click |
+| Skip: closes your own view; the opener of a later chest skips the whole show | B | Esc | |
+
 ## The Controls screen
 
 Pause menu and title card have a **Controls** button; View (pad) and H (keyboard) open it in play. Six pages (pad: on foot,

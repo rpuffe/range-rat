@@ -788,3 +788,42 @@ export function finaleMusic(secs = 40) {
   setTimeout(stop, (secs + 3) * 1000);
   return stop;
 }
+
+// ---- fb4 chest: the Sleight of Paw skill check (chestcheck.js). The trombone above is the failed roll. ----
+// A party card lands: a short plucked sting, a step higher for each card (i = 0..7).
+export const STING_STEPS = Object.freeze([0, 2, 4, 7, 9, 12, 14, 16]);
+export function sting(i = 0) {
+  const c = live();
+  if (!c) return;
+  const f = 392 * Math.pow(2, STING_STEPS[Math.max(0, Math.min(STING_STEPS.length - 1, i | 0))] / 12);
+  tone(c, { freq: f, type: 'triangle', dur: 0.22, vol: 0.12 });
+  tone(c, { freq: f * 1.5, type: 'sine', t: 0.06, dur: 0.26, vol: 0.07 });
+  burst(c, { dur: 0.03, vol: 0.05, type: 'highpass', f: 3000, q: 1 });
+}
+// The die spins in the air: a rising airy whoosh with a rattle of clicks.
+export function diceWhoosh(secs = 1.2) {
+  const c = live();
+  if (!c) return;
+  burst(c, { dur: secs, vol: 0.06, type: 'bandpass', f: 400, fEnd: 2400, q: 1.4, attack: 0.2 });
+  for (let t = 0; t < secs; t += 0.09) burst(c, { t, dur: 0.02, vol: 0.03, type: 'bandpass', f: 2500 + Math.random() * 1500, q: 3 });
+}
+// The die slams onto the screen: a heavy low thud and a crack, then a lighter bounce.
+export function diceSlam() {
+  const c = live();
+  if (!c) return;
+  tone(c, { freq: 110, endFreq: 40, type: 'sine', dur: 0.35, vol: 0.32 });
+  burst(c, { dur: 0.12, vol: 0.22, type: 'lowpass', f: 1400, fEnd: 200, q: 0.8 });
+  burst(c, { dur: 0.03, vol: 0.12, type: 'highpass', f: 2500, q: 1 });
+  tone(c, { freq: 150, endFreq: 70, type: 'sine', t: 0.22, dur: 0.15, vol: 0.12 });
+}
+// SUCCESS: a brassy fanfare (C E G, then a held C an octave up).
+export const FANFARE = Object.freeze([[523.25, 0, 0.14], [659.25, 0.15, 0.14], [783.99, 0.3, 0.14], [1046.5, 0.46, 0.7]]);
+export function fanfare() {
+  const c = live();
+  if (!c) return;
+  for (const [f, t, d] of FANFARE) {
+    tone(c, { freq: f, type: 'sawtooth', t, dur: d, vol: 0.06, attack: 0.02 });
+    tone(c, { freq: f, type: 'triangle', t, dur: d, vol: 0.1, attack: 0.02 });
+    tone(c, { freq: f * 2, type: 'sine', t, dur: d * 0.7, vol: 0.03, attack: 0.02 });
+  }
+}

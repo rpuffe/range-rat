@@ -36,7 +36,7 @@ test('the first chest of the run follows the script: five cards, the first roll 
     assert.equal(c.rolls.length, 2);
     const [a, b] = c.rolls;
     assert.equal(a.pass, false); assert.ok(a.d === 1 || a.total === c.dc - 1, `a near miss or a nat 1: ${JSON.stringify(a)} vs ${c.dc}`);
-    assert.equal(b.pass, true); assert.ok(b.d === 20 || b.total >= c.dc + 2, 'a nat 20 or a clear pass');
+    assert.equal(b.pass, true); assert.equal(b.d, 20, 'on the first chest, Inspiration is the nat 20');
   }
 });
 
@@ -68,6 +68,7 @@ test('later chests: three rotating cards, shorter, honest first roll, Inspiratio
     assert.equal(c.rolls.at(-1).pass, true, 'always opens');
     assert.ok(c.rolls.length <= 2);
     if (c.rolls.length === 1) passedFirstTry++;
+    else assert.ok(c.rolls[1].d === 20 || c.rolls[1].total >= c.dc + 2, 'Inspiration: a nat 20 or a clear pass');
     n++;
   }
   assert.ok(passedFirstTry > n * 0.2 && passedFirstTry < n * 0.9, `the first roll is a real roll: ${passedFirstTry}/${n}`);

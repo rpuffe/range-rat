@@ -52,8 +52,8 @@ export const checkMods = chk => chk.party.reduce((s, c) => s + c.v, 0) + chk.che
 // Returns { d, mods, total, pass }. A nat 20 always passes, a nat 1 always fails.
 export function rollFor(chk, attempt, rng) {
   const mods = checkMods(chk), dc = chk.dc, out = d => ({ d, mods, total: d + mods, pass: d === 20 || (d !== 1 && d + mods >= dc) });
-  if (attempt >= 1) {   // Inspiration: a nat 20 or a clear pass
-    if (rng() < 0.5) return out(20);
+  if (attempt >= 1) {   // Inspiration: a nat 20 or a clear pass (the run's first chest: always the nat 20)
+    if (chk.first || rng() < 0.5) return out(20);
     const d = dc - mods + 2 + Math.floor(rng() * 4);
     return d >= 2 && d <= 19 ? out(d) : out(20);
   }
