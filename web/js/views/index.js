@@ -57,6 +57,7 @@ import spruce from './spruce.js';   // pacing lane: Spruce up (spruce.js)
 import cabin from './cabin.js';   // pacing lane: the Rat Cabin toys (cabin.js)
 import washables from './washables.js';   // fb2-washables: the weird things, the boots' prints and your own boots
 import upgrades from './upgrades.js';   // fb3-vis: the upgrades that act on the range show there (upgradevis.js), and the purchase reveal
+import spraymarks from './spraymarks.js';   // fb4-spray: a drop over everything that needs spraying, and the HUD's "3 TO SPRAY"
 
 export const VIEWS = [
   tiered,
@@ -86,6 +87,7 @@ export const VIEWS = [
   cabin,
   washables,
   upgrades,
+  spraymarks,
 ];
 
 // main.js: createViews(ctx) runs the list above (views/registry.js has the runner; tests use it directly).
