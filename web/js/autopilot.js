@@ -16,6 +16,7 @@ export const AUTO = {
   LAP_CROWD: 0.03,    // an autopilot lap: half credit
   WAIT_EVERY: 25,     // fb4-auto (WayMow): s between one cart's "waits politely" feed lines
   RINSE_AT: 0.5,      // playthrough 5 C5: a lapping cart this muddy drives to the return to rinse (mud -> 0 there)
+  CLEAN: 0.05,        // Spotless (crew.mjs snaps a hosed cart's mud at or under this to 0)
   DETOUR: 1.5,        // playthrough 5 C6: m past the return's stop radius that its route to the Track swings wide
   MODES: ['harvest', 'lap'],   // fb4-auto: harvest first (the owner: "go to where it notices that there are more balls")
   CLAIM_R: 30,        // m: a cart keeps its patch this far from another cart's (wider than spread.js's 20: carts are big and fast)
@@ -121,7 +122,8 @@ function cruise(c, ctx, v) {
 // speed (the cart's own m/s), mul(x, z) (the Track's ×1.3), cap, balls (iterable), people (on foot), stand, reach
 // (the unload reach), underReels(c, b), areas (spread.js ballAreas of the scoopable balls: the caller caches them; built
 // here if absent), claims ([{x, z}]: the other carts' patches, and driven carts), lappers (the other lapping carts'
-// Track angles), returnBusy (another lapping cart is off the Track: on its rinse trip) }. Returns { moved, scooped: [balls] (the caller deletes and banks them), waitFor (who it stopped for, or absent) }.
+// Track angles), returnBusy (another lapping cart is off the Track: on its rinse trip), hose (fb4 answers: Gerald is
+// bought: { wait, homeAt }, robotrules CART_HOSE: a muddy cart goes home and waits at the return for his hose) }. Returns { moved, scooped: [balls] (the caller deletes and banks them), waitFor (who it stopped for, or absent) }.
 export const newAuto = (mode = 'harvest') => ({ mode, target: null, skip: new Map(), area: null, areaSkip: new Map() });
 export function stepAutopilot(c, a, ctx) {
   const out = { moved: 0, scooped: [] };
@@ -130,8 +132,13 @@ export function stepAutopilot(c, a, ctx) {
   if (w) { out.waitFor = w; return out; }   // fb4-auto: the WayMow line names who it waits for (stadium.mjs)
   const v = ctx.speed * AUTO.SPEED * (ctx.mul?.(c.x, c.z) ?? 1);
   const atReturn = ctx.stand && Math.hypot(c.x - ctx.stand.x, c.z - ctx.stand.z) < ctx.reach;
-  if (atReturn && c.load <= 0 && (c.mud ?? 0) > 0) { c.mud = 0; out.rinsed = true; }   // playthrough 5 C5: it rinses at the return
-  const rinse = a.mode === 'lap' && (c.mud ?? 0) >= AUTO.RINSE_AT && !ctx.returnBusy;   // fb4-auto: one rinse trip at a time
+  if (atReturn && c.load <= 0 && (c.mud ?? 0) > 0) {   // playthrough 5 C5: it rinses at the return
+    // fb4 answers: with Gerald it waits there for his hose (the spray marks drop as he cleans it), WAIT s at most
+    if (ctx.hose && (c.mud ?? 0) > AUTO.CLEAN && (a.hoseT ?? 0) < ctx.hose.wait) { a.hoseT = (a.hoseT ?? 0) + ctx.dt; out.hosing = true; return out; }
+    c.mud = 0; out.rinsed = true;
+  }
+  if (!atReturn) a.hoseT = 0;
+  const rinse = (a.mode === 'lap' || (!!ctx.hose && (c.mud ?? 0) >= ctx.hose.homeAt)) && (c.mud ?? 0) >= AUTO.RINSE_AT && !ctx.returnBusy;   // fb4-auto: one rinse trip at a time; fb4 answers: a filthy harvester goes home to Gerald
   const home = ctx.stand && ((c.load > 0 && (c.load >= ctx.cap || a.mode === 'lap')) || rinse);   // full (or back to lapping, or muddy): to the return
   if (home) {
     if (atReturn) return out;       // the return tips it (crew.mjs)

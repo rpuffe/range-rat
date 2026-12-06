@@ -68,7 +68,22 @@ async function clickEl(b, sel) {
 }
 const click = async b => { await mouse(b, 'mousePressed'); await sleep(120); await mouse(b, 'mouseReleased'); await sleep(300); };
 // fb4-tools: tap Q (the hand button) until the slot is `want` (at most 3 taps: the cycle is 2 or 3 long).
-async function toHand(b, want) { for (let i = 0; i < 3 && (await b.st()).hand !== want; i++) { await tap(b, 'KeyQ'); await sleep(500); } return (await b.st()).hand === want; }
+// fb4 answers: Q swaps collection <-> the washer; V is the knife's own button (out, then away).
+async function toHand(b, want) {
+  if (want === 'hands') { if ((await b.st()).hand !== 'hands') { await tap(b, 'KeyV'); await sleep(500); } return (await b.st()).hand === want; }
+  for (let i = 0; i < 3 && (await b.st()).hand !== want; i++) { await tap(b, 'KeyQ'); await sleep(500); }
+  return (await b.st()).hand === want;
+}
+// fb4 answers: the right mouse button is a second Interact (E).
+const rightClick = async b => {
+  const [x, y] = [960, 540];
+  await b.page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'right', buttons: 2, clickCount: 1 }); await sleep(120);
+  await b.page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'right', buttons: 0, clickCount: 1 }); await sleep(300);
+};
+const shot = async (b, name) => {   // fb4 answers: a small jpg of the whole view into design/shots/
+  const { data } = await b.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 60, clip: { x: 0, y: 0, width: 1920, height: 1080, scale: 0.5 } });
+  writeFileSync(`design/shots/${name}.jpg`, Buffer.from(data, 'base64'));
+};
 // In the open shop: page the tabs (E) until a buyable tile shows whose next tier has a range beacon (upgradevis revealFor).
 async function findRevealTile(b, skip = []) {
   for (let i = 0; i < 8; i++) {
@@ -116,7 +131,7 @@ async function driveTo(b, x, z, { r = 3, secs = 30, gas = 'KeyW' } = {}) {
   return d;
 }
 // A standard-mapping pad (as an Xbox reports it) in place of navigator.getGamepads: main.js pollPad reads it every frame.
-const BTN_RT = 7, BTN_X = 2;
+const BTN_RT = 7, BTN_X = 2, BTN_R3 = 11;
 const fakePad = b => b.ev(`(() => { const btn = () => ({ pressed: false, touched: false, value: 0 });
   window.__pad = { id: 'Xbox fake (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, btn) };
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.__pad, null, null, null] }); return true; })()`);
@@ -446,7 +461,22 @@ const FLOWS = {
     const save = presetSave('club4'); save.up = { ...save.up, knife: 1 };   // fb4-tools: knives are a buy
     const b = await openPage(port, base, { save, tier: 'low' }); const pages = [b];
     try {
-      await openRange(b); await fakePad(b); await toHand(b, 'hands');
+      await openRange(b); await fakePad(b); await walkTo(b, 0, -14); await clearCards(b);
+      // fb4 answers: R3 pulls the knife out (Call of Duty style), R3 again puts it away; Y never reaches it
+      await padTap(b, BTN_R3); await sleep(500);
+      check((await b.st()).hand === 'hands', `R3: the knife is out (${(await b.st()).hand})`);
+      await sleep(300); const kp = await b.ev("document.getElementById('prompt')?.textContent ?? ''");
+      log(`    the knife's prompt: "${kp}"`);
+      check(/RT swing the karambit · R-click put it away/.test(kp), 'the prompt names RT and R3 (R-click)');
+      await shot(b, 'fb4-answers-knife-pad');
+      await padTap(b, BTN_R3); await sleep(500); const away = (await b.st()).hand;
+      await padTap(b, 3); await sleep(500); const y1 = (await b.st()).hand;
+      await padTap(b, 3); await sleep(500); const y2 = (await b.st()).hand;
+      log(`    R3 again: ${away}; Y, Y: ${y1}, ${y2}`);
+      check(away === 'gear' && y1 === 'washer' && y2 === 'gear', 'R3 again puts it away; Y swaps collection and the washer only');
+      await padTap(b, 3); await sleep(400); await padTap(b, BTN_R3); await sleep(400); await padTap(b, BTN_R3); await sleep(500);
+      check((await b.st()).hand === 'washer', `out from the washer, R3 goes back to the washer (${(await b.st()).hand})`);
+      await padTap(b, 3); await sleep(400); await padTap(b, BTN_R3); await sleep(500);
       check((await b.st()).hand === 'hands', `the knife is out (${(await b.st()).hand})`);
       const swings = () => b.ev("__sw.ev.filter(e => e.t === 'knife' && e.by === rr.me.id).length");
       // fb4 controls: Ⓧ held at the chute fills (Interact works fixed things), never also a swing
@@ -522,11 +552,13 @@ const FLOWS = {
       await down(b, 'Space');   // float up as you go in, and stay at the top over the treasure
       await walkTo(b, tr.x, tr.z); await b.waitFor('rr.me.diving', 6); await sleep(3000);
       const prompt = await b.ev("document.getElementById('prompt')?.textContent ?? ''"); log(`    afloat over it: "${prompt}", eye ${(await b.ev('rr.camera.position.y')).toFixed(2)}`);
-      check(/Take the/.test(prompt), 'floating over the treasure, the prompt offers it');
-      await click(b);   // the treasure is a hand thing: it stays on Use (RT / click)
+      check(/^E\s+Take the/.test(prompt), 'floating over the treasure, the prompt offers it on E (fb4 answers: Interact, like the chest)');
+      await click(b); await sleep(1200);
+      check(!await b.ev('!!rr.crew.players.find(p => p.id === rr.me.id)?.treasure'), 'a click (Use) does not take it');
+      await tap(b, 'KeyE');
       const got = await b.waitFor('!!rr.crew.players.find(p => p.id === rr.me.id)?.treasure', 4);
       await up(b, 'Space');
-      check(!!got, 'a click while floating takes it');
+      check(!!got, 'E while floating takes it');
     } finally { await noErrors(pages); await b.close(); }
   },
   // fb4 controls: Gary's chest is Interact's (design/controls.md "One rule"). Under the pond at the chest a click does not
@@ -568,7 +600,9 @@ const FLOWS = {
       // fb4 controls: a slot exists once owned. No backpack, no knife: Q and 3 leave you collecting.
       await tap(b, 'KeyQ'); await sleep(400); const h1 = await hand();
       await tap(b, 'Digit3'); await sleep(400); const h2 = await hand();
-      check(h1 === 'gear' && h2 === 'gear', `nothing bought: Q and 3 keep collecting (${h1}, ${h2})`);
+      const t0 = await toast(); await tap(b, 'KeyV'); await sleep(400); const h3 = await hand(), t3 = await toast();
+      check(h1 === 'gear' && h2 === 'gear' && h3 === 'gear', `nothing bought: Q, 3 and V keep collecting (${h1}, ${h2}, ${h3})`);
+      check(t3 === t0 || !/Karambit|knife/i.test(t3), `no knife: V says nothing (toast "${t3}")`);
       // speed: collecting here, then with the knife out once the shop sells Karambits (away from the station's wet ground)
       await walkTo(b, 0, -6);
       const plain = await run(1500);
@@ -577,9 +611,9 @@ const FLOWS = {
       const pw = await prompt();
       await tap(b, 'KeyE'); await sleep(500); const hw = await b.st();
       const pb = await prompt();
-      await tap(b, 'KeyE'); await sleep(500); const hb = await hand();
+      await rightClick(b); await sleep(500); const hb = await hand();
       log(`    at the station: "${pw}" / "${pb}"`);
-      check(hw.hand === 'washer' && hw.wand && hb === 'gear', `at the wand station E grabs the wand, E puts it back (${hw.hand}, ${hb})`);
+      check(hw.hand === 'washer' && hw.wand && hb === 'gear', `at the wand station E grabs the wand, the right button puts it back (${hw.hand}, ${hb})`);
       check(/^E\s+Grab the pressure washer/.test(pw) && /^E\s+Put the washer back/.test(pb), 'the station prompt names E');
       // buy Karambits in the shop
       await walkTo(b, 0, -6);
@@ -592,16 +626,23 @@ const FLOWS = {
       await tap(b, 'Escape'); await sleep(600); await clearCards(b);
       await walkTo(b, 0, -6);
       const toastIs = re => b.waitFor(`${re}.test(document.getElementById('toast')?.textContent ?? '')`, 5);   // a boots line may be up first
-      await tap(b, 'KeyQ'); const t1 = await toastIs(/Karambit out/), k1 = await hand();
+      await tap(b, 'KeyQ'); await sleep(400); const q0 = await hand();
+      await tap(b, 'KeyV'); const t1 = await toastIs(/Karambit out/), k1 = await hand();
+      await sleep(300); const kp = await prompt(); log(`    the knife's prompt: "${kp}"`);
+      check(/Click swing the karambit · V put it away/.test(kp), 'the prompt names Click and V');
+      await shot(b, 'fb4-answers-knife-keys');
+      await tap(b, 'KeyV'); await sleep(400); const v2 = await hand();
+      check(q0 === 'gear' && v2 === 'gear', `Q never reaches the knife (${q0}); V again puts it away (${v2})`);
+      await tap(b, 'KeyV'); await sleep(400);
       await tap(b, 'Digit1'); const t2 = await toastIs(/Push picker out/), k2 = await hand();
       await tap(b, 'Digit3'); await sleep(400); const k3 = await hand();
       await tap(b, 'Digit2'); await sleep(400); const k4 = await hand();
       const wheel = async dy => { await b.page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 400, y: 300, deltaX: 0, deltaY: dy }); await sleep(400); return hand(); };
       const w1 = await wheel(120), w2 = await wheel(-120);
       log(`    knives: Q ${k1} "${t1}", 1 ${k2} "${t2}", 3 ${k3}, 2 ${k4}; wheel down ${w1}, up ${w2}`);
-      check(k1 === 'hands' && k2 === 'gear' && k3 === 'hands' && k4 === 'hands', 'with knives: Q cycles to the knife, 1 and 3 pick, 2 (no backpack) does nothing');
+      check(k1 === 'hands' && k2 === 'gear' && k3 === 'hands' && k4 === 'hands', 'with knives: V takes the knife out, 1 and 3 pick, 2 (no backpack) does nothing');
       check(!!t1 && !!t2, 'a short line names each new slot');
-      check(w1 === 'gear' && w2 === 'hands', `the mouse wheel steps the slot (${w1}, ${w2})`);
+      check(w1 === 'gear' && w2 === 'gear', `the mouse wheel leaves the knife for collection and never picks it (${w1}, ${w2})`);
       await tap(b, 'Digit3'); await sleep(300);
       // the knife on top of balls: no pick-up, no scoop; collecting again, the push picker scoops them
       const ball = await b.ev(`(() => { let best = null, bd = 1e9; for (const x of rr.balls.values()) { if (!x.rest || x.sunk || x.creek || x.hidden || x.kind === 'one' || x.y > 0.3) continue; const d = Math.hypot(x.x - rr.me.x, x.z - rr.me.z); if (d < bd) { bd = d; best = [x.x, x.z]; } } return best; })()`);
@@ -635,7 +676,12 @@ const FLOWS = {
       log(`    before: ${JSON.stringify(await b.st())}`);
       const seq = [(await b.st()).hand]; for (let i = 0; i < 3; i++) { await tap(b, 'KeyQ'); await sleep(500); const s = await b.st(); seq.push(s.hand + (s.wand ? '+wand' : '') + (await b.ev("rr.camera.getObjectByName('knife')?.visible") ? '+blade' : '')); }
       log(`    Q x3: ${seq.join(' > ')}`);
-      check(seq.join(' > ') === 'gear > washer+wand > hands+blade > gear', 'the backpack: collection -> washer -> knife -> collection');
+      check(seq.join(' > ') === 'gear > washer+wand > gear > washer+wand', 'the backpack: Q swaps collection <-> washer (fb4 answers: the knife is V)');
+      await tap(b, 'KeyV'); await sleep(500); const kv = await b.st();
+      const blade = await b.ev("rr.camera.getObjectByName('knife')?.visible");
+      await tap(b, 'KeyV'); await sleep(500); const back = await b.st();
+      log(`    V: ${kv.hand} (blade ${blade}), V: ${back.hand}`);
+      check(kv.hand === 'hands' && blade && back.hand === 'washer', 'V: the knife out from the washer, V: back to the washer');
       await board(b); const inCart = await b.st(); await tap(b, 'KeyE', 100); await sleep(1500);
       check(inCart.driving && (await b.st()).hand === 'gear', `out of the cart you are collecting (${(await b.st()).hand})`);
       // your own feet, looking straight down and nearly so

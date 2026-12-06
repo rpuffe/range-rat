@@ -12,7 +12,7 @@ export const PAGES = [
   { id: 'keys', tab: 'Keyboard', dev: 'key' },
 ];
 const LEFT = ['LT', 'LB', 'LS', 'L3', 'DU', 'DPAD', 'DD', 'VIEW'];
-const RIGHT = ['RT', 'RB', 'Y', 'X', 'B', 'A', 'RS', 'MENU'];
+const RIGHT = ['RT', 'RB', 'Y', 'X', 'B', 'A', 'RS', 'R3', 'MENU'];
 const CHIP = { A: '#3fb950', B: '#e5534b', X: '#4c8dff', Y: '#e8c23a' };
 
 const CSS = `
@@ -63,6 +63,7 @@ export function padSvg(used) {
 <g class="${on('LS')}"><circle cx="138" cy="86" r="22"/><circle cx="138" cy="86" r="12" style="fill:#5c5680"/></g>
 <g class="${on('L3')}"><circle cx="138" cy="86" r="6" style="fill:#d9d3c8;stroke:none"/></g>
 <g class="${on('RS')}"><circle cx="232" cy="148" r="22"/><circle cx="232" cy="148" r="12" style="fill:#5c5680"/></g>
+<g class="${on('R3')}"><circle cx="232" cy="148" r="6" style="fill:#d9d3c8;stroke:none"/></g>
 <g class="${used.DU || used.DD || used.DPAD ? 'pc on' : 'pc dim'}"><path d="M160 130 h12 v-12 h14 v12 h12 v14 h-12 v12 h-14 v-12 h-12 z" style="fill:#2a2640"/></g>
 <circle class="${on('VIEW')}" cx="184" cy="80" r="7"/><circle class="${on('MENU')}" cx="216" cy="80" r="7"/>
 ${face('Y', 268, 65)}${face('X', 243, 90)}${face('B', 293, 90)}${face('A', 268, 115)}

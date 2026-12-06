@@ -3,7 +3,7 @@
 // found about 15 strings that hard-coded one ("Ⓐ: toss a hat" was replaced at run time; "Hold LB or F" in the shop;
 // "RT/LT drive" in main.js). This lists every string or template literal in web/js/** (comments are not literals) that
 //   - holds a pad face glyph (Ⓐ Ⓑ Ⓧ Ⓨ), or
-//   - reads as prose (it has a space) and names a button or key: RT LT LB RB, Click, Space, Esc, D-pad, L-click.
+//   - reads as prose (it has a space) and names a button or key: RT LT LB RB, Click, Space, Esc, D-pad, L-click, R-click.
 // Only bindings.js may spell them; ALLOW lists the few files that draw or log raw pad state.
 //
 // Zero dependencies: it borrows the acorn parser Node bundles, so it runs with --expose-internals:
@@ -19,7 +19,7 @@ const require = createRequire(import.meta.url);
 const acorn = require('internal/deps/acorn/acorn/dist/acorn');
 
 export const GLYPH = /[ⒶⒷⓍⓎ]/;
-export const WORD = /\b(RT|LT|LB|RB|Click|Space|Esc|L-click)\b|D-pad/;
+export const WORD = /\b(RT|LT|LB|RB|Click|Space|Esc|L-click|R-click)\b|D-pad/;
 // The button map itself, the pad reader's glyph table, the pad logger (debug overlay) and the Controls screen's drawn pad.
 export const ALLOW = new Set(['web/js/bindings.js', 'web/js/pad.js', 'web/js/padlog.js', 'web/js/controlsui.js']);
 // Strings that use one of the words for something other than a button: the retriever tube's shop line is its sound

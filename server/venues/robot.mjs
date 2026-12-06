@@ -1,31 +1,30 @@
 // fb4-robot: GERALD, the range robot (web/js/robotrules.js has the rules and the why). Stadium on (venue 3), crew-wide,
 // one robot. Stepped here every server tick, re-planned every ROBOT.REPLAN s; never in crew.helpers, so balls, carts and
 // MOW-E never knock him down.
-import { WASHER, WASHER_HANDLES, FIXTURE_BY_ID } from '../../web/js/sim.js';
+import { WASHER, WASHER_HANDLES, FIXTURE_BY_ID, SIM } from '../../web/js/sim.js';
 import { ROBOT, ROBOT_DOCK as DOCK, SPRAY, robotOwned, freeSide, crankSpot, crankStep, wantsCrank, walkToward, viaWasher,
-  sprayPick, sprayStand } from '../../web/js/robotrules.js';
+  sprayPick, sprayStand, parkedAtReturn } from '../../web/js/robotrules.js';
 import { collectDirty } from '../../web/js/dirtrules.js';   // fb4-spray: THE list of things that need spraying (one list, not two)
 import { fixtureBuilt } from '../../web/js/bays.js';
-import { weirdAt, venueKey } from '../../web/js/washrules.js';
 import { bossLive } from '../../web/js/mowe.js';
 
 const r2 = v => Math.round(v * 100) / 100;
 const fresh = () => ({ x: DOCK.x, z: DOCK.z, yaw: DOCK.yaw, mode: 'idle', job: null, side: null, frac: 0, planT: 0, waitT: 0, linger: 0, washed: 0,
   target: null, sprayed: 0 });
 // The spray list's scratch (dirtrules.collectDirty fills reused slots), kept off the module state's JSON-able fields.
+// No weird things in it: the owner leaves those to the Rats (fb4 answers).
 const scratch = new WeakMap();
 function dirty(crew, st) {
   let k = scratch.get(st);
-  if (!k) { k = { slots: [], marked: new Set(), weird: [], weirdKey: -1, src: null }; scratch.set(st, k); }
-  const key = venueKey(crew);
-  if (k.weirdKey !== key) { k.weirdKey = key; k.weird = weirdAt(key).map(w => ({ id: w.id, x: w.x, z: w.z, r: w.r, dirt: 1 })); }
-  for (const w of k.weird) w.dirt = crew.washables.dirt(w.id) ?? 0;
+  if (!k) { k = { slots: [], marked: new Set(), parked: new Set(), src: null }; scratch.set(st, k); }
   k.src ??= { fixtures: null, built: null, fixturePos: FIXTURE_BY_ID, carts: null, weird: null, balls: null, county: false };
-  k.src.fixtures = crew.fixtures; k.src.built = id => fixtureBuilt(id, crew.openBays()); k.src.carts = crew.carts; k.src.weird = k.weird;
+  k.src.fixtures = crew.fixtures; k.src.built = id => fixtureBuilt(id, crew.openBays()); k.src.carts = crew.carts;
   const n = collectDirty(k.src, k.marked, k.slots);
   k.marked.clear();
   for (let i = 0; i < n; i++) k.marked.add(k.slots[i].key);
-  return { slots: k.slots, n };
+  k.parked.clear();   // fb4 answers: the WayMow carts waiting at the return for his hose
+  for (let i = 0; i < n; i++) { const s = k.slots[i]; if (s.cart >= 0 && parkedAtReturn(crew.carts[s.cart], SIM.STAND)) k.parked.add(s.key); }
+  return { slots: k.slots, n, parked: k.parked };
 }
 // What a spraying Rat is already at (the "don't bunch up" claim): every listed thing within SPRAY.CLAIM_R of a Rat whose
 // spray is on.
@@ -37,8 +36,6 @@ function claimedBy(crew, slots, n, now) {
   }
   return out;
 }
-// The wash target crew.wash knows: a fixture's id, 'cart<i>', or a washable 'w:<id>'. Never 'mower'.
-const washTarget = t => (t.kind === 'weird' ? 'w:' + t.key : t.key);
 
 // Everyone on foot he should not walk into: Rats (not driving, not down, not diving) and the teenagers.
 function onFoot(crew) {
@@ -56,14 +53,16 @@ function plan(crew, st, rats, now) {
   st.side = null; st.linger = 0;
   st.job = pickSpray(crew, st, now) ? 'spray' : null;
 }
-// The most worthwhile dirty thing in the yard no Rat is spraying; keeps his current one while it is still listed.
+// The most worthwhile dirty thing in the yard no Rat is spraying; keeps his current one while it is still listed, unless a
+// WayMow cart is waiting at the return for him (fb4 answers: it only waits CART_HOSE.WAIT s).
 function pickSpray(crew, st, now) {
   if (bossLive(crew.mower)) { st.target = null; return false; }   // the boss fight is the crew's (and MOW-E's gunk is never his)
-  const { slots, n } = dirty(crew, st);
+  const { slots, n, parked } = dirty(crew, st);
   let claimed = claimedBy(crew, slots, n, now);
   for (let i = 0; i < n; i++) if (slots[i].cart >= 0 && crew.carts[slots[i].cart]?.driver) (claimed ??= new Set()).add(slots[i].key);   // a driven cart isn't his
-  if (st.target) for (let i = 0; i < n; i++) if (slots[i].key === st.target.key && !claimed?.has(st.target.key)) { Object.assign(st.target, { x: slots[i].x, z: slots[i].z }); return true; }
-  const i = sprayPick(st, slots, n, claimed);
+  const jump = parked.size > 0 && !parked.has(st.target?.key);
+  if (st.target && !jump) for (let i = 0; i < n; i++) if (slots[i].key === st.target.key && !claimed?.has(st.target.key)) { Object.assign(st.target, { x: slots[i].x, z: slots[i].z }); return true; }
+  const i = sprayPick(st, slots, n, claimed, parked);
   if (i < 0) { st.target = null; return false; }
   const t = slots[i];
   st.target = { key: t.key, kind: t.kind, x: t.x, z: t.z, r: t.r };
@@ -100,7 +99,7 @@ function step(crew, st, dt) {
     st.yaw = Math.atan2(st.x - t.x, st.z - t.z); st.mode = 'spray';
     const p = st.p ??= { id: 'robot', name: ROBOT.NAME, x: 0, z: 0, wand: true, down: 0, washAt: 0, grime: 0, hoseAcc: 0, rinseAcc: 0, shift: { hosed: 0 } };
     p.x = st.x; p.z = st.z; p.washAt = now - dt * 1000;
-    if (crew.wash(p, dt * SPRAY.RATE, washTarget(t))) st.sprayed += dt;
+    if (crew.wash(p, dt * SPRAY.RATE, t.key)) st.sprayed += dt;   // a fixture's id or 'cart<i>' (crew.wash)
     else st.planT = 0;                                   // out of reach, or gone: plan again now
     return;
   }

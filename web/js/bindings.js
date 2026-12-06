@@ -6,7 +6,7 @@
 
 export const PAD = {
   A: 'Ⓐ', B: 'Ⓑ', X: 'Ⓧ', Y: 'Ⓨ', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT',
-  LS: 'L stick', RS: 'R stick', L3: 'L-click', DU: 'D-pad ↑', DD: 'D-pad ↓', DPAD: 'D-pad', MENU: '☰', VIEW: '⧉', PAGE: 'LB / RB',
+  LS: 'L stick', RS: 'R stick', L3: 'L-click', R3: 'R-click', DU: 'D-pad ↑', DD: 'D-pad ↓', DPAD: 'D-pad', MENU: '☰', VIEW: '⧉', PAGE: 'LB / RB',
 };
 // fb4 controls: the raw keyboard names a minigame's own hint uses (the kitchen), spelled here like PAD (scripts/buttonlint.mjs).
 export const KEY = { SPACE: 'Space', ESC: 'Esc', CLICK: 'Click' };
@@ -30,9 +30,12 @@ export const ACTIONS = [
   // fb4 controls: Ⓧ / E works every fixed thing (tap: do it or open it; hold: keep doing it); RT / click uses your hand.
   { id: 'use', ctx: ['foot'], pad: 'RT', key: 'Click', label: 'Hand: pick up, spray, knife' },
   { id: 'interact', ctx: ['foot'], pad: 'X', key: 'E', label: 'Interact (hold: keep at it)' },
-  { id: 'hand', ctx: ['foot'], pad: 'Y', key: 'Q', label: 'Next hand slot' },
-  { id: 'slot', ctx: ['foot'], pad: null, key: '1 / 2 / 3', label: 'Collect, washer, hands' },   // keyboard only (CS:GO style)
-  { id: 'wheel', ctx: ['foot'], pad: null, key: 'Wheel', label: 'Cycle the hand slot' },        // keyboard only
+  { id: 'interact2', ctx: ['foot'], pad: null, key: 'Right click', label: 'Interact too (like E)' },   // fb4 answers: keyboard / mouse only
+  // fb4 answers (owner): Y / Q / the wheel swap collection <-> the washer; the knife has its own button, Call of Duty style.
+  { id: 'hand', ctx: ['foot'], pad: 'Y', key: 'Q', label: 'Collect / washer swap' },
+  { id: 'knife', ctx: ['foot'], pad: 'R3', key: 'V', label: 'Knife out / put away' },
+  { id: 'slot', ctx: ['foot'], pad: null, key: '1 / 2 / 3', label: 'Collect, washer, knife' },   // keyboard only (CS:GO style)
+  { id: 'wheel', ctx: ['foot'], pad: null, key: 'Wheel', label: 'Collect / washer swap' },       // keyboard only
   { id: 'call', ctx: ['foot'], pad: 'LB', key: 'F', label: 'Hold: clock out, drones' },
   { id: 'cancel', ctx: ['foot'], pad: 'B', key: null, label: 'Let go, cancel swing' },   // on keys Esc lets go first (the pause row says so)
   { id: 'swing', ctx: ['foot'], pad: 'RS', key: 'Drag, flick', label: 'Swing at a bay', diagram: false },
@@ -48,7 +51,7 @@ export const ACTIONS = [
   // swimming
   { id: 'float', ctx: ['swim'], pad: 'A', key: 'Space', label: 'Float up (hold)' },
   { id: 'grab', ctx: ['swim'], pad: 'RT', key: 'Click', label: 'Grab; EVA: vacuum (hold)' },   // fb4-orbit: the space vacuum
-  { id: 'send', ctx: ['swim'], pad: 'X', key: 'E', label: 'Open a chest, send bag up' },
+  { id: 'send', ctx: ['swim'], pad: 'X', key: 'E', label: 'Treasure, chest, send bag up' },   // fb4 answers: the treasure is Interact's
   // menus
   { id: 'nav', ctx: ['menu'], pad: 'DPAD', key: 'Arrows', label: 'Move focus' },
   { id: 'confirm', ctx: ['menu'], pad: 'A', key: 'Enter', label: 'Choose' },

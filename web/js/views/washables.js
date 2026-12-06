@@ -151,7 +151,8 @@ export default {
         }
       },
       // The prompt within reach of a filthy thing with the washer out. (A pad hint names the button by its binding: `btn`.)
-      // Recs #7: with the knife out (the backpack, no washer in hand), nearer, how to get the washer out (hbtn: the hand button).
+      // Recs #7: with the backpack and no washer in hand, nearer, how to get the washer out (hbtn: the hand button; main.js
+      // passes it only while collecting, where Y gives the washer: fb4 answers).
       prompt(btn, ibtn, hbtn) {
         const me = ctx.me, knife = !me.wand && !!me.pack && !!hbtn;
         if (!me.wand && !knife) return null;

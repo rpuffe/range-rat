@@ -20,7 +20,7 @@ export function actPick({ near, carrying, pocket, scoop = false, holdingOne = fa
 // An entry whose press returns false (a venue view that did not take it) hands the press to the next one.
 // fb4 controls (owner-approved map): Ⓧ / E works every fixed thing, RT / click only uses what is in your hand.
 export const USE = ['view', 'dive', 'spray', 'swing', 'slash', 'pickup'];
-export const INTERACT = ['leave', 'unlatch', 'view', 'chest', 'send', 'mend', 'chat', 'whistle', 'huddle', 'pour', 'garage', 'can', 'kitchen', 'crank', 'fill',
+export const INTERACT = ['leave', 'unlatch', 'view', 'chest', 'treasure', 'send', 'mend', 'chat', 'whistle', 'huddle', 'pour', 'garage', 'can', 'kitchen', 'crank', 'fill',
   'haul', 'tube', 'fieldret', 'deposit', 'station', 'board'];
 // The first id in `order` that `can(id)` allows, or null.
 export function pickFirst(order, can) {

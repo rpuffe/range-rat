@@ -92,7 +92,7 @@ export const HINTS = Object.freeze({
   souvenir: { kb: 'Pink souvenir balls: carry them to the crowd rail.', pad: 'Pink souvenir balls: carry them to the crowd rail.' },   // round 11 (expert #9)
   hazard: { kb: `Green hazard: hold ${K('use')} to spray, then bag.`, pad: `Green hazard: hold ${P('use')} to spray, then bag.`, again: true },   // council round 12 #7c: the tip names the button (padbind.js: RT with the wand)   // round 11 (expert #9); council round 11 #2: re-arms after a hazard DENIED
   bays: { kb: 'New bays built. More golfers, more mud.', pad: 'New bays built. More golfers, more mud.' },
-  knife: { kb: `Karambits! ${K('hand')} to empty hands: run faster.`, pad: `Karambits! ${P('hand')} to empty hands: run faster.` },   // fb4-tools: the Karambits row                 // round 11 (owner): Build more bays
+  knife: { kb: `Karambits! ${K('knife')} pulls yours out: run faster.`, pad: `Karambits! ${P('knife')} pulls yours out: run faster.` },   // fb4-tools: the Karambits row (fb4 answers: on its own button, R3 / V)                 // round 11 (owner): Build more bays
 });
 // Context-driven hints (council round 4, §4.2): fires when its condition holds, once ever.
 // ctx: { day, playSecs, venue, signMud, pocketFull, washerCash, onDock, beers, deckOrder }, plus tips.js tipCtx:

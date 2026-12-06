@@ -52,5 +52,21 @@ export const badgeGains = (prev = {}, next = {}) => BADGES.filter(b => next[b.id
 export const badgesOf = (leaders, ratId) => BADGES.filter(b => leaders?.[b.id] === ratId).map(b => b.id);
 export const iconsOf = (leaders, ratId, max = MAX_SHOWN) => badgesOf(leaders, ratId).slice(0, max).map(id => BADGE_BY_ID[id].icon).join('');
 
+// fb4 answers (owner): a crown for whoever holds the most badges (cosmetic, like the badges). It needs a crew of two or
+// more (solo, every badge is yours anyway), at least two badges, and a clear lead: a tie at the top crowns nobody.
+// leaders: { badgeId: ratId }; rats: how many Rats are on the crew. -> the crowned Rat's id, or null.
+export const CROWN = '👑';
+export function crownOf(leaders, rats) {
+  if (!(rats >= 2)) return null;
+  const n = new Map();
+  for (const b of BADGES) { const id = leaders?.[b.id]; if (id != null) n.set(id, (n.get(id) ?? 0) + 1); }
+  let best = null, top = 1, tie = false;
+  for (const [id, k] of n) { if (k > top) { best = id; top = k; tie = false; } else if (k === top && best != null) tie = true; }
+  return tie ? null : best;
+}
+// A Rat's row over their head and in the crew list: the crown first (if theirs), then their badges.
+export const rowOf = (leaders, ratId, rats) => (crownOf(leaders, rats) === ratId ? ['crown', ...badgesOf(leaders, ratId)] : badgesOf(leaders, ratId));
+export const rowIcons = (leaders, ratId, rats, max = MAX_SHOWN) => rowOf(leaders, ratId, rats).slice(0, max).map(id => (id === 'crown' ? CROWN : BADGE_BY_ID[id].icon)).join('');
+
 // The feed note (no centre text): "Sam took 🌭 Kitchen Boss" / "You took 🌭 Kitchen Boss".
 export const gainNote = (id, who) => `${who} took ${BADGE_BY_ID[id]?.icon ?? ''} ${BADGE_BY_ID[id]?.name ?? id}`;

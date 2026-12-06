@@ -25,6 +25,7 @@ import { endingReadyFrom, ENDING_READY_SECS } from '../web/js/dayend.js';   // c
 import { GARAGE, gasOpen, repairOpen, garageOpen, fuelOf, wearOf, burn, cartSpeedMul, gasFlow, gasBank, perfectFill, addWear, tallyAdd, atPump, cartAtPump, morningFuel, pour, stalled, needsCan, cartToPour, canFlow, bounced, repairTurn } from '../web/js/garagerules.js';   // the machine shop (gas, repairs, electric carts)
 import { BREAK, breakable, rollAt, pickMachine, breakdownDue, newBreak, mend, breakTick, breakLeft, skipCost, skipPrice, atMachine, BREAK_AT } from '../web/js/breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
 import { halfLapPose } from '../web/js/autopilot.js';   // playthrough 5 C6
+import { robotOwned } from '../web/js/robotrules.js';   // fb4 answers: with Gerald a WayMow cart waits at the return for his hose
 import { debrisLeft } from './venues/orbit.mjs';
 import { ORBIT, debrisBalls, skyToClear } from '../web/js/orbit.js';
 import { isStray } from '../web/js/county.js';
@@ -174,8 +175,9 @@ function cleanDive(g) {
 }
 
 export class Crew {
-  constructor(code, save = null, { shiftSecs = null, now = Date.now, seed, modules = MODULES } = {}) {
+  constructor(code, save = null, { shiftSecs = null, now = Date.now, seed, modules = MODULES, catchUp = false } = {}) {
     this.code = code;
+    this.catchUp = !!catchUp;   // fb4 answers: a real stored save (server.mjs loadCrew): a venue's missed arrival briefing, once
     this.shiftOverride = shiftSecs;      // the env override wins over the day lengths
     this.shiftSecs = shiftSecs ?? SIM.SHIFT_SECS;
     this.now = now;
@@ -1497,7 +1499,10 @@ export class Crew {
     const told = !this.pendingReveal && !second.lost;   // a kind the memo didn't name floats its name on its first hit
     this.toldKinds = new Map(opening.map(k => [k, told])); for (const k of opening) this.debuts.add(k);
     const midAM = midDue({ venue: this.venue, venueDay: this.venueDay, endless: this.endless, promoDay: isPromotionDay(this), today: this.today, reveal: !!this.pendingReveal || !!this.endlessFresh, lastBucket: lbAM || !!this.lastBucket, boss: !!this.bossToday() });
-    const arriveAM = arriveDue({ venue: this.venue, day: this.day, endless: this.endless, test: this.test, reveal: !!this.pendingReveal, seen: this.story });   // fb4 story
+    // fb4 story; fb4 answers: a stored save past its venue's reveal catches up on a quiet morning (no other story, no boss,
+    // no Promotion Day, no Last Bucket), with the clock held for it like a reveal's.
+    const quietAM = !this.pendingReveal && !this.endlessFresh && !coldDue(this) && !(midAM && !this.story.has(midAM)) && !lbAM && !this.lastBucket && !isPromotionDay(this) && !this.bossToday();
+    const arriveAM = arriveDue({ venue: this.venue, day: this.day, endless: this.endless, test: this.test, reveal: !!this.pendingReveal, seen: this.story, catchUp: this.catchUp && quietAM });
     const storyAM = !!this.pendingReveal || !!this.endlessFresh || coldDue(this) || !!arriveAM || (!!midAM && !this.story.has(midAM));
     this.events.push({ t: 'memo', day: this.day, target: this.quota ? this.quotaPct() : null, text: memoLine1,
       flavor: second.line ?? '', quiet: (this.day === 1 && !!this.todo) || lbAM, ...(storyAM ? { story: true } : {}), ...(second.today ? { today: second.today } : {}), ...(opening.length ? { kinds: opening } : {}) });
@@ -1544,7 +1549,7 @@ export class Crew {
     // Round 12: the cold open (day 1, before the welcome PA) and the venue's one mid-venue story morning.
     // fb4 story: then the venue's arrival briefing (its flyover; the clock holds for it), or else the mid beat.
     if (coldDue(this)) this.storyBeat('cold');
-    if (arriveAM) this.arriveBegin(arriveAM, this.revealT);
+    if (arriveAM) this.arriveBegin(arriveAM, revealMorning || arriveAM === 'arrive:0' ? this.revealT : ARRIVE.TAIL);   // fb4 answers: a catch-up holds the clock too (its own base: the tail)
     else if (!coldDue(this)) this.storyBeat(midDue({ venue: this.venue, venueDay: this.venueDay, endless: this.endless, promoDay: isPromotionDay(this), today: this.today, reveal: revealMorning, lastBucket: !!this.lastBucket, boss: !!this.bossToday() }));
     this.dirty = true;
     this.events.push({ t: 'shift', phase: 'shift', day: this.day });
@@ -2700,7 +2705,7 @@ export class Crew {
       if (c.tipT > 0) { if ((c.tipT -= dt) <= 1e-9) this.unloadCart(c); }
       else if (c.load > 0 && Math.hypot(c.x - SIM.STAND.x, c.z - SIM.STAND.z) < SIM.STAND_REACH + 2.5) {
         c.tipT = CART.UNLOAD_SECS; this.dirty = true;
-        if (c.auto) c.mud = 0;   // playthrough 5 C5: an autopilot cart rinses itself at the return each tip
+        if (c.auto && !robotOwned(this.up)) c.mud = 0;   // playthrough 5 C5: an autopilot cart rinses itself at the return each tip (fb4 answers: with Gerald it waits for his hose: autopilot.js)
       }
     }
 

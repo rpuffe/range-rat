@@ -38,22 +38,26 @@ night) and the post-1.0 ideas in [design/council-round5.md](design/council-round
 
 ## Controls
 
+The full map, and why each button is where it is, is `design/controls.md` (the game's Controls screen, View or H,
+is built from the same table, `web/js/bindings.js`).
+
 | | Keyboard and mouse | Xbox controller |
 | --- | --- | --- |
 | Walk | WASD | Left stick |
 | Look | Mouse (click to capture), or the arrow keys | Right stick |
-| Sprint | Shift | Click the right stick |
-| Pick up | Left click or Space | Ⓐ |
-| Swing at a crew bay (the real swing, with power) | Hold left click or Space, drag back and flick through | Hold Ⓐ, then pull the right stick back and push through |
-| Ball return and ball washer (drop balls, grab or stow the wand) | E | Ⓧ |
-| Spray the cart (holding the wand) | Hold left click or Space | Hold Ⓐ |
-| Get in / out of the cart (a second cart at the Stadium) | F | Ⓨ |
-| Drive the cart | W/S throttle, A/D steer | RT/LT throttle, left stick steer |
+| Sprint | Shift | Click the left stick (L3) |
+| Jump (in water: float up) | Space | Ⓐ |
+| Use your hand: pick up, spray the washer, swing the knife | Left click | RT |
+| Interact: the return, buckets, the crank, the pump, a cart, the chest, the treasure | E, or the right mouse button | Ⓧ |
+| Swap collection and the washer | Q, or the mouse wheel (1 / 2 / 3 pick a slot) | Ⓨ |
+| The knife out, then away again (once the crew owns Karambits) | V (or 3) | Click the right stick (R3) |
+| Swing at a crew bay | Drag back and flick through | Pull the right stick back and push through |
+| Call (holds): clock out, "Drones, here!" | F | LB |
+| Drive the cart | W/S throttle, A/D steer, E gets out | RT/LT throttle, left stick steer, Ⓧ or Ⓑ gets out |
 | Shop (any time; the range keeps going) | Tab | D-pad up |
 | CCTV (the security cameras) | C | D-pad down |
-| Crank the ball washer | Hold and circle the mouse | Tap Ⓐ at the handle to latch it, then circle either stick; Ⓐ or Ⓑ lets go |
 | Pause (Settings, Leave crew) | Esc | ☰ |
-| Menus | Tab and Enter | D-pad or left stick, Ⓐ, Ⓑ |
+| Menus | Arrows and Enter | D-pad or left stick, Ⓐ, Ⓑ |
 
 Settings (volumes, PA voice or captions, look sensitivity and invert Y, text
 size, reduce motion, Graphics) live behind the pause card and are saved in the

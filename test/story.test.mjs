@@ -421,3 +421,34 @@ test('server: a find fires once, the first time a Rat on foot walks up to it at 
   m.x = 34; m.z = -146; muni.tick(0.6);
   assert.deepEqual(storyEvents(muni), ['find:rock']);
 });
+
+// fb4 answers (owner): an existing save already past its venue's reveal sees that venue's arrival briefing once, on a
+// quiet morning, with the clock held for it; only a real crew (a stored save: server.mjs loadCrew passes catchUp),
+// never a skip-ahead test crew, a dev preset or a node test crew.
+test('server: a stored save past its reveal catches up on its venue\'s arrival briefing once; test and dev crews never', async () => {
+  const { ARRIVE } = await import('../web/js/story.js');
+  const at = (save, opts = {}) => {
+    const clock = { t: 1_000_000 };
+    const crew = new Crew('CTCH', save, { shiftSecs: 60, seed: 3, now: () => clock.t, ...opts });
+    const a = crew.join('A'); crew.connect(a);
+    return crew;
+  };
+  const save = { v: 5, day: 9, venue: 1, venueDay: 5, story: ['cold', 'promo:1', 'mid:1'], mowe: { tame: true, lost: 0, encore: false, pack: true, beat: true, memo: null } };   // Club day 5, MOW-E tamed: no boss morning
+  const real = at(save, { catchUp: true });
+  real.startShift();
+  assert.deepEqual(storyEvents(real), ['arrive:1'], 'the Club briefing, once');
+  assert.ok(real.revealT > 0, 'the clock holds for it');
+  assert.ok(real.revealT <= ARRIVE.CAP);
+  const again = at({ ...JSON.parse(JSON.stringify(real.toSave())) }, { catchUp: true });
+  again.startShift();
+  assert.deepEqual(storyEvents(again), [], 'seen: never twice');
+  const dev = at(save); dev.startShift();
+  assert.deepEqual(storyEvents(dev), [], 'a dev preset or a test crew constructed without catchUp: no replay');
+  const skip = at({ ...save, test: true }, { catchUp: true }); skip.startShift();
+  assert.deepEqual(storyEvents(skip), [], 'a skip-ahead test crew: no replay');
+  const midDay = at({ ...save, story: ['cold', 'promo:1'] }, { catchUp: true }); midDay.startShift();
+  assert.deepEqual(storyEvents(midDay), ['mid:1'], 'a morning with its own story beat waits: one story a morning');
+  const src = (await import('node:fs')).readFileSync(new URL('../server/server.mjs', import.meta.url), 'utf8');
+  assert.match(src, /async function loadCrew[\s\S]{0,300}catchUp: true/, 'a stored save is loaded with catchUp');
+  assert.doesNotMatch(src.slice(src.indexOf('async function devApi')), /catchUp/, 'a dev preset is not');
+});

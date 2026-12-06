@@ -93,7 +93,8 @@ export const BOSS_LINES = {
   wash: 'Spray the gunk off MOW-E! Dodge!',
   cough: "It's coughing! Get in and spray!",
   half: 'Half clean! Keep spraying!',
-  needWasher: btn => `${btn}: washer out, then spray MOW-E`,    // the bottom prompt while the knife is out in the fight
+  needWasher: btn => `${btn}: washer out, then spray MOW-E`,    // the bottom prompt in the fight without the washer out
+  knifeAway: btn => `${btn}: put the knife away first`,   // fb4 answers: the knife out (from collecting) in the fight; then needWasher
   closer: 'Get closer. Spray the gunk!',                          // the bottom prompt while the washer is out but out of range
   tidy: 'Tidy crew bonus: bounty ×1.5.',
   thanks: 'MOW-E is clean. It says thanks!',

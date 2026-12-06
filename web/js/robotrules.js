@@ -6,7 +6,9 @@
 //   1. CRANK: with dirty balls waiting in the washer's hopper, he walks to a free crank handle (one no Rat is at) and
 //      turns it at ROBOT.CRANK balls a second, about a third of a Rat's best (2.5). Rats on the handles still add theirs.
 //   2. SPRAY: otherwise he walks the yard to the most worthwhile muddy thing in reach of the yard and hoses it at a modest
-//      rate (fixtures and carts through crew.wash, the weird things through the washables registry). Never MOW-E's gunk.
+//      rate (fixtures and carts through crew.wash). Never MOW-E's gunk, and never the weird things (the owner, fb4
+//      answers: those are the Rats' finds). A WayMow cart parked at the ball return comes first: with Gerald bought, a
+//      muddy one drives home, tips, and waits there for his hose (CART_HOSE) instead of rinsing itself.
 //   3. IDLE: nothing to do, he goes back to his dock by the washer.
 // He is never knocked down, and he waits for anyone on foot in front of him.
 //
@@ -135,21 +137,29 @@ export const lineFor = (kind, n) => { const l = LINES[kind]; return l ? l[Math.a
 
 // ---- the spray round -----------------------------------------------------------------------------------------------------
 // He sprays what the crew's dirty list (dirtrules.js collectDirty, the one list of things that need spraying) holds, in
-// the yard only (z > YARD_Z: the mats, the sign, the return, parked carts, the weird things), never MOW-E. slots: that
-// list's entries ({ key, kind, x, z, r }), n of them. claimed: keys a spraying Rat is already at. Best: the most
-// worthwhile (a mat's mud costs customers; a cart, the Clean %; a weird thing, a tip), less SPRAY_PER_M a metre away.
+// the yard only (z > YARD_Z: the mats, the sign, the return, parked carts), never MOW-E, never the weird things (fb4
+// answers: the owner leaves those to the Rats). slots: that list's entries ({ key, kind, x, z, r }), n of them.
+// claimed: keys a spraying Rat is already at. parked: cart keys waiting at the return for him (they go first: they
+// only wait CART_HOSE.WAIT s). Best: the most worthwhile (a mat's mud costs customers; a cart, the Clean %), less
+// SPRAY_PER_M a metre away.
 export const SPRAY = {
   YARD_Z: -12,        // m: nothing further out than this (he is not a field robot)
   STAND: 3.2,         // m: he stands this far from what he sprays
   RATE: 0.5,          // × one Rat's spray at the crew's nozzle
   PER_M: 0.02,        // score lost a metre away
   CLAIM_R: 9,         // m: a Rat spraying this close to a thing has it
-  WORTH: { fix: 1, cart: 0.7, weird: 0.8 },
+  WORTH: { fix: 1, cart: 0.7, parked: 1.5 },   // no 'weird': never the washables (fb4 answers)
 };
-export function sprayPick(r, slots, n, claimed = null) {
+// fb4 answers (owner): a WayMow cart at the ball return is his. AT: m from the return's centre that counts as parked there
+// (the cart tips inside SIM.STAND_REACH + 2.5 = 6 m); WAIT: s a muddy one waits for him before it rinses itself (his
+// hose takes about 25 s on a filthy cart: SPRAY.RATE x WASH.RATE 0.08 a second, plus his walk over);
+// HOME_AT: the mud that sends a harvesting WayMow cart home to him (a lapping one already goes at AUTO.RINSE_AT).
+export const CART_HOSE = Object.freeze({ AT: 6.5, WAIT: 40, HOME_AT: 0.9 });
+export const parkedAtReturn = (c, stand) => !!c && !c.driver && !!c.auto && Math.hypot(c.x - stand.x, c.z - stand.z) < CART_HOSE.AT;
+export function sprayPick(r, slots, n, claimed = null, parked = null) {
   let best = -1, bs = -Infinity;
   for (let i = 0; i < n; i++) {
-    const s = slots[i], w = SPRAY.WORTH[s.kind];
+    const s = slots[i], w = parked?.has(s.key) ? SPRAY.WORTH.parked : SPRAY.WORTH[s.kind];
     if (w == null || s.z <= SPRAY.YARD_Z || claimed?.has(s.key)) continue;
     const sc = w - Math.hypot(s.x - r.x, s.z - r.z) * SPRAY.PER_M;
     if (sc > bs) { bs = sc; best = i; }

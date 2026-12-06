@@ -7,7 +7,7 @@ import { CROWD, gateAt, newLap, stepLap, stepSentiment, bump, pingDelta, newWind
   autoCeil, bumpAuto, ROBOT_LINE, STRETCH, stretchDue, reqPaused, stretchSections, stretchPay, stretchCrowd, reqRot } from '../../web/js/stadium.js';
 import { AUTO, newAuto, stepAutopilot, nextMode, canScoop, claimOf, trackTh, waitLineName } from '../../web/js/autopilot.js';
 import { cachedAreas } from '../../web/js/spread.js';
-import { robotOwned } from '../../web/js/robotrules.js';   // fb4-polish: WayMow carts wait for Gerald
+import { robotOwned, CART_HOSE } from '../../web/js/robotrules.js';   // fb4-polish: WayMow carts wait for Gerald; fb4 answers: and for his hose
 import { BOSS, bossLive, bossSettled } from '../../web/js/mowe.js';
 import { LANDMARK, hasLandmark, FIREWORKS, GRAND_SLAM } from '../../web/js/landmarks.js';   // council round 13 #4 (builder 2): Stretch fireworks   // council round 11 §2.7: MOW-E 2.0, the encore (builder 1)
 
@@ -44,6 +44,7 @@ function others(crew, st, carts, i) {
   });
   return { claims, lappers, returnBusy };
 }
+const HOSE = Object.freeze({ wait: CART_HOSE.WAIT, homeAt: CART_HOSE.HOME_AT });   // fb4 answers: Gerald hoses WayMow carts at the return
 function autopilot(crew, st, c, i, dt, carts) {
   const a = st.auto[i] ??= newAuto();
   const { claims, lappers, returnBusy } = others(crew, st, carts, i);
@@ -55,7 +56,8 @@ function autopilot(crew, st, c, i, dt, carts) {
     cap: crew.perks.cartCap, balls: crew.balls.values(), people, stand: SIM.STAND, reach: SIM.STAND_REACH + 2,
     avoid: { x: SIM.STAND.x, z: SIM.STAND.z, r: SIM.STAND_REACH + AUTO.STOP_R },   // playthrough 5 C6: lap routes swing round the return
     underReels: (cc, b) => underReels(cc, b, crew.perks.cartReel),
-    areas: () => cachedAreas(grid, st.t, crew.balls.values(), canScoop), claims, lappers, returnBusy });
+    areas: () => cachedAreas(grid, st.t, crew.balls.values(), canScoop), claims, lappers, returnBusy,
+    hose: gerald ? HOSE : null });
   for (const b of r.scooped) {
     if (!crew.balls.has(b.id) || c.load >= crew.perks.cartCap) continue;
     crew.balls.delete(b.id);

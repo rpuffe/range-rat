@@ -60,7 +60,7 @@ async function loadCrew(code) {
   if (crews.has(code)) return crews.get(code);
   const save = await store.load(code);
   if (!save || crews.size >= MAX_CREWS) return crews.get(code) ?? null;
-  if (!crews.has(code)) crews.set(code, { crew: new Crew(code, save, { shiftSecs: SHIFT_SECS }), subs: new Set(), savedAt: Date.now() });
+  if (!crews.has(code)) crews.set(code, { crew: new Crew(code, save, { shiftSecs: SHIFT_SECS, catchUp: true }), subs: new Set(), savedAt: Date.now() });   // fb4 answers: a stored real save catches up on a missed arrival briefing
   return crews.get(code);
 }
 

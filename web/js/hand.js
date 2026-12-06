@@ -1,7 +1,8 @@
 // The hand slot (fb4-tools). Pure rules, no DOM, no three: the server and the client both read it.
 //
 // The owner (wave 4): "make it three separate things: pressure washer, ball collection, or empty hand / knife."
-// Every Rat holds ONE of these. Y / Q (and the mouse wheel) cycles the owned ones; 1 / 2 / 3 pick one (fb4 controls):
+// Every Rat holds ONE of these. Y / Q (and the mouse wheel) swaps collection <-> the washer; R3 / V pulls the knife out
+// and puts it away (fb4 answers, Call of Duty style); 1 / 2 / 3 pick one (fb4 controls):
 //   gear    ball collection: your pockets, the retriever tube, the bucket or the push picker (the crew's gear row).
 //           The default, and the only slot that picks balls up.
 //   washer  the pressure washer. Once the crew owns the backpack it is always in the cycle; before that only beside the
@@ -23,14 +24,24 @@ export const cleanHand = hand => hand === 'washer' ? 'washer' : hand === 'hands'
 // only once the crew owns it. Collection always; the washer with the backpack (pack); empty hands with the Karambits
 // (knife). Before the backpack the hosed wand is taken and put back at its station with Ⓧ / E, not on this cycle.
 export const handSlots = ({ pack = false, knife = false } = {}) => HANDS.filter(h => h === 'gear' || (h === 'washer' && pack) || (h === 'hands' && knife));
-// The slot after a Y / Q press (dir 1) or a wheel step (dir 1 or -1). A slot outside the owned ones (the hosed wand, an
-// old save's empty hands) goes back to collecting.
+// The slot after a Y / Q press (dir 1) or a wheel step (dir 1 or -1). fb4 answers (owner): Y, Q and the wheel swap only
+// collection <-> the washer (two slots: every switch is one press); the knife has its own button (knifeToggle). From the
+// knife, or any slot outside the cycle (the hosed wand, an old save's empty hands), they go back to collecting.
+export const cycleSlots = o => handSlots(o).filter(h => h !== 'hands');
 export function nextHand(hand, { pack = false, knife = false, dir = 1 } = {}) {
-  const h = cleanHand(hand), slots = handSlots({ pack, knife }), i = slots.indexOf(h);
+  const h = cleanHand(hand), slots = cycleSlots({ pack, knife }), i = slots.indexOf(h);
   if (i < 0) return 'gear';
   return slots[(i + (dir < 0 ? -1 : 1) + slots.length) % slots.length];
 }
-// The number keys: 1 collection, 2 the washer, 3 empty hands / the knife. null: not owned (the key does nothing).
+// fb4 answers: R3 (pad) / V (keys). With the knife away it comes out; out, it goes away to the slot it came from
+// (`from`: the slot held when it came out; the washer only while the crew has the backpack, else collecting).
+// null: the crew owns no knife (the button does nothing and nothing prompts it).
+export function knifeToggle(hand, from, { pack = false, knife = false } = {}) {
+  if (!knife) return null;
+  if (cleanHand(hand) !== 'hands') return 'hands';
+  return cleanHand(from) === 'washer' && pack ? 'washer' : 'gear';
+}
+// The number keys: 1 collection, 2 the washer, 3 the knife. null: not owned (the key does nothing).
 export const slotKey = (n, o) => { const h = HANDS[n - 1]; return h && handSlots(o).includes(h) ? h : null; };
 export const canCollect = hand => cleanHand(hand) === 'gear';
 // Is the knife out (and so the run bonus on)? knife: does the crew own the Knife upgrade?

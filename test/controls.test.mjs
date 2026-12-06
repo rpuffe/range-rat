@@ -21,3 +21,9 @@ test("the audit's three mismatches stay fixed: a broken machine beats its workin
   assert.ok(beats('mend', 'fill'), 'a broken bucket filler: the fix, not the fill');
   assert.ok(beats('chat', 'pickup'), 'Ball No. 1 beside a parked Gary: the prompt and the press agree');
 });
+
+// fb4 answers (owner): the pond treasure is taken with Interact (X / E), like Gary's chest, not with Use.
+test('the pond treasure is on Interact, never on Use', () => {
+  assert.ok(INTERACT.includes('treasure')); assert.ok(!USE.includes('treasure'));
+  assert.ok(INTERACT.indexOf('treasure') < INTERACT.indexOf('send'), 'beside the treasure X takes it before it sends the bag up');
+});

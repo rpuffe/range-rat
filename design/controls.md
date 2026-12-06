@@ -10,7 +10,8 @@ Static HTML uses `<span class="kb">..</span><span class="gp">..</span>`; JS stri
 ## The one rule (fb4 controls, owner-approved)
 
 **X / E works the thing in front of you. RT / left click uses what's in your hand. Y / Q swaps your hand. Tap does it
-(or opens it); hold keeps doing it. B / Esc backs out.** The Controls screen shows this line at the top of every page.
+(or opens it); hold keeps doing it. B / Esc backs out.** (fb4 answers: the right mouse button is a second E; R3 / V is
+the knife, Call of Duty style.) The Controls screen shows this line at the top of every page.
 
 One table in `web/js/main.js` (`ACTS`) holds every action of both buttons, ordered by `web/js/actpick.js` (`USE`,
 `INTERACT`). The HUD prompt names the first entry that applies and the press runs that same entry, so the prompt and the
@@ -24,9 +25,10 @@ press can't disagree. A broken machine's fix comes before the working machine's 
 | Look | Right stick | Mouse (arrow keys without a mouse) |
 | Sprint | Click left stick (L3) | Shift (hold) |
 | **Jump** | **A** | **Space** |
-| **Interact** with any fixed thing: bank at the return, feed a tube or field return, **fill a bucket (hold)**, **crank the ball washer (tap latches; circle a stick or the mouse; tap again, or B / Esc, lets go)**, the pump, a gas can, pour it, fix a broken machine, the kitchen, chat to Gary (hold), the Last Bucket huddle (hold), MOW-E's whistle, the bell, the cabin toys, haul the dock line (hold), the wand station, the Lift, **get in a cart** (hold at a WayMow cart: switch lap / harvest) | **X** | **E** |
+| **Interact** (keys: **E**, or the **right mouse button**, the same in every way) with any fixed thing: bank at the return, feed a tube or field return, **fill a bucket (hold)**, **crank the ball washer (tap latches; circle a stick or the mouse; tap again, or B / Esc, lets go)**, the pump, a gas can, pour it, fix a broken machine, the kitchen, chat to Gary (hold), the Last Bucket huddle (hold), MOW-E's whistle, the bell, the cabin toys, haul the dock line (hold), the wand station, the Lift, **get in a cart** (hold at a WayMow cart: switch lap / harvest) | **X** | **E** |
 | **Use your hand**: the collection slot picks up (balls, Ball No. 1, hazard bags), the washer sprays (look down: rinse your boots), the knife swings | **RT** | **Left click** |
-| **Hand slot**: cycle the owned slots (collection; the washer once the crew owns the backpack; the knife once it owns Karambits) | **Y** | **Q**, or the **mouse wheel** |
+| **Hand slot**: swap collection <-> the washer (once the crew owns the backpack; from the knife it goes to collection) | **Y** | **Q**, or the **mouse wheel** |
+| **Knife** (once the crew owns Karambits): a tap pulls it out, another puts it away and goes back to the slot you came from. Nothing without a knife; carrying a giant: "Both paws on the ball." Ignored at a crew bay (the right stick is the club) | **R3** (click the right stick) | **V** |
 | Pick a hand slot: 1 collection, 2 washer, 3 knife (a slot you don't own does nothing) | (none) | **1 / 2 / 3** |
 | **Call** (holds only): the clock-out vote when the card is done, else "Drones, here!" at the County | **LB** | **F** |
 | Swing at a crew bay | Right stick: pull back, push through (RT held = power swing) | Mouse: drag back and flick |
@@ -37,7 +39,7 @@ press can't disagree. A broken machine's fix comes before the working machine's 
 | Pause menu | Menu | Esc (closes the crank latch, the CCTV or the shop first) |
 
 Before the backpack the washer is the hosed wand at its station by the cart bay: X / E there takes it and puts it back
-(Y / Q also puts it back). The empty-hands slot does not exist until the crew owns the knife.
+(Y / Q also puts it back). The knife slot does not exist until the crew owns the knife, and it is never on the Y / Q cycle.
 
 ## Cart (driving)
 
@@ -56,9 +58,9 @@ Jump and Use are off while driving. The pump and repairs need you on foot: get o
 |---|---|---|
 | Move, look | Left / right stick | WASD, mouse |
 | **Float up** | **A** (hold) | **Space** (hold) |
-| Grab a ball or the treasure | RT | Left click |
+| Grab a ball | RT | Left click |
 | **Space vacuum** on the Orbital's EVA (hold): sucks debris from the cone ahead into your bag (the ball-collection hand slot; Y / Q away puts it down) | **RT** | **Left click** |
-| Open the chest, send the bag up | X | E |
+| Take the treasure, open the chest, send the bag up | X | E (or right click) |
 
 The Orbital's EVA uses this page too: RT / click held is the space vacuum (fb4-orbit, views/orbitvac.js), X / E
 rides down. No jumping while swimming: A floats you up. The dive lane reads `inputHooks.floatUp` (`web/js/inputhooks.js`),
@@ -123,8 +125,9 @@ driving, swimming, menus, pump and repairs; keyboard), LB / RB or Q / E turn the
 ## Hooks left for other lanes
 
 - Hand slot (fb4-tools, fb4 controls): `swapHand(dir, to)` in `web/js/main.js`. Y / Q and the wheel send `{t:'hand', dir}`,
-  1 / 2 / 3 and the wand station send `{t:'hand', to}`; the server owns `p.hand` and `web/js/hand.js` has the rules
-  (`handSlots`, `nextHand`, `slotKey`). Only owned slots exist. Climbing into a cart puts you back on collecting.
+  1 / 2 / 3, R3 / V (`toggleKnife`) and the wand station send `{t:'hand', to}`; the server owns `p.hand` and
+  `web/js/hand.js` has the rules (`handSlots`, `cycleSlots`, `nextHand`, `knifeToggle`, `slotKey`). Only owned slots exist.
+  Climbing into a cart puts you back on collecting. R3 is read in `web/js/padbind.js` (`knife`).
 - The knife swing is RT / click with the knife out (RT edge on the pad; the Use hold is unchanged).
 - `inputHooks.floatUp` (dive lane): read-only boolean, true while A / Space is held in water.
 - Jump: `web/js/jump.js` (pure), synced as `jy` on the move message (see `design/fb2-input.md`).
@@ -146,3 +149,6 @@ driving, swimming, menus, pump and repairs; keyboard), LB / RB or Q / E turn the
 | Y with the washer out and a ball in reach picked it up (pad only) | Removed (fb4-tools) | RT uses what's in your hand. |
 | Empty hands always in the Y cycle | Only once the crew owns the knife; 1 / 2 / 3 and the wheel on keys | Owner: "like cs go. or the scroll wheel". |
 | Lowest look -1.4 rad (feet mid-screen) | -1.05 (feet at the bottom edge) | Owner: barely see your feet looking down. |
+| Y / Q / the wheel = collection -> washer -> knife | Y / Q / the wheel = collection <-> washer; **R3 / V** = knife out / away (to the slot you came from); 3 still picks it | Owner, fb4 answers: Call of Duty style, every switch one press. L3 is sprint, R3 was free. |
+| Right mouse button: nothing | A second Interact (exactly E) | Owner, fb4 answers. Mouse look, pointer lock and the bay's mouse swing (left button) are unchanged. |
+| Pond treasure on Use (RT / click) | Interact (X / E), like Gary's chest | Owner, fb4 answers. |

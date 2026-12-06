@@ -8,6 +8,10 @@ import { revealFor, REVEAL } from '../web/js/upgradevis.js';
 import { Crew } from '../server/crew.mjs';
 import washablesMod from '../server/venues/washables.mjs';
 import robotMod from '../server/venues/robot.mjs';
+import stadiumMod from '../server/venues/stadium.mjs';
+import { collectDirty } from '../web/js/dirtrules.js';
+import { SIM } from '../web/js/sim.js';
+import { CART_HOSE } from '../web/js/robotrules.js';
 
 const words = s => s.trim().split(/\s+/).length;
 
@@ -186,7 +190,9 @@ test('on a crew: with the hopper empty he walks the yard spraying THE dirty list
   assert.ok(st.z > 0 || st.target?.key !== 'mat3', 'from behind the mat line');
 });
 
-test('on a crew: the weird things through the washables registry; not while MOW-E is a live boss', () => {
+// fb4 answers (owner): Gerald leaves the weird things to the Rats (they are the crew's finds, and their tip is the Rats').
+// The fb4-robot lane had him washing them (SPRAY.WORTH.weird 0.8) as an open question; this was that test, flipped.
+test('on a crew: he leaves the weird things to the Rats; nothing while MOW-E is a live boss', () => {
   const { crew, run, st, clean } = robotCrew();
   clean();
   const w = crew.mods.state('washables');
@@ -197,8 +203,67 @@ test('on a crew: the weird things through the washables registry; not while MOW-
   const id = Object.keys(w.dirt).find(k => k === 'scoreboard');
   w.dirt[id] = 1;
   run(120);
-  assert.equal(w.dirt[id], 0, 'he washed the scoreboard');
+  assert.equal(w.dirt[id], 1, 'the scoreboard is still filthy: a Rat washes it');
+  assert.equal(st.job, null, 'he idles rather than take it');
 });
+
+// fb4 answers (owner, QA question 2): Gerald hoses dirty WayMow carts while they are parked at the ball return. With him
+// bought a muddy WayMow cart no longer rinses itself there at once; it waits (CART_HOSE.WAIT s at most) and he hoses it,
+// so its spray mark and the HUD count drop as he cleans it. A harvesting cart this filthy drives home to him.
+function wayCrew(up = { washer: 1, robot: 1, cart: 4 }) {
+  const clock = { t: 1_000_000 };
+  const crew = new Crew('WAYG', { venue: 3, day: 9, venueDay: 1, up: { shed: 1, ...up } }, { shiftSecs: 400, seed: 5, now: () => clock.t, modules: [stadiumMod, robotMod] });
+  const p = crew.join('Pat'); crew.connect(p);
+  crew.startShift();
+  p.x = -30; p.z = 5;
+  for (const k of Object.keys(crew.fixtures)) crew.fixtures[k] = 0;
+  for (const c of crew.carts) c.mud = 0;
+  const run = secs => { for (let i = 0; i < secs * 20; i++) { clock.t += 50; crew.tick(0.05); } };
+  const spotless = [];
+  const push = crew.events.push.bind(crew.events); crew.events.push = (...e) => { for (const x of e) if (x.t === 'spotless') spotless.push(x); return push(...e); };
+  return { crew, p, run, spotless, st: crew.mods.state('robot') };
+}
+const marked = crew => collectDirty({ fixtures: {}, carts: crew.carts.slice(0, 1) }, new Set(), []);   // cart0's mark (cart1 laps and muddies)
+
+test('on a crew: a muddy WayMow cart tipping at the return waits there, and Gerald hoses it clean (the mark drops)', () => {
+  const { crew, run, spotless, st } = wayCrew();
+  const c = crew.carts[0];
+  Object.assign(c, { x: SIM.STAND.x + 3.5, z: SIM.STAND.z + 1, mud: 1, load: 6 });
+  run(0.2);
+  assert.ok(c.tipT > 0, 'it tips its balls');
+  assert.ok(c.mud > 0.9, 'it does not rinse itself: Gerald is coming');
+  assert.equal(marked(crew), 1, 'one cart marked TO SPRAY');
+  const at = { x: c.x, z: c.z };
+  let gerald = false, moved = 0;
+  for (let i = 0; i < 600 && c.mud > 0.05; i++) { moved = Math.max(moved, Math.hypot(c.x - at.x, c.z - at.z)); run(0.05); gerald ||= st.target?.key === 'cart0'; }
+  assert.ok(gerald, 'he went for it');
+  assert.ok(c.mud <= 0.05, `he hosed it clean (mud ${c.mud.toFixed(2)})`);
+  assert.ok(moved < 0.05, `it stayed parked while he hosed it (${moved.toFixed(2)} m)`);
+  assert.ok(spotless.some(e => e.by === 'robot' && e.target === 'cart'), 'the Spotless is his');
+  assert.equal(marked(crew), 0, 'the mark is gone');
+});
+
+test('on a crew: without Gerald a WayMow cart still rinses itself at the return at once', () => {
+  const { crew, run } = wayCrew({ washer: 1, cart: 4 });
+  const c = crew.carts[0];
+  Object.assign(c, { x: SIM.STAND.x + 3.5, z: SIM.STAND.z + 1, mud: 1, load: 6 });
+  run(0.2);
+  assert.equal(c.mud, 0);
+});
+
+test('on a crew: a filthy harvesting WayMow cart drives home to Gerald; a clean one keeps harvesting', () => {
+  const far = (up, mud) => {
+    const { crew, run } = wayCrew(up);
+    for (let i = 0; i < 30; i++) { const b = crew.addBall({ x: -25 + (i % 6), y: 0.06, z: -45 - Math.floor(i / 6), vx: 0, vy: 0, vz: 0, kind: 'range' }); b.rest = true; }
+    const c = crew.carts[0]; Object.assign(c, { x: -10, z: -30, mud, load: 0 });
+    const d0 = Math.hypot(c.x - SIM.STAND.x, c.z - SIM.STAND.z);
+    run(6);
+    return d0 - Math.hypot(c.x - SIM.STAND.x, c.z - SIM.STAND.z);
+  };
+  assert.ok(far({ washer: 1, robot: 1, cart: 4 }, CART_HOSE.HOME_AT + 0.05) > 5, 'filthy, with Gerald: home');
+  assert.ok(far({ washer: 1, cart: 4 }, CART_HOSE.HOME_AT + 0.05) < 0, 'without Gerald it harvests on, muddy');
+});
+
 
 test('on a crew: crank beats spray, and a Rat spraying a thing has it', () => {
   const { crew, run, st, clean, p } = robotCrew();

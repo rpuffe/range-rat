@@ -198,13 +198,15 @@ export function midDue({ venue, venueDay, endless = false, promoDay = false, tod
 // ---- fb4 story: the arrival briefing and its held clock ----------------------------------------------------------
 // When: the venue's reveal morning, after that venue's promotion beat, so its flyover starts once the reveal camera
 // lets go; the Muni's on day 1, after the cold open (like the cold open, never for a skip-ahead test crew).
-// Only on its first morning: a save already past a venue's reveal doesn't replay it (fb4-story.md: the owner's call).
-export function arriveDue({ venue = 0, day = 1, endless = false, test = false, reveal = false, seen = [] }) {
+// Once per crew (the save's story list). fb4 answers (owner): an existing save already past a venue's reveal sees its
+// briefing once too, on its next quiet morning (catchUp), but only a real crew: never a skip-ahead test crew, a dev
+// preset (RR_DEV /api/dev/crew) or a node test (the server passes catchUp only when it loads a stored save).
+export function arriveDue({ venue = 0, day = 1, endless = false, test = false, reveal = false, seen = [], catchUp = false }) {
   if (endless || !(venue >= 0 && venue <= 5)) return null;
   const id = 'arrive:' + venue, had = Array.isArray(seen) ? seen.includes(id) : !!seen?.has?.(id);
   if (had) return null;
   if (venue === 0) return coldDue({ day, venue, endless, test }) ? id : null;
-  return reveal ? id : null;
+  return reveal || (catchUp && !test) ? id : null;
 }
 // The shift clock holds (the reveal's paused clock, crew.revealT) from the reveal until every Rat online has finished
 // or skipped the briefing (the client's { t: 'arrived' }), CAP s at most (a Rat who never saw it can't stall the crew).

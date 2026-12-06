@@ -57,3 +57,33 @@ test('main.js: View no longer opens the shop, and R3 no longer sprints', () => {
   assert.doesNotMatch(src, /pressed\[BTN\.RS\]/);
   assert.doesNotMatch(src, /document\.exitPointerLock\?\.\(\); (keys|focus)/, 'cards release the pointer through releaseMouse()');
 });
+
+// fb4 answers (owner-approved): R3 is the knife (a tap out, a tap away); never in a cart, the CCTV or a crew-bay swing,
+// where the right stick is the club and a hard push through can click it.
+test('R3 is the knife button, ignored while driving, in the CCTV and at a crew bay', () => {
+  const r3 = snap({ pressed: [BTN.RS] });
+  assert.equal(padBindings(r3).knife, true);
+  assert.equal(padBindings(r3, { swing: true }).knife, false, 'a stray R3 in a bay swing does nothing');
+  assert.equal(padBindings(r3, { driving: true }).knife, false);
+  assert.equal(padBindings(r3, { cctv: true }).knife, false);
+  assert.equal(padBindings(snap({ pressed: [BTN.LS] })).knife, false, 'L3 is sprint');
+  assert.equal(padBindings(null).knife, false);
+});
+
+test('main.js: R3 and V toggle the knife, the right mouse button interacts, the treasure is Interact', () => {
+  const src = readFileSync(new URL('../web/js/main.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(pb\.knife\) toggleKnife\(\)/);
+  assert.match(src, /e\.code === 'KeyV'[^\n]*toggleKnife\(\)/);
+  assert.match(src, /e\.button === 2\) \{ if \(!r2\?\.cctvOn\) interactPress\(\)/, 'right button down: Interact');
+  assert.match(src, /e\.button === 2\) interactRelease\(\)/, 'right button up: let go (holds)');
+  assert.match(src, /contextmenu', e => e\.preventDefault\(\)/);
+  assert.doesNotMatch(src, /act\(\{ t: 'treasure' \}\); return; \}/, 'Use (RT / click) no longer takes the treasure');
+  assert.match(src, /treasure: \{ can: \(\) => diveOk\(\) && treasureNear\(\)[^\n]*t: 'treasure'/);
+});
+
+test('fb4 answers: the Karambits tip names the knife button (R3 / V), not the hand swap', async () => {
+  const { HINTS } = await import('../web/js/settings.js');
+  assert.match(HINTS.knife.pad, /R-click/); assert.match(HINTS.knife.kb, /\bV\b/);
+  assert.doesNotMatch(HINTS.knife.pad, /Ⓨ/);
+  for (const t of [HINTS.knife.pad, HINTS.knife.kb]) assert.ok(wordCount(t) <= 8, t);
+});

@@ -61,7 +61,9 @@ test('recs #7: the small UX fixes from fb2-qa (the knife hint, no spray line mid
   const view = src('web/js/views/washables.js');
   assert.ok(/knife = !me\.wand && !!me\.pack && !!hbtn/.test(view), 'only with the backpack and the knife out');
   const m = src('web/js/main.js');
-  assert.ok(m.includes("views?.prompt(B('use'), B('interact'), me.wand || !me.pack || nearestBall() ? null : B('hand'))"), 'no knife hint over a ball in reach');
+  // fb4 answers: Y / Q swap collection <-> the washer only, so the hint shows only while collecting (from the knife Y gives
+  // collection, not the washer)
+  assert.ok(m.includes("views?.prompt(B('use'), B('interact'), me.wand || !me.pack || nearestBall() || !canCollect(me.hand) ? null : B('hand'))"), 'no washer hint over a ball in reach, or unless Y gives the washer');
   // UX 4: no "Hold RT to spray" while spraying (the line comes before every spray line)
   const spray = m.indexOf("if (spraying || rtSpray) return '';"), hold = m.indexOf('`Hold ${b} to spray`');
   assert.ok(spray > 0 && spray < hold);

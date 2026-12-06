@@ -152,3 +152,26 @@ test('crew: leaders on the timer, one badge event, and the bell\'s callouts name
   assert.equal(c[0].title, 'BIG SPENDER');
 });
 
+
+// fb4 answers (owner): keep the crown for the most badges (the report lane had offered it as the next step) and the
+// "SHOWED UP" callout. The crown is cosmetic: first in a Rat's row over their head and in the crew list.
+test('the crown: the Rat with the most badges (two or more, a clear lead, a crew of two or more)', async () => {
+  const { crownOf, rowOf, rowIcons, CROWN } = await import('../web/js/badgerules.js');
+  const L = { picked: 'a', carted: 'a', cooked: 'b' };
+  assert.equal(crownOf(L, 2), 'a');
+  assert.deepEqual(rowOf(L, 'a', 2), ['crown', 'carted', 'picked']);
+  assert.ok(rowIcons(L, 'a', 2).startsWith(CROWN)); assert.ok(!rowIcons(L, 'b', 2).includes(CROWN));
+  assert.equal(crownOf(L, 1), null, 'solo: no crown');
+  assert.equal(crownOf({ picked: 'a', cooked: 'b' }, 3), null, 'one badge each: nobody leads');
+  assert.equal(crownOf({ picked: 'a', carted: 'a', cooked: 'b', hosed: 'b' }, 3), null, 'a tie at the top: nobody');
+  assert.equal(crownOf({}, 4), null);
+  const src = (await import('node:fs')).readFileSync(new URL('../web/js/main.js', import.meta.url), 'utf8');
+  assert.match(src, /o\.badges\?\.set\(rowOf\(/, 'over a mate\'s head');
+  assert.match(src, /rowIcons\(crew\.badges, p\.id/, 'in the crew list');
+});
+
+test('the "SHOWED UP" callout stays for a Rat with nothing else', async () => {
+  const { callouts } = await import('../web/js/beatrules.js');
+  const out = callouts([{ id: 'a', name: 'A', banked: 5 }, { id: 'b', name: 'B', banked: 0 }]);
+  assert.ok(out.some(c => c.title === 'SHOWED UP'));
+});

@@ -333,7 +333,7 @@ export const SHOP = [
   ] },
   // fb4-tools (owner, wave 4): the knife is its own buy, held in the empty-hand slot (hand.js). Muni day 2, before the backpack.
   { id: 'knife', title: 'Karambits', minDay: 2, tiers: [
-    { name: 'Empty hands', desc: 'The empty-hand slot holds nothing.' },
+    { name: 'No knives', desc: 'Nobody carries a knife yet.' },   // fb4 answers: no empty-hands slot without one
     { name: 'A karambit each', cost: 60, desc: 'A Fade claw knife with a finger ring. Out, you run 17% faster. Everyone knows this. A swing knocks a crewmate flat.' },
   ] },
   HARDHAT_ROW,   // fb2-armour: at most half your balls dropped, a quick get-up (armourrules.js)
