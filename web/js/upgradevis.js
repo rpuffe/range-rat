@@ -21,6 +21,7 @@ import { TUBE } from './dive.js';
 import { LINE_Z } from './bays.js';
 import { GARAGE } from './garagerules.js';
 import { BOUGHT_HINT } from './settings.js';
+import { SHACK } from './cabin.js';
 
 // Where views/upgrades.js builds the new props (shared with at() so the beacon lands on them).
 export const SPOTS = Object.freeze({
@@ -44,6 +45,7 @@ const atPond = w => (w.pondOpen ? P(TUBE.BOX.x, TUBE.BOX.z, 2.2) : null);
 const atBay = w => { const m = LINE[Math.max(0, Math.min(LINE.length, w.nMats ?? 10) - 1)]; return m ? P(m.x, LINE_Z, 1.8) : null; };
 const atLift = w => ((w.endless || (w.venue ?? 0) >= MAP.LIFT.FROM) ? P(SPOTS.WINCH.x, SPOTS.WINCH.z, 3) : null);
 const ret = id => { const r = FIELD_RETURNS.find(f => f.id === id); return () => P(r.x, r.z, 2.6); };
+const atCabin = () => P((SHACK.x0 + SHACK.x1) / 2, (SHACK.z0 + SHACK.z1) / 2, 4.6);
 const T = (look, had, at = null, line = null) => ({ look, had, at, line });
 
 export const VIS = {
@@ -120,8 +122,11 @@ export const VIS = {
   spruce: { kind: 'map', tiers: [null,
     T('White posts and rails on the yard fence', true), T('Bunting over the fence', true), T('Planters along the fence', true),
     T('Lamp posts on the lot path', true), T('A fountain in Rat Corner', true)] },
+  // fb4-cabin: the cabin grows each tier (cabin.js cabinLook; tier 0 is a tarp and a bucket). A beacon over it, no line:
+  // the buy's own feed line (cabin.js CABIN_LINES) already says what came.
   cabin: { kind: 'map', tiers: [null,
-    T('A hat stand in Rat Corner', true), T('A radio on a crate', true), T('Dimples the foam gopher', true), T('A flag pole', true)] },
+    T('The Rat Cabin gets plank walls; a hat stand by the door', false, atCabin), T('A tin roof, a lit window, a radio under it', false, atCabin),
+    T('A porch with string lights; Dimples the foam gopher', false, atCabin), T('A side deck, a RAT CABIN sign, a flag pole', false, atCabin)] },
   owner: { kind: 'map', tiers: [null,
     T('Site 12 in the crew colours', true),
     { look: null, had: true, why: 'A scoring rule (the Hustle cap ×3), shown on the HUD multiplier' },

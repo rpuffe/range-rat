@@ -82,6 +82,8 @@ export const SIGNS = [
     viewers: [at(FRIES.SHED.x, FRIES.SHED.z - 2), at(FRIES.SHED.x - 4, 0)] },
   // RAT CORNER's arch (views/cabin.js, once a toy or the fountain is owned): east of the snack shed, facing west down the yard.
   { id: 'corner.sign', file: 'views/cabin.js', pos: { x: 49.54, y: 3.1, z: 4.6 }, normal: { x: -1, y: 0, z: 0 }, viewers: [at(44, 4.6), at(46, 3)] },
+  // fb4-cabin: the RAT CABIN board over the porch (cabin tier 4), facing west down the plaza at the arch.
+  { id: 'cabin.sign', file: 'views/cabin.js', pos: { x: 59.17, y: 2.42, z: 4.5 }, normal: { x: -1, y: 0, z: 0 }, viewers: [at(52, 4.6), at(56, 2)] },
   // Mat numbers, flat on each mat's back edge: read from behind the mat, top of the digit toward the range.
   // Round 11: the new wing's 11-16 too (bays.js LINE).
   ...LINE.map(m => ({ id: `mat.${m.i + 1}`, file: 'main.js', pos: { x: m.x, y: 0.045, z: LINE_Z + 0.62 }, normal: { x: 0, y: 1, z: 0 },
