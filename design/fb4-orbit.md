@@ -109,7 +109,13 @@ From a single-trip simulation:
 
 ## Hand slot (fb4-tools)
 
-fb4-tools' three-slot hand had not reached origin/main when this lane shipped. For now the vacuum is "out" whenever you float in the EVA. When the tools lane lands, the vacuum should be gated on their "collector is out" check. That is one condition in `views/orbit.js`, next to `vac.setMine(riding && ph === 'out')` and the hold start in `use()`.
+fb4-tools' three-slot hand landed on origin/main while this lane was shipping, so the vacuum is wired to it:
+
+- The vacuum is the ball-collection slot in the EVA. The check is their `canCollect(hand)` from `web/js/hand.js`, on both the server (`server/venues/orbit.mjs` `vacuum`) and the client (`views/orbit.js`). There is no hand system of this lane's own.
+- With the washer or the empty hands / knife out, the nozzle is put away, holding does nothing, and the prompt reads "Q vacuum out   E  Ride down" (button names come from `bindings.js`).
+- Crewmates only show a nozzle when their own slot is ball collection.
+- Test: `the vacuum only runs with the ball-collection slot out` in `test/orbit.test.mjs`.
+- Checked in headless Edge: Q -> washer -> hands kept the bag at 0 while holding; Q back to collecting and a 1.2 s hold took 3.
 
 ## Tests and perf
 

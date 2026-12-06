@@ -46,7 +46,7 @@ Jump is off while driving. Use is off (nothing to use).
 | Move, look | Left / right stick | WASD, mouse |
 | **Float up** | **A** (hold) | **Space** (hold) |
 | Grab a ball or treasure | RT | Left click |
-| **Space vacuum** on the Orbital's EVA (hold): sucks debris from the cone ahead into your bag | **RT** | **Left click** |
+| **Space vacuum** on the Orbital's EVA (hold): sucks debris from the cone ahead into your bag (the ball-collection hand slot; Y / Q away puts it down) | **RT** | **Left click** |
 | Send the bag up / haul it (hold) | X | E |
 
 The Orbital's EVA uses this page too: RT / click held is the space vacuum (fb4-orbit, views/orbitvac.js), X / E

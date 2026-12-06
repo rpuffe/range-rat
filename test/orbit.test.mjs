@@ -184,6 +184,23 @@ test('the vacuum takes nothing behind you, nothing out of reach, and waits (bank
   assert.equal(a.crew.mods.kpi(), 1);
 });
 
+// fb4-tools' hand slot: the vacuum is the ball-collection slot. With the washer or empty hands / the knife out it takes
+// nothing; Y back to collecting and it sucks again.
+test('the vacuum only runs with the ball-collection slot out', () => {
+  const a = afloat();
+  const r = a.st.riders.get(a.p.id);
+  a.st.debris = new Set([0]);
+  aimAt(a.p, 0, 2);
+  for (const hand of ['washer', 'hands']) {
+    a.p.hand = hand;
+    for (let k = 0; k < 6; k++) { vac(a); a.run(0.25); }
+    assert.equal(r.bag.length, 0, hand + ' out: nothing');
+  }
+  a.p.hand = 'gear';
+  vac(a); a.run(0.05);
+  assert.deepEqual(r.bag, [0]);
+});
+
 test('an old client\'s grab does nothing; a vacuum before the ride is out does nothing', () => {
   const a = room();
   a.toLift(a.p);

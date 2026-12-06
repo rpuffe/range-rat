@@ -10,6 +10,7 @@
 // swallowed). {t:'vac', on: true} holds the nozzle open for VAC.KEEP s (the client renews it every VAC.RENEW s while the
 // button is down); on: false shuts it. The server takes the pieces, at most one every VAC.EVERY s, from the cone the
 // Rat faces (p.yaw, from their position updates).
+import { canCollect } from '../../web/js/hand.js';   // fb4-tools: the vacuum is the ball-collection slot in the EVA
 import { ORBIT, LIFT, VAC, debrisKpi, orbitShot, vacTarget, vacIdle, clampDisc, atLift, evaStep, hasTether,
   diveTiers } from '../../web/js/orbit.js';
 
@@ -148,7 +149,7 @@ function pin(p) { p.x = LIFT.x; p.z = LIFT.z; }
 // The space vacuum, every tick for a floating Rat: while the hold is live, one piece every VAC.EVERY s comes out of the
 // cone into the bag (the first at once). Nothing in the cone, or a full bag: the clock waits at one pull, banking nothing.
 function vacuum(crew, st, p, r, dt) {
-  if (!(r.vacUntil > crew.now()) || p.down > 0) { r.vac = -1; return; }
+  if (!(r.vacUntil > crew.now()) || p.down > 0 || !canCollect(p.hand)) { r.vac = -1; return; }
   r.vac = r.vac < 0 ? VAC.EVERY : r.vac + dt;
   const cap = diveTiers(p.dive).bag;
   while (r.vac >= VAC.EVERY) {

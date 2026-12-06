@@ -13,6 +13,8 @@
 import * as THREE from 'three';
 import { ORBIT, LIFT, VAC, debrisSpot, rideHeight, spaceness, clampDisc, atLift, evaSwim, skyBanner } from '../orbit.js';
 import { createVacuum } from './orbitvac.js';
+import { canCollect } from '../hand.js';   // fb4-tools: the vacuum is the ball-collection slot (Y / Q cycles it)
+import { btn as bindBtn } from '../bindings.js';
 import { diveTiers } from '../dive.js';
 import { perks } from '../sim.js';
 import { createEva } from '../scuba.js';
@@ -180,6 +182,7 @@ export default {
 
       prompt(btn, ibtn) {
         if (mine()) {
+          if (ph === 'out' && !canCollect(me.hand)) return `${bindBtn('hand', document.body.classList.contains('pad') ? 'pad' : 'key')} vacuum out   ${ibtn}  Ride down`;
           if (ph === 'out') return bag >= kitCap() ? `Bag full · ${ibtn} Ride down` : `Hold ${btn} vacuum (${bag}/${kitCap()})   ${ibtn}  Ride down`;
           return ph === 'up' ? 'Riding the Lift...' : 'Riding down...';
         }
@@ -193,7 +196,7 @@ export default {
       },
       use() {
         if (!mine()) return false;
-        if (ph === 'out' && !holding) { holding = true; renewT = 0; vac.setSucking(true); ctx.act({ t: 'vac', on: true }); }
+        if (ph === 'out' && !holding && canCollect(me.hand)) { holding = true; renewT = 0; vac.setSucking(true); ctx.act({ t: 'vac', on: true }); }
         return true;
       },
       release() { stopHold(); },
@@ -229,16 +232,17 @@ export default {
         }
 
         // ---- the space vacuum: the hold (renewed while the button is down), my nozzle, my crewmates'
-        if (holding && (ph !== 'out' || !ctx.playing() || me.down > 0)) stopHold();
+        if (holding && (ph !== 'out' || !ctx.playing() || me.down > 0 || !canCollect(me.hand))) stopHold();
         if (holding && (renewT += dt) >= VAC.RENEW) { renewT = 0; ctx.act({ t: 'vac', on: true }); }
-        vac.setMine(riding && ph === 'out');
+        vac.setMine(riding && ph === 'out' && canCollect(me.hand));
         for (const id of mateNoz) if (!snap?.r?.[id]) { vac.setMate(id, ctx.mate?.(id)?.body ?? null, false, false); mateNoz.delete(id); }
         for (const id in snap?.r ?? {}) {
           if (id === me.id) continue;
           const o = ctx.mate?.(id), r = snap.r[id];
           if (!o) continue;
           o.g.position.y = rideHeight(PH[r[0]], r[1]) - ORBIT.EYE0;   // in the car on the ride, at the top on the EVA
-          const out = PH[r[0]] === 'out';
+          let out = PH[r[0]] === 'out';
+          if (out) for (const p of ctx.crew()?.players ?? []) if (p.id === id) { out = canCollect(p.hand); break; }   // their washer or knife: no nozzle
           if (out || mateNoz.has(id)) { vac.setMate(id, o.body, out, r[4] === 1); if (out) mateNoz.add(id); }
         }
         vac.tick(dt, t);
