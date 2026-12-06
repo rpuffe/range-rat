@@ -165,8 +165,8 @@ export default {
       statics.add(box(0.1, 1.6, 0.1, mat(0x6b4a2b), Y.xMin + 1.2, 0.8, z + 8));
       statics.add(box(1.1, 0.5, 0.06, mat(0x2d7a3a), Y.xMin + 1.2, 1.65, z + 8));
     }
-    addYardNumbers(statics, Y);
     addHouses(statics, { low: !!ctx.perf?.low });   // fb4-spray: merged with the yards below (two more draws)
+    addYardNumbers(statics, Y);
     mergeStatic(statics);
 
     // Drones, one mesh per snapshot entry.
