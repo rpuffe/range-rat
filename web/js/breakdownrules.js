@@ -6,7 +6,7 @@
 //   - It never fires in a venue's first two shifts, on a boss day, on Promotion Day, while Gary is on site, while the cart
 //     is out of gas or in the shop, or at the Muni (the Service plan that turns it off is a Club row, and a crew should
 //     always be able to opt out).
-//   - The fix reuses the shop's wrench: three clean turns (a slipped one counts half). Any one Rat, any crew size.
+//   - The fix is the shop's bolt game (garage.js): spin three bolts round with the stick (a slow turn counts half). Any one Rat, any crew size.
 //   - It repairs itself after AUTO_SECS, so nothing can stall a crew. Solo included.
 //   - "Fix now" costs 15% of the last shift's income (floor $10): an optional skip, never a bill.
 //   - A crew with the Service plan (up.service) never breaks down. It is an event, not a bill: no money is ever taken
@@ -18,7 +18,7 @@ export const BREAK = {
   FIRST_VDAY: 3,               // never in a venue's first two shifts (venue day 1 and 2)
   FROM_VENUE: 1,               // the Club on (the Service plan is a Club row)
   AUTO_SECS: 45,               // it fixes itself after this
-  HITS: 3,                     // clean wrench turns (a slipped turn is half)
+  HITS: 3,                     // clean bolt turns (a slow turn is half)
   SLIP: 0.5,
   HIT_GAP: 0.3,                // s between one Rat's turns
   REACH: 3,                    // m, how close the Rat stands to the machine

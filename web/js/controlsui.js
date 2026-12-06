@@ -8,6 +8,7 @@ export const PAGES = [
   { id: 'pad-cart', tab: 'Pad: driving', dev: 'pad', ctx: 'cart' },
   { id: 'pad-swim', tab: 'Pad: swimming', dev: 'pad', ctx: 'swim' },
   { id: 'pad-menu', tab: 'Pad: menus', dev: 'pad', ctx: 'menu' },
+  { id: 'pad-garage', tab: 'Pad: pump, repairs', dev: 'pad', ctx: 'garage' },
   { id: 'keys', tab: 'Keyboard', dev: 'key' },
 ];
 const LEFT = ['LT', 'LB', 'LS', 'L3', 'DU', 'DPAD', 'DD', 'VIEW'];
@@ -33,7 +34,7 @@ const CSS = `
 #controls svg .pc.dim { opacity: 0.35; }
 #controls svg .pc.on { stroke: var(--accent); stroke-width: 3.5; }
 #controls svg text { font: 800 14px system-ui, sans-serif; fill: #1b1308; stroke: none; text-anchor: middle; dominant-baseline: central; }
-#controls .cx-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8em; width: min(96vw, 66em); margin: 0 auto; font-size: 0.85em; text-align: left; }
+#controls .cx-keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.8em; width: min(96vw, 66em); margin: 0 auto; font-size: 0.85em; text-align: left; }
 #controls .cx-keys h3 { margin: 0 0 0.3em; font-size: 1.05em; color: var(--accent); }
 #controls .cx-keys .cx-row { margin-bottom: 0.25em; justify-content: space-between; }
 #controls kbd { font: inherit; font-weight: 800; background: #d9d3c8; color: #1b1308; border-radius: 0.35em; padding: 0 0.45em; white-space: nowrap; }

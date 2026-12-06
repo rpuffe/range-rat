@@ -57,8 +57,8 @@ test('page step: RB / E forward, LB / Q back', () => {
   assert.equal(pageStep({ code: 'KeyW' }), 0); assert.equal(pageStep(null), 0);
 });
 
-test('the Controls screen: five pages, each pad page draws and lists its context', () => {
-  assert.equal(PAGES.length, 5);
+test('the Controls screen: six pages (fb4 games: the pump and repairs page), each pad page draws and lists its context', () => {
+  assert.equal(PAGES.length, 6);
   for (const p of PAGES.filter(p => p.dev === 'pad')) {
     const svg = padSvg(padMap(p.ctx));
     assert.match(svg, /^<svg/); assert.ok(svg.length < 6000);

@@ -67,12 +67,26 @@ the same pairing elsewhere (returns -1 / 0 / +1).
 
 ## Modals (kitchen, garage minigames)
 
-Unchanged: A / Space / Enter is the action, B / Esc leaves, as those cards say on screen.
+Kitchen: A / Space / Enter is the action, B / Esc leaves, as those cards say on screen.
+
+### The machine shop (fb4 games lane: `web/js/garage.js`, `design/fb4-games.md`)
+
+Bindings ids `gpump`, `gspin`, `gjack`, `gknock`, `gspot`, `gleave` (context `garage`, the "Pad: pump, repairs" Controls page).
+
+| Game | Pad | Keyboard | Mouse |
+|---|---|---|---|
+| Pump (gas, gas can): build pressure, stay in the green | Left or right stick up and down, or LT, RT in turn | W / S (or Up / Down) in turn | Drag the handle up and down |
+| Dent: knock as the ring closes on it | A | Space (or E, Enter) | Click |
+| Loose bolt (also a broken machine's bolts): spin it round | Either stick round, either way | W, D, S, A (or the arrows) round in turn | Drag circles round the bolt |
+| Flat tire: jack it up | LT, RT in turn (or the left stick left, right) | A / D (or Left / Right) in turn | Drag side to side |
+| Next damage spot | LB / RB or D-pad left / right | Tab (Shift+Tab back) | Click a spot on the cart |
+| Choose a card (GAS / FIX) | D-pad or left stick, A | A / D or arrows, Space / Enter | Click |
+| Leave | B | Esc | |
 
 ## The Controls screen
 
-Pause menu and title card have a **Controls** button; View (pad) and H (keyboard) open it in play. Five pages (pad: on foot,
-driving, swimming, menus; keyboard), LB / RB or Q / E turn the page, B / Esc / Menu close. Built from `bindings.js`
+Pause menu and title card have a **Controls** button; View (pad) and H (keyboard) open it in play. Six pages (pad: on foot,
+driving, swimming, menus, pump and repairs; keyboard), LB / RB or Q / E turn the page, B / Esc / Menu close. Built from `bindings.js`
 (`web/js/controlsui.js`), so adding an action to the table adds it there.
 
 ## Hooks left for other lanes

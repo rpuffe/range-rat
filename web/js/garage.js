@@ -1,31 +1,41 @@
-// Range Rat machine shop: the pump and the wrench minigame, in the kitchen's style (kitchen.js): a DOM overlay with a 2D
-// canvas, fed by main.js (handlePointer / handleKey / stepPad, and tick(dt) a frame).
-//   GAS    hold Ⓐ to pump. The pressure needle swings; flow doubles while it is in the green. Any Rat on the pump adds to
-//          the same tank, so a crew of four fills it in a few seconds. The pump clicks off at full.
-//   CAN    the same pump, into a gas can (open({ can: true }), onCan): when a cart has run dry, a Rat fills the can here,
-//          carries it to the cart and pours it in (main.js, one press). The can holds GARAGE.CAN_FILL of a tank.
-//   FIX    tap Ⓐ as the wrench passes the green: a clean turn tightens a bolt, a slipped one still helps a little.
-// Reports go to the server in small rate-limited chunks:
-//   onGas({ cart, secs, sweet })      seconds held, and the part of them in the green
-//   onCan({ secs, sweet })            the same, into the can
-//   onFix({ cart, q: 'good'|'ok' })   one bolt turned
-// state(): the live snapshot ({ carts, garage }); the overlay reads the cart's fuel and wear from it.
-// No top-level DOM access: built lazily on first open().
-import { GARAGE, GARAGE_JOKES, fuelOf, wearOf, wearTone, jobTone, fixTurn } from './garagerules.js';
+// Range Rat machine shop: the pump and the repair minigames, in the kitchen's style (kitchen.js): a DOM overlay with a 2D
+// canvas, fed by main.js (handlePointer / handleKey / stepPad, and tick(dt) a frame). The gestures are pure rules in
+// garagegames.js; the numbers the server checks are in garagerules.js. fb4 games lane: design/fb4-games.md.
+//   GAS    work the pump handle up and down (a stick, LT / RT in turn, W / S, or a drag) to build pressure. The green
+//          doubles the flow; too much and the hose kicks off. Every Rat on the pump adds to the same tank.
+//   CAN    the same pump, into a gas can (open({ can: true }), onCan): a Rat fills it here for a cart that ran dry,
+//          carries it over and pours it in (main.js, one press). The can holds GARAGE.CAN_FILL of a tank.
+//   FIX    the cart has 1..4 damage spots (garagerules repairJob), each its own job: knock out a DENT (Ⓐ as the ring
+//          closes on it), spin a BOLT (a stick round), jack a TIRE (LT, RT in turn). A crew spreads over the spots.
+//   MFIX   a broken machine (breakdownrules.js): spin its bolts.
+// Reports go to the server in small rate-limited chunks (the server owns fuel and wear):
+//   onGas({ cart, secs, sweet })            seconds of flow, and the part of them in the green
+//   onCan({ secs, sweet })                  the same, into the can
+//   onFix({ cart, spot, q: 'good'|'ok' })   one step on one damage spot (garagerules repairTurn: the same sum both ends)
+//   onMend({ q })                           one bolt turn on a broken machine
+// state(): the live snapshot ({ carts, players, broken, cash }); meId(): my player id.
+// No top-level DOM access: built lazily on first open(). Closed, tick() returns at once (no per-frame cost).
+import { GARAGE, GARAGE_JOKES, fuelOf, wearOf, wearTone, jobTone, flowOf, tallyAdd, perfectFill, jobFor, jobWear, repairTurn, spotKinds, spotDone, atPump, cartAtPump } from './garagerules.js';
+import { PUMP, newPump, strokeStep, pumpStep, newSpin, spinStep, spinTurn, newJack, jackStep, ringPhase, knockQ, pickSpot } from './garagegames.js';
+import { BREAK, hitValue } from './breakdownrules.js';
+import { btn, PAD } from './bindings.js';
 
 const W = 640, H = 420;
-const INK = '#fff8ec', DIM = '#e8d6bd', ACCENT = '#ffb347', GREEN = '#6fcf7c', BAD = '#ff8a7a';
+const INK = '#fff8ec', DIM = '#e8d6bd', ACCENT = '#ffb347', GREEN = '#6fcf7c', BAD = '#ff8a7a', MATE = '#7cc4ff';
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 const CARD = { w: 250, h: 220, y: 90, x: i => 60 + i * 280 };
 const REPORT_EVERY = 0.4;      // s between pump reports
-const NEEDLE_HZ = 0.42;        // needle sweeps per second
-const GREEN_BAND = [0.38, 0.62];
-const WRENCH_HZ = 0.6;
-const FIX_ZONE = [0.4, 0.6];
+const STEP_GAP = 0.36;         // s between one Rat's repair reports (the server's FIX_GAP / HIT_GAP is 0.3: room for jitter)
+const RESYNC = 0.9;            // s after my last report, the card takes the server's job as it is
+const LEVER = { x: 110, y: 205, r: 85 };           // the pump handle's slot: centre y, half its travel
+const DIAL = { x: 318, y: 200, r: 92, a0: Math.PI * 0.75, sweep: Math.PI * 1.5 };
+const CART = { x: 80, y: 120 };                    // the cart drawing on the repair card
+const SPOT_AT = { tire: [[128, 194], [282, 194]], dent: [[165, 150], [245, 150]], bolt: [[175, 86], [300, 119]] };   // where each kind sits on it
+const WORK = { x: 320, y: 305 };                   // the spot being worked, drawn big
+const DENT_R = 24;
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const tri = t => { const k = t - Math.floor(t); return k < 0.5 ? k * 2 : 2 - k * 2; };   // 0..1..0
 function rrect(c, x, y, w, h, r) {
   c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
   c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
@@ -34,23 +44,34 @@ function text(c, s, x, y, size, col = INK, align = 'center', maxW) {
   c.font = `800 ${size}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = col;
   if (maxW) c.fillText(s, x, y, maxW); else c.fillText(s, x, y);
 }
+const KIND_NAME = { dent: 'DENT', bolt: 'LOOSE BOLT', tire: 'FLAT TIRE' };
+// Where spot i sits on the cart drawing: its kind's own places, in turn (a second tire is the other wheel).
+const spotPos = (kinds, i) => SPOT_AT[kinds[i]][kinds.slice(0, i).filter(k => k === kinds[i]).length % 2];
 
-export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound, state } = {}) {
+export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound, state, meId } = {}) {
   let opened = false, built = false, wrapEl = null, cv = null, c = null;
-  let S = null;                       // { stage: 'menu'|'gas'|'fix'|'done', cart, jobs, t, ... }
+  let S = null;                       // { stage: 'menu'|'gas'|'fix'|'mfix'|'paid'|'done', cart, jobs, t, ... }
   let sel = 0;
-  const held = { key: false, ptr: false, pad: false };
+  const keys = new Set();             // keyboard codes held while the overlay is open
+  const ptr = { down: false, x: 0, y: 0, act: false };
+  let padNow = null, padNav = 0;
   const snd = n => { try { onSound && onSound(n); } catch { /* sound must never break the shop */ } };
-  const isHeld = () => held.key || held.ptr || held.pad;
-  const cartNow = () => state?.()?.carts?.find(k => k.i === S.cart) ?? null;
+  const snap = () => state?.() ?? {};
+  const cartNow = () => snap().carts?.find(k => k.i === S.cart) ?? null;
+  const dev = () => (typeof document !== 'undefined' && document.body?.classList.contains('pad') ? 'pad' : 'key');
+  const myId = () => (meId ? meId() : null);
 
+  // ---- stages ----------------------------------------------------------------------------
   function begin(stage) {
-    S.stage = stage; S.st = 0; S.pump = 0; S.acc = 0; S.sweet = 0; S.local = S.stage === 'fix' ? wearOf(cartNow()) : S.stage === 'mfix' ? (state?.()?.broken?.hits ?? 0) : S.can ? 0 : fuelOf(cartNow()); S.shown = S.local;
-    S.lock = 0.25; S.msg = ''; S.flash = 0; S.bolts = 0; S.lastQ = null; S.wasHeld = false;
+    Object.assign(S, { stage, st: 0, lock: 0.25, flash: 0, msg: '', acc: 0, sweetAcc: 0, pump: 0, sweet: 0, queue: [], sentAt: -9 });
+    if (stage === 'gas') { S.pumpS = newPump(); S.handle = 0; S.local = S.can ? 0 : fuelOf(cartNow()); S.shown = S.local; S.tally = { amt: 0, sweet: 0 }; S.flowing = false; S.green = false; }
+    if (stage === 'fix') { S.job = jobFor(cartNow()); S.shown = S.job.at; S.spot = pickSpot(S.job.prog.length, rank(), i => spotDone(S.job, i), busy); startSpot(); }
+    if (stage === 'mfix') { S.hits = snap().broken?.hits ?? 0; startSpot(); }
   }
-  const cashNow = () => state?.()?.cash ?? 0;
+  function startSpot() { S.spin = newSpin(); S.jack = newJack(); S.ringT = 0; S.lastQ = null; S.flash = 0; }
+  const cashNow = () => snap().cash ?? 0;
   function choose(i) {
-    if (S.jobs.mach) {   // a broken machine (breakdownrules.js): the wrench, or pay to skip
+    if (S.jobs.mach) {   // a broken machine (breakdownrules.js): the bolts, or pay to skip
       if (i === 0) begin('mfix');
       else if (S.mach.cost != null && cashNow() >= S.mach.cost) { try { onPay && onPay(); } catch { /* the server decides */ } S.stage = 'paid'; S.st = 0; snd('clink'); }
       return;
@@ -58,8 +79,7 @@ export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound
     begin(i === 0 ? 'gas' : 'fix');
   }
   function menu() {
-    if (S.jobs.mach) { S.stage = 'menu'; S.st = 0; S.lock = 0.25; sel = 0; return; }
-    if (S.jobs.gas && S.jobs.fix) { S.stage = 'menu'; S.st = 0; S.lock = 0.25; sel = 0; return; }
+    if (S.jobs.mach || (S.jobs.gas && S.jobs.fix)) { S.stage = 'menu'; S.st = 0; S.lock = 0.25; sel = 0; return; }
     begin(S.jobs.gas ? 'gas' : 'fix');
   }
   function finish(kind) {
@@ -67,108 +87,201 @@ export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound
     S.joke = pick(GARAGE_JOKES[kind]);
     snd('ding');
   }
-  const needle = () => 0.5 + 0.5 * Math.sin(S.t * Math.PI * 2 * NEEDLE_HZ * 2);
-  const inGreen = () => { const n = needle(); return n >= GREEN_BAND[0] && n <= GREEN_BAND[1]; };
-  const wrench = () => tri(S.t * WRENCH_HZ);
-
-  function press() {
-    if (!S) return;
-    if (S.stage === 'menu') { if (S.lock <= 0) choose(sel); return; }
-    if (S.stage === 'done') { if (S.st > 0.5) leaveOrMenu(); return; }
-    if (S.stage === 'mfix' && S.lock <= 0) {
-      const w = wrench(), good = w >= FIX_ZONE[0] && w <= FIX_ZONE[1];
-      S.lastQ = good ? 'good' : 'ok'; S.flash = 0.35; S.bolts++;
-      try { onMend && onMend({ q: S.lastQ }); } catch { /* the server decides */ }
-      S.local = Math.max(S.local, 0) + (good ? 1 : 0.5); snd(good ? 'clink' : 'chop');
-      if (S.local >= 3 - 1e-9) finish('fixed');
-    }
-    if (S.stage === 'fix' && S.lock <= 0) {
-      const w = wrench(), good = w >= FIX_ZONE[0] && w <= FIX_ZONE[1];
-      S.lastQ = good ? 'good' : 'ok'; S.flash = 0.35; S.bolts++;
-      try { onFix && onFix({ cart: S.cart, q: S.lastQ }); } catch { /* the server decides */ }
-      S.local = fixTurn(S.local, S.lastQ);   // the server's own sum (wave 3 run lane)
-      snd(good ? 'clink' : 'chop');
-      if (S.local === 0) { S.jobs.fix = false; finish('fixed'); }
-    }
-  }
   function leaveOrMenu() {
     if (S.jobs.mach) close();
     else if (S.jobs.gas || S.jobs.fix) { if (S.jobs.gas && S.jobs.fix) menu(); else begin(S.jobs.gas ? 'gas' : 'fix'); } else close();
   }
-  function setHeld(src, v) { const was = held[src]; held[src] = v; if (v && !was) press(); }
 
+  // ---- co-op: who else is in the shop ------------------------------------------------------------
+  // The Rats at the pump (on foot) or in a cart parked at it, me included, in id order: my place spreads a crew over the spots.
+  function shopIds() {
+    const s = snap(), carts = s.carts ?? [];
+    return (s.players ?? []).filter(p => p.online !== false && (atPump(p) || carts.some(k => k.driver === p.id && cartAtPump(k)))).map(p => p.id).sort();
+  }
+  function rank() { const ids = shopIds(), i = ids.indexOf(myId()); return i < 0 ? 0 : i; }
+  // A mate is on spot i: the server's job says someone else did the last step there.
+  const busy = i => { const by = S.job?.by?.[i]; return by != null && by !== myId(); };
+
+  // ---- input: every device turned into one frame's gestures ---------------------------------------
+  const held = (...codes) => codes.some(k => keys.has(k));
+  function gather() {
+    const p = padNow, g = { y: 0, vx: 0, vy: 0, side: 0, act: false, spot: 0 };
+    const kx = (held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0), ky = (held('KeyS', 'ArrowDown') ? 1 : 0) - (held('KeyW', 'ArrowUp') ? 1 : 0);
+    if (p) {
+      const lt = (p.lt ?? 0) > 0.5, rt = (p.rt ?? 0) > 0.5;
+      g.y = Math.abs(p.ly) > 0.2 ? p.ly : Math.abs(p.ry) > 0.2 ? p.ry : lt && !rt ? -1 : rt && !lt ? 1 : 0;
+      [g.vx, g.vy] = Math.hypot(p.lx, p.ly) > 0.5 ? [p.lx, p.ly] : [p.rx, p.ry];
+      g.side = lt && !rt ? -1 : rt && !lt ? 1 : p.lx < -0.6 ? -1 : p.lx > 0.6 ? 1 : 0;
+      g.act = !!p.pressed?.[0];
+      g.spot = (p.pressed?.[5] ? 1 : 0) - (p.pressed?.[4] ? 1 : 0);
+    }
+    if (!g.y && ky) g.y = ky;
+    if (!g.vx && !g.vy && (kx || ky)) { const m = Math.hypot(kx, ky); g.vx = kx / m; g.vy = ky / m; }
+    if (!g.side && kx) g.side = kx;
+    if (ptr.down) {   // a drag: the handle follows the pointer's height, the bolt its angle, the jack its side
+      if (!g.y) g.y = clamp((ptr.y - LEVER.y) / LEVER.r, -1, 1);
+      const dx = ptr.x - WORK.x, dy = ptr.y - WORK.y, m = Math.hypot(dx, dy);
+      if (!g.vx && !g.vy && m > 18) { g.vx = dx / m; g.vy = dy / m; }
+      if (!g.side) g.side = dx < -40 ? -1 : dx > 40 ? 1 : 0;
+    }
+    if (ptr.act) { g.act = true; ptr.act = false; }
+    if (S.keyAct) { g.act = true; S.keyAct = false; }
+    if (S.keySpot) { g.spot = S.keySpot; S.keySpot = 0; }
+    return g;
+  }
+
+  // ---- the pump -------------------------------------------------------------------------------------
+  function tickGas(dt, g) {
+    const srv = S.can ? 0 : fuelOf(cartNow());
+    S.handle = g.y;
+    const strokes = S.local < 1 && S.lock <= 0 ? strokeStep(S.pumpS, g.y) : 0;
+    if (strokes) snd('chop');
+    const r = pumpStep(S.pumpS, dt, strokes);
+    if (r.kicked) snd('chop');
+    S.flowing = r.flow && S.local < 1; S.green = r.green && S.flowing;
+    if (S.flowing) {
+      const sw = S.green ? dt : 0, amt = flowOf(dt, sw) / (S.can ? GARAGE.CAN_FILL : 1);
+      S.local = Math.min(1, Math.max(S.local, srv) + amt); S.pump += dt; S.acc += dt; S.sweet += sw; S.sweetAcc += sw;
+      if (S.acc >= REPORT_EVERY) flush();
+      if (Math.floor(S.t * 6) !== Math.floor((S.t - dt) * 6)) snd('pour');
+    } else { if (S.acc > 0) flush(); S.local = Math.max(S.local, srv); }
+    S.shown += (S.local - S.shown) * Math.min(1, dt * 12);
+    if (S.local >= 0.999) { flush(); S.jobs.gas = false; finish(S.can ? 'can' : perfectFill(S.tally) ? 'perfect' : 'full'); }
+  }
+  function flush() {
+    if (S.acc <= 0) return;
+    const rep = { secs: +S.acc.toFixed(3), sweet: +Math.min(S.acc, S.sweetAcc).toFixed(3) };
+    if (!S.can) tallyAdd(S.tally, flowOf(rep.secs, rep.sweet), rep.secs, rep.sweet);   // the server's own tally (perfectFill)
+    try { if (S.can) onCan && onCan(rep); else onGas && onGas({ cart: S.cart, ...rep }); } catch { /* the server decides */ }
+    S.acc = 0; S.sweetAcc = 0;
+  }
+
+  // ---- the repair ------------------------------------------------------------------------------------
+  // The card shows my steps at once (repairTurn, the server's own sum) and takes the server's job as it is once the server
+  // has had time to see them all (RESYNC after my last report), so a refused step can never leave the card ahead of it.
+  // ALL TIGHT waits for the server's wear to reach 0.
+  function tickFix(dt, g) {
+    const cart = cartNow(); if (!cart) return;
+    if (wearOf(cart) <= 0) { S.jobs.fix = false; finish('fixed'); return; }
+    const srvJob = jobFor(cart), sameJob = srvJob.w0 === S.job.w0 && srvJob.prog.length === S.job.prog.length;
+    if (!sameJob || (!S.queue.length && S.t - S.sentAt > RESYNC)) S.job = srvJob;
+    else { S.job = { ...S.job, prog: S.job.prog.map((p, i) => Math.max(p, srvJob.prog[i])), by: srvJob.by ?? S.job.by }; S.job.at = jobWear(S.job); }
+    const n = S.job.prog.length;
+    if (!sameJob) S.spot = -1;
+    if (g.spot && n) for (let k = 1; k <= n; k++) { const i = ((Math.max(0, S.spot) + g.spot * k) % n + n) % n; if (!spotDone(S.job, i)) { if (i !== S.spot) { S.spot = i; startSpot(); } break; } }
+    if (S.spot < 0 || spotDone(S.job, S.spot)) { const i = pickSpot(n, rank(), j => spotDone(S.job, j), busy); if (i !== S.spot) { S.spot = i; startSpot(); } }
+    if (S.spot >= 0 && S.lock <= 0) {
+      const kind = spotKinds(S.job.w0)[S.spot];
+      let q = null;
+      if (kind === 'dent') { S.ringT += dt; if (g.act) { q = knockQ(ringPhase(S.ringT)); S.ringT = 0; } }
+      else if (kind === 'bolt') q = spinStep(S.spin, g.vx, g.vy, dt);
+      else q = jackStep(S.jack, g.side, dt);
+      if (q) step(q);
+    }
+    sendQueued(r => onFix && onFix({ cart: S.cart, spot: r.spot, q: r.q }));
+    S.shown += (S.job.at - S.shown) * Math.min(1, dt * 10);
+  }
+  function step(q) {
+    const r = repairTurn({ wear: S.job.at, rep: S.job }, S.spot, q, myId());
+    if (!r) return;
+    S.job = r.job; S.queue.push({ spot: S.spot, q }); S.lastQ = q; S.flash = 0.45;
+    snd(spotDone(S.job, S.spot) ? 'ding' : q === 'good' ? 'clink' : 'chop');
+  }
+  function sendQueued(send) {
+    if (!S.queue.length || S.t - S.sentAt < STEP_GAP) return;
+    try { send(S.queue.shift()); } catch { /* the server decides */ }
+    S.sentAt = S.t;
+  }
+
+  // ---- a broken machine: spin its bolts -------------------------------------------------------------------
+  function tickMend(dt, g) {
+    const b = snap().broken;
+    if (!b) { finish('fixed'); return; }
+    S.hits = !S.queue.length && S.t - S.sentAt > RESYNC ? b.hits ?? 0 : Math.max(S.hits, b.hits ?? 0);
+    if (S.lock <= 0 && S.hits < BREAK.HITS - 1e-9) {
+      const q = spinStep(S.spin, g.vx, g.vy, dt);
+      if (q) { S.hits += hitValue(q); S.queue.push({ q }); S.lastQ = q; S.flash = 0.45; snd(q === 'good' ? 'clink' : 'chop'); }
+    }
+    sendQueued(r => onMend && onMend({ q: r.q }));
+  }
+
+  // ---- events from main.js ---------------------------------------------------------------------------
+  function press() {   // Ⓐ / Space / click on a card: true when it was used here (else the game reads it as a knock)
+    if (S.stage === 'menu') { if (S.lock <= 0) choose(sel); return true; }
+    if (S.stage === 'done') { if (S.st > 0.5) leaveOrMenu(); return true; }
+    return false;
+  }
   function pointerPos(e) {
     if (!cv) return null;
     const r = cv.getBoundingClientRect();
     return r.width ? { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H } : null;
   }
   const cardAt = p => { if (!p) return -1; for (let i = 0; i < 2; i++) if (p.x >= CARD.x(i) && p.x <= CARD.x(i) + CARD.w && p.y >= CARD.y && p.y <= CARD.y + CARD.h) return i; return -1; };
+  function spotAt(p) {
+    if (!p || S.stage !== 'fix') return -1;
+    const kinds = spotKinds(S.job.w0);
+    for (let i = 0; i < kinds.length; i++) { const [x, y] = spotPos(kinds, i); if (Math.hypot(p.x - x, p.y - y) < 24) return i; }
+    return -1;
+  }
   function handlePointer(type, e) {
     if (!opened || !S) return;
+    const p = pointerPos(e);
     if (S.stage === 'menu') {
-      const i = cardAt(pointerPos(e));
+      const i = cardAt(p);
       if (type === 'move' && i >= 0) sel = i;
       else if (type === 'down' && i >= 0 && S.lock <= 0) { sel = i; choose(i); }
       return;
     }
-    if (type === 'down') setHeld('ptr', true); else if (type === 'up') setHeld('ptr', false);
+    if (p) { ptr.x = p.x; ptr.y = p.y; }
+    if (type === 'down') {
+      const s = spotAt(p);
+      if (s >= 0 && !spotDone(S.job, s)) { if (s !== S.spot) { S.spot = s; startSpot(); } return; }   // a click on a damage marker picks that spot
+      ptr.down = true; if (!press()) ptr.act = true;
+    } else if (type === 'up') ptr.down = false;
   }
+  const ACT_KEYS = ['Space', 'Enter', 'KeyE'];
+  const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', ...ACT_KEYS];
   function handleKey(type, e) {
     if (!opened || !S || !e) return false;
     const k = e.code || e.key, down = type === 'down';
     if (down && (k === 'Escape' || e.key === 'Escape')) { close(); return true; }
-    if (k === 'Space' || k === 'Enter' || e.key === ' ' || e.key === 'Enter') { if (down && e.repeat) return true; setHeld('key', down); return true; }
-    const L = k === 'ArrowLeft' || k === 'KeyA', R = k === 'ArrowRight' || k === 'KeyD';
-    if ((L || R) && S.stage === 'menu') { if (down && !e.repeat) sel = clamp(sel + (R ? 1 : -1), 0, 1); return true; }
-    return L || R || k === 'ArrowUp' || k === 'ArrowDown' || k === 'KeyW' || k === 'KeyS';
+    if (!GAME_KEYS.includes(k)) return false;
+    if (!down) { keys.delete(k); return true; }
+    if (e.repeat) return true;
+    keys.add(k);
+    if (S.stage === 'menu' && ['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'].includes(k)) sel = clamp(sel + (k === 'KeyD' || k === 'ArrowRight' ? 1 : -1), 0, 1);
+    if (k === 'Tab') S.keySpot = e.shiftKey ? -1 : 1;
+    if (ACT_KEYS.includes(k) && !press()) S.keyAct = true;
+    return true;
   }
-  let padNav = 0;
-  function stepPad(pad, dt) {
-    void dt;
+  function stepPad(pad) {
     if (!opened || !S) return;
-    if (!pad) { if (held.pad) setHeld('pad', false); padNav = 0; return; }
-    const down = pad.down || [], pressed = pad.pressed || [];
+    padNow = pad || null;
+    if (!pad) { padNav = 0; return; }
+    const pressed = pad.pressed || [];
     if (pressed[1]) { close(); return; }
     const sx = pad.lx || 0, dirNow = sx > 0.6 ? 1 : sx < -0.6 ? -1 : 0;
     let nav = (pressed[15] ? 1 : 0) - (pressed[14] ? 1 : 0);
-    if (!nav && dirNow && dirNow !== padNav) nav = dirNow;
+    if (S.stage === 'menu') { if (!nav && dirNow && dirNow !== padNav) nav = dirNow; if (nav) sel = clamp(sel + nav, 0, 1); }
+    else if (nav && S.stage === 'fix') S.keySpot = nav;   // the D-pad also steps through the spots
     padNav = dirNow;
-    if (nav && S.stage === 'menu') sel = clamp(sel + nav, 0, 1);
-    setHeld('pad', !!(down[0] || down[7]));
+    if (pressed[0] && press()) padNow = { ...pad, pressed: [] };   // Ⓐ on a card is not also a knock
   }
 
   function tick(dt) {
     if (!opened || !S) return;
     dt = clamp(dt || 0, 0, 0.05);
     S.t += dt; S.st += dt; S.lock = Math.max(0, S.lock - dt); S.flash = Math.max(0, S.flash - dt);
-    const cart = cartNow();
-    if (S.stage === 'gas') {
-      const srv = S.can ? 0 : fuelOf(cart);
-      if (isHeld() && S.lock <= 0 && S.local < 1) {
-        const g = inGreen(), amt = dt * (g ? GARAGE.SWEET_X : 1) / GARAGE.FILL_SECS / (S.can ? GARAGE.CAN_FILL : 1);
-        S.local = Math.min(1, Math.max(S.local, srv) + amt); S.pump += dt; S.acc += dt; if (g) { S.sweet += dt; S.sweetAcc = (S.sweetAcc ?? 0) + dt; }
-        if (S.acc >= REPORT_EVERY) { flush(); }
-        if (Math.floor(S.t * 8) !== Math.floor((S.t - dt) * 8)) snd('pour');
-      } else { if (S.acc > 0) flush(); S.local = Math.max(S.local, srv); }
-      S.shown += (S.local - S.shown) * Math.min(1, dt * 12);
-      if (S.local >= 0.999) { flush(); S.jobs.gas = false; finish(S.can ? 'can' : S.sweet / Math.max(0.01, S.pump) >= GARAGE.PERFECT_SWEET && S.pump >= GARAGE.PERFECT_MIN * GARAGE.FILL_SECS * 0.5 ? 'perfect' : 'full'); }
-    } else if (S.stage === 'mfix' || S.stage === 'paid') {
-      const b = state?.()?.broken;
-      if (!b) finish('fixed');   // fixed by a mate, by the clock, or by the fee
-      else if (S.stage === 'mfix') { S.local = Math.max(S.local, b.hits ?? 0); S.shown += (S.local - S.shown) * Math.min(1, dt * 10); }
-    } else if (S.stage === 'fix') {
-      S.shown += (S.local - S.shown) * Math.min(1, dt * 10);
-    } else if (S.stage === 'done' && S.st > 3) leaveOrMenu();
-    draw();
-  }
-  function flush() {
-    if (S.acc <= 0) return;
-    const rep = { secs: +S.acc.toFixed(3), sweet: +Math.min(S.acc, S.sweetAcc ?? 0).toFixed(3) };
-    try { if (S.can) onCan && onCan(rep); else onGas && onGas({ cart: S.cart, ...rep }); } catch { /* the server decides */ }
-    S.acc = 0; S.sweetAcc = 0;
+    const g = gather(); if (padNow) padNow = { ...padNow, pressed: [] };   // a pad press is read once
+    if (S.stage === 'gas') tickGas(dt, g);
+    else if (S.stage === 'fix') tickFix(dt, g);
+    else if (S.stage === 'mfix') tickMend(dt, g);
+    else if (S.stage === 'paid') { if (!snap().broken) finish('fixed'); }
+    else if (S.stage === 'done' && S.st > 3) leaveOrMenu();
+    if (opened) draw();
   }
 
-  // ---- drawing ------------------------------------------------------------------
+  // ---- drawing ------------------------------------------------------------------------------------
   function drawCart(x, y, tone) {
     c.fillStyle = tone === 'rough' ? '#9aa0a6' : '#f1f3f5'; rrect(c, x, y, 250, 70, 14); c.fill();
     c.fillStyle = '#2d6a4f'; c.fillRect(x + 20, y - 38, 150, 8); c.fillRect(x + 28, y - 36, 6, 40); c.fillRect(x + 156, y - 36, 6, 40);
@@ -182,19 +295,10 @@ export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound
     c.strokeStyle = INK; c.lineWidth = 3; rrect(c, x, y, w, h, 12); c.stroke();
     text(c, label, x + w / 2, y + h + 20, 18, DIM);
   }
-  function drawBar(y, pos, zone, label) {
-    const x0 = 70, x1 = 570;
-    c.fillStyle = 'rgba(255,255,255,0.14)'; rrect(c, x0, y, x1 - x0, 34, 17); c.fill();
-    c.fillStyle = 'rgba(111,207,124,0.85)'; c.fillRect(x0 + (x1 - x0) * zone[0], y, (x1 - x0) * (zone[1] - zone[0]), 34);
-    c.strokeStyle = INK; c.lineWidth = 3; rrect(c, x0, y, x1 - x0, 34, 17); c.stroke();
-    const nx = x0 + (x1 - x0) * pos;
-    c.fillStyle = ACCENT; c.fillRect(nx - 4, y - 8, 8, 50);
-    text(c, label, 320, y - 22, 18, DIM);
-  }
   function drawMenu() {
     text(c, S.jobs.mach ? `THE ${S.mach.label.toUpperCase()} IS DOWN` : 'WHAT NEEDS DOING?', 22, 34, 36, ACCENT, 'left');
     const cart = cartNow();
-    const cards = S.jobs.mach ? [['WRENCH', '3 TURNS', true], ['FIX NOW', S.mach.cost == null ? '' : `$${S.mach.cost}`, S.mach.cost != null && cashNow() >= S.mach.cost]] : [['GAS', `${Math.round(fuelOf(cart) * 100)}% FULL`, S.jobs.gas], ['FIX', wearTone(wearOf(cart)) === 'ok' ? 'LIKE NEW' : wearTone(wearOf(cart)) === 'worn' ? 'DENTED' : 'BEAT UP', S.jobs.fix]];
+    const cards = S.jobs.mach ? [['SPIN BOLTS', `${BREAK.HITS} BOLTS`, true], ['FIX NOW', S.mach.cost == null ? '' : `$${S.mach.cost}`, S.mach.cost != null && cashNow() >= S.mach.cost]] : [['GAS', `${Math.round(fuelOf(cart) * 100)}% FULL`, S.jobs.gas], ['FIX', wearTone(wearOf(cart)) === 'ok' ? 'LIKE NEW' : wearTone(wearOf(cart)) === 'worn' ? 'DENTED' : 'BEAT UP', S.jobs.fix]];
     cards.forEach(([name, sub, on], i) => {
       const x = CARD.x(i), y = CARD.y, hot = i === sel;
       c.fillStyle = hot ? 'rgba(255,179,71,0.25)' : 'rgba(255,255,255,0.08)'; rrect(c, x, y, CARD.w, CARD.h, 18); c.fill();
@@ -205,30 +309,94 @@ export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound
       text(c, on ? sub : S.jobs.mach ? sub || 'NOT ENOUGH' : 'ALL GOOD', x + CARD.w / 2, y + 190, 20, tone);
     });
   }
-  function drawCan(x, y) {
-    c.fillStyle = '#d8352a'; rrect(c, x + 40, y - 20, 130, 150, 16); c.fill();
-    c.fillStyle = '#9c231b'; c.fillRect(x + 56, y + 70, 98, 10); c.fillRect(x + 56, y + 96, 98, 10);
-    c.fillStyle = '#d8352a'; rrect(c, x + 60, y - 50, 70, 40, 10); c.fill();
-    c.fillStyle = '#1d1d1f'; c.fillRect(x + 170, y - 10, 36, 10); c.fillRect(x + 196, y - 34, 10, 34);
-    text(c, 'GAS', x + 105, y + 30, 34, INK);
+  function drawLever() {
+    const { x, y, r } = LEVER, hy = y + clamp(S.handle, -1, 1) * r;
+    c.fillStyle = 'rgba(255,255,255,0.12)'; rrect(c, x - 14, y - r - 14, 28, r * 2 + 28, 14); c.fill();
+    c.strokeStyle = 'rgba(255,248,236,0.4)'; c.lineWidth = 2; rrect(c, x - 14, y - r - 14, 28, r * 2 + 28, 14); c.stroke();
+    c.fillStyle = S.pumpS.kick > 0 ? BAD : ACCENT; rrect(c, x - 46, hy - 13, 92, 26, 13); c.fill();
+    text(c, '▲', x, y - r - 34, 22, DIM); text(c, '▼', x, y + r + 34, 22, DIM);
+  }
+  function drawDial() {
+    const { x, y, r, a0, sweep } = DIAL, ang = v => a0 + sweep * clamp(v, 0, 1);
+    const arc = (v0, v1, col) => { c.strokeStyle = col; c.lineWidth = 22; c.beginPath(); c.arc(x, y, r, ang(v0), ang(v1)); c.stroke(); };
+    arc(0, PUMP.FLOW, 'rgba(255,255,255,0.15)'); arc(PUMP.FLOW, PUMP.GREEN[0], 'rgba(255,248,236,0.45)');
+    arc(PUMP.GREEN[0], PUMP.GREEN[1], GREEN); arc(PUMP.GREEN[1], 0.9, 'rgba(255,248,236,0.45)'); arc(0.9, 1, BAD);
+    const a = ang(S.pumpS.p);
+    c.strokeStyle = INK; c.lineWidth = 7; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * (r - 6), y + Math.sin(a) * (r - 6)); c.stroke();
+    c.fillStyle = INK; c.beginPath(); c.arc(x, y, 12, 0, 7); c.fill();
+    const word = S.pumpS.kick > 0 ? ['KICKED OFF!', BAD] : S.green ? ['DOUBLE FLOW', GREEN] : S.flowing ? (S.pumpS.p > PUMP.GREEN[1] ? ['EASY NOW', ACCENT] : ['FASTER', DIM]) : ['PUMP IT', DIM];
+    text(c, word[0], x, y + r + 34, 30, word[1]);
   }
   function drawGas() {
-    const cart = cartNow();
+    const mates = shopIds().length - 1;
     text(c, S.can ? 'FILL THE GAS CAN' : 'FILL THE TANK', 22, 34, 36, ACCENT, 'left');
-    if (S.can) drawCan(80, 160); else drawCart(80, 130, wearTone(wearOf(cart)));
-    drawGauge(500, 80, 70, 200, S.shown, S.can ? 'CAN' : `${Math.round(S.shown * 100)}%`);
-    drawBar(320, needle(), GREEN_BAND, isHeld() ? (inGreen() ? 'DOUBLE FLOW' : 'PUMPING') : 'HOLD TO PUMP');
-    if (isHeld() && S.local < 1) { c.strokeStyle = inGreen() ? GREEN : INK; c.lineWidth = 8; c.beginPath(); c.moveTo(330, 150); c.quadraticCurveTo(420, 120, 500, 150); c.stroke(); }
+    if (!S.can && mates > 0) text(c, `+${mates} RAT${mates > 1 ? 'S' : ''} PUMPING`, 618, 34, 22, MATE, 'right');
+    drawLever(); drawDial();
+    drawGauge(510, 70, 70, 210, S.shown, S.can ? 'CAN' : `${Math.round(S.shown * 100)}%`);
+    if (S.flowing) { c.strokeStyle = S.green ? GREEN : INK; c.lineWidth = 8; c.beginPath(); c.moveTo(420, 130); c.quadraticCurveTo(470, 80, 510, 100); c.stroke(); }
+  }
+  function drawSpotIcon(kind, x, y, s, col) {
+    c.fillStyle = col; c.strokeStyle = col; c.lineWidth = Math.max(2, s / 6);
+    if (kind === 'tire') { c.beginPath(); c.arc(x, y, s, 0, 7); c.stroke(); c.beginPath(); c.arc(x, y, s * 0.35, 0, 7); c.fill(); }
+    else if (kind === 'bolt') { c.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; c.lineTo(x + Math.cos(a) * s, y + Math.sin(a) * s); } c.closePath(); c.fill(); }
+    else { c.beginPath(); for (let k = 0; k < 5; k++) { const a = k * 1.2566 + 0.3; c.moveTo(x, y); c.lineTo(x + Math.cos(a) * s, y + Math.sin(a) * s); c.lineTo(x + Math.cos(a + 0.5) * s * 0.55, y + Math.sin(a + 0.5) * s * 0.55); } c.stroke(); }   // a crumple: cracks out from the middle
+  }
+  function drawPips(x, y, prog, steps) {
+    for (let i = 0; i < steps; i++) {
+      const f = clamp(prog - i, 0, 1), px = x + (i - (steps - 1) / 2) * 34;
+      c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.arc(px, y, 11, 0, 7); c.fill();
+      if (f > 0) { c.fillStyle = GREEN; c.beginPath(); c.arc(px, y, 11 * Math.sqrt(f), 0, 7); c.fill(); }
+    }
+  }
+  function drawWork(kind, prog) {
+    const { x, y } = WORK;
+    if (kind === 'dent') {
+      c.fillStyle = '#c9ced3'; c.beginPath(); c.arc(x, y, DENT_R, 0, 7); c.fill(); drawSpotIcon('dent', x, y, DENT_R * 0.7, '#5b6168');
+      c.strokeStyle = 'rgba(111,207,124,0.45)'; c.lineWidth = 14; c.beginPath(); c.arc(x, y, DENT_R, 0, 7); c.stroke();
+      const ph = ringPhase(S.ringT), rr = DENT_R * 3 * (1 - ph);   // on the dent at phase 2/3
+      c.strokeStyle = knockQ(ph) === 'good' ? GREEN : INK; c.lineWidth = 6; c.beginPath(); c.arc(x, y, Math.max(3, rr), 0, 7); c.stroke();
+    } else if (kind === 'bolt') {
+      c.strokeStyle = 'rgba(255,255,255,0.2)'; c.lineWidth = 14; c.beginPath(); c.arc(x, y, 62, 0, 7); c.stroke();
+      c.strokeStyle = GREEN; c.beginPath(); c.arc(x, y, 62, -Math.PI / 2, -Math.PI / 2 + spinTurn(S.spin) * Math.PI * 2); c.stroke();
+      c.save(); c.translate(x, y); c.rotate((S.spin.a ?? -Math.PI / 2) + Math.PI / 2); drawSpotIcon('bolt', 0, 0, 34, '#c9ced3'); c.fillStyle = '#5b6168'; c.fillRect(-6, -40, 12, 22); c.restore();
+      text(c, '↻', x + 92, y, 40, DIM);
+    } else {
+      const lift = prog / GARAGE.SPOT_STEPS;
+      c.fillStyle = '#e0b02a'; c.fillRect(x - 30, y + 30 - lift * 24, 60, 14 + lift * 24);
+      c.fillStyle = '#222'; c.beginPath(); c.arc(x, y - lift * 24, 40, 0, 7); c.fill(); c.fillStyle = '#888'; c.beginPath(); c.arc(x, y - lift * 24, 14, 0, 7); c.fill();
+      for (const [sd, lab] of [[-1, PAD.LT], [1, PAD.RT]]) {
+        const on = S.jack.side === sd;
+        c.fillStyle = on ? ACCENT : 'rgba(255,255,255,0.15)'; rrect(c, x + sd * 110 - 34, y - 22, 68, 44, 12); c.fill();
+        text(c, dev() === 'pad' ? lab : sd < 0 ? '◀' : '▶', x + sd * 110, y, 24, on ? '#2a1d10' : DIM);
+      }
+    }
   }
   function drawFix() {
-    const cart = cartNow(), m = S.stage === 'mfix';
-    text(c, m ? `FIX THE ${S.mach.label.toUpperCase()}` : 'TIGHTEN THE BOLTS', 22, 34, 36, ACCENT, 'left');
-    if (m) { c.fillStyle = '#c0392b'; rrect(c, 160, 100, 160, 140, 14); c.fill(); c.fillStyle = '#1b2a1b'; c.fillRect(185, 125, 110, 40); text(c, '⚙', 240, 205, 44, INK); text(c, 'OUT OF ORDER', 240, 268, 18, BAD); } else drawCart(80, 130, wearTone(S.local));
-    if (m) drawGauge(500, 80, 70, 200, S.shown / 3, `${Math.min(3, Math.floor(S.local + 1e-9))} / 3`);
-    else drawGauge(500, 80, 70, 200, S.shown, `${Math.round(S.shown * 100)}% WORN`, false);
-    drawBar(320, wrench(), FIX_ZONE, S.flash > 0 ? (S.lastQ === 'good' ? 'CLEAN TURN' : 'SLIPPED') : 'TAP IN THE GREEN');
-    for (let i = 0; i < (m ? 3 : 8); i++) { c.fillStyle = i < (m ? Math.floor(S.local + 1e-9) : S.bolts % 9) ? GREEN : 'rgba(255,255,255,0.25)'; c.beginPath(); c.arc((m ? 205 : 130) + i * 40, m ? 290 : 250, 10, 0, 7); c.fill(); }
-    void cart;
+    const kinds = spotKinds(S.job.w0), n = kinds.length, mine = S.spot;
+    text(c, 'FIX THE CART', 22, 34, 36, ACCENT, 'left');
+    const left = S.job.prog.filter((_, i) => !spotDone(S.job, i)).length;
+    text(c, left ? `${left} SPOT${left > 1 ? 'S' : ''} LEFT` : 'CHECKING…', 540, 34, 24, left ? INK : DIM, 'right');
+    drawCart(CART.x, CART.y, wearTone(S.shown));
+    for (let i = 0; i < n; i++) {
+      const [x, y] = spotPos(kinds, i), done = spotDone(S.job, i), mate = !done && i !== mine && busy(i);
+      c.fillStyle = done ? GREEN : i === mine ? ACCENT : mate ? MATE : 'rgba(30,24,44,0.9)'; c.beginPath(); c.arc(x, y, 20, 0, 7); c.fill();
+      if (i === mine && !done) { c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 25 + Math.sin(S.t * 6) * 2, 0, 7); c.stroke(); }
+      if (done) text(c, '✓', x, y + 1, 24, '#14301a'); else drawSpotIcon(kinds[i], x, y, 11, i === mine || mate ? '#2a1d10' : INK);
+      if (mate) text(c, 'MATE', x, y - 32, 14, MATE);
+    }
+    drawGauge(570, 70, 46, 190, S.shown, 'WEAR', false);
+    if (mine < 0) { text(c, left ? 'YOUR MATES HAVE IT' : 'CHECKING…', 320, 300, 30, MATE); return; }
+    const prog = S.job.prog[mine];
+    text(c, S.flash > 0 ? (S.lastQ === 'good' ? 'CLEAN!' : 'SLOPPY') : KIND_NAME[kinds[mine]], 40, 262, 26, S.flash > 0 ? (S.lastQ === 'good' ? GREEN : ACCENT) : INK, 'left');
+    drawWork(kinds[mine], prog);
+    drawPips(520, 320, prog, GARAGE.SPOT_STEPS);
+  }
+  function drawMend() {
+    text(c, `FIX THE ${S.mach.label.toUpperCase()}`, 22, 34, 36, ACCENT, 'left');
+    c.fillStyle = '#c0392b'; rrect(c, 60, 80, 150, 130, 14); c.fill(); c.fillStyle = '#1b2a1b'; c.fillRect(82, 100, 106, 38); text(c, 'OUT OF ORDER', 135, 186, 16, BAD);
+    drawWork('bolt', 0);
+    text(c, S.flash > 0 ? (S.lastQ === 'good' ? 'CLEAN!' : 'SLOPPY') : 'SPIN THE BOLTS', 40, 262, 26, S.flash > 0 ? (S.lastQ === 'good' ? GREEN : ACCENT) : INK, 'left');
+    drawPips(520, 320, S.hits, BREAK.HITS);
   }
   function drawDone() {
     text(c, S.kind === 'fixed' ? (S.jobs.mach ? 'BACK IN BUSINESS' : 'ALL TIGHT') : S.kind === 'perfect' ? 'PERFECT FILL' : S.kind === 'can' ? 'CAN FULL' : 'FULL TANK', 320, 150, 52, S.kind === 'perfect' ? ACCENT : GREEN);
@@ -236,13 +404,20 @@ export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound
     if (S.kind === 'perfect') text(c, `TURBO ${GARAGE.PERFECT_BOOST} S`, 320, 215, 28, INK);
     text(c, S.joke, 320, 280, 20, DIM, 'center', 600);
   }
-  function hint() {   // device-aware like kitchen.js: a keyboard acts on Space / click, never on the A key (that steers left)
-    const pad = typeof document !== 'undefined' && !!document.body?.classList.contains('pad');
-    const use = pad ? 'Ⓐ' : 'Space', leave = pad ? 'Ⓑ to leave' : 'Esc to leave';
-    if (S.stage === 'menu') return `${pad ? 'D-pad or stick' : 'Left / Right'} to choose · ${use} to start · ${leave}`;
-    if (S.stage === 'gas') return `Hold ${use} to ${S.can ? 'fill the can' : 'pump'} · stay in the green · ${leave}`;
-    if (S.stage === 'fix' || S.stage === 'mfix') return `Tap ${use} when the wrench hits the green · ${leave}`;
-    return `${use} to continue`;
+  // The hint line: every button named through bindings.js (btn / PAD), for the device last used.
+  function hint() {
+    const d = dev(), pad = d === 'pad', leave = `${btn('gleave', d)} to leave`, spin = pad ? `Spin ${btn('gpump', d)} round` : `${btn('gspin', d)} round in turn, or drag circles`;
+    if (S.stage === 'menu') return `${btn('nav', d)} to choose · ${btn('gknock', d)} to start · ${leave}`;
+    if (S.stage === 'gas') return pad ? `${btn('gpump', d)} up and down, or ${PAD.LT} ${PAD.RT} in turn · stay in the green · ${leave}` : `${btn('gpump', d)} in turn, or drag the handle · stay in the green · ${leave}`;
+    if (S.stage === 'fix' && S.spot >= 0) {
+      const kind = spotKinds(S.job.w0)[S.spot], next = `${btn('gspot', d)} next spot`;
+      if (kind === 'dent') return `${btn('gknock', d)} as the ring hits the dent · ${next} · ${leave}`;
+      if (kind === 'bolt') return `${spin} · ${next} · ${leave}`;
+      return `${pad ? `${PAD.LT}, ${PAD.RT}` : btn('gjack', d)} in turn, fast · ${next} · ${leave}`;
+    }
+    if (S.stage === 'mfix') return `${spin} · ${leave}`;
+    if (S.stage === 'fix') return leave;
+    return `${btn('gknock', d)} to continue`;
   }
   function draw() {
     if (!c) return;
@@ -251,8 +426,9 @@ export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound
     const g = c.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, 'rgba(46,38,66,0.96)'); g.addColorStop(1, 'rgba(26,20,38,0.98)');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    if (S.stage === 'menu') drawMenu(); else if (S.stage === 'gas') drawGas(); else if (S.stage === 'fix' || S.stage === 'mfix') drawFix(); else if (S.stage === 'paid') { text(c, 'PAID', 320, 190, 52, GREEN); text(c, 'THE MECHANIC WAVES', 320, 260, 22, DIM); }
-    else if (S.stage === 'never') drawFix(); else drawDone();
+    if (S.stage === 'menu') drawMenu(); else if (S.stage === 'gas') drawGas(); else if (S.stage === 'fix') drawFix(); else if (S.stage === 'mfix') drawMend();
+    else if (S.stage === 'paid') { text(c, 'PAID', 320, 190, 52, GREEN); text(c, 'THE MECHANIC WAVES', 320, 260, 22, DIM); }
+    else drawDone();
     c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(0, H - 40, W, 40);
     text(c, hint(), 320, H - 20, 19, DIM, 'center', 610);
   }
@@ -266,21 +442,24 @@ export function createGarage({ root, onGas, onCan, onFix, onMend, onPay, onSound
     cv.style.cssText = `width:min(94vw,${Math.round((90 * W) / H)}vh);aspect-ratio:${W}/${H};height:auto;border:4px solid var(--accent,${ACCENT});border-radius:20px;background:var(--panel,rgba(28,22,40,0.82));box-shadow:0 12px 40px #000a;touch-action:none;cursor:crosshair`;
     c = cv.getContext('2d'); wrapEl.appendChild(cv); (root || document.body).appendChild(wrapEl);
   }
-  // open({ cart: index, gas: bool, fix: bool }): the jobs this cart needs right now.
+  // open({ cart: index, gas: bool, fix: bool }) / open({ can: true }) / open({ machine, label, cost }).
   function open(opts = {}) {
     if (!built) build();
-    S = { t: 0, st: 0, lock: 0.25, cart: opts.cart | 0, jobs: { gas: !!opts.gas || !!opts.can, fix: !!opts.fix && !opts.can }, stage: 'menu', can: !!opts.can };
+    S = { t: 0, st: 0, lock: 0.25, cart: opts.cart | 0, jobs: { gas: !!opts.gas || !!opts.can, fix: !!opts.fix && !opts.can }, stage: 'menu', can: !!opts.can, queue: [], sentAt: -9 };
     if (opts.machine) { S.jobs = { mach: true }; S.mach = { id: opts.machine, label: opts.label ?? 'machine', cost: opts.cost ?? null }; }
     else if (!S.jobs.gas && !S.jobs.fix) S.jobs.gas = true;
     opened = true; wrapEl.style.display = 'flex';
-    held.key = held.ptr = held.pad = false;
+    keys.clear(); ptr.down = false; ptr.act = false; padNow = null;
     menu(); draw();
   }
   function close() {
     if (!opened) return;
-    if (S && S.acc > 0) flush();
+    if (S?.stage === 'gas' && S.acc > 0) flush();
+    if (S?.queue?.length && S.t - S.sentAt >= STEP_GAP) sendQueued(r => (S.stage === 'mfix' ? onMend && onMend({ q: r.q }) : onFix && onFix({ cart: S.cart, spot: r.spot, q: r.q })));   // the last step, if its gap is up
     opened = false; if (wrapEl) wrapEl.style.display = 'none';
-    held.key = held.ptr = held.pad = false;
+    keys.clear(); ptr.down = false; padNow = null;
   }
-  return { open, close, get isOpen() { return opened; }, handlePointer, handleKey, stepPad, tick };
+  // For scripts/flows.mjs (rr.garage.debug in ?debug): what is on the card, so a bot can play it like a player.
+  const debug = () => (S ? { stage: S.stage, spot: S.spot ?? null, kind: S.stage === 'fix' && S.spot >= 0 ? spotKinds(S.job.w0)[S.spot] : S.stage === 'mfix' ? 'bolt' : null, ring: S.ringT ?? 0, pressure: S.pumpS?.p ?? 0, kick: S.pumpS?.kick ?? 0, job: S.job ?? null } : null);
+  return { open, close, get isOpen() { return opened; }, handlePointer, handleKey, stepPad, tick, debug };
 }

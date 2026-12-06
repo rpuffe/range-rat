@@ -47,7 +47,7 @@ import * as SET from './settings.js';
 import { createSwing, strikeToLaunch } from './swing.js';
 import { createScenery } from './scenery.js';
 import { createKitchen } from './kitchen.js';
-import { createGarage } from './garage.js';   // the machine shop: the pump and the wrench (garagerules.js)
+import { createGarage } from './garage.js';   // the machine shop: the pump and the repair games (garagerules.js, garagegames.js)
 import { createGarageView } from './garageview.js';
 import { createCartWear } from './cartwear.js';   // gas gauge, dents and smoke on the cart itself (fb2 carts)
 import { BREAK_AT, BREAK_LINES, atMachine } from './breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
@@ -1397,25 +1397,26 @@ const kitchen = createKitchen({
     else if (name === 'sizzle-off') SIZZLE.on?.set(0);
   },
 });
-// The machine shop (garage.js): Ⓐ at the pump, on foot or in a parked cart, opens the pump and the wrench for that cart.
+// The machine shop (garage.js): Ⓐ at the pump, on foot or in a parked cart, opens the pump and the repairs for that cart.
 const garageView = createGarageView(scene);
 const garage = createGarage({
   root: document.body,
   state: () => crew,
+  meId: () => me.id,
   onGas: ({ cart, secs, sweet }) => link?.act({ t: 'gas', cart, secs, sweet }),
   onCan: ({ secs, sweet }) => link?.act({ t: 'can', secs, sweet }),   // the same pump, into a gas can
-  onFix: ({ cart, q }) => link?.act({ t: 'fix', cart, q }),
-  onMend: ({ q }) => link?.act({ t: 'mend', q }),   // a broken machine: one wrench turn
+  onFix: ({ cart, spot, q }) => link?.act({ t: 'fix', cart, spot, q }),   // one step on one damage spot (garagerules repairTurn)
+  onMend: ({ q }) => link?.act({ t: 'mend', q }),   // a broken machine: one bolt turn
   onPay: () => link?.act({ t: 'mendpay' }),         // ...or pay to skip
   onSound(name) { if (name === 'pour') SFX.scoop(); else if (name === 'clink' || name === 'ding') SFX.cash(1); else if (name === 'chop') SFX.swing(0.15); },
 });
-const garageJobs = c => ({ gas: !!crew.garage?.gas && fuelOf(c) < 0.999, fix: !!crew.garage?.repair && !crew.broken && wearOf(c) >= GARAGE.WEAR_MIN });   // one repair loop at a time: the cart's wrench waits while a machine is down
-const garageCart = () => (driving() ? (cartAtPump(crewCarts()[myCartIdx()]) ? crewCarts()[myCartIdx()] : null) : atPump(me) ? cartToServe(crewCarts().filter(c => !c.driver || c.driver === me.id)) : null);
+const garageJobs = c => ({ gas: !!crew.garage?.gas && fuelOf(c) < 0.999, fix: !!crew.garage?.repair && !crew.broken && wearOf(c) >= GARAGE.WEAR_MIN });   // one repair loop at a time: the cart's repair waits while a machine is down
+const garageCart = () => (driving() ? (cartAtPump(crewCarts()[myCartIdx()]) ? crewCarts()[myCartIdx()] : null) : atPump(me) ? cartToServe(crewCarts().filter(c => (!c.driver || c.driver === me.id) && (garageJobs(c).gas || garageJobs(c).fix))) : null);   // fb4 games: the nearest cart that needs a job (a sound cart parked nearer the pump used to hide a dented one)
 // The gas can (garagerules.js): a cart has run dry, so a Rat on foot fills a can at the pump, carries it over and pours it in.
 const canPour = () => playing() && crew.phase === 'shift' && me.down <= 0 && !me.diving && !me.wand && !driving() && !!me.can && !!crew.garage?.gas && !!cartToPour(me, crewCarts());
 const canCan = () => playing() && crew.phase === 'shift' && me.down <= 0 && !me.diving && !me.wand && !driving() && !me.can && !!crew.garage?.gas && atPump(me) && anyDry(crewCarts());
 const canGarage = () => { if (!playing() || crew.phase !== 'shift' || me.down > 0 || me.diving || me.wand || !crew.garage?.open) return false; const c = garageCart(); if (!c) return false; const j = garageJobs(c); return j.gas || j.fix; };
-// A broken machine (breakdownrules.js): the same overlay, the same wrench, plus the pay-to-skip card.
+// A broken machine (breakdownrules.js): the same overlay: spin its bolts, or the pay-to-skip card.
 let garageMach = null, garageCan = false;   // fb3-rev: which job the overlay is on (a machine, the gas can, else a cart)
 const canMend = () => playing() && crew.phase === 'shift' && me.down <= 0 && !me.diving && !me.wand && !driving() && !!crew.broken && atMachine(me, crew.broken.machine);
 function openMend() { releaseMouse(); keys.clear(); garageCan = false; garageMach = crew.broken.machine; garage.open({ machine: garageMach, label: BREAK_AT[garageMach].label, cost: crew.broken.cost }); }
@@ -2641,7 +2642,7 @@ if (!/[?&]noprewarm/.test(location.search)) TEX.ready.then(() => prewarm({ rende
 else TEX.ready.then(() => loadBar(1));
 
 // Dev hook: /?debug exposes live state for poking at from the console.
-if (new URLSearchParams(location.search).has('debug')) window.rr = { geoCacheStats /* recs #8 */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
+if (new URLSearchParams(location.search).has('debug')) window.rr = { geoCacheStats /* recs #8 */, garage /* fb4 games: garage.debug for scripts/flows.mjs */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
   scene, mowe, renderer, perf };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
 // ?signs: draw each sign's facing and log any mesh whose world normal disagrees with signs.js (loaded only then).
 if (new URLSearchParams(location.search).has('signs')) import('./signsdebug.js').then(m => m.installSignDebug({ scene, venue: () => crew ? (crew.endless ? 6 : crew.venue ?? 0) : 0 }));

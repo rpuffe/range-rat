@@ -22,7 +22,7 @@ import { VenueHooks, MODULES } from './venues/index.mjs';
 import { tourneyEve } from './venues/tourney.mjs';   // council round 14 #3b (builder 3's hand-off): the Tournament's eve line
 import { RUSH_EVE } from '../web/js/goldrush.js';      // council round 14 #1 (builder 2's hand-off): the Gold Rush's eve line
 import { endingReadyFrom, ENDING_READY_SECS } from '../web/js/dayend.js';   // council round 14 6.7 (builder 4): the end card's hold
-import { GARAGE, gasOpen, repairOpen, garageOpen, fuelOf, wearOf, burn, cartSpeedMul, gasFlow, perfectFill, addWear, fixAmount, atPump, cartAtPump, morningFuel, pour, stalled, needsCan, cartToPour, canFlow, bounced, fixTurn } from '../web/js/garagerules.js';   // the machine shop (gas, repairs, electric carts)
+import { GARAGE, gasOpen, repairOpen, garageOpen, fuelOf, wearOf, burn, cartSpeedMul, gasFlow, perfectFill, addWear, tallyAdd, atPump, cartAtPump, morningFuel, pour, stalled, needsCan, cartToPour, canFlow, bounced, repairTurn } from '../web/js/garagerules.js';   // the machine shop (gas, repairs, electric carts)
 import { BREAK, breakable, rollAt, pickMachine, breakdownDue, newBreak, mend, breakTick, breakLeft, skipCost, skipPrice, atMachine, BREAK_AT } from '../web/js/breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
 import { halfLapPose } from '../web/js/autopilot.js';   // playthrough 5 C6
 import { debrisLeft } from './venues/orbit.mjs';
@@ -102,7 +102,7 @@ export function cleanName(s) {
   return [...s].slice(0, NAME_MAX).join('').trim();
 }
 
-const cartWire = c => ({ i: c.i, x: +c.x.toFixed(2), z: +c.z.toFixed(2), yaw: +c.yaw.toFixed(3), driver: c.driver, load: c.load, boost: +c.boostT.toFixed(1), mud: +c.mud.toFixed(3), ...(c.tipT > 0 ? { tip: +c.tipT.toFixed(2) } : {}), ...(c.fuel != null && c.fuel < 1 ? { fuel: +c.fuel.toFixed(3) } : {}), ...(c.wear > 0 ? { wear: +c.wear.toFixed(3) } : {}) });
+const cartWire = c => ({ i: c.i, x: +c.x.toFixed(2), z: +c.z.toFixed(2), yaw: +c.yaw.toFixed(3), driver: c.driver, load: c.load, boost: +c.boostT.toFixed(1), mud: +c.mud.toFixed(3), ...(c.tipT > 0 ? { tip: +c.tipT.toFixed(2) } : {}), ...(c.fuel != null && c.fuel < 1 ? { fuel: +c.fuel.toFixed(3) } : {}), ...(c.wear > 0 ? { wear: +c.wear.toFixed(3) } : {}), ...(c.rep && c.wear > 0 ? { rep: c.rep } : {}) });   // rep: the repair job a crew shares (garagerules repairTurn)
 const freshStats = () => ({ picked: 0, deposited: 0, cash: 0, knockdowns: 0, helped: 0, carted: 0, swings: 0, pings: 0, runOver: 0, washed: 0,
   scrubbed: 0, unwashed: 0, lostPremium: 0 });
 const freshShift = () => ({ banked: 0, cash: 0, knockdowns: 0, dived: 0, cooked: 0, scrubbed: 0, hosed: 0, pings: 0, mowed: 0 });
@@ -992,9 +992,7 @@ export class Crew {
     const f = fuelOf(c); if (f >= 1) return false;
     const add = Math.min(1 - f, gasFlow(a.secs, a.sweet, since));
     if (!(add > 0)) return false;
-    const t = p.gasTally ??= { amt: 0, sweet: 0 };
-    const sw = Math.min(1, Math.max(0, Number(a.sweet) || 0) / Math.max(0.001, Number(a.secs) || 0.001));
-    t.amt += add; t.sweet += add * sw;
+    const t = tallyAdd(p.gasTally ??= { amt: 0, sweet: 0 }, add, a.secs, a.sweet);   // the pump card keeps the same tally
     c.fuel = Math.min(1, f + add); this.dirty = true;
     if (c.fuel >= 1) {
       const perfect = perfectFill(t); p.gasTally = null;
@@ -1026,14 +1024,16 @@ export class Crew {
     this.events.push({ t: 'poured', by: p.id, cart: c.i });
     return true;
   }
-  // The wrench: a Rat reports { cart, q: 'good' | 'ok' } for one bolt turned.
+  // The repair: a Rat reports { cart, spot, q: 'good' | 'ok' } for one step on one damage spot (garagerules repairTurn: the
+  // garage card counts the same step). The job (c.rep) rides on the cart in the snapshot, so a crew shares it.
   fixInput(p, a) {
     const gw = this.garageWorld(), c = this.carts.find(k => k.i === (a.cart | 0));
     if (this.phase !== 'shift' || !repairOpen(gw) || !c || p.down > 0 || p.diving || !cartAtPump(c)) return false;
     if (!(this.cartOf(p) === c || atPump(p))) return false;
     const now = this.now(); if (now - (p.fixAt ?? 0) < GARAGE.FIX_GAP * 1000) return false;
-    const amt = fixAmount(a.q), w = wearOf(c); if (!amt || w <= 0) return false;
-    p.fixAt = now; c.wear = fixTurn(w, a.q); this.dirty = true;   // the garage card counts the same turn (garagerules fixTurn)
+    if (wearOf(c) <= 0) return false;
+    const r = repairTurn(c, a.spot, a.q, p.id); if (!r) return false;
+    p.fixAt = now; c.wear = r.wear; c.rep = r.wear > 0 ? r.job : null; this.dirty = true;
     if (c.wear === 0) { c.mud = 0; this.events.push({ t: 'fixed', by: p.id, cart: c.i }); }   // fixed is shiny: the mud goes too
     return true;
   }
@@ -1441,6 +1441,7 @@ export class Crew {
     if (isPromotionDay(this)) { const m = this.events.at(-1); m.text = PROMO_DAY.MEMO; m.promoDay = true; }   // round 11: the memo's one line
     for (const p of this.players.values()) { p.can = false; p.canAmt = 0; }   // the gas can is a one-day thing
     for (const c of this.carts) { c.boostT = 0; c.fuel = morningFuel(c.fuel); if (!c.driver) Object.assign(c, c.i ? CART.PARK2 : CART.PARK, { v: 0 }); }
+    if (this.devCarts) { this.devCarts.forEach((k, i) => { const c = this.carts[i]; if (!c) return; if (Number.isFinite(k.fuel)) c.fuel = Math.min(1, Math.max(0, k.fuel)); if (Number.isFinite(k.wear)) c.wear = Math.min(1, Math.max(0, k.wear)); }); this.devCarts = null; }   // RR_DEV crews only (server.mjs)
     // Playthrough 5 C6: with autopilot, the second cart starts on the Ping Track half a lap from the first (no lockstep).
     if (this.perks.autopilot && this.venue >= MAP.TRACK.FROM && this.carts[1] && !this.carts[1].driver) Object.assign(this.carts[1], halfLapPose(CART.PARK));
     this.syncBays(true);   // round 11 (bays.js): only built bays carry mud (the crew size is known now)

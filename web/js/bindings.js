@@ -14,6 +14,7 @@ export const CONTEXTS = [
   { id: 'cart', name: 'Driving' },
   { id: 'swim', name: 'Swimming' },
   { id: 'menu', name: 'Menus and shop' },
+  { id: 'garage', name: 'Pump and repairs' },
 ];
 
 // control: which physical control (for the pad diagram); several actions may share one in different contexts.
@@ -51,6 +52,13 @@ export const ACTIONS = [
   { id: 'pageR', ctx: ['menu'], pad: 'RB', key: 'E', label: 'Next tab' },
   { id: 'ready', ctx: ['menu'], pad: 'Y', key: 'Enter', label: 'Ready (report)' },
   { id: 'closeMenu', ctx: ['menu'], pad: 'MENU', key: 'Esc', label: 'Close pause' },
+  // the machine shop's minigames (fb4 games: garage.js, design/fb4-games.md). Both sticks pump and spin; a mouse drags.
+  { id: 'gpump', ctx: ['garage'], pad: 'LS', key: 'W / S', label: 'Pump the handle' },
+  { id: 'gspin', ctx: ['garage'], pad: 'RS', key: 'WASD', label: 'Spin a bolt round' },
+  { id: 'gjack', ctx: ['garage'], pad: 'LT', key: 'A / D', label: 'Jack: LT, RT in turn' },
+  { id: 'gknock', ctx: ['garage'], pad: 'A', key: 'Space', label: 'Knock a dent, choose' },
+  { id: 'gspot', ctx: ['garage'], pad: 'PAGE', key: 'Tab', label: 'Next damage spot' },
+  { id: 'gleave', ctx: ['garage'], pad: 'B', key: 'Esc', label: 'Leave the shop' },
 ];
 
 const BY_ID = new Map(ACTIONS.map(a => [a.id, a]));

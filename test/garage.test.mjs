@@ -63,11 +63,10 @@ test('wear: crashes only count at speed, a run-over always, repairs clamp at zer
   assert.equal(G.addWear(0, 'crash', 9), GARAGE.CRASH_WEAR);
   assert.equal(G.addWear(0.98, 'shove'), 1);
   assert.equal(G.addWear(0, 'runover'), GARAGE.RUNOVER_WEAR);
-  assert.equal(G.fixWear(0.05, 'good'), 0);
-  assert.equal(G.fixWear(0.5, 'bogus'), 0.5);
   assert.ok(G.wearSpeed(1) > 0.6);   // rattly, never broken
-  const need = Math.ceil(1 / GARAGE.FIX_GOOD);
-  assert.ok(need <= 8, 'a fully worn cart is eight clean turns');
+  assert.equal(G.repairTurn({ wear: 0.5 }, 0, 'bogus'), null);
+  assert.equal(G.repairTurn({ wear: 0.5 }, 9, 'good'), null, 'no such spot');
+  assert.equal(G.repairTurn({ wear: 0 }, 0, 'good'), null, 'a sound cart has no spots');
 });
 
 test('jobs: what a cart needs at the shop', () => {
@@ -218,36 +217,63 @@ test('repairs: crashes and run-overs wear the cart, the wrench clears it, rate-l
   crew.cart.wear = 0.3;
   driveTo(crew, p, run, GARAGE.AT.x + 1, GARAGE.AT.z + 3);
   run(1);
-  assert.equal(crew.fixInput(p, { cart: 0, q: 'good' }), true);
-  assert.ok(Math.abs(crew.cart.wear - (0.3 - GARAGE.FIX_GOOD)) < 1e-6);
-  assert.equal(crew.fixInput(p, { cart: 0, q: 'good' }), false, 'rate limited');
-  assert.equal(crew.fixInput(p, { cart: 0, q: 'nonsense' }), false);
-  for (let i = 0; i < 20 && crew.cart.wear > 0; i++) { run(0.5); crew.fixInput(p, { cart: 0, q: 'good' }); }
+  assert.equal(crew.fixInput(p, { cart: 0, spot: 0, q: 'good' }), true);
+  assert.ok(Math.abs(crew.cart.wear - 0.3 * (1 - 1 / 6)) < 1e-3, 'two spots, three steps each: one step is a sixth');
+  assert.deepEqual(crew.snapshot().carts[0].rep.prog, [1, 0], 'the job rides on the snapshot');
+  assert.equal(crew.fixInput(p, { cart: 0, spot: 0, q: 'good' }), false, 'rate limited');
+  run(0.5);
+  assert.equal(crew.fixInput(p, { cart: 0, spot: 0, q: 'nonsense' }), false);
+  assert.equal(crew.fixInput(p, { cart: 0, q: 'good' }), false, 'no spot');
+  for (let i = 0; i < 20 && crew.cart.wear > 0; i++) { run(0.5); crew.fixInput(p, { cart: 0, spot: G.spotDone(crew.cart.rep, 0) ? 1 : 0, q: 'good' }); }
   assert.equal(crew.cart.wear, 0);
   assert.ok(crew.events.some(e => e.t === 'fixed'));
 });
 
-// Wave 3 run lane (scripts/flows.mjs dent): a cart at 0.12 wear, two slipped turns. The garage card's own float sum said
-// 0.0199... (LIKE NEW, the card shut) while the server stored 0.02 (still DENTED, the wrench put away).
-test('the garage card and the server agree on the turn that makes a cart LIKE NEW', async () => {
-  const oldCard = (w, q) => Math.max(0, w - G.fixAmount(q));
-  assert.ok(oldCard(oldCard(0.12, 'ok'), 'ok') < GARAGE.WEAR_MIN && G.fixWear(G.fixWear(0.12, 'ok'), 'ok') >= GARAGE.WEAR_MIN, 'the old sums disagreed');
+// Wave 3 run lane (scripts/flows.mjs dent): the garage card's own float sum once said LIKE NEW (the card shut) while the
+// server stored 0.02 (still DENTED). fb4 games: the card and the server both count with repairTurn, for every wear, every
+// mix of clean and sloppy steps and any spot order; LIKE NEW (0) comes exactly when the last spot is done.
+test('the garage card and the server agree on every step, and on the one that makes a cart LIKE NEW', async () => {
   const { crew, p, run, clock } = makeCrew({ up: { cart: 1 }, venue: 1, day: 8, venueDay: 1 });
   p.x = crew.cart.x; p.z = crew.cart.z; act(crew, p, { t: 'board' });
   driveTo(crew, p, run, GARAGE.AT.x + 1, GARAGE.AT.z + 3);
   const seqs = [['ok'], ['good'], ['ok', 'good'], ['good', 'ok', 'ok']];
   for (let w100 = 2; w100 <= 100; w100++) for (const seq of seqs) {
-    crew.cart.wear = w100 / 100; let card = crew.cart.wear;
-    for (let i = 0; i < 40 && card > 0; i++) {
-      const q = seq[i % seq.length];
-      clock.t += (GARAGE.FIX_GAP + 0.05) * 1000; assert.equal(crew.fixInput(p, { cart: 0, q }), true);   // the clock only: the shift never runs out
-      card = G.fixTurn(card, q);   // what garage.js shows
-      assert.equal(card, crew.cart.wear, `wear ${w100 / 100}, ${seq}: turn ${i + 1}`);
+    crew.cart.wear = w100 / 100; crew.cart.rep = null;
+    let card = { wear: crew.cart.wear };
+    for (let i = 0; i < 80 && card.wear > 0; i++) {
+      const q = seq[i % seq.length], job = G.jobFor(card), spot = job.prog.findIndex((_, k) => !G.spotDone(job, k));
+      clock.t += (GARAGE.FIX_GAP + 0.05) * 1000; assert.equal(crew.fixInput(p, { cart: 0, spot, q }), true);   // the clock only: the shift never runs out
+      const r = G.repairTurn(card, spot, q); card = { wear: r.wear, rep: r.job };   // what garage.js shows
+      assert.equal(card.wear, crew.cart.wear, `wear ${w100 / 100}, ${seq}: step ${i + 1}`);
+      assert.equal(card.wear === 0, G.jobDone(r.job), 'LIKE NEW exactly when every spot is done');
+      if (card.wear > 0) assert.ok(card.wear >= GARAGE.WEAR_MIN, 'DENTED until then');
     }
     assert.equal(crew.cart.wear, 0);
   }
   const src = (await import('node:fs')).readFileSync(new URL('../web/js/garage.js', import.meta.url), 'utf8');
-  assert.match(src, /S\.local = fixTurn\(S\.local, S\.lastQ\)/, 'the card counts with the shared rule');
+  assert.match(src, /repairTurn\(/, 'the card counts with the shared rule');
+});
+
+test('repair jobs: one spot per quarter of wear, a mix of kinds, two Rats share one job', () => {
+  assert.deepEqual([0, 0.01, 0.02, 0.25, 0.26, 0.5, 0.75, 1].map(G.spotCount), [0, 0, 1, 1, 2, 2, 3, 4]);
+  assert.deepEqual(new Set(G.spotKinds(1)), new Set(G.SPOT_KINDS), 'a beat-up cart has a dent, a bolt and a tire');
+  for (let w = 2; w <= 100; w++) assert.deepEqual(G.spotKinds(w / 100), G.spotKinds(w / 100), 'the same every time');
+  // a step drops the wear a little: never to LIKE NEW early
+  const r = G.repairTurn({ wear: 1 }, 2, 'good');
+  assert.ok(r.wear < 1 && r.wear > 0.9); assert.deepEqual(r.job.prog, [0, 0, 1, 0]);
+  // a crash since: the job no longer matches the cart and starts again
+  assert.deepEqual(G.jobFor({ wear: 0.6, rep: r.job }).prog, [0, 0, 0]);
+  assert.equal(G.jobFor({ wear: r.wear, rep: r.job }), r.job);
+  // two Rats on the server, each on a spot, alternating
+  const { crew, run } = makeCrew({ up: { cart: 1 }, venue: 1, day: 8, venueDay: 1 });
+  const b = crew.join('Bea'); crew.connect(b);
+  const ann = [...crew.players.values()][0];
+  crew.cart.x = GARAGE.AT.x + 1; crew.cart.z = GARAGE.AT.z + 3; crew.cart.wear = 0.5;
+  for (const r of [ann, b]) { r.x = GARAGE.AT.x; r.z = GARAGE.AT.z - 1; }
+  run(0.2);
+  for (let i = 0; i < 3; i++) { run(0.35); assert.equal(crew.fixInput(ann, { cart: 0, spot: 0, q: 'good' }), true); assert.equal(crew.fixInput(b, { cart: 0, spot: 1, q: 'good' }), true); }
+  assert.equal(crew.cart.wear, 0, 'two Rats, three steps each: fixed');
+  assert.ok(crew.events.some(e => e.t === 'fixed'));
 });
 
 test('the Muni never wears carts', () => {
@@ -323,6 +349,6 @@ test('fixing a cart makes it shiny: the mud goes too', () => {
   p.x = crew.cart.x; p.z = crew.cart.z; act(crew, p, { t: 'board' });
   crew.cart.wear = 0.05; crew.cart.mud = 0.8;
   driveTo(crew, p, run, GARAGE.AT.x + 1, GARAGE.AT.z + 3);
-  for (let i = 0; i < 10 && crew.cart.wear > 0; i++) { run(0.5); crew.fixInput(p, { cart: 0, q: 'good' }); }
+  for (let i = 0; i < 10 && crew.cart.wear > 0; i++) { run(0.5); crew.fixInput(p, { cart: 0, spot: 0, q: 'good' }); }
   assert.equal(crew.cart.wear, 0); assert.equal(crew.cart.mud, 0);
 });

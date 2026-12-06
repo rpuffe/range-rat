@@ -6,7 +6,7 @@
 //     driving (the cart moves about 55 % of the time): a busy driver fills up once or twice a day, and one who ignores the
 //     low-gas line runs dry about once (recs #2, owner: "go for it"). The tank carries over the night but never starts a
 //     morning under MORNING_MIN. A low tank slows the cart; an EMPTY one
-//     STOPS. Then a Rat fills a gas can at the pump (a short hold-A minigame), carries it over and pours it in (one press,
+//     STOPS. Then a Rat fills a gas can at the pump (the pump minigame: work the handle, keep the pressure green), carries it over and pours it in (one press,
 //     POUR of a tank: enough to drive to the pump). It is never a softlock: the can is free and the pump is always in reach.
 //   Level 2 (the Club on): carts take wear from crashes and from running over people; the same shop repairs it.
 //   The crew-wide "Electric carts" upgrade (up.electric): no gas, no pump minigame. The shop keeps only repairs.
@@ -30,7 +30,7 @@ export const GARAGE = {
   LOW: 0.25,                 // under this the cart slows (and the gauge goes amber)
   LIMP: 0.4,                 // the speed factor just before the tank runs dry (it sputters); at empty the cart stops
   MOVING: 0.5,               // m/s, slower than this and the engine just idles (no burn)
-  FILL_SECS: 6,              // one Rat on the pump, empty to full, holding with the needle off the green
+  FILL_SECS: 6,              // one Rat on the pump, empty to full, flowing outside the green
   SWEET_X: 2,                // the green band doubles the flow
   PERFECT_SWEET: 0.6,        // a fill that spent this share of its flow in the green is a PERFECT fill...
   PERFECT_MIN: 0.25,         // ...if the Rat pumped at least this much of the tank themselves
@@ -45,9 +45,11 @@ export const GARAGE = {
   CRASH_PROBE: 0.8,          // m ahead of a stopped cart's nose: blocked there means it hit something (bounced)
   RUNOVER_WEAR: 0.04,        // per Rat or helper the cart runs over
   SHOVE_WEAR: 0.1,           // MOW-E shoves a cart
-  FIX_GOOD: 0.125,           // a clean wrench turn (eight of them clear a full wear)
-  FIX_OK: 0.05,              // a slipped one
-  FIX_GAP: 0.3,              // s between one Rat's reports
+  SPOT_WEAR: 0.25,           // fb4 games: each damage spot on the cart is this much wear (a beat-up cart has four)
+  SPOTS_MAX: 4,
+  SPOT_STEPS: 3,             // a spot is fixed after this many clean steps (a sloppy step counts half)
+  SLOPPY: 0.5,
+  FIX_GAP: 0.3,             // s between one Rat's reports
   WEAR_MIN: 0.02,            // under this the cart counts as sound
 };
 
@@ -90,9 +92,18 @@ export function gasFlow(secs, sweet, since) {
   const cap = clamp((Number.isFinite(since) ? since : 0) + GARAGE.GAS_SLACK, 0, GARAGE.GAS_MAX_SECS);
   const s = clamp(Number.isFinite(secs) ? secs : 0, 0, cap);
   const w = clamp(Number.isFinite(sweet) ? sweet : 0, 0, s);
-  return (s + (GARAGE.SWEET_X - 1) * w) / GARAGE.FILL_SECS;
+  return flowOf(s, w);
 }
+// The fuel a pump adds: secs of flow, sweet of them in the green (garage.js shows the same sum it reports).
+export const flowOf = (secs, sweet) => (secs + (GARAGE.SWEET_X - 1) * sweet) / GARAGE.FILL_SECS;
 // A Rat's running pump tally ({ amt, sweet }: fuel they added, and the part of it earned in the green): a perfect fill.
+// One report into a tally: add (the fuel it gave), weighted by its share of seconds in the green. The server (gasInput)
+// and the pump card (garage.js) both keep it this way, so both call the same fill PERFECT.
+export function tallyAdd(t, add, secs, sweet) {
+  const sw = clamp((Number(sweet) || 0) / Math.max(0.001, Number(secs) || 0.001), 0, 1);
+  t.amt += add; t.sweet += add * sw;
+  return t;
+}
 export const perfectFill = t => !!t && t.amt >= GARAGE.PERFECT_MIN && t.sweet / t.amt >= GARAGE.PERFECT_SWEET;
 
 // ---- wear and repairs ----------------------------------------------------------
@@ -108,12 +119,42 @@ export const addWear = (wear, kind, v = 0) => r3(clamp(wear + wearFor(kind, v), 
 // server calls it a crash when a cart going faster than CRASH_SPEED drops under half that speed with a blocked cell
 // CRASH_PROBE m ahead of its nose (aheadBlocked).
 export const bounced = (vWas, vNow, aheadBlocked) => vWas > GARAGE.CRASH_SPEED && vNow < vWas * 0.5 && !!aheadBlocked;
-export const fixAmount = q => (q === 'good' ? GARAGE.FIX_GOOD : q === 'ok' ? GARAGE.FIX_OK : 0);
-export const fixWear = (wear, q) => r3(clamp(wear - fixAmount(q), 0, 1));
-// One wrench turn, as the server stores it (3 decimals) and as the garage card counts it: under WEAR_MIN is sound (0).
-// Wave 3 run lane: the card did its own float sums (0.12 - 0.05 - 0.05 = 0.01999...) and called LIKE NEW while the
-// server still held 0.02, so the cart stayed DENTED with the overlay shut.
-export const fixTurn = (wear, q) => { const w = fixWear(wear, q); return w < GARAGE.WEAR_MIN ? 0 : w; };
+// ---- the repair job (fb4 games: design/fb4-games.md) ----------------------------------------
+// A worn cart has 1..4 damage spots (one per SPOT_WEAR of wear), each its own little job: a DENT (knock it out with timed
+// presses), a BOLT (spin it with the stick) or a TIRE (jack it up with the triggers in turn). Several Rats work the same
+// cart, each on a spot. A step is 'good' (1) or 'ok' (SLOPPY); a spot is fixed at SPOT_STEPS. The wear falls with the work
+// and is 0 only when every spot is done. The server (crew.mjs fixInput) and the overlay (garage.js) both count with
+// repairTurn, so the card can never say LIKE NEW while the server says DENTED (the wave 3 run lane's bug class: the card
+// once did its own float sums).
+// A job: { w0 (the wear it was made for), at (the wear it last left), prog: [steps per spot], by: [last Rat per spot] }.
+export const SPOT_KINDS = ['dent', 'bolt', 'tire'];
+export const stepValue = q => (q === 'good' ? 1 : q === 'ok' ? GARAGE.SLOPPY : 0);
+export const spotCount = wear => { const w = clamp(Number(wear) || 0, 0, 1); return w < GARAGE.WEAR_MIN ? 0 : clamp(Math.ceil(w / GARAGE.SPOT_WEAR - 1e-9), 1, GARAGE.SPOTS_MAX); };
+// The spots' kinds, from the wear the job was made for: the same job always has the same spots, and carts get a mix.
+export const spotKinds = w0 => { const o = Math.round(clamp(Number(w0) || 0, 0, 1) * 1000) % SPOT_KINDS.length; return Array.from({ length: spotCount(w0) }, (_, i) => SPOT_KINDS[(o + i) % SPOT_KINDS.length]); };
+export function repairJob(wear) {
+  const w = r3(clamp(Number(wear) || 0, 0, 1)), n = spotCount(w);
+  return { w0: w, at: w, prog: Array(n).fill(0), by: Array(n).fill(null) };
+}
+export const spotDone = (job, i) => (job?.prog?.[i] ?? 0) >= GARAGE.SPOT_STEPS - 1e-9;
+export const jobDone = job => !!job && job.prog.every((_, i) => spotDone(job, i));
+// The wear a job leaves: it falls with every step, and stays at least WEAR_MIN (DENTED) until the last spot is done.
+export function jobWear(job) {
+  const n = job.prog.length; if (!n || jobDone(job)) return 0;
+  const done = job.prog.reduce((a, p) => a + Math.min(p, GARAGE.SPOT_STEPS), 0) / (n * GARAGE.SPOT_STEPS);
+  return Math.max(GARAGE.WEAR_MIN, r3(job.w0 * (1 - done)));
+}
+// The job on a cart now: its own if it still matches the cart's wear, else a fresh one (a crash since, or none yet).
+export const jobFor = c => (c?.rep && Array.isArray(c.rep.prog) && c.rep.at === r3(wearOf(c)) ? c.rep : repairJob(wearOf(c)));
+// One step on spot i by Rat `by`: { job (a new object), wear }, or null when it does nothing (a bad q, a done spot).
+export function repairTurn(c, spot, q, by = null) {
+  const v = stepValue(q), j = jobFor(c), i = Number.isInteger(spot) ? spot : -1;
+  if (!v || i < 0 || i >= j.prog.length || spotDone(j, i)) return null;
+  const job = { w0: j.w0, at: j.at, prog: j.prog.slice(), by: (j.by ?? []).slice() };
+  job.prog[i] = Math.min(GARAGE.SPOT_STEPS, job.prog[i] + v); job.by[i] = by;
+  const wear = jobWear(job); job.at = wear;
+  return { job, wear };
+}
 export const wearTone = wear => (wear < GARAGE.WEAR_MIN ? 'ok' : wear < 0.5 ? 'worn' : 'rough');
 // Recs #7 (fb2-qa UX 6): the garage card's state line for a job that needs doing is a warning, never green (green means
 // good or owned): 'warn' (amber, ui-style --accent: DENTED, a part tank) or 'bad' (--bad: BEAT UP, a tank under LOW).
