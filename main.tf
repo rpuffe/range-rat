@@ -14,8 +14,6 @@ terraform {
     }
   }
 
-  # Configured at init time: -backend-config bucket/key/region/use_lockfile.
-  # Per-app state key: apps/<name>/terraform.tfstate in the shared bucket.
   backend "s3" {}
 }
 
@@ -67,7 +65,7 @@ locals {
 }
 
 module "app" {
-  source = "git::https://github.com/rpuffe/flightdeck.git//modules/fargate-service?ref=v0.11.0"
+  source = "git::https://github.com/rpuffe/flightdeck.git//modules/fargate-service?ref=v0.12.1"
 
   name             = local.manifest.name
   port             = local.manifest.port
