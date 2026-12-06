@@ -189,3 +189,23 @@ test('the end card\'s Ready hold covers the longest cinematic', () => {
   assert.ok(ENDCARD_AT > FINALE_MAX);
   assert.ok(POND && SIM.STAND);
 });
+
+// fb4-qa (cross-lane: the giants against the hand slots): a giant is held in both hands, so while you carry one the slot
+// stays on collection. Y / Q, 1 / 2 / 3 and the wheel do nothing: no karambit (or its x1.17 run) with a giant in your arms.
+test('server: carrying a giant locks the hand slot on collection', () => {
+  const r = room(1, { up: { knife: 1 } }), { c, ps: [a], run } = r;
+  assert.ok(c.perks.knife, 'the crew owns the Karambits');
+  begin(r);
+  for (let i = 0; i < 40 && !(giants(c).length === 1 && giants(c)[0].rest); i++) run(1);
+  const [g] = giants(c);
+  a.x = g.x; a.z = g.z; assert.ok(c.pickup(a, g.id)); assert.equal(a.hand, 'gear');
+  for (const act of [{ t: 'hand', dir: 1 }, { t: 'hand', dir: -1 }, { t: 'hand', to: 'hands' }, { t: 'hand', to: 'washer' }, { t: 'wand' }]) {
+    c.input(a, { a: [act] });
+    assert.equal(a.hand, 'gear', 'no slot change while carrying: ' + JSON.stringify(act));
+  }
+  assert.equal(c.knifeSwing(a), false, 'and so no swing');
+  a.x = SIM.STAND.x; a.z = SIM.STAND.z; a.movedAt = r.now() * 1000; run(0.2);
+  assert.ok(!a.one, 'home');
+  c.input(a, { a: [{ t: 'hand', to: 'hands' }] });
+  assert.equal(a.hand, 'hands', 'hands free again: the karambit comes out');
+});

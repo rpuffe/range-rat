@@ -1128,6 +1128,7 @@ export class Crew {
     return this.setHand(p, h);   // setHand keeps the washer to the backpack or the station's reach
   }
   setHand(p, hand) {
+    if (p.one) return false;   // fb4-qa: a giant (Ball No. 1 too) takes both hands: the slot stays on collection till it is home
     hand = cleanHand(hand);
     if (hand === 'washer' && !this.washerInReach(p)) hand = 'gear';
     if (p.hand === hand) return false;

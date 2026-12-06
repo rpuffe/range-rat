@@ -1289,6 +1289,7 @@ const nearAutoMode = () => {   // the mode of the undriven cart in reach ('lap' 
 // (to) pick one. A slot the crew doesn't own (hand.js handSlots) is skipped, and a number key for one does nothing.
 function swapHand(dir = 1, to = null) {
   if (!playing() || me.down > 0 || driving() || me.diving || creekDiving(me)) return false;
+  if (me.one) { toast(HAND_LINES.carry, 1.6, 'hand'); return false; }   // fb4-qa: a giant takes both hands (the server agrees)
   const h = to ?? nextHand(me.hand, { pack: me.pack, knife: my.knife, dir });
   if (h === cleanHand(me.hand)) return false;
   link.act(to ? { t: 'hand', to } : { t: 'hand', dir });

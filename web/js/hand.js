@@ -62,4 +62,5 @@ export function handLine(hand, { gear = 0, knife = false } = {}) {
 }
 export const HAND_LINES = {
   pack: 'Corporate sent a backpack pressure washer.',
+  carry: 'Both paws on the ball.',   // fb4-qa: Y / Q while carrying a giant (the slot stays on collection)
 };
