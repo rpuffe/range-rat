@@ -24,6 +24,8 @@ export const PA_LINES = {
   deck: { line: 'A guest has left the Upper Deck by the fastest available route. Corporate reminds you that beer is not a ladder.', caption: 'A guest fell. Beer is not a ladder.' },
   tiered: { line: 'Corporate has discovered the word experiential. Please be experiential.', caption: 'Please be experiential.' },
   fleet: { line: 'You now operate more carts than Corporate has parking. That is a you problem.', caption: 'More carts than parking. A you problem.' },
+  // fb4-auto: the first time a WayMow cart (the Autopilot row, a robotaxi parody) stops for someone on foot.
+  waymow: { line: "A WayMow cart has stopped for a pedestrian. Corporate would like it noted that this was the cart's idea.", caption: 'A WayMow cart yielded. Its own idea.' },
   drones: { line: 'Corporate has deployed drones. They are not watching you. They are watching the balls. Mostly.', caption: 'Drones deployed. They watch the balls. Mostly.' },
   county: { line: 'Fairway Holdings has acquired the county. Please do not hit the county.', caption: 'Fairway Holdings owns the county now.' },
   orbital: { line: 'Earth has been fully retrieved. Please look up.', caption: 'Earth is fully retrieved. Please look up.' },

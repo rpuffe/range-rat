@@ -14,9 +14,11 @@ export const AUTO = {
   HOLD_SECS: 0.6,     // hold LB / F this long at a cart to switch lap <-> harvest (a tap still climbs in)
   SKIP_SECS: 12,      // a ball it can't drive to (the creek, the pond) is skipped this long
   LAP_CROWD: 0.03,    // an autopilot lap: half credit
+  WAIT_EVERY: 25,     // fb4-auto (WayMow): s between one cart's "waits politely" feed lines
   RINSE_AT: 0.5,      // playthrough 5 C5: a lapping cart this muddy drives to the return to rinse (mud -> 0 there)
   DETOUR: 1.5,        // playthrough 5 C6: m past the return's stop radius that its route to the Track swings wide
   MODES: ['harvest', 'lap'],   // fb4-auto: harvest first (the owner: "go to where it notices that there are more balls")
+  CLAIM_R: 30,        // m: a cart keeps its patch this far from another cart's (wider than spread.js's 20: carts are big and fast)
   GAP_STOP: 10,       // m round the Track: a lapping cart this close behind another lapping cart waits
   GAP_SLOW: 0.4,      // the slowest a lapping cart crawls while it lets the one ahead open up the gap
 };
@@ -76,6 +78,8 @@ export function harvestTarget(c, balls, { world, t = 0, skip = new Map() } = {})
 
 // Someone on foot near the nose: wait for them.
 export const blockedBy = (c, people) => people.some(o => Math.hypot(o.x - c.x, o.z - c.z) < AUTO.STOP_R);
+// fb4-auto (WayMow): who it is waiting for (the first one in range), or null.
+export const waitingFor = (c, people) => people.find(o => Math.hypot(o.x - c.x, o.z - c.z) < AUTO.STOP_R) ?? null;
 
 // Drive c ({ x, z, yaw }) toward goal at speed for dt (cart frame: forward is (-sin yaw, -cos yaw)). Turns at once (a
 // cart's 10 Hz pose reads smooth through the view's easing). Returns { moved, there, stuck }.
@@ -114,11 +118,13 @@ function cruise(c, ctx, v) {
 // speed (the cart's own m/s), mul(x, z) (the Track's ×1.3), cap, balls (iterable), people (on foot), stand, reach
 // (the unload reach), underReels(c, b), areas (spread.js ballAreas of the scoopable balls: the caller caches them; built
 // here if absent), claims ([{x, z}]: the other carts' patches, and driven carts), lappers (the other lapping carts'
-// Track angles), returnBusy (another lapping cart is off the Track: on its rinse trip) }. Returns { moved, scooped: [balls] } (the caller deletes and banks them).
+// Track angles), returnBusy (another lapping cart is off the Track: on its rinse trip) }. Returns { moved, scooped: [balls] (the caller deletes and banks them), waitFor (who it stopped for, or absent) }.
 export const newAuto = (mode = 'harvest') => ({ mode, target: null, skip: new Map(), area: null, areaSkip: new Map() });
 export function stepAutopilot(c, a, ctx) {
   const out = { moved: 0, scooped: [] };
-  if (c.tipT > 0 || blockedBy(c, ctx.people ?? [])) return out;
+  if (c.tipT > 0) return out;
+  const w = waitingFor(c, ctx.people ?? []);
+  if (w) { out.waitFor = w; return out; }   // fb4-auto: the WayMow line names who it waits for (stadium.mjs)
   const v = ctx.speed * AUTO.SPEED * (ctx.mul?.(c.x, c.z) ?? 1);
   const atReturn = ctx.stand && Math.hypot(c.x - ctx.stand.x, c.z - ctx.stand.z) < ctx.reach;
   if (atReturn && c.load <= 0 && (c.mud ?? 0) > 0) { c.mud = 0; out.rinsed = true; }   // playthrough 5 C5: it rinses at the return
@@ -139,7 +145,7 @@ export function stepAutopilot(c, a, ctx) {
     const ok = o => canScoop(o) && (a.skip.get(o.id) ?? -1) <= ctx.t;
     const areas = typeof ctx.areas === 'function' ? ctx.areas() : ctx.areas ?? ballAreas(balls, canScoop);
     for (let tries = 0; tries < 4 && !a.target; tries++) {
-      b = spreadPick(c, a, balls, ok, { areas, claims: ctx.claims ?? [], t: ctx.t });
+      b = spreadPick(c, a, balls, ok, { areas, claims: ctx.claims ?? [], claimR: AUTO.CLAIM_R, t: ctx.t });
       if (!b) break;
       if (clearDrive(c.x, c.z, b.x, b.z, ctx.world)) a.target = b.id;
       else { a.skip.set(b.id, ctx.t + AUTO.SKIP_SECS); b = null; }

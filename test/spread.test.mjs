@@ -103,7 +103,7 @@ test('two harvesting carts claim different patches and never trail each other', 
       const r = stepAutopilot(c, autos[k], ctx({ t: i * 0.05, balls, claims }));
       for (const b of r.scooped) { balls = balls.filter(o => o !== b); c.load++; }
     });
-    if (autos[0].area && autos[1].area) assert.ok(Math.hypot(autos[0].area.x - autos[1].area.x, autos[0].area.z - autos[1].area.z) >= SPREAD.CLAIM_R, 'different patches');
+    if (autos[0].area && autos[1].area) assert.ok(Math.hypot(autos[0].area.x - autos[1].area.x, autos[0].area.z - autos[1].area.z) >= AUTO.CLAIM_R, 'different patches');
     if (i > 40 && autos[0].area && autos[1].area) minGap = Math.min(minGap, Math.hypot(carts[0].x - carts[1].x, carts[0].z - carts[1].z));
   }
   assert.ok(minGap > 12, `never nose to tail while both harvest (closest ${minGap.toFixed(1)} m; they meet again at the return to tip)`);

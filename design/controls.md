@@ -20,7 +20,7 @@ Static HTML uses `<span class="kb">..</span><span class="gp">..</span>`; JS stri
 | **Hand item** (knife, then the backpack washer once owned, back round) | **Y** | **Q** |
 | **Knife swing** (knife in hand, nothing in reach to pick up) | **RT** | **Left click** |
 | **Rinse your boots** (washer out, look down at them, hold Use; or spray a mate) | **RT** | **Left click** |
-| Cart: tap to get in or out; hold at a cart for autopilot, away from one for drones, at the Clock-out prompt to clock out | **LB** | F |
+| Cart: tap to get in or out; hold at a cart to switch its WayMow (harvest / lap the Track), away from one for drones, at the Clock-out prompt to clock out | **LB** | F |
 | Swing at a crew bay | Right stick: pull back, push through (RT held = power swing) | Mouse: drag back and flick |
 | Let go of a latched crank / cancel a swing | B | (none: a mouse holds, so there is nothing to latch) |
 | Shop | D-pad up | Tab |
@@ -103,6 +103,6 @@ driving, swimming, menus, pump and repairs; keyboard), LB / RB or Q / E turn the
 |---|---|---|
 | A = use (pick up, spray, plug, chat, fill, whistle, toys) | RT (pad) / click (keys) | A is jump (owner). RT already sprayed the washer and is the "do it" trigger. |
 | Space = use on the keyboard | Space = jump; click = use | Conventional keys. |
-| Y = cart in/out, hold for autopilot, drones, clock-out | LB | Y is the hand item (owner). |
+| Y = cart in/out, hold for WayMow, drones, clock-out | LB | Y is the hand item (owner). |
 | Wand grab/stow on X | Y / Q (cycle; default is the old grab-or-stow, the washer lane replaces it through the hook) | Y is the hand item. X is now bank / feed / haul only. |
 | A = flag in CCTV | unchanged (the overlay owns the pad) | |

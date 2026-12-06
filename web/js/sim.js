@@ -235,8 +235,9 @@ export const SHOP = [
     { name: 'Wide gang reels', cost: 1500, desc: 'Scoops a lane almost twice as wide, holds 300, a bit faster.' },
     // Owner feedback (carts lane): the second cart opens at the Range Club (level 2), priced for the Club's cash, not the Stadium's.
     { name: 'A second cart', cost: 15000, minVenue: 1, desc: 'Another caged cart with wide reels, parked beside the first. Each one pings on its own.' },
-    // Council round 10 §D: an undriven cart laps the Ping Track itself (half credit); hold LB / F at it to harvest.
-    { name: 'Autopilot', cost: 250000, minVenue: 3, desc: 'An empty cart drives itself to the thickest patch of balls and scoops it; two carts split the range. Ping it from a bay. Hold the cart button (LB or F) at it to send it lapping the Ping Track.' },
+    // Council round 10 §D, fb4-auto: an undriven cart harvests the thickest patch by itself (or laps the Ping Track, held
+    // LB / F). Sold as "WayMow", a robotaxi parody (no real names or logos): web/js/waymow.js, design/fb4-auto.md.
+    { name: 'WayMow', cost: 250000, minVenue: 3, desc: "Corporate has licensed self-driving from a company it won't name. Empty carts drive to the thickest balls, split the range, and stop for anyone on foot. Ping one from a bay. Hold LB or F at one to lap the Ping Track. Way more balls." },
   ] },
   // Owner feedback (carts lane): "an atv/duck option which will let it go over the river then over the pond". Crew-wide, bought
   // once for every cart; the row appears once the crew owns a cart (`needs`).

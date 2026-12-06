@@ -60,6 +60,14 @@ function autopilot(crew, st, c, i, dt, carts) {
     c.load += k; c.loadW = (c.loadW ?? 0) + (KIND_W[b.kind] ?? 1) * (k === 3 ? 3 : 1); crew.stats.picked += k; crew.stats.carted += k;
     crew.events.push({ t: 'gone', id: b.id, by: 'cart' });
   }
+  // fb4-auto (WayMow): a cart that was driving and stops for someone on foot says so in the feed (one cart at most every
+  // WAIT_EVERY s), and the PA says it the first time ever.
+  if (r.waitFor && !a.waiting && (c.v ?? 0) > 0 && st.t - (a.saidT ?? -Infinity) >= AUTO.WAIT_EVERY) {
+    a.saidT = st.t;
+    crew.events.push({ t: 'waymow', cart: i, name: r.waitFor.name ?? null });
+    crew.pa('waymow', { once: true });
+  }
+  a.waiting = !!r.waitFor;
   if (r.moved > 0) { c.mud = Math.min(1, (c.mud ?? 0) + r.moved * WASH.MUD_PER_M); c.v = r.moved / Math.max(dt, 1e-3); crew.dirty = true; }
   else c.v = 0;
   return a;

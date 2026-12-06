@@ -54,6 +54,7 @@ import { BREAK_AT, BREAK_LINES, atMachine } from './breakdownrules.js';   // the
 import { GARAGE, GARAGE_LINES, atPump, cartAtPump, cartToServe, cartToPour, anyDry, fuelOf, wearOf, fuelState, cartSpeedMul, wearTone, tankPrompt } from './garagerules.js';
 import { createMower } from './mower.js';
 import { dressCart } from './cartmodel.js';
+import { roofSensor, tickSensor } from './waymow.js';   // fb4-auto: the WayMow roof sensor
 import { dressGaryFigure, tickGaryFigure } from './garyfig.js';   // design/assets-people.md: the rigged Gary in his cart
 import { loadRigs } from './rigmodel.js';   // design/assets-people.md: the rigged Rats and Gary (loaded in the background; procedural until then)
 import { SQUARE_HINT, createSquareHint } from './squarehint.js';
@@ -473,8 +474,9 @@ function buildCart() {
     m.userData.at = (i + 0.5) / 16;
     m.visible = false; splotches.push(m); g.add(m);
   }
+  const sensor = roofSensor(); g.add(sensor.g);   // fb4-auto: WayMow's spinning roof sensor (hidden until it's owned)
   scene.add(g);
-  const v = { g, targets, reels, fill, tipper, tipK: 0, driver, torso, body, cage, splotches, reelWidth: 0, flash: 0, wheelSpin: 0, hood, seat, wheels };   // round 11: the hood wears the cart paint
+  const v = { g, targets, reels, fill, tipper, tipK: 0, driver, torso, body, cage, splotches, reelWidth: 0, flash: 0, wheelSpin: 0, hood, seat, wheels, sensor };   // round 11: the hood wears the cart paint
   dressCart(v);   // the models pilot: the golf-cart model over these primitives, once it has loaded (cartmodel.js)
   return v;
 }
@@ -756,7 +758,8 @@ function onEvent(e) {
   fun.event(e);   // wave 3: the till, the goal's confetti, the haul's coins
   if (e.t === 'deckFall') onDeckFall(e);   // council round 10 #4: the Deck Cam (views/deck.js plays the fall)
   if (e.t === 'tube' && e.at) { fieldReturns.thunk(); fieldReturns.whoosh(e.at, e.n ?? 8, camera.position); }   // round 11: the batch whooshes home   // council round 10 §C: a pocket went in a field return
-  if (e.t === 'auto') { if (e.by === me.id) toast(e.mode === 'harvest' ? 'Autopilot: harvesting.' : 'Autopilot: lapping the Track.', 2); else feed(`${nameOf(e.by)} set the cart to ${e.mode}`); }
+  if (e.t === 'auto') { if (e.by === me.id) toast(e.mode === 'harvest' ? 'WayMow: harvesting.' : 'WayMow: lapping the Track.', 2); else feed(`${nameOf(e.by)} set the cart to ${e.mode}`); }
+  if (e.t === 'waymow') feed(e.name ? `A WayMow cart waits politely for ${e.name}.` : 'A WayMow cart waits politely.');   // fb4-auto
   if (e.t === 'clockout' && e.on && e.by !== me.id && e.of > 1) feed(`${nameOf(e.by)} wants to clock out (${e.n} / ${e.of}). Hold ${B('cart')} to agree.`);
   if (e.t === 'poach') board.rivalTick('−5 %', 3);   // round 14 #5b (builder 3's hand-off): SITE 13's red tick, 3 s
   if (e.t === 'dispatch') { if (e.by === me.id) { toast('Drones, here!', 2); } else feed(`${nameOf(e.by)}: "Drones, here!"`); dispatchRing.show(e); }
@@ -2426,6 +2429,7 @@ function frameBody(now) {
     v.g.rotation.y = P.yaw;
     const spin = mine ? P.v : 0;
     for (const r of v.reels.children) r.rotation.x -= spin * dt / 0.26;
+    tickSensor(v.sensor, !!my.autopilot, !c.driver && crew.phase === 'shift', dt);   // fb4-auto: WayMow (an undriven cart drives itself all shift)
     v.wear?.update(fuelOf(c), wearOf(c), !!crew.garage?.gas, !!crew.garage?.repair); v.wear?.tick(sceneT);   // gauge, dents, smoke: a no-op until a bucket changes
     v.fill.scale.y = Math.max(0.001, Math.min(1, ((c.load ?? 0) + (mine ? pendingCart.size : 0)) / Math.max(1, my.cartCap)) * 0.45);
     v.fill.position.y = v.fill.scale.y / 2;   // in the tipper's frame (its hinge is at y 0.8)
