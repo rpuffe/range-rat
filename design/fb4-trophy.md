@@ -85,4 +85,10 @@ the frame times are noise (wave 4 cabin and report lanes saw the same 2-3x swing
 shelves are empty. The honest claim is the static one above.
 
 ## Commit
-COMMIT_TODO
+- `c79bd02` the won set at the bell, the save (server, rules, tests)
+- `be56200` the shelf, the morning beacon and feed line, this log and the shots
+
+Checks: `node --test test/` 1679 pass, 0 fail after the last rebase; `make preflight` clean.
+
+## Left open
+- Nothing is left from the brief. One option for the owner: a repeat win could polish a trophy (bronze, silver, gold). I left it out, so the shelf stays a simple list of firsts that never changes.
