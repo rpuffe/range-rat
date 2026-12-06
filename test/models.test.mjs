@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { MODEL_FILES, glbStats, fitBox, fitTo, robotTint, swapIn, loadModel, _resetModelCache } from '../web/js/models.js';
-import { MODEL_CREDIT } from '../web/js/settings.js';
+import { parseCredits, creditsLine } from '../web/js/credits.js';
 
 const file = u => new URL('../web' + u, import.meta.url);
 
@@ -80,9 +80,9 @@ test('the server types .glb and its CSP lets the loader decode the embedded text
   assert.match(src, /connect-src 'self' blob:/);
 });
 
-test('the credit ships: in the game (Settings) and beside the file, with its CC0 licence', () => {
-  assert.match(MODEL_CREDIT, /Round Rover/); assert.match(MODEL_CREDIT, /Quaternius/); assert.match(MODEL_CREDIT, /CC0/);
+test('the credit ships: in the game (Settings, the join screen) and beside the file, with its CC0 licence', () => {
   const credits = readFileSync(file('/assets/models/CREDITS.md'), 'utf8');
+  assert.match(creditsLine(parseCredits(credits)), /Quaternius/); assert.match(creditsLine(parseCredits(credits)), /CC0/);   // fb4-bugfix: authors and licences only, no titles
   assert.match(credits, /poly\.pizza\/m\/ejdkcNgMpr/); assert.match(credits, /publicdomain\/zero\/1\.0/);
 });
 
@@ -100,7 +100,8 @@ test('every hero model is credited, beside the file and in the game', () => {
   const credits = readFileSync(file('/assets/models/CREDITS.md'), 'utf8');
   for (const m of Object.values(MODEL_FILES)) assert.match(credits, new RegExp('## ' + m.url.split('/').pop().replace('.', '\.')), `${m.url} has a CREDITS.md section`);
   assert.match(credits, /poly\.pizza\/m\/cHsYy--qKC0/); assert.match(credits, /Eric Wilson/);
-  assert.match(MODEL_CREDIT, /Golf cart/); assert.match(MODEL_CREDIT, /Eric Wilson/); assert.match(MODEL_CREDIT, /CC BY 3\.0/);
+  const line = creditsLine(parseCredits(credits));   // fb4-bugfix: the in-game line, authors and licences only (no model titles)
+  assert.match(line, /Eric Wilson/); assert.match(line, /CC BY 3\.0/);
   assert.equal(glbStats(readFileSync(file(MODEL_FILES.cart.url))).tris, 1750);
 });
 

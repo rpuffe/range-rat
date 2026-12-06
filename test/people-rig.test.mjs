@@ -8,7 +8,7 @@ import { register } from 'node:module';
 import { readFileSync, existsSync } from 'node:fs';
 import { glbStats } from '../web/js/models.js';
 import { stripGlb } from '../tools/glbstrip.mjs';
-import { MODEL_CREDIT } from '../web/js/settings.js';
+import { parseCredits, creditsLine } from '../web/js/credits.js';
 
 const lib = f => new URL('../web/lib/' + f, import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(
@@ -67,7 +67,7 @@ test('the credits ship: beside the files, in the game, and the vendored Skeleton
   const credits = readFileSync(file('/assets/models/CREDITS.md'), 'utf8');
   assert.match(credits, /## rat\.glb and gary\.glb/);
   assert.match(credits, /poly\.pizza\/m\/HMnuH5geEG/); assert.match(credits, /poly\.pizza\/m\/mQnGoME1ez/); assert.match(credits, /publicdomain\/zero\/1\.0/);
-  assert.match(MODEL_CREDIT, /Man/); assert.match(MODEL_CREDIT, /Man in Suit/);
+  assert.match(creditsLine(parseCredits(credits)), /Quaternius/);   // fb4-bugfix: the in-game line names authors and licences only (credits.test.mjs)
   assert.match(readFileSync(file('/lib/SkeletonUtils.js'), 'utf8').slice(0, 200), /three@0\.170\.0/);
 });
 

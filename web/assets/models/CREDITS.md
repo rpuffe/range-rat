@@ -10,7 +10,7 @@
   way, flat-shades it, and lifts its greys toward the Club's off-white (web/js/models.js robotTint). The mowing deck,
   red camera eye, beacon, FHI flag, catcher bag, grille and headlights on it are the game's own.
 
-The in-game credit is the last line of the Settings screen (web/js/settings.js MODEL_CREDIT). The join screen's Credits button shows only the authors and licences, read from this file (web/js/credits.js;
+The in-game credit is one line, on the join screen's Credits button and as the last line of the Settings screen. It shows only the authors and licences, read from this file (web/js/credits.js;
 no titles, files or venues there, so nothing is spoiled). Keep each author in bold after "by", and each licence as a
 creativecommons.org link.
 

@@ -28,6 +28,12 @@ test('the join credits carry no model, file or venue names (no spoilers)', () =>
   assert.ok(titles.length >= 4 && files.length >= 8 && roles.length >= 3, 'the spoiler list is read from CREDITS.md');
   for (const b of banned) assert.doesNotMatch(LINE, word(b), `"${b}" must not appear on the join screen`);
   assert.match(LINE, /^3D models: /);
+  // fb4-bugfix: Settings opens before play too, so it shows this same line (creditsText: GET /api/credits) and writes no
+  // credit of its own: no model title, file, hidden character or author is spelled out in settings.js.
+  const settings = readFileSync(new URL('../web/js/settings.js', import.meta.url), 'utf8');
+  const authors = parseCredits(MD).authors;
+  for (const b of [...titles, ...files.filter(f => f.includes('.')), 'MOW-E', 'Gary', 'WayMow', ...authors]) assert.doesNotMatch(settings, word(b), `"${b}" must not appear in the Settings screen`);
+  assert.match(settings, /data-credits/); assert.match(settings, /creditsText\(\)/);
 });
 
 test('creditsLine: authors and licences only, empty when nothing is credited', () => {

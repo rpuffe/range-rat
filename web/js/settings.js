@@ -65,6 +65,7 @@ export function set(patch, storage) {
 
 // ---- first-time hints: each shown once ever per browser -------------------------
 import { btn } from './bindings.js';
+import { creditsText } from './creditsui.js';
 // fb2 input: the button names come from bindings.js, so a tip can't name a button the game doesn't have.
 const K = id => btn(id, 'key'), P = id => btn(id, 'pad');
 export const HINTS = Object.freeze({
@@ -214,8 +215,8 @@ export function padAdjust(el, dx) {
   return true;
 }
 
-// The hero models' credits (web/assets/models/CREDITS.md): CC BY asks for one where the work is used; CC0 gets one anyway.
-export const MODEL_CREDIT = 'Models: MOW-E, “Round Rover”, and the Rats, “Man”, and Gary, “Man in Suit”, by Quaternius (CC0); the carts, “Golf cart” by Eric Wilson (CC BY 3.0).';
+// The models' credit (CC BY asks for one where the work is used) is the join screen's line: authors and licences only,
+// from GET /api/credits (web/js/credits.js). Settings opens before play, so it spoils nothing either (owner rule).
 
 // Fill `root` with the settings controls. onBack: the Back button or Esc (B is handled by main.js).
 export function render(root, { onBack } = {}) {
@@ -233,7 +234,8 @@ export function render(root, { onBack } = {}) {
   </div>
   <div class="row"><button type="button" id="settings-back">Back</button></div>
   <p class="keys"><span class="kb">Esc</span><span class="gp">Ⓑ</span> to go back. Settings are kept in this browser.</p>
-  <p class="keys">${MODEL_CREDIT}</p>`;
+  <p class="keys hidden" data-credits></p>`;
+  creditsText().then(t => { const el = root.querySelector('[data-credits]'); if (el && t) { el.textContent = t; el.classList.remove('hidden'); } });
   const paint = () => {
     const c = get();
     root.querySelector('[data-toggle="paMode"]').textContent = c.paMode === 'voice' ? 'Voice + captions' : 'Captions only';
