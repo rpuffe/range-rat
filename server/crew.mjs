@@ -74,6 +74,7 @@ import { addNight, nightCard, cleanCard as cleanNightCard } from '../web/js/awar
 import { addSpend, spentOn, spentRun, cleanTallies } from '../web/js/spendrules.js';   // wave 4 (report lane): who spent what
 import { leadersOf, badgeGains, badgesOf, LEADER_SECS } from '../web/js/badgerules.js';   // wave 4 (report lane): live leader badges
 import { callouts, awardLine } from '../web/js/beatrules.js';   // wave 4 (report lane): the end of day's per-Rat callouts
+import { wonAtBell, addTrophies, cleanTrophies } from '../web/js/trophyrules.js';   // wave 4 (trophy lane): the cabin's trophy shelf
 import { cleanStory, coldDue, midDue, beatFor, EPILOGUE_HOLD } from '../web/js/story.js';
 import { newCase, addRecordLine, cleanCase } from '../web/js/caserules.js';   // council round 12 #3d (builder 3): the glass case   // round 12: the story beats (council round 11: the epilogue's hold)
 import { isPromotionDay, PROMO_DAY, promoDue, promoQ, promoStrip, newRide, stepRide } from '../web/js/promoday.js';   // round 11 (builder "pacing")
@@ -192,6 +193,7 @@ export class Crew {
     this.diveByName = cleanDive(save?.diveByName);         // save v3
     this.careerByName = cleanCareer(save?.careerByName);   // loop 11 (A M5): the end card's per-Rat rows
     this.spendByName = cleanTallies(save?.spendByName);   // wave 4 (report lane): spent / bought per Rat, today and the run
+    this.trophies = cleanTrophies(save?.trophies);         // wave 4 (trophy lane): { badgeId: day first won at the bell }
     this.badges = {}; this.badgeAcc = 0;                   // wave 4: { badgeId: playerId }, picked every LEADER_SECS
     this.lostFound = cleanLostFound(save?.lostFound);      // save v3: the treasure ids in the glass case
     this.caveChests = Math.max(0, Math.min(9999, (save?.caveChests | 0) || 0));   // fb2-dive: chests opened in Gary's Grotto, ever (the first has the photograph)
@@ -2803,6 +2805,7 @@ export class Crew {
           this.endless ? null : moweEve(bossDay({ venue: this.venue, venueDay: this.venueDay + 1, st: this.moweSt })),   // round 13 #3b (builder 1)
           this.endless ? null : tourneyEve(this)) };   // round 14 #3b: after MOW-E's eve, before Gary's
     this.report.callouts = this.dayCallouts(this.report.ledger);   // wave 4 (report lane): every Rat called out
+    addTrophies(this.trophies, wonAtBell(this.badges, this.report.callouts), this.day);   // wave 4 (trophy lane): on the shelf tomorrow
     this.endingHold = ending ? endingReadyFrom(this.now()) : 0;   // round 14 6.7: the ending report's Ready waits for the end card
     if (ending) this.report.ending = { days: this.day, banked: this.totals.deposited, commendations: this.commendations, quotas: (this.totals.reviews ?? 0) + this.reviews,
       careers: Object.fromEntries(this.report.ledger.map(l => [l.id, this.careerByName[l.name] ?? null])) };   // loop 11 (A M5)
@@ -2917,6 +2920,7 @@ export class Crew {
       quota: this.quota && { q: +this.quota.q.toFixed(4), target: this.quotaTarget() },
       reviews: this.reviews, title: this.title(), commendations: this.commendations,
       ...(Object.keys(this.badges).length ? { badges: this.badges } : {}),   // wave 4 (report lane): { badgeId: playerId }
+      ...(Object.keys(this.trophies).length ? { trophies: this.trophies } : {}),   // wave 4 (trophy lane): { badgeId: day won }
       goals: this.goalWire(),   // council round 10 #1: the card (rows, the Board's strip, the headline, the reward now)
       outstanding: this.outstanding, records: this.records,
       // Endless target: today's cash against the record's pace (round 7 #9: the record shift's own curve; linear for an old record).
@@ -3010,6 +3014,7 @@ export class Crew {
     return { v: 5, code: this.code, day, cash: this.cash, totals: this.totals, up: this.up,
       diveByName: this.diveByName, careerByName: this.careerByName, lostFound: this.lostFound,
       ...(Object.keys(this.spendByName).length ? { spendByName: this.spendByName } : {}),   // wave 4 (report lane)
+      ...(Object.keys(this.trophies).length ? { trophies: this.trophies } : {}),   // wave 4 (trophy lane)
       commendations: this.commendations, reviews: this.reviews, pondSunk: this.sunkCount(), caveChests: this.caveChests, fries: this.fries,
       ...(this.goals ? { goals: this.goals } : {}),   // council round 10 #1 (save v5)
       venue: this.venue, venueDay: this.venueDay, outstanding: this.outstanding, pendingReveal: this.pendingReveal,
