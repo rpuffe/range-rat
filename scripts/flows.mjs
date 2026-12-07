@@ -36,6 +36,10 @@
 //                you are collecting; your boots stand under you (design/shots/fb4-tools-feet*.jpg).
 //   bossknife    (fb4-tools) the MOW-E fight on the base nozzle: solo, the gunk slap plays (rr.mowe.splats); a second
 //                seat joins and a standard-knife swing at it mid-fight whiffs (the no-knock window).
+//   dragon       (fb4 dragon) two seats on one crew, at the Muni then the Club: POST /api/dev/dragon forces the daily
+//                fly-by; both pages fly it at once, the side feed says it (never the centre), shots mid-pass from the
+//                normal view (design/shots/fb4-dragon-*.jpg), and after the pass its meshes, geometries and
+//                materials are gone again.
 // Errors (page errors, console errors, "[frame] kept running after", context loss, server stderr) fail any flow.
 //
 //   node scripts/flows.mjs [--only reveal-mid,gas] [--shift 150] [--headful] [--browser <exe>]
@@ -45,7 +49,7 @@ import { sleep, startServer, startBrowser, openPage, presetSave, devCrew, joinSe
 const args = process.argv.slice(2);
 const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
 const flag = k => args.includes(k);
-const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'shop', 'crew', 'padknife', 'boss', 'float', 'floatgrab', 'chest', 'promote', 'hands', 'handspack', 'bossknife'];
+const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'shop', 'crew', 'padknife', 'boss', 'float', 'floatgrab', 'chest', 'promote', 'hands', 'handspack', 'bossknife', 'dragon'];
 const ONLY = (opt('--only') ?? ALL.join(',')).split(',').filter(f => ALL.includes(f));
 const SHIFT = Number(opt('--shift', '150'));
 const log = (...a) => console.log(`[flows ${new Date().toISOString().slice(11, 19)}]`, ...a);
@@ -751,6 +755,58 @@ const FLOWS = {
       log(`    A's swings: ${JSON.stringify(heard)}, B down ${bDown}`);
       check(heard.length > 0 && heard.every(id => id === '-') && !(bDown > 0), 'mid-fight the knife whiffs (the no-knock window holds)');
     } finally { await noErrors(pages); for (const p of pages) await p.close().catch(() => {}); }
+  },
+  async dragon(port) {
+    const pages = [];
+    // rAF frame times over ms: [p50, p95] (the pass against the 8 s before it, CPU throttled 6x as on the Xbox)
+    const frames = (P, ms) => P.ev(`new Promise(res => { const d = []; let l = performance.now(); const t0 = l; (function f(n) { d.push(n - l); l = n; if (n - t0 < ${ms}) requestAnimationFrame(f); else { d.sort((a, b) => a - b); res([d[Math.floor(d.length / 2)], d[Math.floor(d.length * 0.95)]].map(x => +x.toFixed(1))); } })(l); })`, ms + 20000);
+    try {
+      for (const [preset, tag] of [['muni4', 'muni'], ['club4', 'club']]) {
+        const sa = await devCrew(base, presetSave(preset), { name: 'Ana' }), sb = await joinSeat(base, sa.code, 'Bea');
+        const A = await openPage(port, base, { seat: sa, tier: 'low' }); pages.push(A);
+        const B = await openPage(port, base, { seat: sb, tier: 'low' }); pages.push(B);
+        await openRange(A); await B.waitFor("rr.crew.phase === 'shift'", 15); await clearCards(A); await clearCards(B);
+        if (tag === 'club') for (const P of [A, B]) { const at = await P.ev('[rr.me.x, rr.me.z]'); await walkTo(P, at[0], at[1] - 8); }   // out from under the wash shed's roof
+        for (const P of [A, B]) await P.ev('(() => { rr.me.yaw = 0; return true; })()');   // facing downrange, as at a mat
+        if (tag === 'club') {   // the perf check: one pass with A's CPU at 1/6, then the normal shots below
+          await A.page.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+          const calm = await frames(A, 8000);
+          await http('POST', base + '/api/dev/dragon', { code: sa.code });
+          await A.waitFor('rr.dragon?.live', 5, 50);
+          const pass = await frames(A, 7500);
+          await A.page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+          log(`    perf (6x CPU, low): 8 s before p50 ${calm[0]} / p95 ${calm[1]} ms; during the pass p50 ${pass[0]} / p95 ${pass[1]} ms`);
+          check(pass[1] <= calm[1] * 1.25 + 4, `club: the pass costs no more than noise (p95 ${calm[1]} -> ${pass[1]} ms)`);
+          await A.waitFor('!rr.dragon.on', 10, 200); await sleep(1500);
+        }
+        const r = await http('POST', base + '/api/dev/dragon', { code: sa.code });
+        check(r.status === 200, `${tag}: the dev route forces a fly-by (${r.status})`);
+        const [la, lb] = await Promise.all([A.waitFor('rr.dragon?.live && rr.dragon.t', 5, 50), B.waitFor('rr.dragon?.live && rr.dragon.t', 5, 50)]);
+        check(!!la && !!lb, `${tag}: both seats fly it`);
+        const [ta, tb] = [await A.ev('rr.dragon.t'), await B.ev('rr.dragon.t')];
+        check(Math.abs(ta - tb) < 0.6, `${tag}: at the same moment (A ${ta.toFixed(2)} s, B ${tb.toFixed(2)} s in)`);
+        log(`    ${tag}: ${await A.ev('rr.dragon.tris')} triangles`);
+        const fed = await A.ev("document.getElementById('feed')?.textContent ?? ''");
+        check(/dragon/i.test(fed), `${tag}: the side feed says it ("${fed.slice(0, 60)}")`);
+        await A.waitFor('rr.dragon.t > 2.6', 6, 50); await shot(A, `fb4-dragon-${tag}-in`);
+        await A.waitFor('rr.dragon.t > 4.3', 6, 50); await shot(A, `fb4-dragon-${tag}-mid`);
+        {   // a full-size crop round it, to judge the face
+          const at = await A.ev("(() => { const v = new rr.camera.position.constructor(); rr.scene.getObjectByName('dragon').getWorldPosition(v).project(rr.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; })()");
+          if (at[2] < 1) { const x = Math.max(0, Math.min(1920 - 480, at[0] - 240)), y = Math.max(0, Math.min(1080 - 300, at[1] - 150));
+            const { data } = await A.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 75, clip: { x, y, width: 480, height: 300, scale: 1 } });
+            writeFileSync(`design/shots/fb4-dragon-${tag}-close.jpg`, Buffer.from(data, 'base64')); }
+          log(`    ${tag}: on screen at ${at.map(n => n.toFixed(2)).join(', ')}`);
+        }
+        await A.waitFor('rr.dragon.t > 5.4', 6, 50); await shot(A, `fb4-dragon-${tag}-loop`); await shot(B, `fb4-dragon-${tag}-seatb`);
+        const elsewhere = await A.ev("[...document.querySelectorAll('body *')].filter(el => !el.closest('#feed') && !el.children.length && el.offsetParent && /dragon/i.test(el.textContent)).map(el => el.id || el.className).join(',')");
+        check(elsewhere === '', `${tag}: no other text about it on screen (${elsewhere})`);
+        check((await A.ev('__centre.overlaps')) === 0, `${tag}: no centre-text overlaps`);
+        const gone = await A.waitFor('!rr.dragon.on', 10, 200);
+        const freed = await A.ev("JSON.stringify({ inScene: !!rr.scene.getObjectByName('dragon'), freed: rr.dragon.freed })");
+        check(!!gone && freed === '{"inScene":false,"freed":10}', `${tag}: after the pass it is out of the scene, its 3 geometries and 7 materials disposed (${freed})`);
+        await noErrors([A, B]); await A.close(); await B.close(); pages.length = 0;
+      }
+    } finally { for (const p of pages) await p.close().catch(() => {}); }
   },
   async promote(port) {
     // a Club crew whose card is done, never fought MOW-E (no backpack), early in the venue (no boss day)

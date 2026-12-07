@@ -77,6 +77,7 @@ import { addSpend, spentOn, spentRun, cleanTallies } from '../web/js/spendrules.
 import { leadersOf, badgeGains, badgesOf, LEADER_SECS } from '../web/js/badgerules.js';   // wave 4 (report lane): live leader badges
 import { callouts, awardLine } from '../web/js/beatrules.js';   // wave 4 (report lane): the end of day's per-Rat callouts
 import { wonAtBell, addTrophies, cleanTrophies } from '../web/js/trophyrules.js';   // wave 4 (trophy lane): the cabin's trophy shelf
+import { DRAGON, dragonPlan, dragonStep } from '../web/js/dragonrules.js';   // fb4 dragon: the daily fly-by
 import { cleanStory, coldDue, midDue, beatFor, EPILOGUE_HOLD, arriveDue, arriveDone, ARRIVE, findAt } from '../web/js/story.js';
 import { newCase, addRecordLine, cleanCase } from '../web/js/caserules.js';   // council round 12 #3d (builder 3): the glass case   // round 12: the story beats (council round 11: the epilogue's hold)
 import { isPromotionDay, PROMO_DAY, promoDue, promoQ, promoStrip, newRide, stepRide } from '../web/js/promoday.js';   // round 11 (builder "pacing")
@@ -392,7 +393,7 @@ export class Crew {
 
   storyBeat(id) {
     if (!id || this.story.has(id)) return false;
-    this.story.add(id); this.dirty = true;
+    this.story.add(id); this.dirty = true; this.storyAt = this.now();   // fb4 dragon: no fly-by under a fresh card
     this.events.push({ t: 'story', id });
     return true;
   }
@@ -1431,6 +1432,7 @@ export class Crew {
     { const r = mulberry32((this.bdSeed + this.day * 7919) >>> 0); this.bd = null; this.bdDone = false; this.bdRollAt = rollAt(this.shiftSecs, r()); this.bdPick = r(); }
     this.phase = 'shift'; this.shiftT = 0; this.stats = freshStats(); this.report = null; this.mult = 1; this.sweeps = 0; this.lastCallRung = false; this.reRallied = false; this.rallyDeal = null; this.gaugeWas = null; this.warned = false; this.skyHoldT = 0;
     this.gary = null; this.mower = null; this.paShift = 0; this.jackpotSaid = false;
+    this.dragon = dragonPlan(this.todayKey, this.day, this.shiftSecs);   // fb4 dragon: today's moment and side
     // Owner playtest 3 §6: the Seal resets each morning; a missed visit comes today, one on a reveal morning slips a day.
     this.seal = 1; this.garyIntro = null;
     this.fedSt = newFed();   // council round 10 #2: FED resets each morning
@@ -1712,6 +1714,21 @@ export class Crew {
   // The clock holds for venue reveals and for the Last Bucket's moment.
   // Round 7 #5: while the crew clears the sky ('sky') the clock runs, so the Lift and the tether work.
   paused() { return this.revealT > 0 || (this.lastBucket && this.lastBucket.phase !== 'done' && this.lastBucket.phase !== 'sky'); }
+
+  // fb4 dragon (web/js/dragonrules.js): once a shift, at its planned moment or the first clear one after it, over the
+  // middle of the Rats on the field. One event; every client flies the same path from it.
+  stepDragon() {
+    const crowd = this.online();
+    const r = dragonStep(this.dragon, { phase: this.phase, paused: this.paused(), ending: !!this.lastBucket, boss: bossLive(this.mower),
+      storyAgo: this.storyAt == null ? Infinity : (this.now() - this.storyAt) / 1000, shiftT: this.shiftT, shiftSecs: this.shiftSecs, online: crowd.length });
+    if (r === 'fly') this.flyDragon(crowd, this.dragon.dir);
+  }
+  flyDragon(crowd = this.online(), dir = 1) {   // also POST /api/dev/dragon (a flow's forced fly-by)
+    if (!crowd.length) return false;
+    const x = crowd.reduce((a, p) => a + p.x, 0) / crowd.length, z = crowd.reduce((a, p) => a + p.z, 0) / crowd.length;
+    this.events.push({ t: 'dragon', x: +x.toFixed(1), z: +z.toFixed(1), dir, secs: DRAGON.PASS });
+    return true;
+  }
 
   // Super-bouncy balls don't want to be picked up: get close and they hop away.
   stepBouncy() {
@@ -2528,6 +2545,7 @@ export class Crew {
     this.stepLastBucket(dt);
     this.stepCheck();   // fb4 chest: the skill check's beats run on the server clock
     this.stepContract();   // council round 12 #6c (builder 3): the endless contract, live
+    this.stepDragon();   // fb4 dragon: the daily fly-by
     const paused = this.paused();
     const lastCall = this.lastCall();
     // Round 7 #7: an early rally (RALLY_AT; round 11: Tiered and the Stadium at T-3:00): the horn and the rally, read off

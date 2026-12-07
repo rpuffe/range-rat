@@ -107,6 +107,7 @@ import { SPAWN_PITCH } from './spawnlook.js';                  // council round 
 import { createPayMerge, mergedLine } from './payfloat.js';    // council round 13 #2b: merged pops, at most 2
 import { DECKCAM, CUT_LABEL, cutPlan, skips, cutAt } from './deckcam.js';   // council round 10 #4: the Deck Cam
 import { keySkips, padSkips } from './flyover.js';   // fb4 story: the arrival flyover's skip rules
+import { DRAGON_LINE } from './dragonrules.js';   // fb4 dragon: the daily fly-by's one side line
 import { AUTO } from './autopilot.js';                     // council round 10 §D: LB / F held at an autopilot cart
 import { DISPATCH } from './county.js';                    // council round 10 §D: LB / F held on foot at the County
 import { cardHtml, LAST_CARD } from './goals.js';
@@ -771,6 +772,7 @@ function onEvent(e) {
   r2?.onEvent(e);
   views?.onEvent(e);
   if (e.t === 'story') storyCard.add(e.id);   // round 12: once per crew, the server decides when
+  if (e.t === 'dragon') flyDragon(e);   // fb4 dragon: the daily fly-by, the server's moment
   if (e.t === 'badge') feed(gainNote(e.id, e.by === me.id ? 'You' : nameOf(e.by)), crew.players.find(p => p.id === e.by)?.color);   // wave 4: a badge changed hands (the feed, never the centre)
   feelEvent(e);
   fun.event(e);   // wave 3: the till, the goal's confetti, the haul's coins
@@ -2127,6 +2129,16 @@ function checkUp(want) {
   return up;
 }
 let checkDrawn = false;
+// fb4 dragon: the daily fly-by. dragon.js loads on the first one, builds the model per pass and frees it after.
+// It waits (up to 10 s) while this Rat's screen is taken by a story card, a camera move or the chest's overlay.
+let dragon = null;
+const dragonHeld = () => storyCard.up || !!r2?.revealing || !!r2?.cctvOn || deckCam.on || chestCheck.isOpen || crew.phase !== 'shift';
+function flyDragon(e) {
+  import('./dragon.js').then(({ createDragon }) => {
+    dragon ??= createDragon({ scene, camera, held: dragonHeld, honk: (pan, k) => SFX.dragonHonk(pan, k), hic: pan => SFX.dragonHic(pan) });
+    dragon.fly({ ...e, onStart: () => feed(DRAGON_LINE, '#ffb347') });
+  });
+}
 // Other Rats' news: a quiet 3-line feed on the left, 3 s a line (council round 3).
 const helperFalls = createFallAgg({ now: () => performance.now() / 1000 });   // council round 11 8.10
 let helperFallsT = 0;
@@ -2639,6 +2651,7 @@ function frameBody(now) {
   views?.aim(aimInput());   // round 6 #4: the landing ring at a crew bay
   views?.camera(camera, dt);
   r2?.tick(dt, now);       // after the camera: CCTV and the venue reveal drive it when active
+  dragon?.tick(dt);        // fb4 dragon: nothing between fly-bys
   deckCamTick(dt);         // council round 10 #4: the Deck Cam moves the main camera while it runs
   cartHoldTick(dt);        // council round 10 §D: LB / F held at an autopilot cart, or for the drones
   dusk.tick(dt);           // the end-of-day walk-off: last word on the camera while it runs
@@ -2772,6 +2785,6 @@ else TEX.ready.then(() => loadBar(1));
 
 // Dev hook: /?debug exposes live state for poking at from the console.
 if (new URLSearchParams(location.search).has('debug')) window.rr = { geoCacheStats /* recs #8 */, interactPress, interactRelease /* fb4 lead: smoke holds Interact */, chestCheck /* fb4 chest */, garage /* fb4 games: garage.debug for scripts/flows.mjs */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, get report() { return report; }, dayBeats, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
-  scene, mowe, renderer, perf, knifeView, SFX /* fb4-finale: scripts/finale-video.mjs records the music */ };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
+  scene, mowe, renderer, perf, knifeView, SFX /* fb4-finale: scripts/finale-video.mjs records the music */, flyDragon, get dragon() { return dragon; } /* fb4 dragon */ };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
 // ?signs: draw each sign's facing and log any mesh whose world normal disagrees with signs.js (loaded only then).
 if (new URLSearchParams(location.search).has('signs')) import('./signsdebug.js').then(m => m.installSignDebug({ scene, venue: () => crew ? (crew.endless ? 6 : crew.venue ?? 0) : 0 }));

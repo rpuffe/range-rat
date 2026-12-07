@@ -171,6 +171,36 @@ export function jackpot() {
   });
 }
 
+// fb4 dragon: the daily dragon's distant honk-roar. A wobbly sawtooth "HONK" that sags into a gargly "rawwk", through a
+// low-pass (it is far off), with a breathy growl under it. pan: -1 left .. 1 right; k: loudness 0..1.
+export function dragonHonk(pan = 0, k = 1) {
+  const c = live(); if (!c) return;
+  const t0 = c.currentTime, lp = c.createBiquadFilter(), g = c.createGain(), p = typeof c.createStereoPanner === 'function' ? c.createStereoPanner() : null;
+  lp.type = 'lowpass'; lp.frequency.value = 1100; lp.Q.value = 2.5;
+  if (p) { p.pan.value = Math.max(-1, Math.min(1, Number(pan) || 0)); lp.connect(g).connect(p).connect(master); } else lp.connect(g).connect(master);
+  g.gain.value = 0.5 * Math.max(0, Math.min(1, k));
+  const segs = [[0, 0.32, 330, 290], [0.36, 0.9, 260, 120]];   // HONK, then the sagging rawwk
+  const nodes = [lp, g, ...(p ? [p] : [])];
+  for (const [t, dur, f0, f1] of segs) {
+    const o = c.createOscillator(), og = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t0 + t); o.frequency.exponentialRampToValueAtTime(f1, t0 + t + dur);
+    lfo.frequency.value = t ? 23 : 9; lg.gain.value = t ? 30 : 12;   // the gargle
+    lfo.connect(lg).connect(o.frequency);
+    og.gain.setValueAtTime(0.0001, t0 + t); og.gain.linearRampToValueAtTime(0.5, t0 + t + 0.03); og.gain.setValueAtTime(0.5, t0 + t + dur * 0.6); og.gain.exponentialRampToValueAtTime(0.0001, t0 + t + dur);
+    o.connect(og).connect(lp);
+    o.start(t0 + t); lfo.start(t0 + t); o.stop(t0 + t + dur + 0.02); lfo.stop(t0 + t + dur + 0.02);
+    nodes.push(o, og, lfo, lg);
+  }
+  burst(c, { t: 0.36, dur: 0.8, vol: 0.12 * k, f: 260, fEnd: 140, q: 2, attack: 0.05 });   // the growl's breath
+  setTimeout(() => { for (const n of nodes) n.disconnect(); }, 1600);
+}
+// fb4 dragon: its hiccup: a squeaky "hic" and a puff.
+export function dragonHic(pan = 0) {
+  const c = live(); if (!c) return;
+  tone(c, { freq: 520, endFreq: 980, dur: 0.09, vol: 0.12, type: 'triangle', pan });
+  burst(c, { t: 0.06, dur: 0.18, vol: 0.06, f: 900, q: 0.8 });
+}
+
 // Comic bonk: sine dropping in pitch plus a small noise click.
 export function bonk() {
   const c = live();

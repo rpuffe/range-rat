@@ -128,6 +128,7 @@ function readJson(req) {
 //   -> {code, p, k}: a new crew loaded from tools/fixtures/<fixture>.json (or the save), with you on it.
 //   GET  /api/dev/fixtures -> {fixtures: [names]}
 //   POST /api/dev/lastbucket {code} -> {phase}: the Last Bucket begins now, mid-shift, sky or not (fb4-finale: the video)
+//   POST /api/dev/dragon {code, dir?} -> {ok}: the daily dragon flies over now, for every Rat on the crew (fb4 dragon)
 const FIXTURES = fileURLToPath(new URL('../tools/fixtures/', import.meta.url));
 async function devApi(req, res, parts) {
   if (!process.env.RR_DEV) return send(res, 404, { error: 'not found' });
@@ -141,6 +142,11 @@ async function devApi(req, res, parts) {
     c.outstanding = 1;
     c.skyBlocked = () => false; c.beginLastBucket(); delete c.skyBlocked;   // now: not after the sky is cleared
     return send(res, 200, { phase: c.lastBucket?.phase ?? null });
+  }
+  if (parts[2] === 'dragon' && req.method === 'POST') {
+    const body = await readJson(req), c = crews.get(String(body.code ?? ''))?.crew;
+    if (!c || c.phase !== 'shift' || !c.flyDragon(undefined, body.dir === -1 ? -1 : 1)) return send(res, 409, { error: 'no crew on shift with a Rat online' });
+    return send(res, 200, { ok: true });
   }
   if (parts[2] !== 'crew' || req.method !== 'POST') return send(res, 404, { error: 'not found' });
   const body = await readJson(req);
