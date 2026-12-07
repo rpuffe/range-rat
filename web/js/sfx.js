@@ -201,6 +201,54 @@ export function dragonHic(pan = 0) {
   burst(c, { t: 0.06, dur: 0.18, vol: 0.06, f: 900, q: 0.8 });
 }
 
+// fb4 eggs: the warning, a few seconds before the pass. A deep, distant rumbling growl rolling in over the hills: two
+// detuned low sawtooths (55 and 58 Hz) sagging through a slow-opening low-pass, a fast throaty flutter on their pitch,
+// a rumble of filtered noise under it, and at the end a silly little upward "hrrm?" (it is still the derpy one).
+// pan: the side it comes from.
+export function dragonGrowl(pan = 0) {
+  const c = live(); if (!c) return;
+  const t0 = c.currentTime, lp = c.createBiquadFilter(), g = c.createGain(), p = typeof c.createStereoPanner === 'function' ? c.createStereoPanner() : null;
+  lp.type = 'lowpass'; lp.Q.value = 4;
+  lp.frequency.setValueAtTime(160, t0); lp.frequency.linearRampToValueAtTime(520, t0 + 1.3); lp.frequency.linearRampToValueAtTime(240, t0 + 2.6);
+  if (p) { p.pan.value = Math.max(-1, Math.min(1, Number(pan) || 0)); lp.connect(g).connect(p).connect(master); } else lp.connect(g).connect(master);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.75, t0 + 0.5); g.gain.setValueAtTime(0.75, t0 + 1.7); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.8);
+  const nodes = [lp, g, ...(p ? [p] : [])];
+  const flutter = c.createOscillator(), fg = c.createGain();
+  flutter.frequency.value = 17; fg.gain.value = 7; flutter.connect(fg);
+  for (const f of [55, 58, 110]) {
+    const o = c.createOscillator(), og = c.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 1.15, t0); o.frequency.exponentialRampToValueAtTime(f, t0 + 1.2); o.frequency.exponentialRampToValueAtTime(f * 0.8, t0 + 2.6);
+    fg.connect(o.frequency); og.gain.value = f > 100 ? 0.25 : 0.5;
+    o.connect(og).connect(lp); o.start(t0); o.stop(t0 + 2.9); nodes.push(o, og);
+  }
+  flutter.start(t0); flutter.stop(t0 + 2.9); nodes.push(flutter, fg);
+  for (let i = 0; i < 5; i++) burst(c, { t: i * 0.42, dur: 0.5, vol: 0.2, f: 100 - i * 8, fEnd: 75 - i * 5, q: 1.2, attack: 0.2 });   // the rumble (noise() is 1 s, started up to 0.5 s in: five overlapping)
+  tone(c, { freq: 140, endFreq: 260, t: 2.75, dur: 0.28, vol: 0.12, type: 'triangle', pan });   // "hrrm?"
+  setTimeout(() => { for (const n of nodes) n.disconnect(); }, 3400);
+}
+// fb4 eggs: an egg lands: a heavy thud and a crackle of sparks. vol 0..1 (further off is quieter).
+export function eggThud(pan = 0, vol = 1) {
+  const c = live(); if (!c) return;
+  const v = Math.max(0.15, Math.min(1, vol));
+  tone(c, { freq: 120, endFreq: 42, dur: 0.22, vol: 0.4 * v, attack: 0.002, pan });
+  burst(c, { dur: 0.08, vol: 0.18 * v, f: 500, q: 0.7 });
+  burst(c, { t: 0.04, dur: 0.3, vol: 0.06 * v, f: 3800, fEnd: 2200, q: 2 });   // the sparks
+}
+// fb4 eggs: you grabbed one: a low whoomph of magma and a bright rising shimmer.
+export function eggGrab() {
+  const c = live(); if (!c) return;
+  tone(c, { freq: 90, endFreq: 180, dur: 0.3, vol: 0.3, type: 'sawtooth', attack: 0.01 });
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(c, { freq: f, t: 0.06 + i * 0.06, dur: 0.18, vol: 0.09, type: 'triangle' }));
+  burst(c, { t: 0.05, dur: 0.35, vol: 0.05, f: 5000, fEnd: 8000, q: 1.5 });
+}
+// fb4 eggs: an egg's time ran out: a soft "fwump" of a puff and a little falling fizz.
+export function eggPop(pan = 0, vol = 1) {
+  const c = live(); if (!c) return;
+  const v = Math.max(0.1, Math.min(1, vol));
+  burst(c, { dur: 0.25, vol: 0.16 * v, f: 700, fEnd: 200, q: 0.8, attack: 0.01 });
+  tone(c, { freq: 900, endFreq: 300, t: 0.05, dur: 0.25, vol: 0.06 * v, type: 'triangle', pan });
+}
+
 // fb4-dizzy: seeing stars: a little cartoon bird's tweet-tweet (two quick chirps, up then down), quieter as it fades (vol 0..1).
 export function tweet(vol = 1) {
   const c = live(); if (!c) return;

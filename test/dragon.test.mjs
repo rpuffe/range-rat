@@ -90,7 +90,7 @@ test('a real crew: a story card or a boss fight holds it; it comes after', () =>
   crew.storyAt = crew.now();
   run(DRAGON.STORY_GAP - 2);
   assert.equal(dragons.length, 0, 'not under a fresh story card');
-  run(4);
+  run(4 + DRAGON.WARN);   // fb4 eggs: the pass now comes DRAGON.WARN s after its warning growl
   assert.equal(dragons.length, 1);
 });
 

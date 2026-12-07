@@ -1,5 +1,6 @@
 // fb4 dragon: the daily dragon cameo's rules (owner: "a derpy dragon fly above us randomly like once a day. it doesnt
-// need to be intrusive but we need to notice it"). A cameo: no reward, no input, nothing blocks play.
+// need to be intrusive but we need to notice it"). No input, nothing blocks play. fb4 eggs: it growls a warning DRAGON.WARN s
+// before ({ t: 'dragonwarn' }) and drops a few dragon eggs as it goes (eggrules.js).
 // The server (crew.mjs stepDragon) picks the moment and pushes one { t: 'dragon' } event to every Rat; each client
 // flies the same path from that event (web/js/dragon.js draws it). Pure: no THREE, no DOM (test/dragon.test.mjs).
 
@@ -8,6 +9,7 @@ export const DRAGON = Object.freeze({
   TILL: 0.75,       // the planned moment falls in [FROM, TILL × shift]
   ROOM: 20,         // s: a pass that would end this close to the bell is dropped for the day
   STORY_GAP: 18,    // s: a story card was dealt this recently: wait (a card is up for a few seconds)
+  WARN: 5,          // s: fb4 eggs: the growl over the hills comes this long before the pass (it's committed then)
   PASS: 8.5,        // s: the fly-by itself
   ALT: 9.5,         // m: above the crew's ground (a Rat's view sits a little nose-down: higher and it leaves the frame)
   NEAR: 36,         // m: downrange of the crew at the middle of the pass
@@ -28,7 +30,7 @@ function unit(key, day) {
 
 // Today's plan: the shift second it is due, and which way it crosses (+1: left to right as the crew faces downrange).
 export function dragonPlan(key, day, shiftSecs) {
-  const till = Math.max(DRAGON.FROM, Math.min(shiftSecs * DRAGON.TILL, shiftSecs - DRAGON.PASS - DRAGON.ROOM));
+  const till = Math.max(DRAGON.FROM, Math.min(shiftSecs * DRAGON.TILL, shiftSecs - DRAGON.WARN - DRAGON.PASS - DRAGON.ROOM));
   return { at: DRAGON.FROM + unit(key, day) * (till - DRAGON.FROM), dir: unit(key ^ 0x5eed, day) < 0.5 ? -1 : 1, done: false };
 }
 
@@ -46,11 +48,11 @@ export function dragonBlock(s) {
   return null;
 }
 
-// One step of the day's plan. Returns 'fly' on the tick it goes (the caller sends the event), 'skip' on the tick the
+// One step of the day's plan. Returns 'fly' on the tick it goes (the caller sends the warning, and the pass WARN s later), 'skip' on the tick the
 // day gives up on it (too close to the bell), else null. Once either happens, nothing more today.
 export function dragonStep(plan, s) {
   if (!plan || plan.done || s.shiftT < plan.at) return null;
-  if (s.shiftSecs - s.shiftT < DRAGON.PASS + DRAGON.ROOM) { plan.done = true; return 'skip'; }
+  if (s.shiftSecs - s.shiftT < DRAGON.WARN + DRAGON.PASS + DRAGON.ROOM) { plan.done = true; return 'skip'; }
   if (dragonBlock(s)) return null;
   plan.done = true;
   return 'fly';
@@ -88,5 +90,6 @@ export function hiccupsIn(t0, t1) {
   return DRAGON.HIC.filter(h => h * DRAGON.PASS > t0 && h * DRAGON.PASS <= t1).length;
 }
 
-// The one side-feed line (never the centre): 8 words or fewer.
-export const DRAGON_LINE = 'Wait... is that a dragon up there?';
+// The one side-feed line (never the centre): 8 words or fewer. fb4 eggs: it comes with the warning growl, WARN s before
+// the pass (it was "Wait... is that a dragon up there?" at the pass; one line, so it moved to the warning).
+export const DRAGON_LINE = 'A dragon is growling somewhere over the hills...';

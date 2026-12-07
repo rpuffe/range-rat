@@ -173,7 +173,7 @@ const fwd = s => ({ x: -Math.sin(s.yaw), z: -Math.cos(s.yaw) });
 // Where the catcher coughs its balls up: behind it.
 export const ringOf = s => { const f = fwd(s); return { x: s.x - f.x * BOSS.RING_BACK, z: s.z - f.z * BOSS.RING_BACK }; };
 // What it may eat: a resting ground ball (not sunk, snagged, drifting, Ball No. 1, a treasure, nor a Rats-only souvenir/hazard).
-export const eatable = b => !!b && b.rest && !b.sunk && !b.creek && !b.drift && !b.drifting && !b.treasure && !b.hands && !b.cup && b.kind !== 'one' && b.kind !== 'treasure';
+export const eatable = b => !!b && b.rest && !b.sunk && !b.creek && !b.drift && !b.drifting && !b.treasure && !b.hands && !b.cup && b.kind !== 'one' && b.kind !== 'treasure' && b.kind !== 'egg';   // fb4 eggs: the dragon's eggs are the Rats'
 const huntable = (s, r) => !!r && r.online !== false && !(r.down > 0) && !r.driving && !r.diving && !r.aloft && !((s.immune[r.id] ?? -1) > s.clock);
 export const bossLive = s => !!s && s.kind === 'boss' && (s.phase === 'warn' || s.phase === 'hunt');
 export const bossFighting = s => !!s && s.kind === 'boss' && s.phase === 'hunt';
@@ -442,7 +442,7 @@ export function tameDue({ venue, endless = false, tame = false, shiftT, shiftSec
 const inTameBox = b => { const B = TAME.BOX, P = BOSS.POND; return b.x >= B.x0 && b.x <= B.x1 && b.z >= B.z0 && b.z <= B.z1 && Math.hypot(b.x - P.x, b.z - P.z) > P.r + 1; };
 // The fallback when no ball is in the box: of the old pass's six lanes (MOWER.LANES: clear of Dimples Rock, the tractor
 // and the Tiered bowls) the one with the most resting, rakeable balls within +-2 m, ties to the first.
-const rakeable = b => b && b.rest && !b.sunk && !b.creek && !b.drift && !b.drifting && !b.treasure && b.kind !== 'one' && b.kind !== 'treasure';
+const rakeable = b => b && b.rest && !b.sunk && !b.creek && !b.drift && !b.drifting && !b.treasure && b.kind !== 'one' && b.kind !== 'treasure' && b.kind !== 'egg';
 function fallbackLane(balls) {
   const bs = (balls instanceof Map ? [...balls.values()] : balls ? [...balls] : []).filter(rakeable);
   let best = MOWER.LANES[0], most = -1;

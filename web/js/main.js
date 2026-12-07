@@ -108,6 +108,8 @@ import { createPayMerge, mergedLine } from './payfloat.js';    // council round 
 import { DECKCAM, CUT_LABEL, cutPlan, skips, cutAt } from './deckcam.js';   // council round 10 #4: the Deck Cam
 import { keySkips, padSkips } from './flyover.js';   // fb4 story: the arrival flyover's skip rules
 import { DRAGON_LINE } from './dragonrules.js';   // fb4 dragon: the daily fly-by's one side line
+import { EGG_LINES } from './eggrules.js';       // fb4 eggs: the dragon's eggs' side lines
+import { createEggs } from './eggs.js';          // fb4 eggs: drawn (built on the first warning; hidden while none is out)
 import { AUTO } from './autopilot.js';                     // council round 10 §D: LB / F held at an autopilot cart
 import { DISPATCH } from './county.js';                    // council round 10 §D: LB / F held on foot at the County
 import { cardHtml, LAST_CARD } from './goals.js';
@@ -562,7 +564,7 @@ const pending = new Set();          // ball ids I grabbed that the server hasn't
 
 function addBall(b) {
   if (balls.has(b.id)) return;
-  balls.set(b.id, { ...b, acc: 0, hidden: false });
+  balls.set(b.id, { ...b, acc: 0, hidden: false, ...(b.life ? { until: performance.now() + b.life * 1000 } : {}) });   // fb4 eggs: when an egg goes
 }
 function removeBall(id) {
   balls.delete(id);
@@ -596,8 +598,10 @@ function drawBalls() {
     ballM.compose(ballP.set(ox, ob.carried ? ONE_BEAM.CARRY_Y : 0, oz), ballQ, ballS.set(r, ob.carried ? ONE_BEAM.CARRY_SY : ONE_BEAM.SY, r));
     beaconMesh.setMatrixAt(beacons++, ballM);
   }
+  eggList.length = 0;
   for (const b of balls.values()) {
     if (b.hidden || b.kind === 'one' || i >= ballMesh.instanceMatrix.count) continue;   // Ball No. 1 is drawn by ending.js
+    if (b.kind === 'egg') { eggList.push(b); continue; }   // fb4 eggs: drawn by eggs.js
     // A real ball is sub-pixel past ~40 m; grow far ones so the field reads as dots.
     const s = Math.max(1, Math.hypot(b.x - me.x, b.z - me.z) / 25) * (b.kind === 'glow' ? 1.3 : 1)
       * (dusk && b.rest && (b.x - cx) * (b.x - cx) + (b.z - cz) * (b.z - cz) > far2 ? db.scale : 1);
@@ -617,6 +621,7 @@ function drawBalls() {
   if (ballMesh.instanceColor) ballMesh.instanceColor.needsUpdate = true;
   ballMesh.count = i;
   ballMesh.instanceMatrix.needsUpdate = true;
+  eggs.draw(eggList, me, performance.now());   // fb4 eggs: returns at once with none out
 }
 function clearBalls() { for (const id of [...balls.keys()]) removeBall(id); }
 
@@ -775,6 +780,7 @@ function onEvent(e) {
   views?.onEvent(e);
   if (e.t === 'story') storyCard.add(e.id);   // round 12: once per crew, the server decides when
   if (e.t === 'dragon') flyDragon(e);   // fb4 dragon: the daily fly-by, the server's moment
+  if (e.t === 'dragonwarn') warnDragon(e);   // fb4 eggs: its growl over the hills, DRAGON.WARN s before
   if (e.t === 'badge') feed(gainNote(e.id, e.by === me.id ? 'You' : nameOf(e.by)), crew.players.find(p => p.id === e.by)?.color);   // wave 4: a badge changed hands (the feed, never the centre)
   feelEvent(e);
   fun.event(e);   // wave 3: the till, the goal's confetti, the haul's coins
@@ -786,7 +792,7 @@ function onEvent(e) {
   if (e.t === 'poach') board.rivalTick('−5 %', 3);   // round 14 #5b (builder 3's hand-off): SITE 13's red tick, 3 s
   if (e.t === 'dispatch') { if (e.by === me.id) { toast('Drones, here!', 2); } else feed(`${nameOf(e.by)}: "Drones, here!"`); dispatchRing.show(e); }
   switch (e.t) {
-    case 'spawn': addBall({ id: e.id, x: e.x, y: e.y, z: e.z, vx: e.vx, vy: e.vy, vz: e.vz, rest: false, kind: e.kind, curve: e.curve ?? 0, ...(e.no ? { no: e.no } : {}), ...(e.slow ? { slow: e.slow } : {}) }); if (e.kind !== 'one') customerSwing(e.x, e.y, e.z); break;   // fb4-finale: a giant's number and its slow fall
+    case 'spawn': addBall({ id: e.id, x: e.x, y: e.y, z: e.z, vx: e.vx, vy: e.vy, vz: e.vz, rest: false, kind: e.kind, curve: e.curve ?? 0, ...(e.no ? { no: e.no } : {}), ...(e.slow ? { slow: e.slow } : {}), ...(e.life ? { life: e.life } : {}) }); if (e.kind === 'egg') eggDropped(); else if (e.kind !== 'one') customerSwing(e.x, e.y, e.z); break;   // fb4-finale: a giant's number and its slow fall
     case 'sink': {
       let b = balls.get(e.id);
       if (!b) { addBall({ id: e.id, x: e.x, y: bedAt(e.x, e.z), z: e.z, vx: 0, vy: 0, vz: 0, rest: true, kind: e.kind }); b = balls.get(e.id); }
@@ -828,7 +834,7 @@ function onEvent(e) {
       if (e.id === me.id) { me.placed = false; toast('Out of air! Your bag spilled.', 3); }   // the server put us on the dock: take its position
       else feed(`${nameOf(e.id)} ran out of air`);
       break;
-    case 'rest': { const b = balls.get(e.id); if (b) { b.x = e.x; b.z = e.z; b.y = SIM.BALL_R; b.vx = b.vy = b.vz = 0; b.rest = true; b.drifting = false; b.drift = null; } break; }
+    case 'rest': { const b = balls.get(e.id); if (b) { b.x = e.x; b.z = e.z; b.y = SIM.BALL_R; b.vx = b.vy = b.vz = 0; b.rest = true; b.drifting = false; b.drift = null; if (b.kind === 'egg' && !b.landed) eggLanded(b); } break; }
     case 'drift': {   // the server's word on a ball floating down the creek
       const b = balls.get(e.id);
       if (b) Object.assign(b, { drifting: true, rest: false, vx: 0, vy: 0, vz: 0, y: SIM.BALL_R, drift: { branch: e.branch, s0: e.s0, v: e.v, s: Math.max(e.s0, b.drift?.s ?? e.s0), ...(e.snag != null ? { snag: e.snag } : {}) } });
@@ -861,6 +867,7 @@ function onEvent(e) {
       break;
     }
     case 'gone':
+      if (balls.get(e.id)?.kind === 'egg') eggGone(e, balls.get(e.id));   // fb4 eggs: grabbed, or its time ran out
       if (pendingCart.delete(e.id)) SFX.scoop();
       removeBall(e.id);
       break;
@@ -2138,8 +2145,36 @@ const dragonHeld = () => storyCard.up || !!r2?.revealing || !!r2?.cctvOn || deck
 function flyDragon(e) {
   import('./dragon.js').then(({ createDragon }) => {
     dragon ??= createDragon({ scene, camera, held: dragonHeld, honk: (pan, k) => SFX.dragonHonk(pan, k), hic: pan => SFX.dragonHic(pan) });
-    dragon.fly({ ...e, onStart: () => feed(DRAGON_LINE, '#ffb347') });
+    dragon.fly(e);
   });
+}
+// fb4 eggs: the warning: the growl from the side it will come from and the one side line (it was the pass's line), every
+// Rat at the same moment. dragon.js loads and the egg shader compiles now, so nothing hitches when the pass starts.
+function warnDragon(e) {
+  SFX.dragonGrowl(e.dir < 0 ? 0.6 : -0.6);
+  feed(DRAGON_LINE, '#ffb347');
+  import('./dragon.js');
+  eggs.warm(renderer, camera);
+}
+// fb4 eggs: the dragon's eggs (eggrules.js; the server drops them as balls of kind 'egg').
+const eggs = createEggs({ scene, camera });
+const eggList = [];   // drawBalls's eggs this frame (reused)
+let eggLineAt = -1e9;
+const eggNear = b => { const d = Math.hypot(b.x - me.x, b.z - me.z); return { vol: Math.max(0, 1 - d / 70), pan: Math.max(-1, Math.min(1, (b.x - me.x) / 30)) }; };
+function eggDropped() {   // the first of a pass says it in the side feed
+  const now = performance.now();
+  if (now - eggLineAt > 20000) { eggLineAt = now; feed(EGG_LINES.drop, '#ff7a2a'); }
+}
+function eggLanded(b) {
+  b.landed = true;
+  eggs.land(b.x, b.z);
+  const n = eggNear(b); if (n.vol > 0) SFX.eggThud(n.pan, n.vol);
+}
+function eggGone(e, b) {
+  if (e.pop) { eggs.pop(b.x, b.z); const n = eggNear(b); if (n.vol > 0) SFX.eggPop(n.pan, n.vol); return; }
+  if (!e.by) return;
+  if (e.by === me.id) { SFX.eggGrab(); feed(EGG_LINES.mine, '#ff7a2a'); }
+  else if (crew.players.some(p => p.id === e.by)) feed(EGG_LINES.theirs(nameOf(e.by)), crew.players.find(p => p.id === e.by)?.color);
 }
 // Other Rats' news: a quiet 3-line feed on the left, 3 s a line (council round 3).
 const helperFalls = createFallAgg({ now: () => performance.now() / 1000 });   // council round 11 8.10
@@ -2804,6 +2839,6 @@ else TEX.ready.then(() => loadBar(1));
 
 // Dev hook: /?debug exposes live state for poking at from the console.
 if (new URLSearchParams(location.search).has('debug')) window.rr = { geoCacheStats /* recs #8 */, interactPress, interactRelease /* fb4 lead: smoke holds Interact */, chestCheck /* fb4 chest */, garage /* fb4 games: garage.debug for scripts/flows.mjs */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, get report() { return report; }, dayBeats, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
-  scene, mowe, renderer, perf, knifeView, SFX /* fb4-finale: scripts/finale-video.mjs records the music */, flyDragon, get dragon() { return dragon; } /* fb4 dragon */ };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
+  scene, mowe, renderer, perf, knifeView, SFX /* fb4-finale: scripts/finale-video.mjs records the music */, flyDragon, get dragon() { return dragon; } /* fb4 dragon */, eggs /* fb4 eggs */ };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
 // ?signs: draw each sign's facing and log any mesh whose world normal disagrees with signs.js (loaded only then).
 if (new URLSearchParams(location.search).has('signs')) import('./signsdebug.js').then(m => m.installSignDebug({ scene, venue: () => crew ? (crew.endless ? 6 : crew.venue ?? 0) : 0 }));

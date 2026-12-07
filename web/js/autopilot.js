@@ -64,7 +64,7 @@ export function clearDrive(x0, z0, x1, z1, world) {
 
 // What it can scoop: a resting ball (not Ball No. 1, sunk, in the creek, aloft or square: squares jam the reels).
 // round 11: b.hands is Rats only.
-export const canScoop = b => !(!b.rest || b.sunk || b.creek || b.drifting || b.kind === 'one' || b.kind === 'square' || b.hands || b.y > 0.4);
+export const canScoop = b => !(!b.rest || b.sunk || b.creek || b.drifting || b.kind === 'one' || b.kind === 'square' || b.kind === 'egg' || b.hands || b.y > 0.4);   // fb4 eggs: a dragon's egg waits for a Rat
 // The nearest scoopable ball it hasn't skipped (skip: Map id -> until, seconds). The autopilot itself goes by patches
 // (spread.js); the tests still use this.
 export function harvestTarget(c, balls, { world, t = 0, skip = new Map() } = {}) {

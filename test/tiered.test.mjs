@@ -425,7 +425,7 @@ test('round 10 #3: upper customers hit from y 3.1 behind the rail; never a lead 
   const o = crew.addBall.bind(crew); crew.addBall = s => { const b = o(s); if (b) shots.push(s); return b; };
   const mud0 = JSON.stringify(Object.keys(crew.fixtures).filter(k => k.startsWith('mat')).sort());
   run(150);
-  const up = shots.filter(s => s.y > 3);
+  const up = shots.filter(s => s.y > 3 && s.kind !== 'egg');   // fb4 eggs: the daily dragon's eggs fall from 9 m; they are no customer's
   assert.ok(up.length > 20, 'upper shots ' + up.length);
   assert.ok(up.every(s => Math.abs(s.y - UPPER.Y) < 1e-9 && Math.abs(s.z - UPPER.Z) < 1e-9 && UPPER.X.includes(s.x)));
   assert.equal(up.filter(s => s.kind === 'lead').length, 0, 'no lead from the deck');
@@ -433,6 +433,6 @@ test('round 10 #3: upper customers hit from y 3.1 behind the rail; never a lead 
   const club = upperCrew(4, 1); const cs = [];
   const o2 = club.crew.addBall.bind(club.crew); club.crew.addBall = s => { const b = o2(s); if (b) cs.push(s); return b; };
   club.run(100);
-  assert.equal(cs.filter(s => s.y > 3).length, 0, 'the Club has no upper bays');
+  assert.equal(cs.filter(s => s.y > 3 && s.kind !== 'egg').length, 0, 'the Club has no upper bays');
   assert.equal(club.crew.snapshot().mats.length, 16, 'and its wire is only the line (round 11: the whole line, the new wing too)');
 });

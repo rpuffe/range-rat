@@ -40,6 +40,10 @@
 //                fly-by; both pages fly it at once, the side feed says it (never the centre), shots mid-pass from the
 //                normal view (design/shots/fb4-dragon-*.jpg), and after the pass its meshes, geometries and
 //                materials are gone again.
+//   eggs         (fb4 eggs) two seats at the Muni: POST /api/dev/dragon growls (both side feeds say it together, no centre
+//                text), the pass drops 3 eggs that land the same on both pages; one pass measured on A at 6x CPU (low): the 8 s
+//                before, the pass, and 8 s with the eggs on the grass. B grabs one (both feeds say so) and banks it; the
+//                rest blink in their last seconds and go in a puff. Shots: design/shots/fb4-eggs-*.jpg.
 //   dizzy        (fb4-dizzy) two seats at the Muni: POST /api/dev/dizzy hits B with a golf ball (the real knockDown); once B is
 //                up B's camera sways and the side feed says it (never a second centre text), A sees the stars over B's head
 //                (design/shots/fb4-dizzy-*.jpg), B still walks where it pushes; after the timer the stars and the sway are gone.
@@ -52,7 +56,7 @@ import { sleep, startServer, startBrowser, openPage, presetSave, devCrew, joinSe
 const args = process.argv.slice(2);
 const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
 const flag = k => args.includes(k);
-const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'shop', 'crew', 'padknife', 'boss', 'float', 'floatgrab', 'chest', 'promote', 'hands', 'handspack', 'bossknife', 'dragon', 'dizzy'];
+const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'shop', 'crew', 'padknife', 'boss', 'float', 'floatgrab', 'chest', 'promote', 'hands', 'handspack', 'bossknife', 'dragon', 'dizzy', 'eggs'];
 const ONLY = (opt('--only') ?? ALL.join(',')).split(',').filter(f => ALL.includes(f));
 const SHIFT = Number(opt('--shift', '150'));
 const log = (...a) => console.log(`[flows ${new Date().toISOString().slice(11, 19)}]`, ...a);
@@ -774,7 +778,7 @@ const FLOWS = {
         if (tag === 'club') {   // the perf check: one pass with A's CPU at 1/6, then the normal shots below
           await A.page.send('Emulation.setCPUThrottlingRate', { rate: 6 });
           const calm = await frames(A, 8000);
-          await http('POST', base + '/api/dev/dragon', { code: sa.code });
+          await http('POST', base + '/api/dev/dragon', { code: sa.code, now: true });   // fb4 eggs: no growl here (the pass alone)
           await A.waitFor('rr.dragon?.live', 5, 50);
           const pass = await frames(A, 7500);
           await A.page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
@@ -784,13 +788,15 @@ const FLOWS = {
         }
         const r = await http('POST', base + '/api/dev/dragon', { code: sa.code });
         check(r.status === 200, `${tag}: the dev route forces a fly-by (${r.status})`);
-        const [la, lb] = await Promise.all([A.waitFor('rr.dragon?.live && rr.dragon.t', 5, 50), B.waitFor('rr.dragon?.live && rr.dragon.t', 5, 50)]);
+        // fb4 eggs: the side line comes with the warning growl, DRAGON.WARN s before the pass
+        const warned = await A.waitFor("/dragon/i.test(document.getElementById('feed')?.textContent ?? '')", 3, 50);
+        const fed = await A.ev("document.getElementById('feed')?.textContent ?? ''");
+        check(!!warned, `${tag}: the side feed says it with the growl ("${fed.slice(0, 60)}")`);
+        const [la, lb] = await Promise.all([A.waitFor('rr.dragon?.live && rr.dragon.t', 9, 50), B.waitFor('rr.dragon?.live && rr.dragon.t', 9, 50)]);
         check(!!la && !!lb, `${tag}: both seats fly it`);
         const [ta, tb] = [await A.ev('rr.dragon.t'), await B.ev('rr.dragon.t')];
         check(Math.abs(ta - tb) < 0.6, `${tag}: at the same moment (A ${ta.toFixed(2)} s, B ${tb.toFixed(2)} s in)`);
         log(`    ${tag}: ${await A.ev('rr.dragon.tris')} triangles`);
-        const fed = await A.ev("document.getElementById('feed')?.textContent ?? ''");
-        check(/dragon/i.test(fed), `${tag}: the side feed says it ("${fed.slice(0, 60)}")`);
         await A.waitFor('rr.dragon.t > 2.6', 6, 50); await shot(A, `fb4-dragon-${tag}-in`);
         await A.waitFor('rr.dragon.t > 4.3', 6, 50); await shot(A, `fb4-dragon-${tag}-mid`);
         {   // a full-size crop round it, to judge the face
@@ -809,6 +815,95 @@ const FLOWS = {
         check(!!gone && freed === '{"inScene":false,"freed":10}', `${tag}: after the pass it is out of the scene, its 3 geometries and 7 materials disposed (${freed})`);
         await noErrors([A, B]); await A.close(); await B.close(); pages.length = 0;
       }
+    } finally { for (const p of pages) await p.close().catch(() => {}); }
+  },
+  async eggs(port) {
+    const pages = [];
+    const frames = (P, ms) => P.ev(`new Promise(res => { const d = []; let l = performance.now(); const t0 = l; (function f(n) { d.push(n - l); l = n; if (n - t0 < ${ms}) requestAnimationFrame(f); else { d.sort((a, b) => a - b); res([d[Math.floor(d.length / 2)], d[Math.floor(d.length * 0.95)]].map(x => +x.toFixed(1))); } })(l); })`, ms + 20000);
+    const feedOf = P => P.ev("document.getElementById('feed')?.textContent ?? ''");
+    const eggsOf = P => P.ev("[...rr.balls.values()].filter(b => b.kind === 'egg').map(b => ({ id: b.id, x: +b.x.toFixed(1), z: +b.z.toFixed(1), rest: !!b.rest, left: b.until ? +((b.until - performance.now()) / 1000).toFixed(1) : null })).sort((a, b) => a.id - b.id)");
+    // A full-size crop round the nearest egg (a 520 x 320 window of the 1920 x 1080 view).
+    const closeShot = async (P, name) => {
+      const at = await P.ev("(() => { const e = [...rr.balls.values()].filter(b => b.kind === 'egg' && b.rest).sort((a, b) => Math.hypot(a.x - rr.me.x, a.z - rr.me.z) - Math.hypot(b.x - rr.me.x, b.z - rr.me.z))[0]; if (!e) return null; const v = new rr.camera.position.constructor(e.x, 0.2, e.z).project(rr.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; })()");
+      if (!at || at[2] >= 1) return false;
+      const x = Math.max(0, Math.min(1920 - 520, at[0] - 260)), y = Math.max(0, Math.min(1080 - 320, at[1] - 200));
+      const { data } = await P.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 80, clip: { x, y, width: 520, height: 320, scale: 1 } });
+      writeFileSync(`design/shots/${name}.jpg`, Buffer.from(data, 'base64'));
+      return true;
+    };
+    // Stand 2.2 m from an egg, looking down at it.
+    const standBy = (P, e, side = 1) => P.ev(`(() => { rr.me.x = ${e.x + 1.4 * side}; rr.me.z = ${e.z + 2.6}; rr.me.yaw = Math.atan2(${1.4 * side}, 2.6) + ${0.3 * side}; rr.me.pitch = -0.3; return true; })()`);   // off to one side of the picker
+    try {
+      const sa = await devCrew(base, presetSave('muni4'), { name: 'Ana' }), sb = await joinSeat(base, sa.code, 'Bea');
+      const A = await openPage(port, base, { seat: sa, tier: 'low' }); pages.push(A);
+      const B = await openPage(port, base, { seat: sb, tier: 'low' }); pages.push(B);
+      await openRange(A); await B.waitFor("rr.crew.phase === 'shift'", 15); await clearCards(A); await clearCards(B);
+      for (const P of [A, B]) await P.ev('(() => { rr.me.yaw = 0; rr.me.pitch = 0.04; return true; })()');   // facing downrange, as at a mat
+      await sleep(1500);
+      // The warning, then the pass with its eggs: A measured at 6x CPU (the Xbox), B takes the shots.
+      await A.page.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+      const calm = await frames(A, 8000);
+      const r = await http('POST', base + '/api/dev/dragon', { code: sa.code, dir: 1 });
+      check(r.status === 200, `the dev route growls (${r.status})`);
+      const [wa, wb] = await Promise.all([A, B].map(P => P.waitFor("/growling/i.test(document.getElementById('feed')?.textContent ?? '') && performance.now()", 3, 20)));
+      check(!!wa && !!wb, `both side feeds say it with the growl ("${(await feedOf(B)).slice(0, 60)}")`);
+      check(!(await A.ev('rr.dragon?.live')) && !(await B.ev('rr.dragon?.live')), 'and the dragon is not up yet (a warning first)');
+      await sleep(400); await shot(B, 'fb4-eggs-warn');
+      const t0 = Date.now();
+      check(!!await B.waitFor('rr.dragon?.live', 9, 50), `the pass follows (${((Date.now() - t0) / 1000 + 0.4).toFixed(1)} s after the line)`);
+      const [pass] = await Promise.all([frames(A, 7500), (async () => {
+        await B.waitFor("[...rr.balls.values()].some(b => b.kind === 'egg')", 6, 20); await sleep(250); await shot(B, 'fb4-eggs-drop');
+        await B.waitFor('rr.dragon.t > 5.2', 6, 50); await shot(B, 'fb4-eggs-drop2');
+      })()]);
+      check(!!await B.waitFor("[...rr.balls.values()].filter(b => b.kind === 'egg' && b.rest).length >= 3", 8, 100), 'its eggs land');
+      const ground = await frames(A, 8000);
+      await A.page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      log(`    perf (6x CPU, low): 8 s before p50 ${calm[0]} / p95 ${calm[1]} ms; the pass p50 ${pass[0]} / p95 ${pass[1]} ms; eggs on the grass p50 ${ground[0]} / p95 ${ground[1]} ms`);
+      check(pass[1] <= calm[1] * 1.25 + 4 && ground[1] <= calm[1] * 1.25 + 4, `the pass and the eggs cost no more than noise (p95 ${calm[1]} -> ${pass[1]} / ${ground[1]} ms)`);
+      const [ea, eb] = [await eggsOf(A), await eggsOf(B)];
+      const online = await A.ev('rr.crew.players.filter(p => p.online).map(p => p.name)');
+      log(`    eggs: ${JSON.stringify(ea)}; online: ${online.join(', ')}`);
+      check(ea.length === [3, 3, 3, 4, 5][online.length] && ea.every(e => e.rest) && JSON.stringify(ea.map(e => [e.id, e.x, e.z])) === JSON.stringify(eb.map(e => [e.id, e.x, e.z])), `both pages have the same ${ea.length} eggs in the same spots`);
+      check(ea.every(e => e.left > 35 && e.left < 53), `each with its time left (${ea.map(e => e.left).join(', ')} s)`);
+      check(ea.every(e => Math.hypot(e.x - 27, e.z - 2) < 75), 'near the crew');
+      check(!!await A.ev("rr.scene.getObjectByName('eggs')?.visible"), 'drawn (eggs.js)');
+      await shot(A, 'fb4-eggs-field');
+      // A close look at one: A stands by it.
+      await standBy(A, ea[0]); await sleep(900);
+      await shot(A, 'fb4-eggs-near'); check(await closeShot(A, 'fb4-eggs-close'), 'the egg on the grass, close up');
+      // B grabs another and banks it.
+      const pick = ea[1];
+      const cash0 = await B.ev('rr.crew.cash');
+      await walkTo(B, pick.x, pick.z + 0.6); await B.ev(`(() => { rr.me.x = ${pick.x}; rr.me.z = ${pick.z + 0.4}; return true; })()`); await sleep(400);
+      for (let i = 0; i < 4 && (await eggsOf(B)).some(e => e.id === pick.id); i++) { await tap(B, 'KeyE', 100); await sleep(600); }
+      check(!(await eggsOf(B)).some(e => e.id === pick.id), 'B picks it up (Use)');
+      check(/Dragon egg! Worth 25 balls/.test(await feedOf(B)), `B's feed: "${(await feedOf(B)).slice(0, 70)}"`);
+      check(/Bea grabbed a dragon egg/.test(await feedOf(A)), `A's feed says Bea has it`);
+      // At the return, from a side where Use says "Drop ... in the bucket" (not where it boards the parked cart).
+      for (const [dx, dz] of [[0, 1.4], [1.6, 0.8], [-1.6, 0.8], [2.2, -0.6], [-2.2, -0.6], [0, -1.6]]) {
+        await walkTo(B, 27 + dx, 1.8 + dz); await B.ev(`(() => { rr.me.x = ${27 + dx}; rr.me.z = ${1.8 + dz}; return true; })()`); await sleep(500);
+        if (/in the bucket/.test(await B.ev('document.body.innerText'))) break;
+      }
+      for (let i = 0; i < 4 && (await B.ev('rr.crew.cash')) <= cash0 && /in the bucket/.test(await B.ev('document.body.innerText')); i++) { await tap(B, 'KeyE', 100); await sleep(800); }
+      const cash1 = await B.ev('rr.crew.cash'), knocked = await B.ev('(rr.me.dizzy ?? 0) > 0 || (rr.me.down ?? 0) > 0');
+      log(`    banked: ${cash0} -> ${cash1}${knocked ? ' (B was floored on the way: the pocket spilled)' : ''}`);
+      check(cash1 > cash0 || knocked, 'B banks it at the return (unless a customer ball floored B on the way)');
+      // The rest blink in their last seconds, then go in a puff.
+      const left = (await eggsOf(A)).filter(e => e.id !== pick.id);
+      await standBy(A, left[0], -1);
+      const wait = Math.max(0, Math.min(...left.map(e => e.left)) - 6);
+      log(`    waiting ${wait.toFixed(0)} s for the last seconds`);
+      await A.waitFor("[...rr.balls.values()].some(b => b.kind === 'egg' && b.until - performance.now() < 5000)", wait + 20, 100);   // into its last 5 s
+      await standBy(A, (await eggsOf(A))[0] ?? left[0], -1); await sleep(500);
+      const blink = await A.ev("new Promise(res => { const s = new Set(); const iv = setInterval(() => s.add(rr.scene.getObjectByName('eggs').children[0].count + ':' + (() => { const g = rr.scene.getObjectByName('eggs').children[0], m = new rr.camera.matrix.constructor(); let on = 0; for (let i = 0; i < g.count; i++) { g.getMatrixAt(i, m); if (Math.hypot(m.elements[0], m.elements[1], m.elements[2]) > 0.001) on++; } return on === g.count ? 'on' : 'off'; })()), 40); setTimeout(() => { clearInterval(iv); res([...s]); }, 1500); })");
+      check(blink.some(s => s.endsWith('on')) && blink.some(s => s.endsWith('off')), `it blinks near the end (${blink.join(' ')})`);
+      await closeShot(A, 'fb4-eggs-flicker'); await shot(A, 'fb4-eggs-flicker-view');
+      check(!!await A.waitFor("![...rr.balls.values()].some(b => b.kind === 'egg')", 12, 200) && !!await B.waitFor("![...rr.balls.values()].some(b => b.kind === 'egg')", 3, 200), 'then they are gone on both pages');
+      check(!!await A.waitFor("!rr.scene.getObjectByName('eggs').visible", 3, 100), 'and nothing of them is drawn');
+      const elsewhere = await A.ev("[...document.querySelectorAll('body *')].filter(el => !el.closest('#feed') && !el.children.length && el.offsetParent && /dragon|egg/i.test(el.textContent)).map(el => el.id || el.className).join(',')");
+      check(elsewhere === '', `no text about it outside the side feed (${elsewhere})`);
+      check((await A.ev('__centre.overlaps')) === 0 && (await B.ev('__centre.overlaps')) === 0, 'no centre-text overlaps');
+      await noErrors([A, B]);
     } finally { for (const p of pages) await p.close().catch(() => {}); }
   },
   async dizzy(port) {

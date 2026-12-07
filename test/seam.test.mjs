@@ -7,6 +7,7 @@ import { SIM, launch, leadLaunch, swingLaunch, spill, advanceBall, ballValue, pe
   upkeepCeiling, VENUE_RULES, revealCards, stepCart } from '../web/js/sim.js';
 import { MAP, SNAG, cartBlocked, fieldFor, netsFor, netClamp, ballFeatures, cartSpeedAt, onTrack, trackDist, kerbBlocked } from '../web/js/map.js';
 import { Crew } from '../server/crew.mjs';
+import { EGGS } from '../web/js/eggrules.js';   // fb4 eggs: the dragon's eggs (off: the pre-egg fingerprints)
 import { VenueHooks, MODULES, checkModule } from '../server/venues/index.mjs';
 import { createViews } from '../web/js/views/registry.js';
 
@@ -115,7 +116,9 @@ test('GOLDEN: cartBlocked, fieldFor, clampToField and BV are unchanged at venues
 test('GOLDEN: a whole seeded crew plays out identically at the Muni and the Club (no modules)', () => {
   // Council round 11: the Club pair re-recorded (Muni unchanged). Causes, each checked by its builder: the MOW-E boss on
   // Club day 3 (the old pair needed BOSS.ON = 0, deleted in recs #6) and the bouncy ball's debut moving from Club day 3 to day 4.
-  assert.equal(fnv(crewRun(null)), '39024192');   // layout lane: one cause, LINE_Z = -2 (0 restores 23527c9f)
+  // fb4 eggs: the Muni run re-recorded for one cause, the daily dragon's eggs (its 90 s shift sees the pass): EGGS.ON = 0
+  // gives 39024192 again (the test below). The Club run's pass never comes (Club day 3's boss and cards hold it): unchanged.
+  assert.equal(fnv(crewRun(null)), 'b523272c');   // layout lane: one cause, LINE_Z = -2 (0 restores 23527c9f, eggs off)
   // fb-mowe (owner-directed): the Club pair re-recorded again. One cause: the MOW-E fight is now a timed survival with a laser
   // and a vent (no spray fight, no loss), so an idle seeded crew's Club day 3 plays out differently.
   // fb3-rev: re-recorded for one cause, MOW-E's knockdowns count in stats.runOver again (30eed48 had lost the ++ to a
@@ -126,14 +129,20 @@ test('GOLDEN: a whole seeded crew plays out identically at the Muni and the Club
   assert.equal(fnv(crewRun(CLUB_SAVE)), '4090ab26');   // was 7078b56f (layout lane LINE_Z = -2, fb2-washer's gunk fight)
 });
 
+test('GOLDEN: with the dragon eggs off, the crew runs are the pre-egg fingerprints', (t) => {
+  EGGS.ON = 0; t.after(() => { EGGS.ON = 1; });
+  assert.equal(fnv(crewRun(null)), '39024192');
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '4090ab26');
+});
+
 test('GOLDEN: with the creek snags off, the Club run is the pre-round-10 fingerprint', (t) => {
-  SNAG.ON = 0; t.after(() => { SNAG.ON = 1; });
+  SNAG.ON = 0; EGGS.ON = 0; t.after(() => { SNAG.ON = 1; EGGS.ON = 1; });   // fb4 eggs: and no eggs
   assert.equal(fnv(crewRun(CLUB_SAVE)), '5efb2704');   // layout + fb2-washer + fb3-rev's runOver + fb4-auto's teenagers (as above; was 3b4a45c5)
 });
 
 test('GOLDEN: a module that lives at venue 2+ changes nothing at venues 0-1', () => {
   const noisy = { id: 'noisy', venue: 2, kpi: () => 0, launchMod: (c, st, shot) => ({ ...shot, vx: shot.vx + 9 }), tick: c => { c.cash += 1000; } };
-  assert.equal(fnv(crewRun(null, { modules: [noisy] })), '39024192');
+  assert.equal(fnv(crewRun(null, { modules: [noisy] })), 'b523272c');
   assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), '4090ab26');
 });
 

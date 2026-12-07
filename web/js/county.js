@@ -57,7 +57,7 @@ export const DRONES = {
 export function droneTarget(d, balls, claimed = new Set(), zone = null) {
   let best = null, bd = Infinity, bs = -1;
   for (const b of balls) {
-    if (!b.rest || b.sunk || b.creek || b.kind === 'one' || b.hands || claimed.has(b.id)) continue;   // council round 10 #5: snags are divers' only; round 11: hazards are Rats' only
+    if (!b.rest || b.sunk || b.creek || b.kind === 'one' || b.hands || b.kind === 'egg' || claimed.has(b.id)) continue;   // council round 10 #5: snags are divers' only; round 11: hazards are Rats' only; fb4 eggs: so are the dragon's eggs
     const score = zone && Math.hypot(b.x - zone.x, b.z - zone.z) <= zone.r ? 2 : isStray(b) ? 1 : 0, dist = Math.hypot(b.x - d.x, b.z - d.z);
     if (score > bs || (score === bs && dist < bd)) { best = b; bd = dist; bs = score; }
   }
@@ -110,7 +110,7 @@ export const vanTow = n => 4 + 2 * Math.max(1, Math.min(4, n | 0 || 1));
 export function vanPick(balls, k) {
   const out = [];
   for (const b of balls) {
-    if (!b.rest || b.sunk || b.creek || b.drifting || b.kind === 'one' || b.hands) continue;   // the hazards are yours to bag
+    if (!b.rest || b.sunk || b.creek || b.drifting || b.kind === 'one' || b.hands || b.kind === 'egg') continue;   // the hazards are yours to bag (fb4 eggs: and the dragon's eggs)
     out.push(b);
   }
   out.sort((a, b) => b.x - a.x);

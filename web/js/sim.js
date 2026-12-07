@@ -171,6 +171,7 @@ export function spill(x, z, n, rng) {
 export const KIND_PHYS = {
   square: { bounce: 0, stick: true },
   bouncy: { bounce: 0.78, keep: 0.92, roll: 1.2 },
+  egg: { bounce: 0.16, keep: 0.25, roll: 6 },   // fb4 eggs: a dragon's egg lands with a thud and stays about where it hit
 };
 function stepOnce(b, world) {
   const dt = SIM.STEP, R = SIM.BALL_R, k = KIND_PHYS[b.kind];
@@ -460,7 +461,7 @@ export const WASH = {
 //            BV × Hustle; grime takes off up to 20% (a Rat: 0.2 × grime / 3; the cart: 0.2 × mud). Machinery ×1.
 export const VENUES = [{ name: 'Muni Range', rate: 1 }, { name: 'Range Club', rate: 5 }, { name: 'Tiered Entertainment Range', rate: 25 },
   { name: 'Stadium Range', rate: 100 }, { name: 'County Range', rate: 500 }, { name: 'Orbital Range', rate: 2500 }];
-export const KIND_W = { range: 1, glow: 2, lead: 3, square: 2, gold: 10, splitter: 1, bouncy: 1.5, debris: 3 };
+export const KIND_W = { range: 1, glow: 2, lead: 3, square: 2, gold: 10, splitter: 1, bouncy: 1.5, debris: 3, egg: 25 };   // fb4 eggs: the dragon's (eggrules.js)
 
 // Which kind a customer's next ball is (lead and glow are chosen elsewhere).
 // Debuts by day: gold day 3, square day 5 (council round 3), splitter day 7,
@@ -572,7 +573,7 @@ export const RAT_MEMOS = ["Today's target: whatever. — the Rats", 'We are Corp
 export const MEMO_DAY_FLAVOR = { 1: 'Beginners’ clinic today. Balls will land closer.', 2: 'Corporate has sent a teenager to help.' };
 // Item 6c: "Contract: at most 2 knockdowns." from today.js goalText ("At most 2 knockdowns").
 export const contractMemo = text => (text ? 'Contract: ' + text[0].toLowerCase() + text.slice(1).replace(/\.$/, '') + '.' : null);
-export const KIND_NAMES = { range: 'range ball', glow: 'glow ball', lead: 'lead ball', square: 'square ball', gold: 'GOLD BALL', splitter: 'splitter', bouncy: 'super-bouncy ball', debris: 'orbital debris' };
+export const KIND_NAMES = { range: 'range ball', glow: 'glow ball', lead: 'lead ball', square: 'square ball', gold: 'GOLD BALL', splitter: 'splitter', bouncy: 'super-bouncy ball', debris: 'orbital debris', egg: 'dragon egg' };
 export const KIND_BLURB = {
   square: "Worth ×2. The reels can't take it.",
   gold: 'Worth ×10. Dimples watches.',   // playthrough 3 #10: the debut memo in 8 words ("NEW: the GOLD BALL. ...")
@@ -581,6 +582,7 @@ export const KIND_BLURB = {
   bouncy: 'Worth ×1.5. It does not want to be picked up.',
   glow: 'Worth ×2. Only at Last Call.',
   debris: 'Worth ×3. It left the atmosphere and came back. Corporate has questions.',
+  egg: 'Worth ×25. The dragon drops a few. They vanish fast.',   // fb4 eggs
 };
 export const BALLS_OUTSTANDING = 4_213_377_019;   // down to Ball No. 1, hit into orbit by the founder in 1958
 const clamp01 = v => Math.max(0, Math.min(1, v ?? 0));

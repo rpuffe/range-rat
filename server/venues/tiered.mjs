@@ -65,7 +65,7 @@ export default {
   },
 
   onRest(crew, st, b) {
-    if (b.kind === 'one' || b.sunk || b.drifting || b.creek || b.hands) return;   // round 11: souvenirs never cup (Rats only)
+    if (b.kind === 'one' || b.kind === 'egg' || b.sunk || b.drifting || b.creek || b.hands) return;   // round 11: souvenirs never cup (Rats only); fb4 eggs: nor a dragon's egg
     delete b.cup;
     const shooter = b.by != null ? crew.players.get(b.by) : null;
     const target = !!shooter && crew.phase === 'shift';

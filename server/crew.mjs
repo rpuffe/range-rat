@@ -79,6 +79,7 @@ import { leadersOf, badgeGains, badgesOf, LEADER_SECS } from '../web/js/badgerul
 import { callouts, awardLine } from '../web/js/beatrules.js';   // wave 4 (report lane): the end of day's per-Rat callouts
 import { wonAtBell, addTrophies, cleanTrophies } from '../web/js/trophyrules.js';   // wave 4 (trophy lane): the cabin's trophy shelf
 import { DRAGON, dragonPlan, dragonStep } from '../web/js/dragonrules.js';   // fb4 dragon: the daily fly-by
+import { EGGS, eggDrops, eggLifeAtDrop } from '../web/js/eggrules.js';   // fb4 eggs: what the dragon drops
 import { cleanStory, coldDue, midDue, beatFor, EPILOGUE_HOLD, arriveDue, arriveDone, ARRIVE, findAt } from '../web/js/story.js';
 import { newCase, addRecordLine, cleanCase } from '../web/js/caserules.js';   // council round 12 #3d (builder 3): the glass case   // round 12: the story beats (council round 11: the epilogue's hold)
 import { isPromotionDay, PROMO_DAY, promoDue, promoQ, promoStrip, newRide, stepRide } from '../web/js/promoday.js';   // round 11 (builder "pacing")
@@ -1385,7 +1386,7 @@ export class Crew {
         if (!b || !b.rest) {
           claimed.delete(h.target);
           h.target = null; b = null;
-          const takes = c => !(!c.rest || c.sunk || c.creek || c.kind === 'one' || c.hands || (lawns && isStray(c)));   // round 11: b.hands is Rats only
+          const takes = c => !(!c.rest || c.sunk || c.creek || c.kind === 'one' || c.hands || c.kind === 'egg' || (lawns && isStray(c)));   // round 11: b.hands is Rats only; fb4 eggs: so are the dragon's eggs
           // fb4-auto: the thickest patch no other teenager has claimed (spread.js; K 8 m: they walk, so distance weighs heavily), else the nearest ball.
           const areas = cachedAreas(this.helperAreas ??= {}, this.shiftT, this.balls.values(), takes);
           b = spreadPick(h, h, this.balls.values(), c => takes(c) && !claimed.has(c.id),
@@ -1434,6 +1435,7 @@ export class Crew {
     this.phase = 'shift'; this.shiftT = 0; this.stats = freshStats(); this.report = null; this.mult = 1; this.sweeps = 0; this.lastCallRung = false; this.reRallied = false; this.rallyDeal = null; this.gaugeWas = null; this.warned = false; this.skyHoldT = 0;
     this.gary = null; this.mower = null; this.paShift = 0; this.jackpotSaid = false;
     this.dragon = dragonPlan(this.todayKey, this.day, this.shiftSecs);   // fb4 dragon: today's moment and side
+    this.dragonWarn = null; this.eggDrop = null;   // fb4 eggs: a growl or a pass left over from yesterday never carries on
     // Owner playtest 3 §6: the Seal resets each morning; a missed visit comes today, one on a reveal morning slips a day.
     this.seal = 1; this.garyIntro = null;
     this.fedSt = newFed();   // council round 10 #2: FED resets each morning
@@ -1718,17 +1720,57 @@ export class Crew {
 
   // fb4 dragon (web/js/dragonrules.js): once a shift, at its planned moment or the first clear one after it, over the
   // middle of the Rats on the field. One event; every client flies the same path from it.
+  // fb4 eggs: the blocks are checked once, before the warning; a warned pass always comes DRAGON.WARN s later (only the
+  // bell or an empty crew calls it off, and the plan leaves room for the bell).
   stepDragon() {
+    if (this.dragonWarn) {
+      if (this.phase !== 'shift') { this.dragonWarn = null; return; }
+      if (this.now() >= this.dragonWarn.at) { const { dir } = this.dragonWarn; this.dragonWarn = null; this.flyDragon(this.online(), dir); }
+      return;
+    }
     const crowd = this.online();
     const r = dragonStep(this.dragon, { phase: this.phase, paused: this.paused(), ending: !!this.lastBucket, boss: bossLive(this.mower),
       storyAgo: this.storyAt == null ? Infinity : (this.now() - this.storyAt) / 1000, shiftT: this.shiftT, shiftSecs: this.shiftSecs, online: crowd.length });
-    if (r === 'fly') this.flyDragon(crowd, this.dragon.dir);
+    if (r === 'fly') this.warnDragon(this.dragon.dir);
   }
-  flyDragon(crowd = this.online(), dir = 1) {   // also POST /api/dev/dragon (a flow's forced fly-by)
+  // fb4 eggs: the growl over the hills, the same moment for every Rat; the pass follows DRAGON.WARN s later.
+  warnDragon(dir = 1) {   // also POST /api/dev/dragon
+    if (!this.onlineCount() || this.dragonWarn) return false;
+    this.dragonWarn = { at: this.now() + DRAGON.WARN * 1000, dir };
+    this.events.push({ t: 'dragonwarn', dir, secs: DRAGON.WARN });
+    return true;
+  }
+  flyDragon(crowd = this.online(), dir = 1) {   // also POST /api/dev/dragon {now: true} (a flow's forced fly-by, no warning)
     if (!crowd.length) return false;
     const x = crowd.reduce((a, p) => a + p.x, 0) / crowd.length, z = crowd.reduce((a, p) => a + p.z, 0) / crowd.length;
-    this.events.push({ t: 'dragon', x: +x.toFixed(1), z: +z.toFixed(1), dir, secs: DRAGON.PASS });
+    const ev = { t: 'dragon', x: +x.toFixed(1), z: +z.toFixed(1), dir, secs: DRAGON.PASS };
+    this.events.push(ev);
+    // fb4 eggs: the pass's eggs, dropped from where the dragon is (eggrules.js; stepEggs lets each go at its moment).
+    this.dragonN = (this.dragonN ?? 0) + 1;
+    if (EGGS.ON) this.eggDrop = { at: this.now(), drops: eggDrops(ev, crowd.length, this.world(), ((this.todayKey | 0) + this.day * 977 + this.dragonN * 7919) | 0) };
     return true;
+  }
+  // fb4 eggs: let each egg go at its moment in the pass; an egg on the field (on the grass, in the pond or the creek) is
+  // gone at its time, in a puff; at the bell every egg goes with the shift.
+  stepEggs() {
+    const now = this.now();
+    if (this.phase !== 'shift') this.eggDrop = null;
+    const d = this.eggDrop;
+    if (d) {
+      for (const o of d.drops) if (!o.done && now >= d.at + o.t * 1000) {
+        o.done = true;
+        this.addBall({ x: o.x, y: o.y, z: o.z, vx: o.vx, vy: o.vy, vz: o.vz, kind: 'egg', until: now + eggLifeAtDrop(o.fall) * 1000 });
+      }
+      if (d.drops.every(o => o.done)) this.eggDrop = null;
+    }
+    if (!this.eggsOut && !d) return;
+    let n = 0;
+    for (const [id, b] of this.balls) {
+      if (b.kind !== 'egg') continue;
+      if (this.phase !== 'shift' || !(now < b.until)) { this.balls.delete(id); this.events.push({ t: 'gone', id, pop: 1, x: +b.x.toFixed(2), z: +b.z.toFixed(2) }); this.dirty = true; }
+      else n++;
+    }
+    this.eggsOut = n;
   }
 
   // Super-bouncy balls don't want to be picked up: get close and they hop away.
@@ -1888,7 +1930,7 @@ export class Crew {
     // The pond pump (crew row, tier 2): clears one sunk ball into the tube every 8 s, all shift.
     if (this.phase === 'shift' && hasPondPump(this.up)) {
       for (let k = pondPumpStep(this.tube, dt); k > 0; k--) {
-        const b = [...this.balls.values()].find(o => o.sunk && !o.cave && o.kind !== 'one');
+        const b = [...this.balls.values()].find(o => o.sunk && !o.cave && o.kind !== 'one' && o.kind !== 'egg');   // fb4 eggs: the pump leaves an egg to a diver
         if (!b) break;
         this.balls.delete(b.id); this.events.push({ t: 'gone', id: b.id });
         const w = KIND_W[b.kind] ?? 1;
@@ -2533,7 +2575,8 @@ export class Crew {
     if (this.balls.size >= SIM.MAX_BALLS) return null;
     const b = { id: this.nextBall++, ...s, rest: false, acc: 0 };
     this.balls.set(b.id, b);
-    this.events.push({ t: 'spawn', id: b.id, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, kind: b.kind, curve: b.curve || undefined, no: b.no || undefined, slow: b.slow || undefined });
+    this.events.push({ t: 'spawn', id: b.id, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, kind: b.kind, curve: b.curve || undefined, no: b.no || undefined, slow: b.slow || undefined, life: b.until ? this.eggLeft(b) : undefined });   // fb4 eggs: life, s an egg has left
+    if (b.kind === 'egg') this.eggsOut = (this.eggsOut ?? 0) + 1;   // stepEggs watches it from now
     return b;
   }
 
@@ -2547,6 +2590,7 @@ export class Crew {
     this.stepCheck();   // fb4 chest: the skill check's beats run on the server clock
     this.stepContract();   // council round 12 #6c (builder 3): the endless contract, live
     this.stepDragon();   // fb4 dragon: the daily fly-by
+    this.stepEggs();     // fb4 eggs: its eggs fall, and go
     const paused = this.paused();
     const lastCall = this.lastCall();
     // Round 7 #7: an early rally (RALLY_AT; round 11: Tiered and the Stadium at T-3:00): the horn and the rally, read off
@@ -2678,11 +2722,11 @@ export class Crew {
       const stopped = advanceBall(b, dt, this.world());
       if (b.free && (stopped || (this.pondOpen() && b.y <= SIM.BALL_R + 0.05 && inPond(b)))) { this.rangeShot(b); continue; }   // fb-golf: stops here, or into the creek: either way it is gone
       if (stopped === 'drift') { this.events.push(driftEvent(b)); continue; }   // into the running creek
-      const hit = b.kind !== 'one' && !b.pinged ? this.carts.find(c => ballHitsCart(x0, y0, z0, b, c)) : null;
+      const hit = b.kind !== 'one' && b.kind !== 'egg' && !b.pinged ? this.carts.find(c => ballHitsCart(x0, y0, z0, b, c)) : null;   // fb4 eggs: a falling egg is no PING
       if (hit) { this.ping(b, hit); continue; }
       // Gary's cart rings too, but it isn't a PING. Gary has noted your enthusiasm.
       // Playthrough 4 A12: parked through the warning counts too (the 'Stall Gary' line is dealt then); the stalls bank up.
-      if ((this.gary?.phase === 'drive' || this.gary?.phase === 'warn') && b.kind !== 'one' && !b.pinged && ballHitsCart(x0, y0, z0, b, this.gary)) {
+      if ((this.gary?.phase === 'drive' || this.gary?.phase === 'warn') && b.kind !== 'one' && b.kind !== 'egg' && !b.pinged && ballHitsCart(x0, y0, z0, b, this.gary)) {
         b.pinged = true;
         // Council round 8 #2: a crew ball stalls him ("taking notes"): GARY.STALL s, GARY.STALLS times a visit.
         // Owner playtest 3 §6.3: the stall comes out of the visit's 12 s budget, shared with chatting (pingStall).
@@ -2695,7 +2739,7 @@ export class Crew {
       for (const p of [...this.players.values(), ...this.helpers]) {
         if (!p.helper && (this.driving(p) || this.aloft(p))) continue;   // the cage keeps the driver safe; riders are 120 m up
         if (p.diving || p.creekDiving || inPond(p)) continue;   // owner feedback: in or under the pond, a ball can't floor you
-        if (b.by === p.id || b.kind === 'one') continue;       // your own swing leaves from your feet
+        if (b.by === p.id || b.kind === 'one' || b.kind === 'egg') continue;       // your own swing leaves from your feet; fb4 eggs: a falling egg never floors anyone
         if (p.helper && b.by) continue;                          // crew swings sail over the teenagers (playtest 2: they walk the line of fire)
         if (this.custT < (this.lookUntil ?? 0) && (!p.helper || this.custT < (this.moweLookUntil ?? 0))) continue;   // council round 10 #4: everyone stops to look at the deck (9.10: helpers too, in the boss fight)
         if (!ballHitsPlayer(x0, y0, z0, b, p)) continue;
@@ -3096,9 +3140,10 @@ export class Crew {
       k: 'welcome', code: this.code, you, report: this.report, s: this.snapshot(),
       // Round 11: a saved crew coming back (no shift yet this session): "Previously on Range Rat" and the next goal.
       ...(this.previously && !this.night ? { previously: { ...this.previously, next: this.goalWire()?.strip?.next ?? (this.endless ? 'NEXT: PICK A CONTRACT' : null) } } : {}),
-      balls: [...this.balls.values()].map(b => ({ id: b.id, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, rest: b.rest, kind: b.kind, sunk: !!b.sunk, ...(b.creek ? { creek: true } : {}), ...(b.no ? { no: b.no } : {}), ...(b.slow ? { slow: b.slow } : {}) })),
+      balls: [...this.balls.values()].map(b => ({ id: b.id, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, rest: b.rest, kind: b.kind, sunk: !!b.sunk, ...(b.creek ? { creek: true } : {}), ...(b.no ? { no: b.no } : {}), ...(b.slow ? { slow: b.slow } : {}), ...(b.until ? { life: this.eggLeft(b) } : {}) })),
     };
   }
+  eggLeft(b) { return Math.max(0, +((b.until - this.now()) / 1000).toFixed(2)); }   // fb4 eggs: s an egg has left
 
   // The events since the last flush, with the current snapshot.
   flush() {

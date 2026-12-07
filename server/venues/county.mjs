@@ -49,7 +49,7 @@ export function stepDrones(crew, st, dt) {
         // fb4-auto: the dispatch zone and the strays still come first; otherwise the thickest patch no other drone
         // has claimed (spread.js, K 25 m), else the nearest ball as before.
         if (b && !(zone && Math.hypot(b.x - zone.x, b.z - zone.z) <= zone.r) && !isStray(b)) {
-          const takes = o => !(!o.rest || o.sunk || o.creek || o.kind === 'one' || o.hands);
+          const takes = o => !(!o.rest || o.sunk || o.creek || o.kind === 'one' || o.hands || o.kind === 'egg');   // fb4 eggs: the Rats'
           const areas = cachedAreas(st.areas ??= {}, st.t, crew.balls.values(), takes);
           b = spreadPick(d, d, crew.balls.values(), o => takes(o) && !claimed.has(o.id),
             { areas, claims: st.drones.filter(o => o !== d).map(o => o.area), t: st.t, k: 25 }) ?? b;

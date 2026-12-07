@@ -128,7 +128,8 @@ function readJson(req) {
 //   -> {code, p, k}: a new crew loaded from tools/fixtures/<fixture>.json (or the save), with you on it.
 //   GET  /api/dev/fixtures -> {fixtures: [names]}
 //   POST /api/dev/lastbucket {code} -> {phase}: the Last Bucket begins now, mid-shift, sky or not (fb4-finale: the video)
-//   POST /api/dev/dragon {code, dir?} -> {ok}: the daily dragon flies over now, for every Rat on the crew (fb4 dragon)
+//   POST /api/dev/dragon {code, dir?, now?} -> {ok}: the daily dragon growls now and flies over DRAGON.WARN s later, for every
+//        Rat on the crew, dropping its eggs (fb4 dragon, fb4 eggs); now: true skips the growl and flies at once
 //   POST /api/dev/dizzy {code, name?, left?} -> {down, dizzy}: a golf ball hits that Rat (the first online if no name) through
 //        the real knockDown (armour applies); with left, skip the fall and set the seconds of dizziness left (fb4-dizzy)
 const FIXTURES = fileURLToPath(new URL('../tools/fixtures/', import.meta.url));
@@ -147,7 +148,9 @@ async function devApi(req, res, parts) {
   }
   if (parts[2] === 'dragon' && req.method === 'POST') {
     const body = await readJson(req), c = crews.get(String(body.code ?? ''))?.crew;
-    if (!c || c.phase !== 'shift' || !c.flyDragon(undefined, body.dir === -1 ? -1 : 1)) return send(res, 409, { error: 'no crew on shift with a Rat online' });
+    const dir = body.dir === -1 ? -1 : 1;
+    if (c?.dragon) c.dragon.done = true;   // fb4 eggs: a forced pass is today's (a flow never sees two)
+    if (!c || c.phase !== 'shift' || !(body.now ? c.flyDragon(undefined, dir) : c.warnDragon(dir))) return send(res, 409, { error: 'no crew on shift with a Rat online' });
     return send(res, 200, { ok: true });
   }
   if (parts[2] === 'dizzy' && req.method === 'POST') {
