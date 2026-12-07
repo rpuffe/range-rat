@@ -129,6 +129,8 @@ function readJson(req) {
 //   GET  /api/dev/fixtures -> {fixtures: [names]}
 //   POST /api/dev/lastbucket {code} -> {phase}: the Last Bucket begins now, mid-shift, sky or not (fb4-finale: the video)
 //   POST /api/dev/dragon {code, dir?} -> {ok}: the daily dragon flies over now, for every Rat on the crew (fb4 dragon)
+//   POST /api/dev/dizzy {code, name?, left?} -> {down, dizzy}: a golf ball hits that Rat (the first online if no name) through
+//        the real knockDown (armour applies); with left, skip the fall and set the seconds of dizziness left (fb4-dizzy)
 const FIXTURES = fileURLToPath(new URL('../tools/fixtures/', import.meta.url));
 async function devApi(req, res, parts) {
   if (!process.env.RR_DEV) return send(res, 404, { error: 'not found' });
@@ -147,6 +149,13 @@ async function devApi(req, res, parts) {
     const body = await readJson(req), c = crews.get(String(body.code ?? ''))?.crew;
     if (!c || c.phase !== 'shift' || !c.flyDragon(undefined, body.dir === -1 ? -1 : 1)) return send(res, 409, { error: 'no crew on shift with a Rat online' });
     return send(res, 200, { ok: true });
+  }
+  if (parts[2] === 'dizzy' && req.method === 'POST') {
+    const body = await readJson(req), c = crews.get(String(body.code ?? ''))?.crew;
+    const p = c && [...c.players.values()].find(o => (body.name ? o.name === body.name : o.online > 0));
+    if (!p) return send(res, 409, { error: 'no such Rat on that crew' });
+    if (Number.isFinite(body.left)) { p.down = 0; p.dizzy = Math.max(0, body.left); } else c.knockDown(p);
+    return send(res, 200, { down: p.down, dizzy: p.dizzy ?? 0 });
   }
   if (parts[2] !== 'crew' || req.method !== 'POST') return send(res, 404, { error: 'not found' });
   const body = await readJson(req);

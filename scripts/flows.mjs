@@ -40,6 +40,9 @@
 //                fly-by; both pages fly it at once, the side feed says it (never the centre), shots mid-pass from the
 //                normal view (design/shots/fb4-dragon-*.jpg), and after the pass its meshes, geometries and
 //                materials are gone again.
+//   dizzy        (fb4-dizzy) two seats at the Muni: POST /api/dev/dizzy hits B with a golf ball (the real knockDown); once B is
+//                up B's camera sways and the side feed says it (never a second centre text), A sees the stars over B's head
+//                (design/shots/fb4-dizzy-*.jpg), B still walks where it pushes; after the timer the stars and the sway are gone.
 // Errors (page errors, console errors, "[frame] kept running after", context loss, server stderr) fail any flow.
 //
 //   node scripts/flows.mjs [--only reveal-mid,gas] [--shift 150] [--headful] [--browser <exe>]
@@ -49,7 +52,7 @@ import { sleep, startServer, startBrowser, openPage, presetSave, devCrew, joinSe
 const args = process.argv.slice(2);
 const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
 const flag = k => args.includes(k);
-const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'shop', 'crew', 'padknife', 'boss', 'float', 'floatgrab', 'chest', 'promote', 'hands', 'handspack', 'bossknife', 'dragon'];
+const ALL = ['reveal-mid', 'reveal-night', 'gas', 'dent', 'turbo', 'shop', 'crew', 'padknife', 'boss', 'float', 'floatgrab', 'chest', 'promote', 'hands', 'handspack', 'bossknife', 'dragon', 'dizzy'];
 const ONLY = (opt('--only') ?? ALL.join(',')).split(',').filter(f => ALL.includes(f));
 const SHIFT = Number(opt('--shift', '150'));
 const log = (...a) => console.log(`[flows ${new Date().toISOString().slice(11, 19)}]`, ...a);
@@ -807,6 +810,57 @@ const FLOWS = {
         await noErrors([A, B]); await A.close(); await B.close(); pages.length = 0;
       }
     } finally { for (const p of pages) await p.close().catch(() => {}); }
+  },
+  async dizzy(port) {
+    const pages = [];
+    try {
+      const sa = await devCrew(base, presetSave('muni4'), { name: 'Ana' }), sb = await joinSeat(base, sa.code, 'Bea');
+      const A = await openPage(port, base, { seat: sa, tier: 'low' }); pages.push(A);
+      const B = await openPage(port, base, { seat: sb, tier: 'low' }); pages.push(B);
+      await openRange(A); await B.waitFor("rr.crew.phase === 'shift'", 15); await clearCards(A); await clearCards(B);
+      const at = await A.ev('[rr.me.x, rr.me.z]');
+      await A.ev('(() => { rr.me.yaw = 0; rr.me.pitch = -0.05; return true; })()');   // A looks down the range (-z) at B, 4 m off
+      await B.ev(`(() => { rr.me.x = ${at[0] + 0.3}; rr.me.z = ${at[1] - 4}; rr.me.yaw = Math.PI; rr.me.pitch = -0.1; return true; })()`);
+      await sleep(1500);
+      const r = await http('POST', base + '/api/dev/dizzy', { code: sa.code, name: 'Bea' }), hit = r.json ?? {};
+      check(r.status === 200 && hit.down > 0 && hit.dizzy >= 15 && hit.dizzy <= 20, `a golf ball floors B and sets ${hit.dizzy} s of dizziness (${r.status})`);
+      check(!!await B.waitFor('rr.me.down === 0 && rr.me.dizzy > 0', 6, 50), 'B is back up, dizzy');
+      const fed = await B.ev("document.getElementById('feed')?.textContent ?? ''");
+      check(/seeing stars/i.test(fed), `B's side feed says it ("${fed.slice(0, 60)}")`);
+      check(!!await A.waitFor("rr.scene.getObjectByName('dizzy-stars')?.visible", 3, 50), 'A sees the stars over B');
+      await sleep(600);
+      await shot(A, 'fb4-dizzy-mate');
+      {   // a full-size crop round B's head, from A
+        const p = await A.ev("(() => { const v = new rr.camera.position.constructor(); rr.scene.getObjectByName('dizzy-stars').getWorldPosition(v).project(rr.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; })()");
+        if (p[2] < 1) { const x = Math.max(0, Math.min(1920 - 560, p[0] - 280)), y = Math.max(0, Math.min(1080 - 400, p[1] - 140));
+          const { data } = await A.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 75, clip: { x, y, width: 560, height: 400, scale: 1 } });
+          writeFileSync('design/shots/fb4-dizzy-mate-close.jpg', Buffer.from(data, 'base64')); }
+        log(`    stars on A's screen at ${p.map(n => n.toFixed(2)).join(', ')}`);
+      }
+      const roll = await B.ev('new Promise(res => { const d = []; const t0 = performance.now(); (function f() { d.push(Math.abs(rr.camera.rotation.z)); if (performance.now() - t0 < 3000) requestAnimationFrame(f); else res(Math.max(...d)); })(); })', 10000);
+      check(roll > 0.01 && roll < 0.07, `B's camera sways, gently (max roll ${roll.toFixed(3)} rad)`);
+      await shot(B, 'fb4-dizzy-view');
+      const p0 = await B.ev('[rr.me.x, rr.me.z]'); await holdKeys(B, ['KeyW'], 1500); const p1 = await B.ev('[rr.me.x, rr.me.z]');
+      const gone = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), ahead = p1[1] - p0[1];   // yaw PI faces +z
+      check(gone > 2 && ahead / gone > 0.8, `B still walks where it pushes (${gone.toFixed(1)} m, ${(ahead / gone * 100).toFixed(0)}% of it ahead)`);
+      check((await B.ev('__centre.overlaps')) === 0 && (await A.ev('__centre.overlaps')) === 0, 'no centre-text overlaps');
+      const left = await B.ev('rr.me.dizzy');
+      check(!!await A.waitFor("!rr.scene.getObjectByName('dizzy-stars')?.visible", left + 4, 200), `the stars go after ~${left.toFixed(0)} s more`);
+      await sleep(400);
+      const after = await B.ev('[rr.me.dizzy, Math.abs(rr.camera.rotation.z)]');
+      check(after[0] === 0 && after[1] < 1e-6, `B is clear-headed again (dizzy ${after[0]}, roll ${after[1]})`);
+      {   // the perf check, CPU at 1/6 as on the Xbox: A's frames clear-headed, then with A AND B dizzy (A's own stars, B's ring)
+        const frames = ms => A.ev(`new Promise(res => { const d = []; let l = performance.now(); const t0 = l; (function f(n) { d.push(n - l); l = n; if (n - t0 < ${ms}) requestAnimationFrame(f); else { d.sort((a, b) => a - b); res([d[Math.floor(d.length / 2)], d[Math.floor(d.length * 0.95)]].map(x => +x.toFixed(1))); } })(l); })`, ms + 20000);
+        await A.page.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+        const calm = await frames(6000);
+        for (const name of ['Ana', 'Bea']) await http('POST', base + '/api/dev/dizzy', { code: sa.code, name, left: 14 });
+        await A.waitFor("rr.me.dizzy > 0 && rr.scene.getObjectByName('dizzy-stars')?.visible", 3, 50);
+        const dz = await frames(6000);
+        await A.page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+        log(`    perf (6x CPU, low): clear p50 ${calm[0]} / p95 ${calm[1]} ms; both dizzy p50 ${dz[0]} / p95 ${dz[1]} ms`);
+        check(dz[1] <= calm[1] * 1.25 + 4, `dizziness costs no more than noise (p95 ${calm[1]} -> ${dz[1]} ms)`);
+      }
+    } finally { await noErrors(pages); for (const p of pages) await p.close().catch(() => {}); }
   },
   async promote(port) {
     // a Club crew whose card is done, never fought MOW-E (no backpack), early in the venue (no boss day)

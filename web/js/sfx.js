@@ -201,6 +201,13 @@ export function dragonHic(pan = 0) {
   burst(c, { t: 0.06, dur: 0.18, vol: 0.06, f: 900, q: 0.8 });
 }
 
+// fb4-dizzy: seeing stars: a little cartoon bird's tweet-tweet (two quick chirps, up then down), quieter as it fades (vol 0..1).
+export function tweet(vol = 1) {
+  const c = live(); if (!c) return;
+  const v = 0.07 * Math.max(0.2, Math.min(1, vol));
+  for (const [t, f0, f1] of [[0, 2300, 3300], [0.11, 2500, 3500], [0.3, 3100, 2100]]) tone(c, { freq: f0, endFreq: f1, t, dur: 0.07, vol: v, type: 'sine', attack: 0.004 });
+}
+
 // Comic bonk: sine dropping in pitch plus a small noise click.
 export function bonk() {
   const c = live();

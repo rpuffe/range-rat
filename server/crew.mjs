@@ -7,7 +7,8 @@
 // features) and design/council-round2.md (promotion, the PA, the ball washer,
 // grime, Ready Up, the ledger, records, the venues, the Last Bucket).
 
-import { armourHit } from '../web/js/armourrules.js';   // fb2-armour: what a hit costs (hats, mattresses), for every source of hits
+import { armourHit } from '../web/js/armourrules.js';
+import { DIZZY, dizzies } from '../web/js/dizzyrules.js';   // fb4-dizzy: a golf ball to the head leaves you seeing stars   // fb2-armour: what a hit costs (hats, mattresses), for every source of hits
 import { JUMP } from '../web/js/jump.js';   // fb2 input: the hop's height ceiling
 import { atFieldReturn } from '../web/js/layout.js';   // council round 10 §C: the field ball returns
 import crypto from 'node:crypto';
@@ -2732,6 +2733,7 @@ export class Crew {
 
     for (const p of this.players.values()) {
       if (p.down > 0) p.down = Math.max(0, p.down - dt);
+      else if (p.dizzy > 0) p.dizzy = Math.max(0, p.dizzy - dt);   // fb4-dizzy
       if (p.online === 0 && now - p.seenAt > GRACE_MS) this.removePlayer(p);
     }
     for (const h of this.helpers) if (h.down > 0) h.down = Math.max(0, h.down - dt);
@@ -2778,6 +2780,7 @@ export class Crew {
       return hit;
     }
     p.down = hit.downSecs;
+    if (!p.helper && dizzies(by, hit.downSecs)) p.dizzy = DIZZY.SECS;   // fb4-dizzy: set, not added (a re-hit restarts it); it runs once you are up
     if (p.helper) p.target = null;
     this.stats.knockdowns++; this.dirty = true;
     if (p.shift) p.shift.knockdowns++;
@@ -3008,7 +3011,7 @@ export class Crew {
       mult: this.mult, venue: this.venue, venueDay: this.venueDay, endless: this.endless, ...(this.test ? { test: true } : {}),   // round 11: skip-ahead test crew
       players: [...this.players.values()].map(p => ({
         id: p.id, name: p.name, color: p.color, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(3), ...(p.jy > 0.005 && p.down <= 0 ? { jy: +p.jy.toFixed(2) } : {}),
-        pocket: p.pocket, down: +p.down.toFixed(2), online: p.online > 0, gear: p.gear, wand: p.wand, hand: p.hand, ...(p.can ? { can: 1 } : {}),
+        pocket: p.pocket, down: +p.down.toFixed(2), ...(p.dizzy > 0 ? { dizzy: +p.dizzy.toFixed(1) } : {}), online: p.online > 0, gear: p.gear, wand: p.wand, hand: p.hand, ...(p.can ? { can: 1 } : {}),
         spray: !!p.wand && now - p.washAt < 400,   // owner notes: mates see your spray (wash acts land every 250 ms)
         diving: p.diving, ...(p.creekDiving ? { creek: true } : {}), air: +p.air.toFixed(1), bag: p.bag, dive: p.dive, treasure: p.treasure, grime: p.grime, one: p.one,
         ready: this.ready.has(p.id), signed: this.signed.has(p.id), ...(this.looks[p.name] ? { look: this.looks[p.name] } : {}), ...(this.clockOut?.has(p.id) ? { clockOut: true } : {}),

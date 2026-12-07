@@ -130,6 +130,8 @@ import { createReadyGate, READY } from './readygate.js';
 import { createEdgeChevron } from './edgechev.js';          // council round 13 8.6 (builder 4)   // council round 13 8.2/8.3 (builder 4): the Ready press
 import * as TEX from './textures.js';                      // the shared textures, preloaded behind the title card's bar
 import { prewarm } from './prewarm.js';                    // and every shader compiled behind it (Textures and preloading)
+import { dizzyK, noSprint, speedMul, weave, sway, steerWobble } from './dizzyrules.js';   // fb4-dizzy: a golf ball leaves you seeing stars
+import { tickDizzy, tickMyStars } from './dizzyview.js';
 
 const EYE = 1.65;
 const $ = id => document.getElementById(id);
@@ -1161,11 +1163,11 @@ function applySnapshot(s) {
   const people = [...s.players, ...(s.helpers ?? []).map(h => ({ ...h, helper: true, color: '#b9c0c8', online: true }))];
   for (const p of people) {
     seen.add(p.id);
-    if (p.id === me.id) { me.pocket = p.pocket; me.down = p.down; continue; }
+    if (p.id === me.id) { me.pocket = p.pocket; me.down = p.down; me.dizzy = p.dizzy ?? 0; continue; }
     if (others.has(p.id) && others.get(p.id).lookKey !== lookKeyOf(p)) removeMate(p.id);   // round 11: they changed hats overnight
     if (!others.has(p.id)) addMate(p);
     const o = others.get(p.id);
-    o.to = { x: p.x, z: p.z, yaw: p.yaw, jy: p.jy ?? 0 }; o.down = p.down;
+    o.to = { x: p.x, z: p.z, yaw: p.yaw, jy: p.jy ?? 0 }; o.down = p.down; o.dizzy = p.dizzy ?? 0;
     o.g.visible = (p.online || p.down > 0) && !p.diving && !(s.carts ?? [s.cart]).some(c => c?.driver === p.id);   // drivers are drawn in their cart; divers are the boil
     setMateGear(o, p.helper ? 1 : heldOf(p.hand, p.gear, my.knife));   // fb4-tools: a mate shows their slot (the knife too, fb3-rev)
     if (p.can && !o.canMesh) { o.canMesh = new THREE.Mesh(canGeo ??= new THREE.BoxGeometry(0.22, 0.3, 0.12), canMat ??= lambert(0xd8352a)); o.canMesh.position.set(0.42, 0.55, 0.1); o.body.add(o.canMesh); }   // a mate's gas can, in hand
@@ -1602,7 +1604,7 @@ const backOut = () => !!(r2?.unlatch() || views?.unlatch());
 const squareHint = createSquareHint();
 function driveCart(dt, px, py, lt, rt) {
   const throttle = Math.max(-1, Math.min(1, (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) + rt - lt - py));
-  const steer = Math.max(-1, Math.min(1, (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + px));
+  const steer = Math.max(-1, Math.min(1, (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + px + steerWobble(dzK, sceneT)));   // fb4-dizzy: a mild wobble
   const i = myCartIdx(), c = crewCarts()[i], P = cartViews[i]?.pose;
   if (!c || !P) return;
   const vmax = my.cartSpeed * cartSpeedMul(c, crew.garage) * ((c.boost ?? 0) > 0 ? CART.BOOST : 1) * cartSpeedAt(P.x, P.z, world());   // a low tank slows it, empty stops it, wear slows it a little (garagerules.js)   // x1.3 on the Ping Track
@@ -2232,10 +2234,10 @@ function renderTodo(dt) {
 
 function renderRoster() {
   renderLobby();   // the lobby's roster is live too
-  const rk = JSON.stringify([crew.players.map(p => [p.id, p.name, p.color, p.online, p.down > 0, p.pocket]), (crew.helpers ?? []).map(h => [h.name, h.down > 0]), me.id, crew.badges ?? null]);
+  const rk = JSON.stringify([crew.players.map(p => [p.id, p.name, p.color, p.online, p.down > 0 || p.dizzy > 0, p.pocket]), (crew.helpers ?? []).map(h => [h.name, h.down > 0]), me.id, crew.badges ?? null]);
   H.html($('roster'), rk, () => crew.players.map(p => `<li style="--c:${p.color}" class="${p.online ? '' : 'off'}">
     ${rowIcons(crew.badges, p.id, crew.players.length) ? `<span class="bdg">${rowIcons(crew.badges, p.id, crew.players.length)}</span>` : ''}<span class="dot"></span>${esc(p.name)}${p.id === me.id ? ' <i>(you)</i>' : ''}
-    <span class="pk">${p.down > 0 ? '💫' : p.pocket > 3 ? p.pocket : '●'.repeat(p.pocket)}</span></li>`).join('')
+    <span class="pk">${p.down > 0 || p.dizzy > 0 ? '💫' : p.pocket > 3 ? p.pocket : '●'.repeat(p.pocket)}</span></li>`).join('')
     + (crew.helpers?.length ? `<li class="help">${crew.helpers.map(h => esc(h.name) + (h.down > 0 ? ' 💫' : '')).join(', ')} <i>(hired)</i></li>` : ''));   // wave 2: only when it changes
 }
 const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -2415,6 +2417,9 @@ let last = performance.now(), fall = 0;
 const skyAt = new THREE.Vector3(), sprayJit = new THREE.Vector3(), cartRel = new THREE.Vector3();   // reused every frame (no GC hitches)
 let ambOn = false, ambT = 0;
 let stamina = sprintSecs(0), restT = 0, sprinting = false, padSprint = false;
+// fb4-dizzy: my dizziness this frame (dizzyrules.js): k 0..1, whether it is on (standing, dry), and the reused outputs.
+let dzK = 0, dzOn = false, dzTweetT = 0;
+const dzMove = { fx: 0, fz: 0 }, dzCam = { roll: 0, yaw: 0, pitch: 0 };
 // ---------------------------------------------------------------- the Deck Cam (council round 10 #4)
 // On a deckFall each client cuts its own camera to a fixed shot of the fall (deckcam.js: 2.6 s, 1.8 s for the shift's
 // later falls), letterboxed, "DECK CAM · Ⓑ skip" at the bottom-left edge (edge text, never centre). It is the main
@@ -2490,6 +2495,14 @@ function frameBody(now) {
   const [px, py] = pollPad(dt);
 
   const drivingNow = driving();
+  {   // fb4-dizzy: the server's seconds, counted down between snapshots once you are up; nothing in the water
+    if (me.dizzy > 0 && !(me.down > 0)) me.dizzy = Math.max(0, me.dizzy - dt);
+    const on = playing() && me.dizzy > 0 && !(me.down > 0) && !me.diving && !wetPond(me) && !creekDiving(me);
+    dzK = on ? dizzyK(me.dizzy) : 0;
+    if (on && !dzOn) { feed('Seeing stars. Walk it off.', '#ffe14a'); SFX.tweet?.(1); dzTweetT = 4.5; }
+    else if (on && (dzTweetT -= dt) <= 0 && dzK > 0.25) { SFX.tweet?.(dzK); dzTweetT = 4.5; }
+    dzOn = on;
+  }
   if (drivingNow && playing()) driveCart(dt, px, py, pad?.lt ?? 0, pad?.rt ?? 0);
   else if (engine) engine.set(0);
   // fb2 input: the hop (jump.js). In water A / Space floats you up instead (inputHooks.floatUp: the dive lane reads it).
@@ -2504,16 +2517,18 @@ function frameBody(now) {
     let fx = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + px;
     let fz = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0) + py;
     const m = Math.hypot(fx, fz); if (m > 1) { fx /= m; fz /= m; }
+    if (dzK > 0) { weave(fx, fz, dzK, sceneT, dzMove); fx = dzMove.fx; fz = dzMove.fz; }   // fb4-dizzy: the walk weaves
     const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
     // Sprint: hold Shift, or click the left stick (it lasts until you stop or run out).
     const moving = m > 0.2;
     if (!moving) padSprint = false;
-    const wantSprint = (keys.has('ShiftLeft') || keys.has('ShiftRight') || padSprint) && moving;
+    if (dzOn && noSprint(me.dizzy)) padSprint = false;   // fb4-dizzy: no sprint for the first few seconds
+    const wantSprint = (keys.has('ShiftLeft') || keys.has('ShiftRight') || padSprint) && moving && !(dzOn && noSprint(me.dizzy));
     const maxStam = sprintSecs(crew.up?.shoes);
     if (wantSprint && stamina > 0) { stamina = Math.max(0, stamina - dt); restT = 0; if (!stamina) padSprint = false; }
     else if ((restT += dt) > SPRINT.REGEN_DELAY) stamina = Math.min(maxStam, stamina + dt * maxStam / 3);
     sprinting = wantSprint && stamina > 0;
-    const speed = my.walk * (sprinting ? SPRINT.SPEED : 1) * (wetPond(me) || creekDiving(me) ? diveTiers(me.dive).swim : (views?.speedMul(me) ?? wadeFactor(me.x, me.z, world())) * handSpeedMul(me.hand, my.knife)) * carryMul(me.one);   // fb4-tools: the knife out runs faster; fb4-finale: a giant ball is heavy
+    const speed = my.walk * (sprinting ? SPRINT.SPEED : 1) * (wetPond(me) || creekDiving(me) ? diveTiers(me.dive).swim : (views?.speedMul(me) ?? wadeFactor(me.x, me.z, world())) * handSpeedMul(me.hand, my.knife)) * carryMul(me.one) * speedMul(dzK);   // fb4-tools: the knife out runs faster; fb4-finale: a giant ball is heavy
     me.x += (fx * cy + fz * sy) * speed * dt;
     me.z += (-fx * sy + fz * cy) * speed * dt;
     if (m > 0.05) { const drum = myGear.getObjectByName('drum'); if (drum) drum.rotation.x -= m * my.walk * dt / 0.28; }
@@ -2592,6 +2607,8 @@ function frameBody(now) {
     o.person.setSuit(!!crew.up?.suit && !!crew.up?.mattress && !!crew.up?.hardhat);   // fb2-knight
     o.person.setHardHat(!!crew.up?.hardhat);   // fb-gary: the Hard hats upgrade shows on every Rat
     animatePerson(o.person, dt, { mode, speed });
+    if (o.dizzy > 0 && !(o.down > 0)) o.dizzy = Math.max(0, o.dizzy - dt);
+    if (o.dizzy > 0 || o.stars?.visible) tickDizzy(o, o.dizzy, sceneT);   // fb4-dizzy: the stars round their head
   }
   crowd.update(dt, camera);
 
@@ -2635,7 +2652,8 @@ function frameBody(now) {
     // The creek runs clear teal (waterLook(1)) against the murky pond; the same 9 m fog keeps the frame cheap.
     if (under) { scene.fog.near = 0.5; scene.fog.far = creek ? CREEK_DIVE.FOG_FAR : 9; scene.fog.color.set(creek ? waterLook(1).fog : 0x1f4a3a); }
     if (spawnT <= SPAWN_PITCH.SECS) { spawnT += dt; me.pitch += SPAWN_PITCH.delta(crew.venue, spawnT, dt); }   // round 13 #6: added, so the stick still counts
-    { const tilt = SET.get().reduceMotion ? 0.3 : 1; camera.rotation.set(me.pitch + fall * 1.1 * tilt, me.yaw, fall * 0.6 * tilt, 'YXZ'); }
+    { const tilt = SET.get().reduceMotion ? 0.3 : 1; sway(dzK * tilt, sceneT, dzCam);   // fb4-dizzy: a gentle sway that fades
+      camera.rotation.set(me.pitch + fall * 1.1 * tilt + dzCam.pitch, me.yaw + dzCam.yaw, fall * 0.6 * tilt + dzCam.roll, 'YXZ'); }
   }
 
   funSt.x = me.x; funSt.z = me.z; funSt.sprinting = sprinting; funSt.driving = drivingNow; funSt.turbo = drivingNow && (crewCarts()[myCartIdx()]?.boost ?? 0) > 0;
@@ -2655,6 +2673,7 @@ function frameBody(now) {
   deckCamTick(dt);         // council round 10 #4: the Deck Cam moves the main camera while it runs
   cartHoldTick(dt);        // council round 10 §D: LB / F held at an autopilot cart, or for the drones
   dusk.tick(dt);           // the end-of-day walk-off: last word on the camera while it runs
+  tickMyStars(camera, !drivingNow && !r2?.cctvOn && !r2?.revealing && !deckCam.on && !dusk.active ? dzK : 0, sceneT);   // fb4-dizzy: my own stars, in view
   hinter.tick(dt, { playing: !!playing() && !menuOpen() && tipsAllowed(crew, me.id) && sayer.centre.quietFor() && !storyCard.up,   // round 13 #2a: a tip never queues   // tips.js (playthrough 4 A15: a carried-over day's finished checklist no longer blocks them)
     // (owner notes: venue/pad/show used to sit inside the comment above, so every hint was marked seen and never shown)
     venue: crew.venue ?? 0, pad: document.body.classList.contains('pad'), show: (msg, id) => { showHint(msg); tipPointer.point(id); },
