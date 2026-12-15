@@ -23,10 +23,10 @@ export function detailFor(profile = {}) {
     wetSheen: !low,                         // glossy wet overlay on what the spray hits
     rings: !low,                            // target-green rings
     // Owner notes (mats and spray): the mud overlay itself runs on every tier (one texture lookup in the mat's own
-    // material, no new draw calls); the streaks, wet sheen, splashes and a big sparkle are the extras.
-    matStreaks: !low,                       // my spray washes streaks off where it lands (a 32x32 memory per mat)
+    // material, no new draw calls); all tiers use the existing clean memory and droplet pool.
+    matStreaks: true,                       // my spray washes streaks off where it lands (a 32x32 memory per mat)
     matWet: !low,                           // the mat darkens and shimmers while wet
-    splash: low ? 0 : steps >= 1 ? 10 : 20, // droplets per second bouncing up where the spray lands
+    splash: low ? 9 : steps >= 1 ? 10 : 20, // droplets per second bouncing up where the spray lands
     sparkle: low ? 5 : 14,                  // glints when a mat comes clean
     jet: low ? 16 : 48,                     // crewmates' spray droplets (from their nozzle)
     pipeBalls: low ? 8 : 24,                // owner layout: balls rolling down the return's pipe at once (one InstancedMesh)

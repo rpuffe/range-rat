@@ -113,14 +113,14 @@ export function createWasher(scene, opts = {}) {
   frame.position.set(0, 1.2, 0.356); g.add(frame);
   const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.5, 14), lambert(0x3b6fb8));
   drum.rotation.z = Math.PI / 2; drum.position.set(0, 1.2, 0.2); g.add(drum);
-  // Bristles: a few stripes so the drum's spin is visible.
-  for (let i = 0; i < 6; i++) {
-    const br = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, 0.03), lambert(0xf2c94c));
-    const a = (i / 6) * TAU;
-    br.position.set(0, Math.sin(a) * 0.14, Math.cos(a) * 0.14);
-    br.rotation.x = -a;
-    drum.add(br);
-  }
+  // The cylinder's axle is local Y before the quarter-turn around Z.
+  // All six brush strips turn with it in one draw.
+  const bristles = Array.from({ length: 6 }, (_, i) => {
+    const angle = i * TAU / 6;
+    const strip = new THREE.BoxGeometry(0.036, 0.48, 0.034).translate(0, 0, 0.137).rotateY(angle);
+    return [strip, i % 2 ? 0xffc51d : 0xfff3bb, new THREE.Matrix4()];
+  });
+  drum.add(new THREE.Mesh(mergeKit(bristles), new THREE.MeshLambertMaterial({ vertexColors: true })));
   const window_ = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.28), glassMat);
   window_.position.set(0, 1.2, 0.368); g.add(window_);
 
@@ -191,14 +191,14 @@ export function createWasher(scene, opts = {}) {
   {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64;
     const x = c.getContext('2d');
-    x.fillStyle = '#1d4d2f'; x.fillRect(0, 0, 256, 64);
+    x.fillStyle = '#095254'; x.fillRect(0, 0, 256, 64);
     x.strokeStyle = '#fff8ec'; x.lineWidth = 3; x.strokeRect(3, 3, 250, 58);
     x.fillStyle = '#fff8ec'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.font = 'bold 34px system-ui, sans-serif'; x.fillText('BALL WASHER', 128, 34);
+    x.font = '900 32px system-ui, sans-serif'; x.fillText('BALL WASHER', 128, 34, 232);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     // Two single-sided faces (a DoubleSide plane reads mirrored from behind), the front angled toward the path
     // and the drop-in spot (signs.js 'washer.sign'). Yaws are world yaws less the group's.
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.225), new THREE.MeshLambertMaterial({ map: tex }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.3625), new THREE.MeshLambertMaterial({ map: tex }));
     sign.position.set(0, 2.3, 0); sign.rotation.y = yawOf(SIGN_BY_ID['washer.sign'].normal) - WASHER_YAW; g.add(tagSign(sign, 'washer.sign'));
     const signBack = tagSign(sign.clone(), 'washer.sign.back'); signBack.rotation.y += Math.PI; g.add(signBack);
     const bracket = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.3, 6), steel);
@@ -209,8 +209,8 @@ export function createWasher(scene, opts = {}) {
   const boardCanvas = document.createElement('canvas'); boardCanvas.width = 256; boardCanvas.height = 64;
   const bctx = boardCanvas.getContext('2d');
   const boardTex = new THREE.CanvasTexture(boardCanvas); boardTex.colorSpace = THREE.SRGBColorSpace;
-  const boardMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.155), new THREE.MeshBasicMaterial({ map: boardTex }));
-  boardMesh.position.set(0, 0.85, 0.19); g.add(tagSign(boardMesh, 'washer.board'));
+  const boardMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.22), new THREE.MeshBasicMaterial({ map: boardTex }));
+  boardMesh.position.set(0, 0.76, 0.403); g.add(tagSign(boardMesh, 'washer.board'));
   let lastN = -1, lastCredit = -1;
   // Round 11: two plain lines (hoppertext.js): "34 DIRTY BALLS" / "WAITING TO WASH · +$68".
   function drawBoard(n, credit) {
@@ -220,12 +220,13 @@ export function createWasher(scene, opts = {}) {
     bctx.fillStyle = b.amber ? '#ffb629' : '#d8f3e2';
     bctx.textAlign = 'center'; bctx.textBaseline = 'middle';
     bctx.font = 'bold 26px system-ui, sans-serif';
-    bctx.fillText(b.top, 128, 24);
+    bctx.fillText(b.top, 128, 22, 242);
     bctx.font = '600 14px system-ui, sans-serif';
-    bctx.fillText(b.sub, 128, 50);
+    bctx.fillText(b.sub, 128, 49, 242);
     boardTex.needsUpdate = true;
   }
   drawBoard(0, 0);
+  if (opts.classic) boardMesh.position.z = 0.195;
 
   // Build what's missing #2 (design/models-pilot.md): the shaped washer, unless opts.classic (?classic). The old body
   // parts stay in the group, hidden: props.js finds the drum and the knobs by their geometry, its decals sit on the
@@ -236,11 +237,16 @@ export function createWasher(scene, opts = {}) {
     const M4 = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
     // one painted body: a bevelled base plate, post and head (the paint texture tiles on the parts' own uvs)
     const body = new THREE.Mesh(mergeKit([
-      [softBox(0.96, 0.1, 0.96, 0.08, 0.025), 0xffffff, M4(0, 0.05, 0), 'uv'],
-      [softBox(0.38, 0.92, 0.38, 0.06, 0.03), 0xffffff, M4(0, 0.53, 0), 'uv'],
-      [softBox(0.94, 0.6, 0.74, 0.12, 0.04), 0xffffff, M4(0, 1.2, 0), 'uv'],
-      [softBox(0.98, 0.08, 0.78, 0.1, 0.02), 0xffffff, M4(0, 1.51, 0), 'uv'],          // the head's lip, under the hopper
-    ]), green);
+      [softBox(0.96, 0.1, 0.96, 0.08, 0.025), 0x124341, M4(0, 0.05, 0), 'uv'],
+      [softBox(0.38, 0.92, 0.38, 0.06, 0.03), 0x098787, M4(0, 0.53, 0), 'uv'],
+      [softBox(0.94, 0.6, 0.74, 0.12, 0.04, 0.195), 0x0eb1af, M4(0, 1.2, 0), 'uv'],
+      [softBox(0.98, 0.08, 0.78, 0.015, 0.02), 0xffdc86, M4(0, 1.51, 0), 'uv'],          // the head's lip, under the hopper
+      [softBox(0.94, 0.285, 0.26, 0.04, 0.018), 0xffc731, M4(0, 0.76, 0.265)],
+      [new THREE.CylinderGeometry(0.5, 0.5, 0.06, 20), 0xffbc1a, M4(0, 0.12, 0)],
+      [new THREE.CircleGeometry(0.205, 24), 0x0d3749, M4(0, 1.2, -0.36)],
+    ]), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    funnel.material.color.setHex(0x14b5a2);
+    glassMat.opacity = 0.17;
     body.castShadow = true; g.add(body);
     // a round porthole onto the drum: a chrome ring and its glass
     const glass = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24), glassMat);
@@ -251,9 +257,14 @@ export function createWasher(scene, opts = {}) {
     const hop = new THREE.Mesh(new THREE.LatheGeometry(prof, 20), funnel.material); g.add(hop);
     // the steel trim, one mesh: the porthole's chrome ring and the hopper's rolled rim
     const trim = new THREE.Mesh(mergeKit([
-      [new THREE.TorusGeometry(0.2, 0.035, 8, 24), 0xffffff, M4(0, 1.2, 0.375), 'uv'],
-      [new THREE.TorusGeometry(0.44, 0.04, 8, 24).rotateX(Math.PI / 2), 0xffffff, M4(0, 1.93, 0), 'uv'],
-    ]), steel);
+      ...Array.from({ length: 8 }, (_, i) => {
+        const a = i * TAU / 8;
+        return [new THREE.CylinderGeometry(0.018, 0.018, 0.02, 6).rotateX(Math.PI / 2), 0x3f5461,
+          M4(0.226 * Math.cos(a), 1.2 + 0.226 * Math.sin(a), 0.43)];
+      }),
+      [new THREE.TorusGeometry(0.22, 0.05, 8, 24), 0xffca2e, M4(0, 1.2, 0.375), 'uv'],
+      [new THREE.TorusGeometry(0.44, 0.04, 8, 24).rotateX(Math.PI / 2), 0x8bffdc, M4(0, 1.93, 0), 'uv'],
+    ]), new THREE.MeshLambertMaterial({ vertexColors: true }));
     g.add(trim);
     // chunkier cranks (the knobs keep their geometry: props.js grips them)
     for (const side of ['L', 'R']) handleRigs[side].arm.parent.scale.setScalar(1.35);

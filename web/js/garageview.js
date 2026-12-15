@@ -6,11 +6,12 @@
 import * as THREE from 'three';
 import { GARAGE } from './garagerules.js';
 import { BREAK_AT } from './breakdownrules.js';
+import { softBox } from './returnkit.js';
 import { mergeParts } from './boxmerge.js';
 
-function shedParts() {
+export function shedParts() {
   const { w, d } = GARAGE.SHED, hw = w / 2, hd = d / 2;
-  const WALL = 0x8a5a3c, WALL2 = 0x7a4d33, ROOF = 0x44505a, STEEL = 0x5b6770, RED = 0xc0392b, CONC = 0x8d8d86;
+  const WALL = 0xffdd9d, WALL2 = 0xffefca, ROOF = 0x13716a, STEEL = 0x455d68, RED = 0xe93c22, CONC = 0x949d98;
   const P = [];
   const b = (bw, bh, bd, x, y, z, color, o = {}) => P.push({ w: bw, h: bh, d: bd, x, y, z, color, ...o });
   const cyl = (r, h, x, y, z, color, seg = 10) => P.push({ g: new THREE.CylinderGeometry(r, r, h, seg), x, y, z, color });
@@ -23,12 +24,43 @@ function shedParts() {
   // walls: back and both sides, planked
   b(w, 2.85, 0.2, 0, 1.425, hd - 0.1, WALL);
   b(0.2, 2.85, d, -hw + 0.1, 1.425, 0, WALL2); b(0.2, 2.85, d, hw - 0.1, 1.425, 0, WALL2);
-  for (let i = 0; i < 8; i++) b(0.06, 2.85, 0.05, -hw + 0.6 + i * 1.12, 1.425, hd - 0.22, 0x6d4430);   // battens
+  for (let i = 0; i < 8; i++) b(0.06, 2.85, 0.05, -hw + 0.6 + i * 1.12, 1.425, hd - 0.22, 0xd09756);   // battens
   // front posts and the header beam (open front)
-  b(0.3, 3.5, 0.3, -hw + 0.15, 1.75, -hd + 0.15, 0x5a3a28); b(0.3, 3.5, 0.3, hw - 0.15, 1.75, -hd + 0.15, 0x5a3a28);
-  b(w, 0.8, 0.3, 0, 3.1, -hd + 0.15, 0x1d4d2f);   // the header beam: the sign board
+  b(0.3, 3.5, 0.3, -hw + 0.15, 1.75, -hd + 0.15, 0x0a615a); b(0.3, 3.5, 0.3, hw - 0.15, 1.75, -hd + 0.15, 0x0a615a);
+  b(w, 0.8, 0.3, 0, 3.1, -hd + 0.15, 0x10504c);   // the header beam: the sign board
   // roof: a shallow pitch, high at the front, with a deep eave over the bay
   b(w + 0.8, 0.18, d + 1.2, 0, 3.55, -0.1, ROOF, { rx: 0.12 });
+  // Rounded petrol-green fascia, workshop lights and two-tone enamel walls.
+  const trim = (g, color, x, y, z, rx = 0, rz = 0) => P.push({ g, color, x, y, z, rx, rz });
+  trim(softBox(w + 0.86, 0.34, 0.34, 0.1, 0.045), ROOF, 0, 3.77, -hd - 0.56);
+  b(w + 0.67, 0.08, 0.1, 0, 3.73, -hd - 0.74, 0xffce39);
+  b(w - 0.4, 1, 0.07, 0, 0.58, hd - 0.27, ROOF);
+  b(w - 0.4, 0.12, 0.08, 0, 1.17, hd - 0.27, RED);
+  for (const side of [-1, 1]) {
+    b(0.25, 1, d, side * (hw - 0.1), 0.58, 0, ROOF);
+    b(0.25, 0.12, d, side * (hw - 0.1), 1.17, 0, RED);
+    b(0.4, 0.56, 0.42, side * (hw - 0.15), 0.35, -hd + 0.15, 0xffbe22);
+    for (const y of [0.53, 2.53]) b(0.36, 0.13, 0.38, side * (hw - 0.15), y, -hd + 0.15, 0xffebba);
+    b(1.5, 0.09, 0.32, side * 2.4, 3.26, -0.9, 0xfff1b8);
+    for (let i = 0; i < 3; i++) {
+      const x = side * (2.13 + 0.53 * i);
+      b(0.29, 0.42, 0.08, x, 3.09, -hd - 0.035, i === 1 ? 0xffeac0 : 0xffbf20, { rz: -0.45 });
+    }
+  }
+  // Wheel over the door. Even its tread is part of the shed's single draw.
+  const wheelY = 4.61, wheelZ = -hd - 0.16;
+  trim(new THREE.TorusGeometry(0.69, 0.245, 9, 24), 0x263338, 0, wheelY, wheelZ);
+  for (let i = 0; i < 20; i++) {
+    const a = i * Math.PI / 10;
+    b(0.18, 0.095, 0.28, Math.sin(a) * 0.917, wheelY + Math.cos(a) * 0.917, wheelZ, 0x354045, { rz: -a });
+  }
+  trim(new THREE.CylinderGeometry(0.51, 0.51, 0.32, 20), 0xffb815, 0, wheelY, wheelZ, Math.PI / 2);
+  trim(new THREE.CylinderGeometry(0.23, 0.23, 0.4, 8), STEEL, 0, wheelY, wheelZ, Math.PI / 2);
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3;
+    trim(new THREE.CylinderGeometry(0.048, 0.048, 0.06, 6), 0xfff3c9,
+      Math.sin(a) * 0.35, wheelY + Math.cos(a) * 0.35, wheelZ - 0.17, Math.PI / 2);
+  }
   // map review R16: a tall striped mast with a red-and-gold pennant at the back-right corner, so the shed can be picked out from the
   // field over the Board and the tube (merged into this mesh: no extra draw call)
   for (let i = 0; i < 6; i++) cyl(0.1, 1.2, hw - 0.5, 3.6 + i * 1.2, hd - 0.5, i % 2 ? 0xfff8ec : RED, 8);
@@ -59,12 +91,21 @@ function shedParts() {
   // the pump on its island, at GARAGE.AT (the front apron)
   const px = GARAGE.AT.x - GARAGE.SHED.x, pz = GARAGE.AT.z - GARAGE.SHED.z;
   b(1.8, 0.2, 1.0, px, 0.1, pz, 0x8d8d8d);
-  b(0.5, 1.5, 0.4, px, 0.95, pz, RED);
-  b(0.34, 0.26, 0.04, px, 1.42, pz - 0.21, 0x1b2a1b);
-  b(0.56, 0.12, 0.46, px, 1.74, pz, 0x7b1f17);
-  b(0.1, 0.1, 0.5, px + 0.34, 1.0, pz, STEEL);
-  b(0.04, 1.0, 0.04, px - 0.32, 1.1, pz - 0.1, 0x1d1d1f);   // the hose
-  for (const sx of [-0.8, 0.8]) b(0.06, 0.5, 0.06, px + sx, 0.45, pz + 0.3, 0xf2c230);   // bollards
+  trim(softBox(0.63, 1.55, 0.5, 0.09, 0.04), RED, px, 0.98, pz);
+  trim(softBox(0.75, 0.7, 0.56, 0.13, 0.04), 0xffedc8, px, 1.53, pz);
+  b(0.51, 0.26, 0.04, px, 1.55, pz - 0.29, 0x183633);
+  for (let i = -2; i <= 2; i++) b(0.038, 0.12, 0.02, px + i * 0.082, 1.55, pz - 0.32, 0x75fada);
+  trim(new THREE.CylinderGeometry(0.235, 0.235, 0.14, 20), RED, px, 2.07, pz, Math.PI / 2);
+  trim(new THREE.CylinderGeometry(0.178, 0.178, 0.15, 20), 0xffe8b7, px, 2.07, pz, Math.PI / 2);
+  b(0.12, 0.12, 0.16, px, 2.07, pz, RED, { rz: Math.PI / 4 });
+  b(0.73, 0.12, 0.55, px, 0.27, pz, STEEL);
+  for (const side of [-1, 1]) {
+    cyl(0.08, 0.67, px + side * 0.78, 0.53, pz + 0.32, 0xffc11a);
+    cyl(0.082, 0.11, px + side * 0.78, 0.69, pz + 0.32, 0x263338);
+  }
+  const hose = new THREE.CatmullRomCurve3([[0.36,1.55],[0.56,1.22],[0.54,0.55],[0.36,0.65],[0.39,1.1]]
+    .map(([x,y]) => new THREE.Vector3(px + x, y, pz - 0.09)));
+  trim(new THREE.TubeGeometry(hose, 16, 0.035, 6), 0x202928, 0, 0, 0);
   // a red gas can on the island (what a Rat fills for a dry cart)
   b(0.3, 0.38, 0.14, px - 0.62, 0.39, pz - 0.1, 0xd8352a); b(0.14, 0.05, 0.1, px - 0.62, 0.62, pz - 0.1, 0x1d1d1f);
   return P;
@@ -72,9 +113,9 @@ function shedParts() {
 
 function signTexture() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128;
-  const x = c.getContext('2d'); x.fillStyle = '#1d4d2f'; x.fillRect(0, 0, 512, 128);
-  x.strokeStyle = '#f2c230'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 116);
-  x.fillStyle = '#fff8ec'; x.font = 'bold 66px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('REPAIR SHED', 256, 52);
+  const x = c.getContext('2d'); x.fillStyle = '#10504c'; x.fillRect(0, 0, 512, 128);
+  x.strokeStyle = '#f2c230'; x.lineWidth = 6; x.beginPath(); x.roundRect(6, 6, 500, 116, 18); x.stroke();
+  x.fillStyle = '#fff8ec'; x.font = 'bold 66px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('REPAIR SHED', 256, 51, 472);
   x.fillStyle = '#f2c230'; x.font = 'bold 30px system-ui, sans-serif'; x.fillText('GAS  ·  FIXES', 256, 100);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }

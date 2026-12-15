@@ -124,9 +124,18 @@ test('with RR_DEV a fixture (or a raw save) becomes a crew you can join', async 
     // the welcome message carries the loaded venue
     const ctl = new AbortController();
     const sse = await fetch(`${base}/api/crew/${code}/stream?p=${p}&k=${k}`, { signal: ctl.signal });
-    const text = (await sse.body.getReader().read()).value;
-    ctl.abort();
-    assert.match(new TextDecoder().decode(text), /"venue":3/);
+    // The retry line may arrive before the welcome, even on localhost.
+    const reader = sse.body.pipeThrough(new TextDecoderStream()).getReader();
+    const timeout = setTimeout(() => ctl.abort(), 5000);
+    let text = '';
+    try {
+      while (!/data:[^\n]*\n\n/.test(text)) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        text += value;
+      }
+      assert.match(text, /"venue":3/);
+    } finally { clearTimeout(timeout); ctl.abort(); }
     assert.equal((await post(`${base}/api/dev/crew`, { fixture: '../server' })).status, 400);
     assert.equal((await post(`${base}/api/dev/crew`, { fixture: 'nope' })).status, 404);
     assert.equal((await post(`${base}/api/dev/crew`, { name: 'Raw', save: { day: 2, venue: 1 } })).status, 200);

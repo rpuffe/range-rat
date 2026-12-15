@@ -11,22 +11,25 @@ varying vec3 vDir;
 void main(){
   vec3 d = normalize(vDir);
   float h = d.y;
-  vec3 c = mix(horizon, mid, smoothstep(-0.02, 0.18, h));
-  c = mix(c, top, smoothstep(0.18, 0.75, h));
+  vec3 c = mix(horizon, mid, smoothstep(-0.04, 0.31, h));
+  c = mix(c, top, smoothstep(0.22, 0.90, h));
   float s = max(dot(d, normalize(sunDir)), 0.0);
-  c += sunCol * (pow(s, 900.0) * 3.0 + pow(s, 24.0) * 0.45 + pow(s, 4.0) * 0.18);
-  if (h < 0.0) c = mix(c, horizon * 0.85, smoothstep(0.0, -0.1, h));
+  // Soft halo and a warm, legible disc. No bloom pass.
+  c = mix(c, sunCol, 0.25 * pow(s, 16.0) + 0.64 * pow(s, 170.0));
+  c = mix(c, vec3(1.0, 0.88, 0.35), smoothstep(0.99895, 0.99913, s));
+  if (h < 0.0) c = mix(c, horizon * 0.85, smoothstep(0.0, 0.1, -h));
   gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
 }`;
 
 // The light through one shift, opening to sunset. Golf's palette, re-keyed
 // from "per hole" to "per moment of the day"; lightAt blends between keys.
 const SHIFT_LIGHT = [
-  { k: 0.00, elev: 38, az: -60, top: 0x4a74c4, mid: 0xa9c2e6, horizon: 0xf3dcb8, sun: 0xfff1d6, fog: 0xdfe3e4, sunI: 3.0, hemi: 1.05 },
-  { k: 0.45, elev: 26, az: -35, top: 0x3d5fa8, mid: 0x9fb4d8, horizon: 0xffd29a, sun: 0xffe2a8, fog: 0xe9c99b, sunI: 3.0, hemi: 1.0 },
-  { k: 0.75, elev: 11, az: 10,  top: 0x34428e, mid: 0xc48fb0, horizon: 0xffae76, sun: 0xffbf7e, fog: 0xe0a88c, sunI: 2.8, hemi: 1.15 },
-  { k: 0.92, elev: 5,  az: 30,  top: 0x26235f, mid: 0x9b5f92, horizon: 0xff8650, sun: 0xff9a56, fog: 0xc07f7d, sunI: 2.4, hemi: 1.22 },
-  { k: 1.00, elev: 2,  az: 35,  top: 0x1e1c58, mid: 0x7d4f8a, horizon: 0xff7440, sun: 0xff8a4a, fog: 0xa86a78, sunI: 1.9, hemi: 1.2 },
+  { k: 0.00, elev: 23, az: -148, top: 0x168ae2, mid: 0x3bb6ef, horizon: 0xfff6da, sun: 0xfff1d6, fog: 0xb3e4fc, sunI: 2.75, hemi: 1.56 },
+  { k: 0.45, elev: 34, az: -84, top: 0x1677cb, mid: 0x55c5ef, horizon: 0xffd29a, sun: 0xffe2a8, fog: 0xbddffa, sunI: 2.75, hemi: 1.38 },
+  { k: 0.75, elev: 15, az: -29,  top: 0x5366bc, mid: 0xeeb1c1, horizon: 0xffae76, sun: 0xffbf7e, fog: 0xe0a88c, sunI: 2.8, hemi: 1.32 },
+  { k: 0.92, elev: 5,  az: 30,  top: 0x6550b1, mid: 0xe399bc, horizon: 0xff8650, sun: 0xff9a56, fog: 0xc07f7d, sunI: 2.4, hemi: 1.22 },
+  { k: 1.00, elev: 2,  az: 35,  top: 0x483b9a, mid: 0xc27caf, horizon: 0xff7440, sun: 0xff8a4a, fog: 0xa86a78, sunI: 1.9, hemi: 1.2 },
 ];
 const WHITE = new THREE.Color(0xffffff);
 const COLOR_KEYS = ['top', 'mid', 'horizon', 'sun', 'fog'];
@@ -62,7 +65,7 @@ export function createSky(scene) {
   scene.add(sun); scene.add(sun.target);
   const hemi = new THREE.HemisphereLight(0xbfd4ff, 0x4a3a20, 1);
   scene.add(hemi);
-  scene.fog = new THREE.Fog(0xe9c99b, 120, 900);
+  scene.fog = new THREE.Fog(0xd4ecff, 67, 470);
   const sunDir = new THREE.Vector3(), L = {};
   return {
     sky, sun, hemi, sunDir,
@@ -73,8 +76,8 @@ export function createSky(scene) {
       sunDir.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)).normalize();
       uni.top.value.copy(L.top); uni.mid.value.copy(L.mid); uni.horizon.value.copy(L.horizon);
       uni.sunDir.value.copy(sunDir); uni.sunCol.value.copy(L.sun);
-      sun.color.copy(L.sun); sun.intensity = L.sunI; hemi.intensity = L.hemi;
-      hemi.color.copy(L.mid).lerp(WHITE, 0.35); hemi.groundColor.set(0x5a4a30); scene.fog.color.copy(L.fog);
+      sun.color.copy(L.sun); sun.intensity = L.sunI; hemi.intensity = L.hemi * 1.48;
+      hemi.color.copy(L.mid).lerp(WHITE, 0.55); hemi.groundColor.set(0xe7c59c); scene.fog.color.copy(L.fog);
       return L;
     },
     follow(p) { // keep the shadow frustum around the action

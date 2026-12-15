@@ -151,7 +151,7 @@ async function startBrowser() {
   browser = spawn(exe, [`--remote-debugging-port=${port}`, `--user-data-dir=${profileDir}`, '--no-first-run', '--no-default-browser-check', `--window-size=${VW},${VH}`,
     '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
     '--disable-extensions', '--disable-sync', '--disable-component-extensions-with-background-pages',
-    '--ignore-gpu-blocklist', '--enable-gpu', '--disable-features=CalculateNativeWinOcclusion', '--use-angle=d3d11', '--enable-precise-memory-info',
+    '--ignore-gpu-blocklist', '--enable-gpu', '--disable-features=CalculateNativeWinOcclusion', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-precise-memory-info',
     ...(flag('--headful') ? [] : [opt('--headless-mode') ? '--headless=' + opt('--headless-mode') : '--headless=new']), 'about:blank'], { stdio: 'ignore' });
   for (let i = 0; i < 100; i++) { try { const r = await http('GET', `http://127.0.0.1:${port}/json/version`); if (r.json) break; } catch {} await sleep(100); }
   // The first tab a fresh headless browser opens over its start page can stay hidden (no rAF): open and close one first.
@@ -182,8 +182,9 @@ const INSTRUMENT = `(() => {
 // The cart autopilot: steers the crew's own key Set (synthetic keydown / keyup on window) round a waypoint loop.
 // A cart that hasn't moved 1 m in 2.5 s backs up for a second and skips to the next waypoint.
 const ROUTES = {
+  // Start the eastward turn well south of the Cart Bridge so the cart can straighten before the creek.
   // muni: the West Bridge (IN creek), round the far side of the pond, back over the Cart Bridge (OUT creek)
-  land: [[20, -20], [-12, -50], [-17, -59, 2], [-20.7, -62.3, 1.5], [-26.6, -67.7, 1.5], [-31, -71], [-30, -84], [-22, -100], [-8, -112], [14, -112, 2], [15.8, -106.4, 1.5], [20.2, -91.6, 1.5], [22, -70], [10, -30]],
+  land: [[20, -20], [-12, -50], [-17, -59, 2], [-20.7, -62.3, 1.5], [-26.6, -67.7, 1.5], [-31, -71], [-30, -84], [-22, -100], [-10, -122], [6, -122, 4], [15.8, -106.4, 1.5], [20.2, -91.6, 1.5], [22, -70], [10, -30]],
   // club with the duck kit: the same, plus a wade down the creek and a paddle straight over the pond
   amph: [[20, -20], [-12, -50], [-17, -59, 2], [-20.7, -62.3, 1.5], [-26.6, -67.7, 1.5], [-31, -71], [-30, -84], [-12, -78], [2, -88], [8, -96], [14, -112, 2], [15.8, -106.4, 1.5], [20.2, -91.6, 1.5], [-4, -60], [-38, -50], [-40, -60], [-20, -40], [10, -30]],
 };

@@ -644,7 +644,8 @@ export class Crew {
     if (p.pocket <= 0) return;
     const n = p.pocket, w = p.pocketW ?? n;
     p.pocket = 0; p.pocketW = 0;
-    this.bank(n, p.id, null, w);
+    // Only this payout empties the carried tool at the main return.
+    this.bank(n, p.id, null, w, null, { deposit: true });
   }
 
   // Owner playtest 3 §3.3: start or stop filling buckets at the dispenser (a third Rat is simply refused).

@@ -290,11 +290,16 @@ export function createBallReturn(scene, { pool = 24 } = {}) {
 export function createReturnHub() {
   const parts = [];
   hubParts((g, c, m, mode) => parts.push([g, c, m, mode]));
-  const geo = mergeKit(parts, (u, v) => [u, 0.3125 + v * 0.6875], [0.5, 0.1]);   // the sign: the canvas's top 176 rows; the rest: white
+  const geo = mergeKit(parts, (u, v) => [u, 0.3125 + v * 0.6875], [0.5, 0.1]);   // the sign: top 176 rows, dimples below left, white texel below centre
   const cv = hubSignCanvas();
   const map = cv ? new THREE.CanvasTexture(cv) : null;
   if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
-  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map, flatShading: true }));
+  // Boost the printed faces on the shaded side using the existing vertex colours.
+  const { color, uv } = geo.attributes;
+  for (let i = 0; i < color.count; i++) {
+    if (uv.getY(i) >= 0.3125) color.setXYZ(i, 1.65, 1.58, 1.52);
+  }
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map, side: THREE.DoubleSide }));
   mesh.name = 'returnHub'; mesh.castShadow = true;
   return mesh;
 }
@@ -370,8 +375,8 @@ export function createFieldReturns(scene, { classic = false } = {}) {
       for (let s = 2, k = 0; s < len; s += 2.6, k++) {   // couplings: chrome bands, every third one a fat brass flange
         cv.getPointAt(s / len, q); cv.getTangentAt(s / len, tng);
         quat.setFromUnitVectors(up, tng);
-        const brass = k % 3 === 0;
-        put(new THREE.CylinderGeometry(TR + (brass ? 0.06 : 0.03), TR + (brass ? 0.06 : 0.03), brass ? 0.16 : 0.08, 16), brass ? 0xe0b040 : 0xe4e8ec, new THREE.Matrix4().compose(q, quat, new THREE.Vector3(1, 1, 1)));
+        const brass = k % 3 === 0 || q.z > -12;
+        put(new THREE.CylinderGeometry(TR + (brass ? 0.1 : 0.03), TR + (brass ? 0.1 : 0.03), brass ? 0.22 : 0.08, 16), brass ? 0xffb218 : 0xe4e8ec, new THREE.Matrix4().compose(q, quat, new THREE.Vector3(1, 1, 1)));
       }
     }
     // Round 11: the posts come from layout.js TUBE_POSTS, the same list the cart collides with (map.js cartBlocked).

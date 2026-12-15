@@ -154,3 +154,19 @@ export function fieldAt(F, u, v) {
   const n = F.size, x = ((Math.floor(u * n) % n) + n) % n, y = ((Math.floor(v * n) % n) + n) % n, i = y * n + x;
   return { density: F.density[i], noise: F.noise[i] };
 }
+
+// Percent of the wash completed, normalized to the server's spotless line.
+// Reserve 100 for an actual finish, including when mud rounds close to CLEAN.
+export function washProgress(mud) {
+  if (!Number.isFinite(mud)) return null;
+  return mud <= MUD.CLEAN ? 100 : Math.max(0, Math.floor(100 * (1 - mud) / (1 - MUD.CLEAN)));
+}
+
+// At normal couch distance the last flecks otherwise disappear long before
+// the server awards Spotless. Stretch only the light end of the visual scale.
+export function visibleMud(mud) {
+  if (mud <= MUD.CLEAN) return 0;
+  if (mud >= MUD.FILL_FROM) return mud;
+  const minimum = 0.24;
+  return minimum + (mud - MUD.CLEAN) * (MUD.FILL_FROM - minimum) / (MUD.FILL_FROM - MUD.CLEAN);
+}

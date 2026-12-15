@@ -46,8 +46,13 @@
   #hud { position: fixed; inset: 0; pointer-events: none; }
   #hud .top { position: absolute; top: var(--hud-y); left: var(--hud-x); right: var(--hud-x);
     display: flex; justify-content: space-between; align-items: baseline; text-shadow: 0 0.06em 0.25em #000a; font-size: 1.25em; }
-  #pocket { letter-spacing: 0.2em; }
-  #value { position: absolute; top: calc(var(--hud-y) + 1.9em); left: var(--hud-x); font-size: 0.85em;
+  #hud .top > span:not(:empty) { background: #103d38; border-radius: 0.55em; padding: 0 0.55em;
+    font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: none; box-shadow: 0 0.11em #092b29; }
+  #cash { color: #ffda61; }
+  #pocket { letter-spacing: 0.055em; }
+  #hud #value, #hud #crewline { background: rgba(10, 46, 43, 0.88); border-radius: 0.42em; padding: 0.07em 0.5em; color: var(--ink); }
+  #hud #todo { background: #103d38; border-left: 0.32em solid #ffb327; border-radius: 0.52em; }
+  #value { position: absolute; top: calc(var(--hud-y) + 2.34em); left: var(--hud-x); font-size: 0.85em;
     color: var(--dim); text-shadow: 0 0.06em 0.25em #000a; }
   #value-gauge.red { color: #ff6b5a; font-weight: 700; }   /* council round 12, 7e: the venue gauge under the pass line */
   #crewline { position: absolute; top: calc(var(--hud-y) + 2.2em); right: var(--hud-x); text-align: right; text-shadow: 0 0.06em 0.25em #000a; }
@@ -87,7 +92,16 @@
   #roster .dot { width: 0.7em; height: 0.7em; border-radius: 50%; background: var(--c); }
   #roster .pk { min-width: 3.2em; text-align: left; letter-spacing: 0.1em; }
   #roster .bdg { letter-spacing: 0.05em; filter: drop-shadow(0 0 0.25em #ffb347); }   /* wave 4: the leader badges glow (cosmetic only) */
+  #rinse { position:absolute; left:50%; top:calc(50% + 29px); transform:translateX(-50%); padding:3px 12px 8px;
+    border-radius:10px; background:#102e32ed; color:white; font:bold clamp(16px,2.2vh,26px) system-ui; min-width:4em; text-align:center; pointer-events:none; }
+  #rinse::after { content:""; position:absolute; bottom:4px; left:10%; width:80%; height:4px; border-radius:4px;
+    background:linear-gradient(to right,#5ceaff var(--rinse),#49666a var(--rinse)); }
+  #rinse.done { background:#07513f; color:#edff9f; padding-bottom:4px; }
+  #rinse.done::after { display:none; }
   #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--ink); opacity: 0.8; }
+  #prompt.driving { top: auto; bottom: 5vh; }
+  #prompt.driving:not(:empty) { width: fit-content; max-width: 65vw; margin: auto; padding: 0.22em 0.8em;
+    background: #103d38; border-radius: 0.55em; }
   #prompt { position: absolute; left: 0; right: 0; top: 58%; text-align: center; text-shadow: 0 0.06em 0.25em #000c; }
   #net { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; color: var(--bad); text-shadow: 0 0.06em 0.25em #000c; }
   #toast { position: fixed; z-index: 90; left: 50%; bottom: 12%; transform: translate(-50%, 1em); opacity: 0; transition: 0.25s;
@@ -263,6 +277,7 @@
   <div id="todo" aria-live="polite"></div>
   <div id="crewline"><span class="test-tag">TEST CREW</span> <small>Crew</small> <span id="code"></span><ul id="roster"></ul></div>
   <div id="crosshair"></div>
+  <div id="rinse" hidden></div>
   <div id="prompt"></div>
   <div id="swinghud"></div>
   <div id="stamina" class="hidden"><div></div></div>

@@ -2,10 +2,13 @@
 // parking lot and entrance arch, a clubhouse backdrop, and small props.
 // Everything happens inside createScenery(); this module has no side effects.
 import * as THREE from 'three';
+import { clubhouseFront, clubhouseWindows, treeCrown, waterTower } from './pocketmuni.js';
 import { SIGN_BY_ID, yawOf, tagSign } from './signs.js';
 import { MAP, creekProject } from './map.js';
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
+import { WALK_Z } from './bays.js';
 import { FENCE, FENCE_RUNS, fenceXs } from './spruce.js';
+import { evergreen, leafyCrown } from './park.js';
 import { treeSpots } from './treespots.js';   // fb4-polish: where the trees stand   // map review R9: the fence's gaps and stretches, one copy
 
 // Key coordinates for the customer-arrival feature (metres, world space).
@@ -157,25 +160,55 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     inst(new THREE.BoxGeometry(1, 0.08, 0.06), railMat, FENCE_RUNS.map(([x, len]) => ({ p: [x, 0.95, FENCE.z], s: [len, 1, 1] })));
   }
 
+  const shadeTrees = [];
   // ---------- 2. Trees ----------
   const sway = { mesh: null, items: [], acc: 0 };
   {
     // fb4-polish: placement lives in treespots.js (pure, tested), same seeded draws; none near a County house.
     const trees = treeSpots(rnd, lowDetail).map(t => ({ ...t, col: new THREE.Color(t.base).offsetHSL(...t.hsl), trunkH: 1.6 * t.s }));
+    // Layered tree lines outside the playable perimeter, using an independent
+    // random stream to keep the original park, yard and flower placements.
+    const grove = mulberry32(8102);
+    for (let i = 0; i < (lowDetail ? 44 : 78); i++) {
+      const back = i % 3 === 0;
+      const x = (grove() - 0.5) * 244, z = back ? -238 - grove() * 28 : 50 + grove() * 25;
+      const s = 0.92 + grove() * 1.32;
+      trees.push({ x, z, s, cone: i % 5 === 0, trunkH: 1.55 * s, ph: i,
+        col: new THREE.Color([0x6ca92c, 0x409542, 0x93bf31, 0x548d32, 0xf79c22][i % 5]) });
+    }
+    // Stagger small groves just outside both nets and behind the clubhouse.
+    // Stack crowns at different heights without adding a separate tree batch.
+    for (const [cx, cz] of [[-76, -18], [76, -36], [-76, -95], [76, -131], [39, 35], [62, 36], [-44, 23]]) {
+      for (let i = 0; i < (lowDetail ? 4 : 6); i++) {
+        const s = [1.28, 1.86, 1.52, 1.04, 1.1, 1.37][i];
+        trees.push({ x: cx + (i % 3 - 1) * 4.3 + (i >= 3 ? 1 : 0), z: cz + (i >= 3 ? -4 : i % 2),
+          s, cone: i === 2, trunkH: 1.55 * s, ph: i,
+          col: new THREE.Color([0x59962e, 0x82b932, 0x338650, 0x9cc339, 0x418835, 0x6db633][i]) });
+      }
+    }
+    // Frame the clubhouse and the return from the fairway. Behind the
+    // buildings and the parking lot, outside both service entrances.
+    for (const [x, z, s, color] of [
+      [12, 28, 1.45, 0x9ac531], [19, 25, 1.92, 0x78b825], [24, 31, 1.65, 0x35965b],
+      [35, 24, 1.9, 0x8ac333], [40, 20, 1.42, 0x66ac31], [44, 30, 2.36, 0x499944],
+      [63, 23, 1.82, 0x7eb632], [-33, 22, 2.3, 0x87be34], [-37, 29, 1.58, 0xe69421],
+    ]) trees.push({ x, z, s, cone: false, trunkH: 1.75 * s, ph: x, col: new THREE.Color(color) });
+    for (const t of trees) if (Math.abs(t.x) < 100 && t.z > -40) shadeTrees.push(t);
     const trunks = trees.map(t => ({ p: [t.x, 0, t.z], s: [t.s, t.trunkH, t.s] }));
     const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 1, 6).translate(0, 0.5, 0);
     inst(trunkGeo, TEX.mat('bark', 0x6b4a2e, { world: 0.8, bump: 1.5 }), trunks);
 
     // faint warm emissive = golden-hour rim lift without any lights
-    const canopyMat = TEX.textured(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, emissive: 0x241506 }), 'leaves', { world: 1.6 });
-    const coneGeo = new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0);
-    const ballGeo = new THREE.IcosahedronGeometry(1, 1);
-    for (const isCone of [true, false]) {
-      const list = trees.filter(t => t.cone === isCone);
+    const canopyMat = lambert(0xffffff, { emissive: 0x071603, vertexColors: true });
+    // Reserve the roundest silhouette for the grove beside the yard.
+    const close = t => t.z > 12 && t.z < 43 && Math.abs(t.x) < 68;
+    for (const [shape, geo] of [['pine', evergreen()], ['yard', leafyCrown(true)], ['distant', leafyCrown()]]) {
+      const isCone = shape === 'pine';
+      const list = trees.filter(t => isCone ? t.cone : !t.cone && close(t) === (shape === 'yard'));
       const items = list.map(t => isCone
         ? { p: [t.x, t.trunkH * 0.8, t.z], s: [2.2 * t.s, 5.6 * t.s, 2.2 * t.s], c: t.col }
-        : { p: [t.x, t.trunkH + 1.6 * t.s, t.z], s: [2.5 * t.s, 2.2 * t.s, 2.5 * t.s], c: t.col });
-      const m = inst(isCone ? coneGeo : ballGeo, canopyMat, items);
+        : { p: [t.x, t.trunkH + 1.6 * t.s, t.z], s: [2.5 * t.s, 2.2 * t.s, 2.5 * t.s], ry: t.ph, c: t.col });
+      const m = inst(geo, canopyMat, items);
       list.forEach((t, i) => sway.items.push({ m, i, it: items[i], ph: t.ph }));
     }
     sway.meshes = sway.items.reduce((a, o) => (a.includes(o.m) ? a : a.concat(o.m)), []);
@@ -185,7 +218,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
   {
     const items = [];
     const n = lowDetail ? 16 : 26;
-    const cols = [0x5f8a6a, 0x66917a, 0x587f6c, 0x6a9484, 0x5a7f78];
+    const cols = [0x418c88, 0x388989, 0x5b9882, 0x39848a, 0x469d8a];
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + R(-0.08, 0.08);
       const r = R(320, 580);
@@ -196,7 +229,13 @@ export function createScenery(scene, { lowDetail = false } = {}) {
       });
     }
     // vertex-colour gradient: shaded valleys at the base, sunlit warm tops (multiplies instance colour)
-    const hillGeo = new THREE.IcosahedronGeometry(1, 1);
+    for (let i = 0; i < 18; i++) {
+      const a = i * Math.PI / 9;
+      items.push({ p: [Math.sin(a) * 252, -8, Math.cos(a) * 250 - 100],
+        s: [65 + i % 3 * 16, 25 + i * 13 % 20, 55 + i % 4 * 8],
+        c: [0x479567, 0x80b343, 0x419868, 0x75af4a][i % 4] });
+    }
+    const hillGeo = new THREE.SphereGeometry(1, 32, 16);
     const hp = hillGeo.attributes.position;
     const hc = new Float32Array(hp.count * 3);
     for (let i = 0; i < hp.count; i++) {
@@ -204,7 +243,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
       hc[i * 3] = 0.62 + 0.62 * k; hc[i * 3 + 1] = 0.66 + 0.5 * k; hc[i * 3 + 2] = 0.78 + 0.1 * k - 0.1 * k * k * 2;
     }
     hillGeo.setAttribute('color', new THREE.BufferAttribute(hc, 3));
-    inst(hillGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, vertexColors: true, emissive: 0x120a08 }), items);
+    inst(hillGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, emissive: 0x10332a }), items);
   }
 
   let setArch = () => {};   // playthrough 4 B9: section 4 fills it in (the arch sign)
@@ -261,7 +300,9 @@ export function createScenery(scene, { lowDetail = false } = {}) {
       const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
       segs.push({ p: [(ax + bx) / 2, 0.016, (az + bz) / 2], ry: Math.atan2(-dz, dx), s: [len + W, 1, W] });
     }
-    inst(flatPlane(), TEX.mat('concrete', 0xb9b2a0, { world: 1.1, mode: 'top', bump: 0.8, ...decalOpts(4) }), segs);   // 1.1 m slabs: two across the walk behind the mats
+    // Follow the actual customer route behind the tee line.
+    segs.push({ p: [-15, 0.014, WALK_Z], s: [70, 1, 1.65] });
+    inst(flatPlane(), TEX.mat('concrete', 0xe2c695, { world: 1.1, mode: 'top', bump: 0.8, ...decalOpts(4) }), segs);   // 1.1 m slabs: two across the walk behind the mats
 
     // entrance arch (gap x -8..2, centre -3, fence line z 9.5)
     const gx = ENTRANCE.gate.x, gz = ENTRANCE.gate.z;
@@ -298,25 +339,23 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     mesh(new THREE.BoxGeometry(0.22, 0.6, 0.08), lambert(0xd9382b), gx, 6.45, gz + 0.54);
   }
 
+  root.add(waterTower());
   // ---------- 5. Clubhouse backdrop ----------
   const clubFlag = {};
+  const windows = clubhouseWindows(), litGlass = new THREE.Color(0xffee99), sunGlass = new THREE.Color(0xe9a74a);
   {
     const cx = 52, cz = 22;
-    const body = mesh(new THREE.BoxGeometry(14, 4.5, 8), TEX.mat('siding', 0xd9c9a3, { world: 2, bump: 0.8 }), cx, 2.25, cz, true);
+    const body = mesh(new THREE.BoxGeometry(14, 4.5, 8), TEX.mat('siding', 0xffe1a4, { world: 2, bump: 0.8 }), cx, 2.25, cz, true);
     body.receiveShadow = true;
     // gable roof (ridge along x)
     const roofGeo = new THREE.CylinderGeometry(1, 1, 1, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
-    const roof = mesh(roofGeo, TEX.mat('shingles', 0x8a3b2e, { world: 2.5, bump: 1 }), cx, 4.5 + 0.5 * (2.4 / 1.5), cz, true);
+    const roof = mesh(roofGeo, TEX.mat('shingles', 0xe34124, { world: 2.5, bump: 1 }), cx, 4.5 + 0.5 * (2.4 / 1.5), cz, true);
     roof.scale.set(14.8, 2.4 / 1.5, 9.4 / 1.732);
     // porch
     mesh(new THREE.BoxGeometry(14, 0.3, 2.4), TEX.mat('wood', 0x9a7b52, { world: 1.5 }), cx, 0.15, cz - 5.2);
-    mesh(new THREE.BoxGeometry(14.4, 0.15, 2.9), TEX.mat('shingles', 0x7a3326, { world: 2.5 }), cx, 3.15, cz - 5.2, true);
-    inst(new THREE.CylinderGeometry(0.1, 0.1, 3, 6), lambert(0xeee6d0),
-      [-6.8, -2.2, 2.2, 6.8].map(dx => ({ p: [cx + dx, 1.65, cz - 6.2] })));
-    // windows and door
-    inst(new THREE.BoxGeometry(1.4, 1.3, 0.1), lambert(0xf0c27a),
-      [-4.8, -2.4, 2.4, 4.8].map(dx => ({ p: [cx + dx, 2.2, cz - 4.03] })));
-    mesh(new THREE.BoxGeometry(1.3, 2.3, 0.1), lambert(0x5b3b24), cx, 1.45, cz - 4.03);
+    const front = clubhouseFront();
+    front.position.set(cx, 0, cz); root.add(front);
+    windows.position.copy(front.position); root.add(windows);
     // flagpole and flag
     mesh(new THREE.CylinderGeometry(0.07, 0.1, 9.5, 6), lambert(0xe8e8e8), cx + 8.8, 4.75, cz - 3);
     mesh(new THREE.SphereGeometry(0.16, 8, 6), lambert(0xe0b43a), cx + 8.8, 9.6, cz - 3);
@@ -402,7 +441,12 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     };
     const bricks = [];
     const step = lowDetail ? 1.2 : 0.62;
-    const brickCols = [0xb86a4b, 0xa95c41, 0xc27a55, 0x9e5a45];
+    const brickCols = [0xb65d34, 0xc56741, 0xde8550, 0xbf653a];
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 70; i++) {
+        bricks.push({ p: [-49.5 + i, 0.023, WALK_Z + side * 0.84], s: [1.95, 0.55, 1], c: brickCols[i % 4] });
+      }
+    }
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
       const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
@@ -415,7 +459,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
           for (let j = 0; j < pts.length - 1 && clear; j++) {
             if (segD(x, z, pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1]) < 1.0) clear = false;
           }
-          if (clear) bricks.push({ p: [x, 0.03, z], ry: Math.atan2(-dz, dx), c: brickCols[(rnd() * 4) | 0] });
+          if (clear) bricks.push({ p: [x, 0.03, z], s: [step * 1.9, 1, 1], ry: Math.atan2(-dz, dx), c: brickCols[(rnd() * 4) | 0] });
         }
       }
     }
@@ -439,6 +483,13 @@ export function createScenery(scene, { lowDetail = false } = {}) {
         addFlowers(x, s * 0.75, z, s, lowDetail ? 2 : 4);
       }
     }
+    // Scalloped hedge behind the rails, clear of the gate and service yard.
+    for (const [a, b] of [[-64, -10], [3, 10], [44, 64]]) {
+      for (let x = a; x <= b; x += 1.45) {
+        const h = 0.65 + 0.13 * Math.sin(x * 1.7);
+        bushes.push({ p: [x, 0.26, 11.45], s: [1.12, h, 0.85], c: Math.abs(x) % 3 > 1 ? 0x73ac3b : 0x43873e });
+      }
+    }
     // lot edges
     for (let z = 21; z < 42; z += 3.6 * dens) {
       for (const x of [-29.4, 8.9]) { const s = R(0.5, 0.8); addBush(x, s * 0.35, z, s); addFlowers(x, s * 0.75, z, s, 3); }
@@ -446,7 +497,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     for (let x = -27; x < 8; x += 3.6 * dens) { const s = R(0.5, 0.8); addBush(x, s * 0.35, 43, s); addFlowers(x, s * 0.75, 43, s, 3); }
     // clubhouse porch beds
     for (const [x0, x1] of [[43, 49], [55.5, 61.5]]) {
-      for (let x = x0; x < x1; x += 1.5 * dens) { const s = R(0.45, 0.7); addBush(x, s * 0.35, 14.7, s); addFlowers(x, s * 0.75, 14.7, s, 4); }
+      for (let x = x0; x < x1; x += 1.5 * dens) { const s = R(0.74, 0.98); addBush(x, s * 0.35, 14.7, s); addFlowers(x, s * 0.94, 14.7, s, 4); }
     }
     // arch planters (both sides of both posts)
     const gx = ENTRANCE.gate.x, gz = ENTRANCE.gate.z;
@@ -460,38 +511,14 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     }
     inst(new THREE.BoxGeometry(1.5, 0.5, 0.7), lambert(0x8a5a3a), planters);
 
-    inst(new THREE.IcosahedronGeometry(1, 1), TEX.textured(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, emissive: 0x1a1006 }), 'leaves', { world: 0.8 }), bushes);
+    inst(treeCrown(), TEX.textured(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x112603 }), 'leaves', { world: 0.8 }), bushes);
     inst(new THREE.IcosahedronGeometry(0.11, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x2a1a0c }), flowers);
   }
 
-  // ---------- 10. Sky dressing: clouds, birds, haze ----------
-  const clouds = { mesh: null, items: [] };
+  // ---------- 10. Sky dressing: birds and haze ----------
   const birds = { mesh: null, items: [] };
   const haze = { mat: null };
   {
-    // clouds: one merged puff of overlapping spheres, instanced with per-cloud scale/tint
-    const puffs = [[0, 0, 0, 1], [0.9, -0.1, 0.1, 0.8], [-0.95, -0.12, -0.1, 0.78], [0.35, 0.35, 0.2, 0.7], [-0.4, 0.3, -0.2, 0.65], [1.6, -0.25, 0, 0.5], [-1.6, -0.25, 0.1, 0.5]];
-    const pos = [], nor = [];
-    for (const [x, y, z, r] of puffs) {
-      const g = new THREE.IcosahedronGeometry(r, 1).translate(x, y, z);
-      const p = g.attributes.position.array, n = g.attributes.normal.array;
-      for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(n[i]); }
-    }
-    const cg = new THREE.BufferGeometry();
-    cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    cg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    const cmat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.82, depthWrite: false, emissive: 0x3a2418 });
-    const tints = [0xfff1e4, 0xffe6d2, 0xfff6ee, 0xffdcc4];
-    const n = lowDetail ? 6 : 10;
-    for (let i = 0; i < n; i++) {
-      const w = R(26, 48);
-      clouds.items.push({
-        x: R(-650, 650), y: R(150, 290), z: R(-520, -120), sx: w, sy: w * R(0.22, 0.3), sz: w * R(0.5, 0.75),
-        ry: R(0, 3), v: R(1.2, 3.2), c: tints[i % tints.length],
-      });
-    }
-    clouds.mesh = inst(cg, cmat, clouds.items.map(c => ({ p: [c.x, c.y, c.z], s: [c.sx, c.sy, c.sz], ry: c.ry, c: c.c })));
-
     // birds: flapping chevrons circling far off
     const bg = new THREE.BufferGeometry();
     bg.setAttribute('position', new THREE.Float32BufferAttribute([
@@ -543,17 +570,10 @@ export function createScenery(scene, { lowDetail = false } = {}) {
   const hazeCol = new THREE.Color(), hazeA = new THREE.Color(0xf3dcb8), hazeB = new THREE.Color(0xff9e6a);
   return {
     setArch: name => setArch(name),   // playthrough 4 B9: the entrance arch names the current venue
+    shadeTrees,
     rightPoles,   // the right side net's poles (the County moves them with the net)
     // dt seconds, t running seconds, timeOfDay01 optional (0 morning .. 1 sunset)
     tick(dt, t, timeOfDay01 = 0) {
-      // clouds drift
-      for (let i = 0; i < clouds.items.length; i++) {
-        const c = clouds.items[i];
-        c.x += c.v * dt; if (c.x > 700) c.x = -700;
-        dummy.position.set(c.x, c.y, c.z); dummy.rotation.set(0, c.ry, 0); dummy.scale.set(c.sx, c.sy, c.sz);
-        dummy.updateMatrix(); clouds.mesh.setMatrixAt(i, dummy.matrix);
-      }
-      clouds.mesh.instanceMatrix.needsUpdate = true;
       // birds circle and flap
       for (let i = 0; i < birds.items.length; i++) {
         const b = birds.items[i];
@@ -577,6 +597,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
       hazeCol.copy(hazeA).lerp(hazeB, timeOfDay01);
       haze.mat.opacity = 0.55 + 0.45 * timeOfDay01;
       haze.mat.color.copy(hazeCol);
+      windows.material.color.lerpColors(sunGlass, litGlass, THREE.MathUtils.smoothstep(timeOfDay01, 0.66, 0.93));
       lamps.halo.opacity = 0.12 + 0.3 * timeOfDay01;
       const fa = Math.max(0, Math.min(1, (timeOfDay01 - 0.75) / 0.12));
       flies.mesh.visible = fa > 0;
@@ -598,7 +619,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
         for (const o of sway.items) {
           const it = o.it;
           dummy.position.set(it.p[0], it.p[1], it.p[2]);
-          dummy.rotation.set(Math.sin(t * 0.9 + o.ph) * 0.03, 0, Math.cos(t * 0.7 + o.ph * 1.3) * 0.03);
+          dummy.rotation.set(Math.sin(t * 0.9 + o.ph) * 0.03, it.ry || 0, Math.cos(t * 0.7 + o.ph * 1.3) * 0.03);
           dummy.scale.set(it.s[0], it.s[1], it.s[2]);
           dummy.updateMatrix();
           o.m.setMatrixAt(o.i, dummy.matrix);

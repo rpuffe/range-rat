@@ -5,7 +5,7 @@
 // fires a ball, sulk on a refusal, walk out.
 //
 // Budget: at most `maxFull` full people.js figures (the nearest ones), the rest are
-// lite capsules, all of them ONE instanced draw (wave 2 perf lane: they were a draw call each). Nothing casts a shadow. Full figures animate every frame within
+// low-poly golfers, all of them ONE instanced draw (wave 2 perf lane: they were a draw call each). Nothing casts a shadow. Full figures animate every frame within
 // `nearM` metres of the camera and every third frame beyond.
 //
 //   const crowd = createCrowd({ scene, people: { buildPerson, animatePerson, SWING_IMPACT, SWING_SECS } });
@@ -15,30 +15,31 @@
 //   crowd.clear();                           // new shift / phase reset
 
 import * as THREE from 'three';
+import { distantGolfer } from './pocketmuni.js';
 import { custPos, CUST } from './customers.js';
 
 const PASTELS = [0xf2b6c0, 0xb8d8f0, 0xc9e4b5, 0xf5dfa0, 0xd5c3ec, 0xf4c7a4, 0xa9dcd6, 0xe3e3e3];
 const TURN = 7;          // rad/s a figure may turn
 const CHASE = 3;         // m/s a figure may close on its deterministic spot (absorbs snapshot jitter)
 
-export function createCrowd({ scene, people, maxFull: maxFull0 = 14, nearM: nearM0 = 50, farM = 180 }) {
+export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, nearM: nearM0 = 50, farM = 180 }) {
   let maxFull = maxFull0, nearM = nearM0;               // setBudget() lowers them live (perf.js: Xbox / Graphics Low / Auto)
   const { buildPerson, animatePerson, SWING_IMPACT, SWING_SECS } = people;
   const release = p => { root.remove(p.root); people.releasePerson?.(p); };   // recs #8: its looks' geometry may be evicted once nobody holds it
   const root = new THREE.Group(); root.name = 'crowd'; scene.add(root);
   const figs = new Map();                              // cust id -> figure
   let t = 0, synced = false, frame = 0, rankT = 0;
-  const liteGeo = new THREE.CapsuleGeometry(0.2, 1.05, 3, 8);
+  const liteGeo = distantGolfer();
   const LITE_MAX = 128;
-  const lites = new THREE.InstancedMesh(liteGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), LITE_MAX);
+  const lites = new THREE.InstancedMesh(liteGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), LITE_MAX);
   lites.name = 'crowd-lites'; lites.count = 0; lites.frustumCulled = false; lites.castShadow = false; lites.receiveShadow = false;
   root.add(lites);
   const liteCols = PASTELS.map(c => new THREE.Color(c));
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _up = new THREE.Vector3(0, 1, 0);
-  // A lite is a slot in the instanced capsules: { visible }, placed each frame by update().
+  // A lite is a slot in the instanced golfers: { visible }, placed each frame by update().
   const makeLite = () => ({ visible: false });
   function makeFull(f) {
-    const p = buildPerson({ seed: 'c' + (f.look % 64) });
+    const p = buildPerson({ seed: 'c' + (f.look % 64), pocket: true });
     p.setClub(true, f.look % 2 ? 'iron' : 'driver');
     p.setCarry(f.carry ? 'bucket' : 'none');
     p.root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
@@ -118,6 +119,7 @@ export function createCrowd({ scene, people, maxFull: maxFull0 = 14, nearM: near
 
       const dCam = camera ? Math.hypot(f.x - camera.position.x, f.z - camera.position.z) : 0;
       const show = dCam < farM;
+      if (show && dCam < 65) shade?.person(f.x, f.z, f.y + 0.04, 1);
       if (f.person) {
         const p = f.person;
         p.root.visible = show;
@@ -141,7 +143,7 @@ export function createCrowd({ scene, people, maxFull: maxFull0 = 14, nearM: near
       } else if (f.lite) {
         f.lite.visible = show;
         if (!show || nLite >= LITE_MAX) continue;
-        _p.set(f.x, f.y + 0.75 + (f.speed > 0.35 ? 0.03 * Math.abs(Math.sin(t * 7 + f.cust)) : 0), f.z);
+        _p.set(f.x, f.y + (f.speed > 0.35 ? 0.03 * Math.abs(Math.sin(t * 7 + f.cust)) : 0), f.z);
         lites.setMatrixAt(nLite, _m.compose(_p, _q.setFromAxisAngle(_up, f.yaw), _s));
         lites.setColorAt(nLite++, liteCols[f.look % liteCols.length]);
       }

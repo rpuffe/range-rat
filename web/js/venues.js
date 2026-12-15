@@ -119,7 +119,7 @@ export function createVenues(scene) {
       live.setBays(live.bayN ?? 10);
       // KITCHEN board under the shed's front eave (signs.js 'kitchen'; it used to sit inside the roof, placed for an
       // old shed position). Faces the counter side (-z).
-      const K = SIGN_BY_ID.kitchen, k = textPlane('KITCHEN', 2.0, 0.5, '#fff8ec', '#8a3b2e', 38, false);
+      const K = SIGN_BY_ID.kitchen, k = textPlane('KITCHEN', 2.0, 0.5, '#b52c18', '#fff5ce', 42, false);
       k.position.set(K.pos.x, K.pos.y, K.pos.z); k.rotation.y = yawOf(K.normal); g.add(tagSign(k, 'kitchen'));
       // two club flags beside the Board (board.js: 6 m wide at BANK + (0, 1.2), turned BOARD_YAW 35°). Playthrough 5
       // B6: they stood 1.2 m in front of it and covered the price and the FED chip; now each pole is 4.6 m out along

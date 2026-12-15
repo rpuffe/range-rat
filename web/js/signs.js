@@ -72,13 +72,13 @@ export const SIGNS = [
     viewers: ['spawn', 'standFront', 'fieldMid'] },
   { id: 'washer.sign.back', file: 'washer.js', pos: { x: WASHER.x, y: 2.3, z: WASHER.z }, normal: flip(facing(Math.PI + 0.55)),
     viewers: [at(WASHER.x, 8.8)] },
-  { id: 'washer.board', file: 'washer.js', pos: { x: WASHER.x, y: 0.85, z: WASHER.z - 0.19 }, normal: facing(WASHER_YAW),
+  { id: 'washer.board', file: 'washer.js', pos: { x: WASHER.x, y: 0.76, z: WASHER.z - 0.403 }, normal: facing(WASHER_YAW),
     viewers: ['standFront', at(WASHER.x + 1, WASHER.z - 2.8)] },
   // The kitchen (recs #5: one name, KITCHEN): its hut's own KITCHEN sign at the Muni, then from the Club the KITCHEN board
   // under the eave instead (main.js hides the hut's sign there, so the hut never wears two).
-  { id: 'shed.sign', file: 'main.js', to: 0, pos: { x: FRIES.SHED.x, y: 2.15, z: SHED_Z - 1.22 }, normal: SOUTH,
+  { id: 'shed.sign', file: 'main.js', to: 0, pos: { x: FRIES.SHED.x, y: 2.65, z: SHED_Z - 1.56 }, normal: SOUTH,
     viewers: [at(FRIES.SHED.x, FRIES.SHED.z), at(FRIES.SHED.x - 4, 0)] },
-  { id: 'kitchen', file: 'venues.js', from: 1, pos: { x: FRIES.SHED.x, y: 2.65, z: SHED_Z - 1.75 }, normal: SOUTH,
+  { id: 'kitchen', file: 'venues.js', from: 1, pos: { x: FRIES.SHED.x, y: 2.65, z: SHED_Z - 1.56 }, normal: SOUTH,
     viewers: [at(FRIES.SHED.x, FRIES.SHED.z - 2), at(FRIES.SHED.x - 4, 0)] },
   // RAT CORNER's arch (views/cabin.js, once a toy or the fountain is owned): east of the snack shed, facing west down the yard.
   { id: 'corner.sign', file: 'views/cabin.js', pos: { x: 49.54, y: 3.1, z: 4.6 }, normal: { x: -1, y: 0, z: 0 }, viewers: [at(44, 4.6), at(46, 3)] },

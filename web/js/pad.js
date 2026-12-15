@@ -28,7 +28,7 @@ export function readPad(pads, prev) {
   const [rx, ry] = dead(rawR[0], rawR[1]);
   const was = prev?.down ?? [];
   return {
-    id: gp.id, lx, ly, rx, ry, rawR, lt: val(BTN.LT), rt: val(BTN.RT), down,
+    id: gp.id, index: gp.index, lx, ly, rx, ry, rawR, lt: val(BTN.LT), rt: val(BTN.RT), down,
     pressed: down.map((d, i) => d && !was[i]), released: down.map((d, i) => !d && !!was[i]),
     active: down.some(Boolean) || Math.hypot(lx, ly) > 0 || Math.hypot(rx, ry) > 0,
   };

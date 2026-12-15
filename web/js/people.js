@@ -181,6 +181,79 @@ const foreGeo = (skin, sleeve) => cached(`fore|${skin}|${sleeve}`, () => {
   return merge([arm, ell(0.05, 1, 1, 1, 0, D.FA / 2, 0, skin, 8, 6)]);
 });
 
+// Pocket Muni keeps the same joints and grip targets. The face, hair and cap
+// share one vertex-coloured draw, including the catchlights and smile.
+function pocketHead(skin, style, hair, hatStyle, hat, expression) {
+  return cached(`muniFace|${expression}|${skin}|${style}|${hair}|${hatStyle}|${hat}`, () => {
+    const parts = [ell(0.11, 1.04, 1, 1, 0, 0.124, 0, skin, 18, 12)];
+    const ink = 0x22151e;
+    const blush = new THREE.Color(skin).lerp(new THREE.Color(0xff6646), 0.35).getHex();
+    const brow = [0.08, -0.22, 0.26][expression];
+    for (const s of [-1, 1]) {
+      parts.push(ell(0.024, 0.82, 1, 0.72, s * 0.11, 0.113, 0, skin, 8, 6),
+        ell(0.014, 0.91, 1.42, 0.55, s * 0.043, 0.119, 0.101, ink, 10, 7),
+        ell(0.0046, 1, 1, 0.6, s * 0.043 - 0.003, 0.126, 0.108, 0xfff8ec, 6, 4),
+        ell(0.015, 1, 0.49, 0.36, s * 0.063, 0.096, 0.088, blush, 8, 5),
+        paint(new THREE.SphereGeometry(0.017, 8, 5).scale(1, 0.3, 0.33).rotateZ(s * brow).rotateY(s * 0.38).translate(s * 0.044, 0.15, 0.099), ink));
+    }
+    parts.push(ell(0.012, 1, 0.78, 1, 0, 0.099, 0.108, shade(skin, 0.87), 8, 5));
+    if (expression === 0) {
+      parts.push(paint(new THREE.TorusGeometry(0.027, 0.0037, 5, 10, 1.92)
+        .rotateZ(-2.53).translate(0, 0.107, 0.102), ink));
+    } else {
+      const grin = expression === 2;
+      parts.push(ell(0.028, 1, grin ? 0.43 : 0.68, 0.3, 0, 0.079, 0.099, 0x521f23),
+        ell(0.02, 1, grin ? 0.35 : 0.19, 0.22, 0, grin ? 0.081 : 0.085, 0.105, 0xfff9e9, 8, 5));
+      if (!grin) parts.push(ell(0.014, 1, 0.43, 0.25, 0, 0.069, 0.104, 0xfb6259, 8, 5));
+    }
+    if (style !== 'bald') {
+      parts.push(paint(new THREE.SphereGeometry(0.12, 14, 7, 0, Math.PI * 2, 0, 1.65)
+        .scale(1, 0.95, 1).rotateX(-0.55).translate(0, 0.129, -0.005), hair));
+      for (const s of [-1, 1]) parts.push(ell(0.022, 0.82, 1.5, 1.65, 0.097 * s, 0.148, 0.029, hair, 8, 5));
+      if (style === 'long') parts.push(ell(0.063, 1, 1.13, 1.35, 0, 0.085, -0.135, hair));
+    }
+    if (hatStyle === 'cap' || hatStyle === 'visor') {
+      if (hatStyle === 'cap') parts.push(paint(new THREE.SphereGeometry(0.13, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2)
+        .scale(1, 0.82, 1).translate(0, 0.171, -0.003), hat));
+      parts.push(cyl(0.13, 0.131, 0.018, 16, 0, 0.17, -0.003, hat),
+        ell(0.105, 1, 0.087, 0.62, 0, 0.17, 0.091, hat, 14, 5));
+    } else if (hatStyle !== 'none') parts.push(hatGeo(hatStyle, hat).clone());
+    return merge(parts);
+  });
+}
+
+function pocketChest(shirt, staff, vest) {
+  return cached(`muniBody|${shirt}|${staff}|${vest}`, () => {
+    const profile = [[0.01,-0.05],[0.18,-0.04],[0.22,0],[0.235,0.16],[0.215,0.39],[0.2,0.49],[0.145,0.555],[0.01,0.58]];
+    const body = lathe(profile, [0.06, 0.13, 0.47], (x,y) => {
+      if (y < 0) return 0x423531;
+      if (!staff || y > 0.47) return shirt;
+      return y > 0.06 && y < 0.13 ? 0xffefb6 : vest;
+    }, 16);
+    if (!staff) return body;
+    const parts = [body];
+    for (const s of [-1, 1]) for (const z of [-1, 1]) {
+      parts.push(paint(new THREE.BoxGeometry(0.047, 0.37, 0.036)
+        .rotateX(-z * 0.13).translate(s * 0.102, 0.294, z * 0.191), 0xffefb6));
+    }
+    return merge(parts);
+  });
+}
+
+const pocketForearm = (skin, staff) => cached(`muniArm|${skin}|${staff}`, () => {
+  const glove = staff ? 0xfff3d8 : skin;
+  return merge([paint(new THREE.CapsuleGeometry(0.061, D.FA - 0.122, 3, 8), skin),
+    cyl(0.073, 0.07, 0.05, 10, 0, 0.074, 0, staff ? 0x087568 : glove),
+    ell(0.082, 1, 1.1, 1, 0, D.FA / 2, 0, glove),
+    ell(0.042, 1, 1, 1, 0, D.FA / 2, 0.071, glove, 7, 5)]);
+});
+
+const pocketShin = (pants, shoe) => cached(`muniShin|${pants}|${shoe}`, () => merge([
+  paint(new THREE.CapsuleGeometry(0.098, 0.30, 3, 8), pants),
+  ell(0.101, 1, 0.84, 1.52, 0, -0.16, 0.049, shoe),
+  ell(0.101, 1.02, 0.35, 1.53, 0, -0.221, 0.049, 0x342a2b),
+]));
+
 function headGeo(skin, hairStyle, hair, hatStyle, hat) {
   return cached(`head|${skin}|${hairStyle}|${hair}|${hatStyle}|${hat}`, () => {
     const parts = [];
@@ -301,10 +374,21 @@ const bucketGeo = () => cached('bucket', () => {
   parts.push(paint(new THREE.TorusGeometry(0.12, 0.007, 4, 10, Math.PI).translate(0, -0.12, 0), 0x8a8f99));
   return merge(parts);
 });
-const tubeGeo = () => cached('tube', () => paint(new THREE.CylinderGeometry(0.04, 0.04, 0.7, 10, 5), (x, y) => Math.abs(y) > 0.23 ? BUCKET : 0xd9c9a0));
+const tubeGeo = () => cached('tube', () => merge([
+  cyl(0.046, 0.046, 0.32, 10, 0, 0.13, 0, 0x087568),
+  cyl(0.056, 0.056, 0.05, 10, 0, 0.29, 0, 0xff6817),
+  ...[-1, 1].map(s => cyl(0.01, 0.01, 0.58, 6, s * 0.05, -0.31, 0, 0xb7d6db)),
+  ...[-0.03, -0.31, -0.59].map(y => cyl(0.065, 0.065, 0.034, 10, 0, y, 0, BUCKET)),
+  cyl(0.068, 0.078, 0.06, 10, 0, -0.63, 0, 0xff6817),
+  cyl(0.08, 0.08, 0.04, 10, 0, -0.68, 0, 0x183342),
+]));
 const wandGeo = () => cached('wand', () => merge([
-  cyl(0.017, 0.017, 0.2, 6, 0, -0.08, 0, 0x1d1d22), cyl(0.011, 0.011, 1.0, 6, 0, -0.65, 0, 0xc8ccd2),
-  paint(new THREE.TorusGeometry(0.06, 0.012, 5, 10).rotateX(Math.PI / 2).translate(0, -1.15, 0), 0xf2c230),
+  cyl(0.042, 0.042, 0.19, 8, 0, 0, 0, 0x183342),
+  cyl(0.088, 0.076, 0.24, 12, 0, -0.17, 0, 0xff6817),
+  cyl(0.092, 0.086, 0.13, 12, 0, -0.17, 0, 0xffbf19),
+  cyl(0.057, 0.046, 0.15, 10, 0, -0.36, 0, 0x087568),
+  cyl(0.022, 0.022, 0.68, 8, 0, -0.77, 0, 0xb7d6db),
+  cyl(0.045, 0.06, 0.08, 10, 0, -1.11, 0, 0xf2c230),
 ]));
 // fb2-washer: the backpack pressure washer (a yellow tank, a blue pump block, a black hose loop), one merged mesh.
 const packGeo = () => cached('pack', () => merge([
@@ -339,7 +423,7 @@ export function buildPerson(opts = {}) {
   } finally { _collect = was; }
 }
 function buildPersonNow(opts) {
-  const { seed = 0, staff = false } = opts;
+  const { seed = 0, staff = false, pocket = false } = opts;
   const r = rng(seed);
   // draw in a fixed order so an override never shifts the other picks
   const rv = Array.from({ length: 16 }, () => r());
@@ -367,6 +451,8 @@ function buildPersonNow(opts) {
 
   const root = new THREE.Group();
   const body = new THREE.Group(); body.scale.setScalar(height); body.rotation.y = Math.PI; root.add(body);
+  // Shorter silhouette, without moving the ground plane or the club's horizontal reach.
+  if (pocket) body.scale.y *= 0.86;
   const rig = new THREE.Group(); body.add(rig);
   const mat = sharedMat();
   const mk = (geo, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
@@ -377,23 +463,36 @@ function buildPersonNow(opts) {
     const hip = new THREE.Group(); hip.position.set(s * D.legGap, D.hipY, 0); rig.add(hip);
     const thigh = mk(thighGeo(pants), hip, 0, -D.TL / 2, 0);
     const knee = new THREE.Group(); knee.position.y = -D.TL; hip.add(knee);
-    const shin = mk(shinGeo(pants, skin, shoe, shorts), knee, 0, -D.SL / 2, 0);
+    const shin = mk(pocket ? pocketShin(pants, staff ? 0x95542f : shoe) : shinGeo(pants, skin, shoe, shorts), knee, 0, -D.SL / 2, 0);
+    if (pocket) { thigh.scale.set(1.4, 1.09, 1.4); hip.position.x *= 1.14; }
     legs[key] = { hip, knee, thigh, shin };
-    const boot = new THREE.Mesh(bootGeo(), bootMat); boot.position.y = -D.SL / 2 - D.foot; boot.visible = false; shin.add(boot); bootsP.push(boot);   // fb2-washables: hidden with the shin when the rig takes over
+    const boot = new THREE.Mesh(bootGeo(), bootMat); boot.position.y = -D.SL / 2 - D.foot; boot.visible = false; shin.add(boot); bootsP.push(boot);
+    if (pocket) boot.scale.set(1.46, 1.3, 1.4);   // fb2-washables: hidden with the shin when the rig takes over
   }
   const pelvis = mk(pelvisGeo(pants), rig, 0, D.hipY, 0); pelvis.scale.set(build, 1, 1);
   const torso = new THREE.Group(); torso.position.y = D.hipY; rig.add(torso);
-  const chest = mk(torsoGeo(shirt, skin, !!staff, opts.vest != null ? hexOf(opts.vest) : VEST), torso); chest.castShadow = true;
+  const vest = opts.vest != null ? hexOf(opts.vest) : VEST;
+  const chest = mk(pocket ? pocketChest(shirt, staff, vest) : torsoGeo(shirt, skin, !!staff, vest), torso); chest.castShadow = true;
   const bz = 0.62 * (0.95 + 0.1 * (build - 0.92) / 0.2);
   chest.scale.set(build, 1, bz);
   const head = new THREE.Group(); head.position.set(0, D.sY + 0.06, 0.01); torso.add(head);
-  const headMesh = mk(headGeo(skin, hairStyle, hair, hatStyle, hatCol), head);
+  if (pocket) {
+    head.scale.setScalar(2.48); head.position.y -= 0.09;
+    pelvis.scale.set(build * 1.3, 1.24, 1.34);
+  }
+  const makeHead = pocket ? pocketHead : headGeo;
+  const headMesh = mk(makeHead(skin, hairStyle, hair, hatStyle, hatCol, Math.floor(rv[14] * 3)), head);
   const hardHat = mk(hardHatGeo(), head); hardHat.visible = false;   // classic / procedural people; the rig gets its own on the Head bone (setHardHat)
+  if (pocket) {
+    hardHat.position.y = 0.018;
+    hardHat.scale.set(0.96, 1, 0.99);
+  }
   const mattress = mk(mattressGeo(false), torso); mattress.visible = false;   // fb2-armour
   const suitBody = mk(suitGeo(false, !!opts.low), torso); suitBody.visible = false;   // fb2-knight
   const helmet = mk(helmetGeo(shirt, !!opts.low), head); helmet.visible = false;   // fb2-knight
   const mkArm = s => ({
-    up: mk(upperGeo(shirt), torso), fo: mk(foreGeo(skin, sleeve), torso),
+    up: mk(pocket ? cached('muniSleeve|' + shirt, () => paint(new THREE.CapsuleGeometry(0.083, 0.13, 3, 9), shirt)) : upperGeo(shirt), torso),
+    fo: mk(pocket ? pocketForearm(skin, staff) : foreGeo(skin, sleeve), torso),
     UA: D.UA, FA: D.FA, shoulder: new THREE.Vector3(s * D.sX, D.sY, 0),
   });
   const armL = mkArm(1), armR = mkArm(-1);
@@ -410,7 +509,7 @@ function buildPersonNow(opts) {
     root,
     parts: { body, rig, torso, head, headMesh, chest, pelvis, legL: legs.L, legR: legs.R, armL, armR, club, bucket, tube, wand, bag, knife, karambit, pack },
     carry: 'none', slash: -1, club: false, clubKind: iron ? 'iron' : 'driver',
-    height, build, sd: (hashStr(String(seed)) % 1000) / 1000,
+    height, build, pocket, sd: (hashStr(String(seed)) % 1000) / 1000,
     ball: new THREE.Vector3(),         // root-local ground point of the ball in address/swing
     anim: { mode: null, t: 0, time: 0, phase: 0, blend: 1, dur: 0.2, prev: null, from: newPose(), cur: newPose(), tgt: newPose() },
     // The Hard hats upgrade: a yellow hard hat on this Rat, on the rigged model and on the classic fallback alike.
@@ -479,7 +578,7 @@ function buildPersonNow(opts) {
       }
     },
     setCarry(kind) {
-      this.carry = ['bucket', 'tube', 'wand', 'clubbag', 'knife', 'karambit'].includes(kind) ? kind : 'none';
+      this.carry = ['picker', 'bucket', 'tube', 'wand', 'clubbag', 'knife', 'karambit'].includes(kind) ? kind : 'none';
       refresh(this);
     },
     // fb2-washables: the boots show the Rat's grime (0..3): yellow wellies to caked brown. On the Low tier a clean Rat wears none
@@ -514,10 +613,10 @@ function buildPersonNow(opts) {
   };
   root.userData.person = p;
   p.bootMat = bootMat;   // recs #8: releasePerson disposes it
-  root.userData.height = 1.75 * height + (hatStyle === 'straw' || hatStyle === 'bucket' ? 0.03 : 0);   // for name tags
+  root.userData.height = (pocket ? 1.86 : 1.75) * height + (hatStyle === 'straw' || hatStyle === 'bucket' ? 0.03 : 0);   // for name tags
   p.ball.set(SWG[p.clubKind].z * height, 0, 0);
   // The rigged people (design/assets-people.md): only the ones that ask (opts.rig: a Rat, Gary), never customers or crowds.
-  if (opts.rig && !RIG_OFF) {
+  if (!pocket && opts.rig && !RIG_OFF) {
     p.rigSpec = { kind: opts.rig, shirt, pants, skin, hair, hatStyle, hatCol, staff, vest: opts.vest != null ? hexOf(opts.vest) : VEST };
     if (rigReady(opts.rig)) swapRig(p); else whenRigReady(() => swapRig(p));
   }
@@ -707,6 +806,10 @@ function computePose(p, P, mode, st, A) {
   if (mode === 'walk' || mode === 'carry') { sp = Math.max(0, st?.speed ?? 1.4); mv = smooth(0.03, 0.5, sp); }
   if (mode === 'idle' || mv < 1 && (mode === 'walk' || mode === 'carry')) idleMotion(P, T, sd, mode === 'idle' ? 1 : 1 - mv);
 
+  if (p.pocket && mode === 'idle') {
+    P.alx += 0.064; P.arx -= 0.064;
+    P.hz = Math.sin(T * 1.65 + sd * 6) * 0.045;
+  }
   if (mode === 'walk' || mode === 'carry') {
     const ampK = Math.min(1.25, sp / 1.4), sL = Math.sin(ph), cL = Math.cos(ph);
     const hipAmp = Math.min(0.8, 0.4 * Math.pow(Math.max(sp, 0.05) / 1.4, 0.7)) * mv;
@@ -716,10 +819,15 @@ function computePose(p, P, mode, st, A) {
     P.rkx = (0.08 + kA * Math.pow(Math.max(0, -cL), 0.8) + 0.25 * Math.max(0, sL)) * mv;
     P.tx = (0.04 + 0.018 * sp + 0.05 * clamp01((sp - 2) / 2)) * mv; P.ty = 0.13 * sL * ampK * mv;
     P.hx = -P.tx * 0.7; P.hy = -P.ty * 0.8; P.roll = 0.015 * Math.sin(ph) * mv;
+    if (p.pocket) {
+      P.ry += 0.043 * sL * sL * mv;
+      P.tz = 0.066 * cL * mv;
+      P.hz = -0.085 * cL * mv;
+    }
     const phi = Math.min(0.8, 0.18 + 0.2 * sp) * mv, bend = clamp01((sp - 1.6) / 2.4);
     for (const [pre, f, s] of [['al', -sL, 1], ['ar', sL, -1]]) {
       const rr = 0.52 - 0.14 * Math.max(0, f) * (0.4 + bend) - 0.14 * bend * mv, ang = f * phi;
-      setV(P, pre, s * (sX + 0.04), sY - rr * Math.cos(ang), rr * Math.sin(ang) + 0.02);
+      setV(P, pre, s * (sX + (p.pocket ? 0.1 : 0.04)), sY - rr * Math.cos(ang), rr * Math.sin(ang) + 0.02);
     }
     P.bsx = -0.12 * sL * ampK * mv + 0.03 * Math.sin(T * 1.7) * (1 - mv); P.bsz = 0.05 * Math.sin(ph * 2) * mv;
   } else if (mode === 'address' || mode === 'swing') {
@@ -728,7 +836,7 @@ function computePose(p, P, mode, st, A) {
     P.br = Math.sin(T * 1.7) * 0.5;
     clubSet = true;
   } else if (mode === 'knocked') {
-    P.fix = 0; P.pitch = -Math.PI / 2; P.ry = 0.13; P.br = Math.sin(T * 2.2) * 0.6;
+    P.fix = 0; P.pitch = -Math.PI / 2; P.ry = p.pocket ? 0.255 : 0.13; P.br = Math.sin(T * 2.2) * 0.6;
     P.lhx = P.rhx = 0.05; P.lhz = 0.13; P.rhz = -0.13; P.lkx = 0.12 + 0.04 * Math.sin(T * 3); P.rkx = 0.1;
     P.hx = -0.18; P.hy = 0.25 * Math.sin(T * 1.4); P.tz = 0.04;
     setV(P, 'al', sX + 0.5, sY - 0.1, -0.05); setV(P, 'ar', -(sX + 0.5), sY - 0.1, -0.05);
@@ -764,14 +872,19 @@ function computePose(p, P, mode, st, A) {
   const carrying = mode === 'idle' || mode === 'walk' || mode === 'carry';
   const holdL = (mode === 'carry' || p.carry === 'bucket') && (carrying || mode === 'facepalm' || mode === 'sulk');
   const holdR = (p.club || p.carry === 'tube' || p.carry === 'wand' || p.carry === 'knife' || p.carry === 'karambit') && carrying;
-  if (holdL) setV(P, 'al', sX + 0.05, sY - 0.54, 0.04 + 0.03 * Math.sin(ph) * mv);
-  if (holdR) { setV(P, 'ar', -0.25, sY - 0.44, 0.13); setV(P, 'pr', -0.6, -0.3, -1); }
+  if (p.carry === 'picker' && (mode === 'walk' || mode === 'idle')) {
+    P.tx += 0.18;
+    P.hx -= 0.14;
+  }
+  if (holdL) setV(P, 'al', sX + (p.pocket ? 0.15 : 0.05), sY - 0.54, 0.04 + 0.03 * Math.sin(ph) * mv);
+  if (holdR) { setV(P, 'ar', p.pocket ? -0.33 : -0.25, sY - 0.44, 0.13); setV(P, 'pr', -0.6, -0.3, -1); }
   if (!clubSet) {                                         // club follows the right hand, shaft down and forward
     setV(P, 'co', P.arx, P.ary, P.arz); setV(P, 'cd', 0, -0.8, 0.6); setV(P, 'cf', 1, 0, 0);
   }
   P.bg = (mode === 'address' || mode === 'swing' || mode === 'knocked' || mode === 'cheer') ? 1 : 0;
 }
 
+const _grip = new THREE.Matrix4();
 const _hv = new THREE.Vector3(), _gv = new THREE.Vector3(-0.4, 0.37, 0.18);
 function applyPose(p, P) {
   const { body, rig, torso, head, chest, pelvis, legL, legR, armL, armR, club, bucket, tube, wand, bag, knife, karambit } = p.parts;
@@ -782,9 +895,18 @@ function applyPose(p, P) {
   torso.rotation.set(P.tx, P.ty, P.tz); head.rotation.set(P.hx, P.hy, P.hz);
   const lift = Math.min(liftOf(P.lhx, P.lkx, P.lhz), liftOf(P.rhx, P.rkx, P.rhz));
   rig.position.set(P.rx, P.ry - P.fix * lift, 0);
-  chest.scale.set(p.build * (1 + 0.015 * P.br), 1 + 0.012 * P.br, 0.62 * (0.95 + 0.1 * (p.build - 0.92) / 0.2) * (1 + 0.03 * P.br));
-  solveArm(armL, _T.set(P.alx, P.aly, P.alz), _Pole.set(P.plx, P.ply, P.plz));
-  solveArm(armR, _T.set(P.arx, P.ary, P.arz), _Pole.set(P.prx, P.pry, P.prz));
+  chest.scale.set(p.build * (1 + 0.015 * P.br), 1 + 0.012 * P.br, (p.pocket ? 0.84 : 0.62) * (0.95 + 0.1 * (p.build - 0.92) / 0.2) * (1 + 0.03 * P.br));
+  if (p.carry === 'picker' && (p.anim.mode === 'walk' || p.anim.mode === 'idle')) {
+    // The handle lives in root space. Reverse the current pose so the hands
+    // stay on the bar as the torso turns and bobs through the stride.
+    body.updateMatrix(); rig.updateMatrix(); torso.updateMatrix();
+    _grip.multiplyMatrices(body.matrix, rig.matrix).multiply(torso.matrix).invert();
+    solveArm(armL, _T.set(-0.245, 1.03, -0.55).applyMatrix4(_grip), _Pole.set(0.45, -1, -0.2));
+    solveArm(armR, _T.set(0.245, 1.03, -0.55).applyMatrix4(_grip), _Pole.set(-0.45, -1, -0.2));
+  } else {
+    solveArm(armL, _T.set(P.alx, P.aly, P.alz), _Pole.set(P.plx, P.ply, P.plz));
+    solveArm(armR, _T.set(P.arx, P.ary, P.arz), _Pole.set(P.prx, P.pry, P.prz));
+  }
 
   const shown = p.club, grounded = p.anim.mode === 'address' || p.anim.mode === 'swing';
   club.visible = shown;
@@ -840,4 +962,22 @@ export function animatePerson(p, dt, state = { mode: 'idle' }) {
   const e = A.blend * A.blend * (3 - 2 * A.blend);
   for (const k of KEYS) A.cur[k] = A.from[k] + (A.tgt[k] - A.from[k]) * e;
   applyPose(p, A.cur);
+}
+
+// The driver stays in the seat pose. Bake only the visible parts when the
+// occupant or their look changes, so a moving cart adds one draw per driver.
+export function seatedWorker(options, hardHat) {
+  const person = buildPerson({ ...options, pocket: true, staff: true });
+  person.setHardHat(hardHat);
+  person.anim.mode = null;
+  animatePerson(person, 0, { mode: 'sit' });
+  person.root.scale.setScalar(0.92 / person.height);
+  person.root.position.set(0, 0.56, 0.21);
+  person.root.updateMatrixWorld(true);
+  const parts = [];
+  person.root.traverseVisible(o => {
+    if (o.isMesh) parts.push(o.geometry.clone().applyMatrix4(o.matrixWorld));
+  });
+  releasePerson(person);
+  return new THREE.Mesh(merge(parts), sharedMat());
 }

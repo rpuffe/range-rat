@@ -1,15 +1,15 @@
 // Range Rat props: small physical details and in-use animations on the stations, plus a cheap
-// graphics pass (yard mowing, worn paths, contact shadows, soft clouds, light balance). The surface
+// graphics pass (worn paths, contact shadows, cloud banks, light balance). The surface
 // textures themselves (grass, turf, dirt, wood, metal) are textures.js's.
 // It decorates groups other modules already built; it never rebuilds them. Everything it
 // adds scales with the perf.js profile through detailFor() (detail.js, unit-tested).
 //
 //   const props = createProps({ scene, camera, renderer, perf, sky, me, cartViews, fpGear, myGear,
-//                               crew: () => crew, sprayOn: () => bool, ballCount: () => n });
+//                               crew: () => crew, sprayOn: () => bool, sprayTarget: () => id, ballCount: () => n });
 //   props.tick(dt, t)   // once a frame, after sky.setTime and the cart loop, before render
 //
 // Finds what it decorates by position or shape (the stand, wash station, snack shed, ball
-// washer, dispenser, clouds, MOW-E), so the builders stay untouched. Anything
+// washer, dispenser, MOW-E), so the builders stay untouched. Anything
 // it can't find is skipped. Station props attach to the station's own group, in its local
 // frame, so a later rotation of a group carries them along.
 import * as THREE from 'three';
@@ -20,17 +20,18 @@ import { siloFill } from './basket.js';   // round 11: the dispenser window read
 import { MAP, cartAfloat } from './map.js';
 import { createAmphKit } from './cartamph.js';   // carts lane: the ATV / duck kit
 import { WASHER_POS } from './washer.js';
+import { cloudBank } from './park.js';
 import { detailFor, emit, wetStep, sagPoints, rollAngle, gaugeAngle, ease, throttle, rng, lightBalance } from './detail.js';
 import { createStations, findStations, REVEAL } from './stations.js';   // owner notes: the washer and shed appear when they matter
 import { sharedConfetti, confettiCount } from './confetti.js';
-import { MUD, SURF, mudField, mudSurface, paintClean, matAt, matUV, cameClean } from './mud.js';
+import { MUD, SURF, visibleMud, mudField, mudSurface, paintClean, matAt, matUV, cameClean } from './mud.js';
 import { NOZZLE } from './upgradevis.js';   // fb3-vis: the wand nozzle by tier
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
 
 const TAU = Math.PI * 2;
 
 export function createProps({ scene, camera, renderer, perf, sky, me, cartViews = [], fpGear, myGear, others = null,
-  crew = () => ({}), sprayOn = () => false, ballCount = () => 0 } = {}) {
+  crew = () => ({}), sprayOn = () => false, sprayTarget = () => null, ballCount = () => 0 } = {}) {
   if (/[?&]debug/.test(globalThis.location?.search ?? '')) globalThis.__props = { renderer, scene, camera, perf };   // ?debug: for timing renders
   if (/[?&]noprops/.test(globalThis.location?.search ?? '')) {   // ?noprops: A/B the cost (the stations still hide until they matter)
     const bare = createStations({ scene, ...findStations(scene) });
@@ -246,7 +247,7 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
     marks.matDirtFrom = dirt.length;
     for (const m of LINE) dirt.push([m.x, LINE_Z + 1.25, 1.5, 1.0, R(0, 3)]);
     const dm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: dirtTex, color: 0x7a5a36, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), dirt.length);
+      new THREE.MeshBasicMaterial({ map: dirtTex, color: 0xb88f52, transparent: true, opacity: 0.23, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), dirt.length);
     dirt.forEach(([x, z, sx, sz, ry], i) => { dm.setMatrixAt(i, mtx(x, 0.012, z, 0, ry, 0, sx, 1, sz)); dm.setColorAt(i, new THREE.Color().setHSL(0.08 + R(-0.01, 0.01), R(0.3, 0.42), R(0.3, 0.42))); });
     dm.frustumCulled = false; dm.renderOrder = 1; scene.add(dm);
     marks.dirt = dm;
@@ -265,35 +266,7 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
     }
   }
 
-  // ---------------------------------------------------------------- ground: yard mowing, variation, green rings
-  // (The grass and the mow lanes are textures.js's now, put on by main.js.)
   {
-
-    // Yard mowing (the area the crew walks: behind and between the mats) + broad tonal variation.
-    const yard = canvasTex(256, 64, (g, w, h) => {
-      const r = rng(11);
-      for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,220,0.10)' : 'rgba(0,20,0,0.10)'; g.fillRect(i * w / 16, 0, w / 16, h); }
-      for (let i = 0; i < 40; i++) {
-        const x = r() * w, y = r() * h, rad = 6 + r() * 18, gr = g.createRadialGradient(x, y, 0, x, y, rad);
-        const dark = r() < 0.55; gr.addColorStop(0, dark ? 'rgba(20,40,0,0.16)' : 'rgba(255,240,160,0.13)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = gr; g.fillRect(0, 0, w, h);
-      }
-    }, { srgb: false });
-    const ym = new THREE.Mesh(new THREE.PlaneGeometry(128, 18).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: yard, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-    ym.position.set(0, 0.008, 1); ym.renderOrder = 0; scene.add(ym);
-    const field = canvasTex(128, 128, (g, w) => {
-      const r = rng(17);
-      for (let i = 0; i < 70; i++) {
-        const x = r() * w, y = r() * w, rad = 8 + r() * 22, gr = g.createRadialGradient(x, y, 0, x, y, rad);
-        const dark = r() < 0.5; gr.addColorStop(0, dark ? 'rgba(10,30,0,0.13)' : 'rgba(255,245,170,0.10)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = gr; g.fillRect(0, 0, w, w);
-      }
-    }, { srgb: false });
-    const fm = new THREE.Mesh(new THREE.PlaneGeometry(128, 200).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: field, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-    fm.position.set(0, 0.009, -108); scene.add(fm);
-
     // Target greens: a white collar ring and a dashed yardage ring, flat on the grass.
     if (D.rings) {
       const ringTex = canvasTex(128, 8, (g, w, h) => { g.fillStyle = '#fff'; for (let i = 0; i < 24; i++) g.fillRect(i * w / 24, 0, w / 48, h); }, { srgb: false, repeat: [1, 1] });
@@ -308,36 +281,21 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
     }
   }
 
-  // ---------------------------------------------------------------- clouds: soft billboard puffs
-  const clouds = { items: [], mesh: null, acc: 0 };
+  // Solid cloud banks with baked cool undersides. Fixed headings give
+  // parallax as the camera moves, without billboard updates on turns.
+  const clouds = { items: [], mesh: null, acc: 1 };
   {
-    let old = null;
-    scene.getObjectByName('scenery')?.traverse(o => { if (o.isInstancedMesh && o.material?.emissive?.getHex?.() === 0x3a2418) old = o; });
-    const tex = canvasTex(128, 96, (g, w, h) => {
-      const r = rng(5);
-      for (let i = 0; i < 14; i++) {
-        const x = w * (0.22 + r() * 0.56), y = h * (0.38 + r() * 0.3), rad = w * (0.12 + r() * 0.14);
-        const gr = g.createRadialGradient(x, y - rad * 0.2, 0, x, y, rad);
-        gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.6, 'rgba(250,246,242,0.55)'); gr.addColorStop(1, 'rgba(240,232,228,0)');
-        g.fillStyle = gr; g.fillRect(0, 0, w, h);
-      }
-      const shade = g.createLinearGradient(0, h * 0.35, 0, h); shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(120,100,120,0.35)');
-      g.globalCompositeOperation = 'source-atop'; g.fillStyle = shade; g.fillRect(0, 0, w, h);
-    }, { srgb: true });
-    if (old) {
-      old.visible = false;
-      const tints = [0xfff1e4, 0xffe6d2, 0xfff6ee, 0xffdcc4];
-      const n = D.clouds;
-      for (let i = 0; i < n; i++) {
-        const w = R(60, 120), x = R(-650, 650), y = R(150, 280), z = R(-560, -140), v = R(1.2, 3.2);
-        for (let j = 0; j < 3; j++) clouds.items.push({ x: x + (j - 1) * w * 0.35, y: y + R(-6, 10), z: z + R(-10, 10), w: w * R(0.6, 0.9), h: w * R(0.38, 0.5), v, c: tints[(i + j) % 4] });
-      }
-      clouds.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1),
-        new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, opacity: 0.92 }), clouds.items.length);
-      clouds.items.forEach((c, i) => clouds.mesh.setColorAt(i, new THREE.Color(c.c)));
-      clouds.mesh.frustumCulled = false; clouds.mesh.renderOrder = -1;
-      scene.add(clouds.mesh);
+    const n = D.clouds;
+    for (let i = 0; i < n; i++) {
+      const a = (i + 0.33) * TAU / n, w = R(25, 44);
+      clouds.items.push({ x: Math.sin(a) * 405, y: R(85, 134), z: Math.cos(a) * 405 - 90,
+        w, h: w * (0.86 + i % 3 * 0.17), v: R(0.8, 1.6), yaw: a + 0.35 * Math.sin(i * 5) });
     }
+    clouds.mesh = new THREE.InstancedMesh(cloudBank(),
+      new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), n);
+    clouds.mesh.name = 'cloud-banks';
+    clouds.mesh.frustumCulled = false;
+    scene.add(clouds.mesh);
   }
 
   // ---------------------------------------------------------------- wet sheen
@@ -478,39 +436,17 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
   const wand = { group: null, tip: new THREE.Vector3(), cone: null, coneMat: null, recoil: 0, dripT: 0, hand: new THREE.Vector3() };
   function decorateWand(g) {
     if (g.userData.props) return; g.userData.props = true;
-    add(g, new THREE.BoxGeometry(0.05, 0.13, 0.06), rubber, 0.32, 0.84, -0.2, { rx: 0.35 });                 // grip
-    add(g, new THREE.BoxGeometry(0.012, 0.06, 0.02), darkSteel, 0.32, 0.86, -0.28, { rx: 0.25 });             // trigger
-    add(g, new THREE.TorusGeometry(0.045, 0.006, 6, 12, Math.PI), darkSteel, 0.32, 0.86, -0.27, { ry: Math.PI / 2, rz: Math.PI });
-    add(g, new THREE.CylinderGeometry(0.02, 0.02, 0.07, 10), brass, 0.32, 0.9, -0.12, { rx: Math.PI / 2 });   // hose coupling
-    add(g, new THREE.CylinderGeometry(0.016, 0.016, 0.12, 8), rubber, 0.32, 1.0, -0.42, { rx: Math.PI / 2 }); // lance guard
-    wand.nozzle = add(g, new THREE.CylinderGeometry(0.03, 0.03, 0.04, 10), red.clone(), 0.32, 1.0, -1.16, { rx: Math.PI / 2 });     // quick-connect nozzle (fb3-vis: its own material, tinted by the wand row)
+    wand.tipObj = g.getObjectByName('nozzleTip');
+    wand.coupling = g.getObjectByName('hose-coupling');
+    wand.needle = g.getObjectByName('pressure-needle');
+    wand.nozzle = add(g, new THREE.CylinderGeometry(0.042, 0.042, 0.035, 12), red.clone(),
+      wand.tipObj.position.x, wand.tipObj.position.y, wand.tipObj.position.z + 0.067, { rx: Math.PI / 2 });
     wand.nozzleTier = -1;
-    const coneMat = new THREE.MeshBasicMaterial({ color: 0xe6f6ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.6, 16, 1, true).translate(0, -0.8, 0).rotateX(Math.PI / 2), coneMat);
-    cone.position.set(0.32, 1.0, -1.23); cone.visible = false; g.add(cone);
-    wand.group = g; wand.cone = cone; wand.coneMat = coneMat; wand.tipObj = g.getObjectByName('nozzleTip');
+    const coneMat = new THREE.MeshBasicMaterial({ color: 0x81dbff, transparent: true, opacity: 0, depthWrite: false, side: THREE.FrontSide, blending: THREE.AdditiveBlending });
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.085, 1.6, 10, 1, true).translate(0, -0.8, 0).rotateX(Math.PI / 2), coneMat);
+    cone.position.copy(wand.tipObj.position); cone.visible = false; g.add(cone);
+    wand.group = g; wand.cone = cone; wand.coneMat = coneMat;
   }
-  function decoratePicker(g, drum) {
-    if (g.userData.props) return; g.userData.props = true;
-    for (const y of [-0.45, 0.45]) add(drum, new THREE.CylinderGeometry(0.28, 0.28, 0.02, 14), M(0xd9822b, 0.6, 0.1), 0, y, 0);
-    add(drum, new THREE.CylinderGeometry(0.02, 0.02, 1.0, 6), steel, 0, 0, 0);
-    add(g, merge([[new THREE.BoxGeometry(0.03, 0.5, 0.03), mtx(-0.47, 0.42, -1.45, 0.6)], [new THREE.BoxGeometry(0.03, 0.5, 0.03), mtx(0.47, 0.42, -1.45, 0.6)], [new THREE.BoxGeometry(0.97, 0.03, 0.03), mtx(0, 0.62, -1.3)]]), darkSteel, 0, 0, 0);
-    add(g, new THREE.CylinderGeometry(0.03, 0.03, 0.2, 8), rubber, 0, 1.33, -0.3, { rx: 1.12 });
-  }
-  function decorateGear(root) {
-    for (const g of root.children) {
-      if (g.userData.props) continue;
-      const drum = g.getObjectByName('drum');
-      if (drum) { decoratePicker(g, drum); continue; }
-      const box = g.children.find(c => c.geometry?.parameters?.width === 0.08 && c.geometry.parameters.depth === 0.22);
-      if (box) { decorateWand(g); continue; }
-      const tube = g.children.find(c => c.geometry?.parameters?.height === 1.0 && c.geometry.parameters.radiusTop === 0.025);
-      if (tube) { g.userData.props = true; const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.16, 10), rubber); grip.position.y = 0.42; tube.add(grip);
-        for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.004, 5, 12), steel); r.position.y = -0.4 - i * 0.03; r.rotation.x = Math.PI / 2; tube.add(r); } continue; }
-      g.userData.props = true;
-    }
-  }
-
   // ---------------------------------------------------------------- the ball washer (local frame; front is +z)
   const bw = { g: found.washer, drum: null, lamp: null, beacon: null, brushes: [], tier: -1, motor: null, brent: null, active: 0, bubbleC: 0, dripC: 0 };
   if (bw.g) {
@@ -524,7 +460,7 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
       x.font = '13px system-ui, sans-serif'; x.fillText('Model BH-1 · Fairway Holdings', w / 2, 54); x.fillText('Do not insert hands.', w / 2, 76); x.fillText('Do not insert Kevin.', w / 2, 96);
       for (const [cx, cy] of [[12, 12], [w - 12, 12], [12, h - 12], [w - 12, h - 12]]) { x.fillStyle = '#7d828a'; x.beginPath(); x.arc(cx, cy, 4, 0, TAU); x.fill(); }
       const r = rng(2); for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(110,70,30,${0.1 + r() * 0.2})`; x.fillRect(r() * w, r() * h, 2 + r() * 8, 1 + r() * 3); }
-    }), 0, 0.42, 0.183);
+    }), 0, 0.42, 0.194);
     // Grime streaks under the window, and a wet puddle round the base.
     decal(g, 0.7, 0.3, canvasTex(128, 64, (x, w, h) => {
       const r = rng(8); for (let i = 0; i < 22; i++) { const px = r() * w; const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(70,50,25,0.5)'); gr.addColorStop(1, 'rgba(70,50,25,0)'); x.fillStyle = gr; x.fillRect(px, 0, 1 + r() * 3, h * (0.4 + r() * 0.6)); }
@@ -587,12 +523,14 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
   const disp = { win: null, level: -1, ctx: null, tex: null };
   if (found.stand) {
     const s = found.stand, orig = [...s.children];
-    // Corner posts and a top lip so the box reads as a built stand, plus a stencil and a slot.
-    add(s, merge([[-0.98, -0.58], [0.98, -0.58], [-0.98, 0.58], [0.98, 0.58]].map(([x, z]) => [new THREE.BoxGeometry(0.07, 1.02, 0.07), mtx(x, 0.51, z)])), M(0x5e3c20, 0.85, 0), 0, 0, 0, { shadow: true });
-    add(s, new THREE.BoxGeometry(2.08, 0.05, 1.28), M(0x5e3c20, 0.85, 0), 0, 1.02, 0);
+    // The Pocket Muni hub carries its own trim in the sign mesh.
+    if (!s.getObjectByName('returnHub')) {
+      add(s, merge([[-0.98, -0.58], [0.98, -0.58], [-0.98, 0.58], [0.98, 0.58]].map(([x, z]) => [new THREE.BoxGeometry(0.07, 1.02, 0.07), mtx(x, 0.51, z)])), M(0xffad16, 0.85, 0), 0, 0, 0, { shadow: true });
+      add(s, new THREE.BoxGeometry(2.08, 0.05, 1.28), M(0xffd584, 0.85, 0), 0, 1.02, 0);
+    }
     const sten = canvasTex(256, 96, (x, w, h) => {
-      x.fillStyle = 'rgba(245,240,225,0.85)'; x.font = 'bold 40px Impact, system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('BALL RETURN', w / 2, 46);
-      x.font = 'italic 18px system-ui, sans-serif'; x.fillText('Every Ball Matters.™', w / 2, 78);
+      x.fillStyle = 'rgba(245,240,225,0.85)'; x.font = '900 34px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('BALL RETURN', w / 2, 43, w - 10);
+      x.font = 'bold 19px system-ui, sans-serif'; x.fillText('Every Ball Matters.™', w / 2, 78);
       x.globalCompositeOperation = 'destination-out'; const r = rng(4); for (let i = 0; i < 260; i++) x.fillRect(r() * w, r() * h, 2, 2);
     });
     decal(s, 1.4, 0.52, sten, 0, 0.55, -0.606, { ry: Math.PI, alpha: true });
@@ -752,6 +690,13 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
   // smears from one generated field, shown where the mat's mud is above a per-texel threshold, so the mud breaks up
   // and washes off in patches. Where my spray lands, a tiny per-mat memory raises the threshold along the jet, so
   // streaks wash off first. No new meshes, no new draw calls. main.js paintFixtures skips the old flat tint.
+  // Dark wet centres, a caramel rim and a revealed stripe at the nozzle.
+  // Keep the server clean threshold authoritative, even for residual noise.
+  const mudFinish = `
+  a = smoothstep(0.025, 0.68, a) * (1.0 - smoothstep(0.12, 0.68, mem));
+  float rim = 1.0 - smoothstep(0.28, 0.92, a);
+  vec3 mudCol = mix(vec3(0.255, 0.073, 0.018), vec3(0.065, 0.016, 0.007), smoothstep(0.18, 0.72, mt.g));
+  mudCol += rim * vec3(0.38, 0.16, 0.033);`;
   const mats = { list: [], tex: null };
   {
     const F = mudField(MUD.TEX, 7), n = MUD.TEX;
@@ -768,7 +713,7 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
       const mem = new Float32Array(MUD.MEM * MUD.MEM), memBytes = new Uint8Array(MUD.MEM * MUD.MEM * 4);
       const memTex = new THREE.DataTexture(memBytes, MUD.MEM, MUD.MEM, THREE.RGBAFormat);
       memTex.magFilter = memTex.minFilter = THREE.LinearFilter; memTex.needsUpdate = true;
-      const U = { uMudTex: { value: mats.tex }, uMem: { value: memTex }, uMud: { value: 0 }, uWet: { value: 0 }, uTime: { value: 0 } };
+      const U = { uMudTex: { value: mats.tex }, uMem: { value: memTex }, uMud: { value: 0 }, uWet: { value: 0 }, uJet: { value: 0 }, uTime: { value: 0 } };
       const mat = o.material;
       mat.color.set(0x2f6b2a).multiplyScalar(TEX.lift(mat.userData.rrTex)); mat.userData.mudOverlay = true;   // lifted for its turf texture
       mat.onBeforeCompile = sh => {
@@ -776,15 +721,18 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vMudUv;')
           .replace('#include <begin_vertex>', `#include <begin_vertex>\nvMudUv = position.xz / ${f3(MUD.SIZE)} + 0.5;`);
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vMudUv; uniform sampler2D uMudTex; uniform sampler2D uMem; uniform float uMud; uniform float uWet; uniform float uTime;`)
+varying vec2 vMudUv; uniform sampler2D uMudTex; uniform sampler2D uMem; uniform float uMud; uniform float uWet; uniform float uJet; uniform float uTime;`)
           .replace('#include <map_fragment>', `#include <map_fragment>
 { vec4 mt = texture2D(uMudTex, vMudUv); float mem = texture2D(uMem, vMudUv).r;
   float c = min(0.98, ${f3(MUD.BASE)} + ${f3(MUD.NOISE)} * mt.g + ${f3(MUD.MEMK)} * mem);   // mud.js cleanThreshold
   float d = mt.r + (1.0 - mt.r) * ${f3(MUD.FILL)} * smoothstep(${f3(MUD.FILL_FROM)}, 1.0, uMud);   // mud.js mudSpread
   float a = d * smoothstep(c - ${f3(MUD.EDGE)}, c + ${f3(MUD.EDGE)}, uMud);              // mud.js mudAlpha
-  vec3 mudCol = mix(vec3(0.115, 0.056, 0.016), vec3(0.05, 0.026, 0.009), mt.g);
-  diffuseColor.rgb = mix(diffuseColor.rgb, mudCol, a * 0.95);
-  diffuseColor.rgb *= 1.0 - 0.32 * uWet; }`)
+  ${mudFinish}
+  diffuseColor.rgb = mix(diffuseColor.rgb, mudCol, a);
+  diffuseColor.rgb *= 1.0 - 0.18 * uWet;
+  // Thin foamy front while the jet peels back the dirt.
+  float froth = smoothstep(0.09, 0.24, mem) * (1.0 - smoothstep(0.24, 0.42, mem));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.47, 0.86, 0.94), froth * uJet * 0.78); }`)
           .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { float glint = texture2D(uMudTex, vMudUv * 2.3 + vec2(uTime * 0.07, -uTime * 0.05)).g * texture2D(uMudTex, vMudUv * 3.1 - vec2(uTime * 0.04, uTime * 0.06)).g;
   totalEmissiveRadiance += vec3(0.55, 0.62, 0.7) * uWet * smoothstep(0.55, 0.9, glint) * 0.8; }   // drifting glints off the water film`);
@@ -821,8 +769,9 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
   float c = max(${f3(MUD.CLEAN + MUD.EDGE)}, min(0.98, ${f3(MUD.BASE)} + ${f3(MUD.NOISE)} * mt.g + ${f3(MUD.MEMK)} * mem) - ${f3(SURF.LOW)} * (1.0 - clamp(vMudV, 0.0, 1.0)));   // mud.js surfaceThreshold
   float d = mt.r + (1.0 - mt.r) * ${f3(MUD.FILL)} * smoothstep(${f3(MUD.FILL_FROM)}, 1.0, uMud);   // mud.js mudSpread
   float a = d * smoothstep(c - ${f3(MUD.EDGE)}, c + ${f3(MUD.EDGE)}, uMud);                // mud.js surfaceAlpha
+  ${mudFinish}
   if (a < 0.02) discard;
-  diffuseColor = vec4(mix(vec3(0.115, 0.056, 0.016), vec3(0.05, 0.026, 0.009), mt.g), a * 0.95); }`);
+  diffuseColor = vec4(mudCol, a); }`);
       };
       m.customProgramCacheKey = () => 'rr-surface-mud';
       return m;
@@ -936,48 +885,33 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
       if (S.sync && mud > MUD.CLEAN) S.sync();
       if (mud <= MUD.CLEAN && S.memUsed) { S.mem.fill(0); S.memUsed = false; S.dirty = true; }
       if (S.dirty) surfUpload(S);
-      S.mud = mud; S.U.uMud.value = mud;
+      S.mud = mud; S.U.uMud.value = visibleMud(mud);
       S.mesh.visible = mud > MUD.CLEAN;
     }
   }
-  // My jet on a dirty sign or return: streak its clean memory where it lands (not on Low).
+  // My jet on a dirty sign or return: streak its clean memory where it lands.
   const surfMeshes = [];
   function spraySurfaces(dt) {
     if (!D.matStreaks || !surfaces.length) return;
-    surfMeshes.length = 0; for (const S of surfaces) if (S.mesh.visible) surfMeshes.push(S.mesh);
+    surfMeshes.length = 0; for (const S of surfaces) if (S.mesh.visible && S.id === sprayTarget()) surfMeshes.push(S.mesh);
     if (!surfMeshes.length) return;
     const h = ray.intersectObjects(surfMeshes, false)[0];
     const S = h && surfaces.find(s => s.mesh === h.object);
-    if (S && h.uv && paintClean(S.mem, S.memSize, h.uv.x, h.uv.y, 1, 0.35, 2.2 * dt, S.reach)) S.dirty = S.memUsed = true;
+    if (S && h.uv && paintClean(S.mem, S.memSize, h.uv.x, h.uv.y, 1, 0.35, 3.8 * dt, S.reach)) S.dirty = S.memUsed = true;
+    return h?.point;
   }
 
   // ---------------------------------------------------------------- picker carts
-  const cageBars = merge([
-    ...[[-0.75, -0.85], [0.75, -0.85], [-0.75, 0.85], [0.75, 0.85]].map(([x, z]) => [new THREE.CylinderGeometry(0.025, 0.025, 1.55, 6), mtx(x, 0, z)]),
-    ...[-0.85, 0.85].map(z => [new THREE.CylinderGeometry(0.02, 0.02, 1.5, 6), mtx(0, 0.775, z, 0, 0, Math.PI / 2)]),
-    ...[-0.75, 0.75].map(x => [new THREE.CylinderGeometry(0.02, 0.02, 1.7, 6), mtx(x, 0.775, 0, Math.PI / 2)]),
-    ...[-0.75, 0.75].map(x => [new THREE.CylinderGeometry(0.015, 0.015, 1.7, 6), mtx(x, 0.1, 0, Math.PI / 2)]),
-    [new THREE.CylinderGeometry(0.015, 0.015, 1.5, 6), mtx(0, 0.1, 0.85, 0, 0, Math.PI / 2)],
-  ]);
-  const hopperFrame = merge([
-    [new THREE.BoxGeometry(1.3, 0.03, 0.6), mtx(0, -0.25, 0)],
-    ...[[-0.65, -0.3], [0.65, -0.3], [-0.65, 0.3], [0.65, 0.3]].map(([x, z]) => [new THREE.BoxGeometry(0.04, 0.52, 0.04), mtx(x, 0, z)]),
-    [new THREE.BoxGeometry(1.34, 0.04, 0.04), mtx(0, 0.25, 0.3)], [new THREE.BoxGeometry(1.34, 0.04, 0.04), mtx(0, 0.25, -0.3)],
-  ]);
   const mudTex = canvasTex(128, 64, (x, w, h) => {
     const r = rng(13);
     const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(90,61,30,0)'); gr.addColorStop(0.45, 'rgba(90,61,30,0.6)'); gr.addColorStop(1, 'rgba(80,52,24,0.95)');
     x.fillStyle = gr; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 70; i++) { x.fillStyle = `rgba(${70 + r() * 30 | 0},${48 + r() * 20 | 0},22,${0.5 + r() * 0.4})`; x.beginPath(); x.arc(r() * w, h * (0.25 + r() * 0.75), 1 + r() * 4, 0, TAU); x.fill(); }
+    for (let i = 0; i < 70; i++) { x.fillStyle = `rgba(${95 + r() * 80 | 0},${42 + r() * 38 | 0},22,${0.5 + r() * 0.4})`; x.beginPath(); x.arc(r() * w, h * (0.25 + r() * 0.75), 1 + r() * 4, 0, TAU); x.fill(); }
   });
-  const reelDisc = new THREE.CylinderGeometry(0.265, 0.265, 0.02, 12), reelEnds = new Map();
   function decorateCart(v) {
     if (v.props) return;
     const P = { lastX: v.pose?.x ?? v.g.position.x, lastZ: v.pose?.z ?? v.g.position.z, wheels: [], mudMat: null, reelW: -1, shroud: null, wet: null };
     v.props = P;
-    add(v.cage, cageBars, M(0x3a3d42, 0.45, 0.6), 0, 0, 0, { shadow: true });
-    if (v.cage.material) { v.cage.material.transparent = true; v.cage.material.opacity = 0.45; }
-    add(v.g, hopperFrame, darkSteel, 0, 1.05, 1.05);
     v.g.traverse(o => { const p = o.geometry?.parameters; if (o.isMesh && o.geometry.type === 'CylinderGeometry' && p.radiusTop === 0.3 && p.height === 0.22) P.wheels.push(o); });
     for (const w of P.wheels) {
       add(w, merge([[new THREE.CylinderGeometry(0.15, 0.15, 0.23, 10), null], [new THREE.BoxGeometry(0.26, 0.232, 0.04), null]]), M(0xd8d4c8, 0.5, 0.4), 0, 0, 0);
@@ -997,13 +931,8 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
     const P = v.props;
     if (P.reelW === v.reelWidth) return;
     P.reelW = v.reelWidth;
-    for (const d of v.reels.children) {
-      const h = +d.geometry.parameters.height.toFixed(3);
-      if (!reelEnds.has(h)) reelEnds.set(h, merge([[reelDisc, mtx(0, -h / 2)], [reelDisc, mtx(0, h / 2)], [new THREE.CylinderGeometry(0.03, 0.03, h + 0.04, 6), null]]));
-      add(d, reelEnds.get(h), steel, 0, 0, 0);
-    }
     if (!P.shroud) {
-      P.shroud = add(v.g, new THREE.CylinderGeometry(0.03, 0.03, 1, 8), M(0x2e7d4f, 0.55, 0.3), 0, 0.62, v.reels.position.z, { rz: Math.PI / 2 });   // the reel frame's top rail
+      P.shroud = add(v.g, new THREE.CylinderGeometry(0.048, 0.048, 1, 8), M(0xff831b, 0.55, 0.3), 0, 0.62, v.reels.position.z, { rz: Math.PI / 2 });   // the reel frame's top rail
     }
     P.shroud.scale.y = Math.max(0.5, v.reelWidth + 0.1);
     P.shroud.visible = v.reels.visible;
@@ -1065,15 +994,16 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
       wg.position.z = wand.recoil * (0.025 + Math.sin(t * 60) * 0.006);
       wg.position.y = wand.recoil * Math.sin(t * 47) * 0.004;
       wand.cone.visible = wand.recoil > 0.05;
-      wand.coneMat.opacity = wand.recoil * (0.1 + Math.random() * 0.05);
+      wand.coneMat.opacity = wand.recoil * (0.48 + Math.random() * 0.09);
       const foamK = (st.up?.wand ?? 0) >= 3 ? 2.4 : 1;   // owner playtest 3 §5.1: the foam cannon's cone is wide (builder 4)
       if (wand.nozzle && wand.nozzleTier !== (st.up?.wand ?? 0)) {   // fb3-vis: the nozzle shows the wand row (upgradevis.js)
         wand.nozzleTier = st.up?.wand ?? 0; const k = NOZZLE[Math.min(NOZZLE.length - 1, wand.nozzleTier)];
         wand.nozzle.material.color.setHex(k.c); wand.nozzle.scale.set(k.r, k.l, k.r);
       }
-      wand.cone.scale.set((0.8 + Math.random() * 0.3) * foamK, 1, (0.8 + Math.random() * 0.3) * foamK);
+      wand.cone.scale.set(foamK, foamK, 1);
       // The nozzle tip in the world (owner notes: the spray must come out of the nozzle): main.js's 'nozzleTip'.
-      if (wand.tipObj) wand.tipObj.getWorldPosition(wand.tip); else { tmp.set(0.32, 1.0, -1.23); wg.updateWorldMatrix(true, false); wg.localToWorld(wand.tip.copy(tmp)); }
+      wand.tipObj.getWorldPosition(wand.tip);
+      wand.needle.rotation.z = -gaugeAngle(pw.pressure, t);
     }
     for (const M of mats.list) M.hit = false;
     if (on) {
@@ -1081,14 +1011,15 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
       ray.set(camera.position, dir);
       sprayTargets.length = 0; for (const w of wettable) sprayTargets.push(w.mesh);
       const hits = ray.intersectObjects(sprayTargets, false);
-      let hitPt = null;
+      const surfaceHit = spraySurfaces(dt);
+      let hitPt = surfaceHit;
       for (const w of wettable) w.hit = false;
-      if (hits.length) { hitPt = hits[0].point; const w = wettable.find(x => x.mesh === hits[0].object); if (w) w.hit = true; }
-      else if (dir.y < -0.02) { const d = (0.04 - camera.position.y) / dir.y; if (d < 9) hitPt = tmp2.copy(camera.position).addScaledVector(dir, d); }
+      if (!surfaceHit && hits.length) { hitPt = hits[0].point; const w = wettable.find(x => x.mesh === hits[0].object); if (w) w.hit = true; }
+      else if (!surfaceHit && dir.y < -0.02) { const d = (0.04 - camera.position.y) / dir.y; if (d < 9) hitPt = tmp2.copy(camera.position).addScaledVector(dir, d); }
       // The jet runs from the nozzle tip to where the crosshair lands (or 7 m out): the cone and the mist follow it.
       aim.copy(hitPt ?? tmp.copy(camera.position).addScaledVector(dir, 7));
       jetDir.copy(aim).sub(wand.tip); const jetLen = jetDir.length() || 1; jetDir.divideScalar(jetLen);
-      if (wg && wand.cone) { wand.cone.lookAt(tmp.copy(wand.tip).multiplyScalar(2).sub(aim)); wand.cone.scale.z = Math.min(1.6, jetLen / 1.6); }
+      if (wg && wand.cone) { wand.cone.lookAt(tmp.copy(wand.tip).multiplyScalar(2).sub(aim)); wand.cone.scale.z = jetLen / 1.6; }
       // mist along the jet and a burst where it lands
       const em = emit(mist.cap * 1.6, dt, mistCarry); mistCarry = em.carry;
       for (let i = 0; i < em.n; i++) {
@@ -1096,23 +1027,22 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
         if (hitPt && i % 4 === 0) { const ang = R(0, 6.283), rr = R(0.25, 0.45), cx = Math.cos(ang), cz = Math.sin(ang); mist.spawn(hitPt.x + cx * rr, hitPt.y + R(0.05, 0.2), hitPt.z + cz * rr, cx * R(0.6, 1.2), R(0.2, 0.7), cz * R(0.6, 1.2), R(0.3, 0.55), 0.1, 0.45, -0.2, 1.5); }
         else { const a = R(0.05, 0.6) * Math.min(1, jetLen / 4); mist.spawn(wand.tip.x + jetDir.x * a * 4, wand.tip.y + jetDir.y * a * 4, wand.tip.z + jetDir.z * a * 4, jetDir.x * 2 + R(-0.4, 0.4), jetDir.y * 2 + R(-0.2, 0.4), jetDir.z * 2 + R(-0.4, 0.4), R(0.3, 0.6), 0.05, 0.35, 0, 2); }
       }
-      if (hitPt && (sprayT += dt) > 0.12) { sprayT = 0; wetSpot(hitPt.x + R(-0.15, 0.15), hits.length ? hitPt.y + 0.003 : 0.016, hitPt.z + R(-0.15, 0.15), R(0.5, 0.9)); }
-      // Splashes: droplets bouncing up where it lands (not on Low).
+      if (hitPt && !surfaceHit && (sprayT += dt) > 0.12) { sprayT = 0; wetSpot(hitPt.x + R(-0.15, 0.15), hits.length ? hitPt.y + 0.003 : 0.016, hitPt.z + R(-0.15, 0.15), R(0.5, 0.9)); }
+      // Splashes: droplets bouncing up where it lands.
       if (hitPt && D.splash) {
         const sp = emit(D.splash, dt, splashCarry); splashCarry = sp.carry;
         for (let i = 0; i < sp.n; i++) drips.spawn(hitPt.x + R(-0.1, 0.1), hitPt.y + 0.03, hitPt.z + R(-0.1, 0.1), R(-1.2, 1.2) - jetDir.x * 0.8, R(1.2, 2.4), R(-1.2, 1.2) - jetDir.z * 0.8, R(0.35, 0.6), 0.03, 0.02, 9.8);
       }
-      // On a mat? It gets wet, and (not on Low) my spray streaks the mud off from where it lands.
-      if (hitPt && !hits.length) {
+      // On a mat? It gets wet, and my spray streaks the mud off from where it lands.
+      if (hitPt && !surfaceHit && !hits.length) {
         const k = matAt(hitPt.x, hitPt.z, mats.list);
         const M = k >= 0 ? mats.list[k] : null;
         if (M) {
           M.hit = true;
           const uv = matUV(hitPt.x, hitPt.z, M.x, M.z);
-          if (D.matStreaks && uv && M.mud > MUD.CLEAN && paintClean(M.mem, MUD.MEM, uv.u, uv.v, jetDir.x, jetDir.z, 2.2 * dt)) M.dirty = M.memUsed = true;
+          if (D.matStreaks && sprayTarget() === 'mat' + M.i && uv && M.mud > MUD.CLEAN && paintClean(M.mem, MUD.MEM, uv.u, uv.v, jetDir.x, jetDir.z, 3.8 * dt)) M.dirty = M.memUsed = true;
         }
       }
-      spraySurfaces(dt);   // council round 10 §B: the sign and the return streak where my jet lands
     } else for (const w of wettable) w.hit = false;
     if (me?.wand && !on && wg) {   // a dripping nozzle
       const e = emit(1.6, dt, dripCarry); dripCarry = e.carry;
@@ -1129,7 +1059,7 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
       hose.mesh.visible = show;
       if (show) {
         found.wash.localToWorld(hose.from.copy(pw.outlet));
-        tmp.set(0.32, 0.84, -0.12); wg.localToWorld(hose.to.copy(tmp));
+        wand.coupling.getWorldPosition(hose.to);
         const dist = Math.hypot(hose.to.x - hose.from.x, hose.to.z - hose.from.z);
         const pts = sagPoints([hose.from.x, hose.from.y, hose.from.z], [hose.to.x, hose.to.y - 0.4, hose.to.z], hose.n - 1, 0.3);
         pts.push([hose.to.x, hose.to.y, hose.to.z]);
@@ -1162,7 +1092,8 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
       if (mud <= MUD.CLEAN && M.memUsed) { M.mem.fill(0); M.memUsed = false; M.dirty = true; }   // spotless: the next mud starts fresh
       if (M.dirty) memUpload(M);
       M.mud = mud;
-      M.U.uMud.value = mud;
+      M.U.uJet.value = M.hit && sprayTarget() === 'mat' + M.i ? 1 : 0;
+      M.U.uMud.value = visibleMud(mud);
       if (D.matWet) { M.wet = wetStep(M.wet, M.hit, dt); M.U.uWet.value = M.wet * 0.9; M.U.uTime.value = t; }
     }
   }
@@ -1239,8 +1170,8 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
       for (const w of P.wheels) w.rotation.x -= rollAngle(d, 0.3);
       if (!v.pose || v.pose.v === 0) for (const r of v.reels.children) r.rotation.x -= rollAngle(d, 0.26);   // the ones main.js doesn't spin
       const mud = Math.min(1, crew()?.carts?.[cartViews.indexOf(v)]?.mud ?? crew()?.cart?.mud ?? 0);
-      P.mudMat.opacity = Math.min(0.95, mud * 1.2);
-      P.mudMesh.visible = mud > 0.02;
+      P.mudMat.opacity = Math.min(1, Math.sqrt(mud) * 1.25);
+      P.mudMesh.visible = mud > MUD.CLEAN;
     }
   }
 
@@ -1260,13 +1191,12 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
   }
 
   function tickClouds(dt, t) {
-    if (!clouds.mesh) return;
     const tt = throttle(clouds.acc, dt, D.cloudHz); clouds.acc = tt.acc;
     if (!tt.run) return;
     clouds.items.forEach((c, i) => {
-      c.x += c.v * tt.dt; if (c.x > 720) c.x = -720;
-      _q.copy(camera.quaternion);
-      _m4.compose(_v.set(c.x, c.y, c.z), _q, _s.set(c.w, c.h, 1));
+      const drift = Math.sin(t * 0.006 * c.v) * 55;
+      _q.set(0, Math.sin(c.yaw / 2), 0, Math.cos(c.yaw / 2));
+      _m4.compose(_v.set(c.x + drift, c.y, c.z), _q, _s.set(c.w, c.h, c.w));
       clouds.mesh.setMatrixAt(i, _m4);
     });
     clouds.mesh.instanceMatrix.needsUpdate = true;
@@ -1288,8 +1218,8 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
     tick(dt, t = (t0 += dt), k = 0) {
       tickLights(k);
       const on = !!sprayOn();
-      if (fpGear) decorateGear(fpGear);
-      if (myGear) decorateGear(myGear);
+      const held = fpGear?.children[0];
+      if (held?.name === 'pressure-washer' && !held.userData.props) decorateWand(held);
       tickSpray(dt, t, on);          // every frame: it's in your hands
       tickMats(dt, t);
       tickSurfaces();
@@ -1305,6 +1235,7 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
         if (sup !== disp.n) { disp.n = sup; disp.level = lv; drawWindow(lv, sup); }
       }
       tickClouds(dt, t);
+      clouds.mesh.material.color.setRGB(1, 1 - 0.42 * k * k, 1 - 0.51 * k * k);
     },
     detail: D,
   };

@@ -6,6 +6,12 @@
 // and hides a ball the moment you grab it (the server can say no).
 
 import * as THREE from 'three';
+import { washProgress } from './mud.js';
+import { carryMotion, carryPulse } from './carrymotion.js';
+import { washerTool, retriever, pickerGrip } from './equipment.js';
+import { fairwayGeometry } from './landscape.js';
+import { KIT } from './returnkit.js';
+import { groundShade, shadeTexture } from './groundshade.js';
 import { createSky } from './sky.js';
 import { readPad, BTN, navTargets, navPick } from './pad.js';
 import { btn as bind, pageStep, titleHint, storeHint, driveHint, storyKeys } from './bindings.js';                                 // fb2 input: the one button map (every hint is generated from it)
@@ -32,7 +38,7 @@ import { SIM, MATS, LINE, advanceBall, atStand, clampToField, SHOP, nextPrice, s
   CART, BAYS, atBay, underReels, stepCart, gearPerks, WASH, money, SPRINT, sprintSecs, FIXTURES, FIXTURE_BY_ID, POND, inPond, onDock, FRIES, atShed, KIND_NAMES, KIND_BLURB, debutFloat, lobbyTagline,
   VENUE_RULES, GARY, BANK, BUCKETS } from './sim.js';
 import { createBallReturn, createFieldReturns, createReturnHub } from './ballreturn.js';   // owner layout: the pipe from the return to the bank, the basket
-import { atFieldReturn, FILL_POINT } from './layout.js';   // council round 10 §C: the field ball returns
+import { atFieldReturn, FIELD_RETURNS, FIELD_RETURN, FILL_POINT } from './layout.js';   // council round 10 §C: the field ball returns
 import { detailFor } from './detail.js';
 import { stationsShown } from './stations.js';
 import * as NET from './net.js';
@@ -54,10 +60,11 @@ import { createCartWear } from './cartwear.js';   // gas gauge, dents and smoke 
 import { BREAK_AT, BREAK_LINES, atMachine } from './breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
 import { GARAGE, GARAGE_LINES, atPump, cartAtPump, cartToServe, cartToPour, anyDry, fuelOf, wearOf, fuelState, cartSpeedMul, wearTone, tankPrompt } from './garagerules.js';
 import { createMower } from './mower.js';
+import { cartCage, cartHopper, cartReel, collector, fryStock, hopperLoad, kitchenFront, pushPicker } from './pocketmuni.js';
 import { dressCart } from './cartmodel.js';
 import { roofSensor, tickSensor } from './waymow.js';   // fb4-auto: the WayMow roof sensor
 import { dressGaryFigure, tickGaryFigure } from './garyfig.js';   // design/assets-people.md: the rigged Gary in his cart
-import { loadRigs } from './rigmodel.js';   // design/assets-people.md: the rigged Rats and Gary (loaded in the background; procedural until then)
+import { loadRigs } from './rigmodel.js';   // design/assets-people.md: Gary still uses the skinned model
 import { SQUARE_HINT, createSquareHint } from './squarehint.js';
 import { createGaryMarks } from './garymarks.js';   // build what's missing #4: Gary's mats, named on the mats   // the models pilot, asset 1: the carts
 import { moweBoard, BOSS_LINES, BOSS, bossFighting, atPost as moweAtPost, canBlow as moweCanBlow, stampText as moweStampText, moweRow, mowedLine } from './mowe.js';   // council round 11 #1: the boss; round 13: the aimed whistle
@@ -70,10 +77,10 @@ import { carryMul } from './giantrules.js';   // fb4-finale: a giant ball is hea
 import { createScuba } from './scuba.js';
 import { createCave } from './cavebuild.js';   // fb2-dive: Gary's Grotto
 import { CAVE, WALL_ARC, inCaveOnly, floorEye, topEye, buoyStep, canOpenChest } from './cave.js';
-import { diveTiers, eyeY, bedAt, TREASURE_BY_ID, atTube, hasTube, CREEK_DIVE, waterLook } from './dive.js';
+import { TUBE, diveTiers, eyeY, bedAt, TREASURE_BY_ID, atTube, hasTube, CREEK_DIVE, waterLook } from './dive.js';
 let r2 = null;           // round-2 features, set up at the end of this file
 let views = null;        // round-4 venue views (views/index.js), set up at the end of this file
-import { buildPerson, animatePerson, personAddress, SWING_IMPACT, SWING_SECS, releasePerson, geoCacheStats } from './people.js';
+import { buildPerson, seatedWorker, animatePerson, personAddress, SWING_IMPACT, SWING_SECS, releasePerson, geoCacheStats } from './people.js';
 import { createCrowd } from './crowd.js';
 import { createTerrain } from './terrain.js';
 import { wadeFactor, stepDrift, cartSpeedAt, MAP } from './map.js';
@@ -167,6 +174,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 3000);
 const edgeChev = createEdgeChevron({ camera });   // council round 13 8.6 (builder 4): the huddle call's chevron
 const sky = createSky(scene);
+const shade = groundShade(scene, shadeTexture());
 
 // Textures (textures.js): generated a slice at a time behind the title card's bar, uploaded as each lands. Materials
 // take them now; until a texture's pixels arrive it shows its plain average, so the scene never goes black.
@@ -187,22 +195,9 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), TEX.mat('grass'
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.name = 'ground';
 scene.add(ground);
 
-// Mowing stripes so distance reads (the flags are Dimple Creek's, in terrain.js). One merged mesh (it was 16), the
-// lane colours as vertex colours, the mow texture's blades lying along the lanes.
+// Fairway and service yard share one opaque surface.
 {
-  const pos = [], col = [], nor = [], idx = [], c = new THREE.Color();
-  for (let i = 0; i < 16; i++) {
-    const z0 = -8 - i * 12 - 6, z1 = z0 + 12, k = pos.length / 3;
-    c.set(i % 2 ? 0x679a40 : 0x5a8836);
-    for (const [x, z] of [[-64, z1], [64, z1], [-64, z0], [64, z0]]) { pos.push(x, 0, z); nor.push(0, 1, 0); col.push(c.r, c.g, c.b); }
-    idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));   // world uv replaces it
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
+  const g = fairwayGeometry();
   const s = new THREE.Mesh(g, TEX.mat('mow', 0xffffff, { world: 2.4, mode: 'top', macro: 0.3, vertexColors: true }));
   s.position.y = 0.005; s.receiveShadow = true; s.name = 'mow-stripes';
   scene.add(s);
@@ -232,7 +227,7 @@ for (const m of LINE) {
 }
 const bayLine = createBayLine({ meshes: bayMeshes });
 import { matOfShot } from './customers.js';   // round 10 #3 (builder 2): the swing cue for the upper bays
-const crowd = createCrowd({ scene, people: { buildPerson, animatePerson, releasePerson, SWING_IMPACT, SWING_SECS } });   // recs #8: a dropped customer gives its looks back
+const crowd = createCrowd({ scene, shade, people: { buildPerson, animatePerson, releasePerson, SWING_IMPACT, SWING_SECS } });   // recs #8: a dropped customer gives its looks back
 // A ball leaving a mat: that mat's golfer swings (catch the swing just before impact).
 // Council round 10 #3: the upper bays too (customers.js matOfShot reads the spawn point).
 function customerSwing(x, y, z) {
@@ -252,7 +247,7 @@ scene.add(stand);
 // Build what's missing #1 (design/models-pilot.md): the return reads "bank here" from across the range. The kit's funnel
 // takes the blue bucket's place (the bucket stays, hidden: props.js finds it for the mud lip). ?classic: the old look.
 const CLASSIC = new URLSearchParams(location.search).has('classic');
-if (!CLASSIC) { stand.add(createReturnHub()); bucket.visible = false; box.material.color.setHex(0xb8322a); }   // FHI red, like the field returns (the mud tint starts from it)
+if (!CLASSIC) { stand.add(createReturnHub()); bucket.visible = false; box.material.color.setHex(0xe84225); }   // FHI red, like the field returns (the mud tint starts from it)
 
 // Scenery: nets, trees, hills, the parking lot and entrance, the clubhouse, props.
 const scenery = createScenery(scene, { lowDetail: perf.low });
@@ -370,21 +365,19 @@ let treasureShown = null, lostFoundKey = '';   // what scuba.js is showing: the 
 // The snack shed: a little hut with a counter, a sack of potatoes, and a fryer.
 const shedSign = (() => {
   const g = new THREE.Group();
-  const hut = new THREE.Mesh(new THREE.BoxGeometry(3, 2.4, 2.4), TEX.mat('siding', 0xc9b48a, { world: 2, bump: 0.8 })); hut.position.y = 1.2; hut.castShadow = true; g.add(hut);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1, 4), TEX.mat('shingles', 0x8a3b2e, { world: 2.5, bump: 1 })); roof.position.y = 2.9; roof.rotation.y = Math.PI / 4; g.add(roof);
-  const counter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.6), TEX.mat('wood', 0x8b6b45, { world: 1.2 })); counter.position.set(0, 1.0, -1.45); g.add(counter);
+  g.add(kitchenFront());
   const sack = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), lambert(0x9c7b4b)); sack.scale.y = 0.8; sack.position.set(-1.6, 0.35, -1.4); g.add(sack);
-  const fries = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.4, 0.4), lambert(0xf2c94c)); fries.position.set(0.7, 1.28, -1.45); g.add(fries);
+  const fries = fryStock(FRIES.MAX); g.add(fries);
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-  const x = c.getContext('2d'); x.fillStyle = '#8a3b2e'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#fff8ec';
+  const x = c.getContext('2d'); x.fillStyle = '#b52c18'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#fff8ec';
   x.font = 'bold 34px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('KITCHEN', 128, 44); TEX.signFinish(x, 256, 64, { screws: false });
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2, 0.5), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
-  sign.position.set(0, 2.15, -1.22); sign.rotation.y = yawOf(SIGN_BY_ID['shed.sign'].normal); g.add(tagSign(sign, 'shed.sign'));
+  g.position.set(FRIES.SHED.x, 0, FRIES.SHED.z + 2.25);
+  sign.position.copy(SIGN_BY_ID['shed.sign'].pos).sub(g.position); sign.rotation.y = yawOf(SIGN_BY_ID['shed.sign'].normal); g.add(tagSign(sign, 'shed.sign'));
   const boards = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 0.05), TEX.mat('wood', 0x6b5a45, { world: 1.2 })); boards.position.set(0, 1.45, -1.23); g.add(boards);
-  g.position.set(FRIES.SHED.x, 0, FRIES.SHED.z + 2.25);   // the counter faces the range; you stand in front of it
   scene.add(g);
-  return { fries, boards, sign };
+  return { g, fries, boards, sign };
 })();
 
 // Last Call floodlights: on for the final minute of a shift. Playthrough 5 A8: at 420 with distance decay the near
@@ -449,13 +442,11 @@ function buildCart() {
     const w = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.22, 14), dark);
     w.rotation.z = Math.PI / 2; w.position.set(x, 0.3, z); w.castShadow = true; g.add(w); wheels.push(w);
   }
-  // The cage: a wire box over the seat.
-  const cage = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.55, 1.7, 4, 4, 4), new THREE.MeshBasicMaterial({ color: 0xd7dde3, wireframe: true }));
-  cage.position.set(0, 1.55, 0.05); g.add(cage);
+  const cage = cartCage(); g.add(cage);
   // Bullseyes on the cage: left, right, back, and one on the roof.
   const targets = [];
   const ring = (r, c) => new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
-  for (const [pos, rot] of [[[-0.77, 1.55, 0.05], [0, Math.PI / 2, 0]], [[0.77, 1.55, 0.05], [0, -Math.PI / 2, 0]], [[0, 1.55, 0.92], [0, 0, 0]], [[0, 2.34, 0.05], [-Math.PI / 2, 0, 0]]]) {
+  for (const [pos, rot] of [[[-0.79, 1.55, 0.05], [0, -Math.PI / 2, 0]], [[0.79, 1.55, 0.05], [0, Math.PI / 2, 0]], [[0, 1.55, 0.92], [0, 0, 0]], [[0, 2.34, 0.05], [-Math.PI / 2, 0, 0]]]) {
     const t = new THREE.Group();
     const outer = ring(0.32, 0xd9382b), mid = ring(0.21, 0xffffff), bull = ring(0.1, 0xd9382b);
     mid.position.z = 0.005; bull.position.z = 0.01;
@@ -463,15 +454,16 @@ function buildCart() {
     t.userData.mats = [outer.material, bull.material];
     targets.push(t); g.add(t);
   }
-  // Gang reels out front: a row of wire drums, rebuilt when the tier changes.
+  // Gang reels out front: one bank of discs, rebuilt when the tier changes.
   const reels = new THREE.Group(); reels.position.set(0, 0.28, -CART.REEL_AHEAD); g.add(reels);
   // The hopper behind the seat; its white fill rises with the load.
   // Owner playtest 3 §5.3: the hopper and its fill hang on a hinge at the back edge, so it can tip at the return.
   const tipper = new THREE.Group(); tipper.position.set(0, 0.8, 1.35); g.add(tipper);
-  const hopper = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 0.6, 3, 2, 2), new THREE.MeshBasicMaterial({ color: 0x9aa3ad, wireframe: true }));
-  hopper.position.set(0, 0.25, -0.3); tipper.add(hopper);
+  tipper.add(cartHopper());
   const fill = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1, 0.54), lambert(0xf4f1e8));
   fill.position.set(0, 0, -0.3); fill.scale.y = 0.001; tipper.add(fill);
+  const loadTop = hopperLoad();
+  loadTop.position.z = -0.3; loadTop.visible = false; tipper.add(loadTop);
   // Whoever's driving.
   const driver = new THREE.Group();
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.55, 4, 10), lambert(0xffffff));
@@ -480,7 +472,7 @@ function buildCart() {
   head.position.set(0, 1.9, 0.2); driver.add(head);
   driver.visible = false; g.add(driver);
   // Mud: splotches that appear as the mud builds up, each at its own threshold.
-  const mudMat = lambert(0x5a3d1e), splotches = [];
+  const mudMat = lambert(0x913d18), splotches = [];
   for (let i = 0; i < 16; i++) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.12 + Math.random() * 0.12, 8, 6), mudMat);
     const side = i % 4;
@@ -492,19 +484,14 @@ function buildCart() {
   }
   const sensor = roofSensor(); g.add(sensor.g);   // fb4-auto: WayMow's spinning roof sensor (hidden until it's owned)
   scene.add(g);
-  const v = { g, targets, reels, fill, tipper, tipK: 0, driver, torso, body, cage, splotches, reelWidth: 0, flash: 0, wheelSpin: 0, hood, seat, wheels, sensor };   // round 11: the hood wears the cart paint
+  const v = { g, targets, reels, fill, loadTop, tipper, tipK: 0, driver, torso, body, cage, splotches, reelWidth: 0, flash: 0, wheelSpin: 0, hood, seat, wheels, sensor };   // round 11: the hood wears the cart paint
   dressCart(v);   // the models pilot: the golf-cart model over these primitives, once it has loaded (cartmodel.js)
   return v;
 }
 function setReels(c, width) {
   if (c.reelWidth === width) return;
   c.reels.clear();
-  const n = Math.max(1, Math.round(width / 0.8)), w = width / n;
-  for (let i = 0; i < n; i++) {
-    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, w * 0.92, 12, 2, true), new THREE.MeshBasicMaterial({ color: 0xc9d1d9, wireframe: true }));
-    d.rotation.z = Math.PI / 2; d.position.x = -width / 2 + w * (i + 0.5);
-    c.reels.add(d);
-  }
+  c.reels.add(cartReel(width));
   c.reelWidth = width;
 }
 // Gary from Regional: a white cart flying a Dimples pennant.
@@ -605,6 +592,8 @@ function drawBalls() {
     // A real ball is sub-pixel past ~40 m; grow far ones so the field reads as dots.
     const s = Math.max(1, Math.hypot(b.x - me.x, b.z - me.z) / 25) * (b.kind === 'glow' ? 1.3 : 1)
       * (dusk && b.rest && (b.x - cx) * (b.x - cx) + (b.z - cz) * (b.z - cz) > far2 ? db.scale : 1);
+    if (b.rest && b.y > 0 && b.y < 0.14 && (b.x - cx) ** 2 + (b.z - cz) ** 2 < 144)
+      shade.ball(b.x, b.z, SIM.BALL_R * s);
     ballM.compose(ballP.set(b.x, b.y, b.z), ballQ, ballS.set(s, s, s));
     if (b.kind === 'glow') glowMesh.setMatrixAt(g++, ballM);
     else if (b.kind === 'square') { if (q < squareMesh.instanceMatrix.count) squareMesh.setMatrixAt(q++, ballM); }
@@ -626,43 +615,10 @@ function drawBalls() {
 function clearBalls() { for (const id of [...balls.keys()]) removeBall(id); }
 
 // ---------------------------------------------------------------- carrying gear
-// Built for a body: hand-held things at hand height on the right, the push
-// picker rolling on the grass in front. Origin is the person's feet, facing -z.
-const steel = TEX.mat('metal', 0x9aa3ad), wire = new THREE.MeshBasicMaterial({ color: 0xc9d1d9, wireframe: true });
-function gearModel(level) {
-  const g = new THREE.Group();
-  if (level === 1) {           // ball retriever tube
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.0, 8), steel);
-    tube.position.set(0.38, 0.55, -0.25); tube.rotation.x = -0.5; g.add(tube);
-    const cage = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), wire);
-    cage.position.set(0.38, 0.1, -0.5); g.add(cage);
-  } else if (level === 2) {    // range bucket
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.3, 14, 1, true),
-      new THREE.MeshLambertMaterial({ color: 0x2f6fbf, side: THREE.DoubleSide }));
-    b.position.set(0.42, 0.62, -0.05); g.add(b);
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.012, 6, 16, Math.PI), steel);
-    handle.position.set(0.42, 0.77, -0.05); g.add(handle);
-  } else if (level === 'wand') {   // pressure-washer wand: a yellow gun and a steel lance
-    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.22), lambert(0xf2c94c));
-    gun.position.set(0.32, 0.95, -0.25); g.add(gun);
-    const lance = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 6), steel);
-    lance.rotation.x = Math.PI / 2; lance.position.set(0.32, 1.0, -0.75); g.add(lance);
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.015, 0.06, 8), lambert(0x222222));
-    tip.rotation.x = Math.PI / 2; tip.position.set(0.32, 1.0, -1.2); g.add(tip);
-    const nozzleTip = new THREE.Object3D(); nozzleTip.name = 'nozzleTip'; nozzleTip.position.set(0.32, 1.0, -1.235); g.add(nozzleTip);   // the spray's origin (updateSpray, props.js)
-  } else if (level >= 3) {     // push picker: a wire drum on an axle, a long handle
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.9, 12, 3, true), wire);
-    drum.rotation.z = Math.PI / 2; drum.position.set(0, 0.28, -1.6); drum.name = 'drum'; g.add(drum);
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.55, 6), steel);
-    handle.position.set(0, 0.62, -0.9); handle.rotation.x = 1.12; g.add(handle);
-  }
-  return g;
-}
 let gearLevel = -1;
 const myGear = new THREE.Group();   // my own picker, placed in the world at my feet each frame
 scene.add(myGear);
 const fpGear = new THREE.Group();   // hand-held gear, hung off the camera so it sits in view
-fpGear.position.set(0.05, -1.12, -0.85);
 camera.add(fpGear);
 scene.add(camera);
 const knifeView = createKnifeView(camera);   // fb2-washer: the knife, on the left (fb4-knife2: the standard knife or the karambit)
@@ -671,9 +627,29 @@ let handAt = -1e9;   // fb4-tools: when I last changed my hand slot (the knife's
 // fb4-tools: what a Rat's hand slot shows: their gear tier (collection), 'wand', 'knife' or 'none' (empty hands).
 const heldOf = (hand, gear, knife) => { const s = handShows(hand, knife); return s === 'gear' ? gear ?? 0 : s; };
 const myHeld = () => heldOf(me.hand, me.gear, my.knife);
+const collectors = new Map();
+const carryFx = carryMotion(scene, camera, perf.low, () => SET.get().reduceMotion);
+const pulse = carryPulse();
+function tactile(bank = false) {
+  if (lastInput === 'pad' && pad && !SET.get().reduceMotion) pulse(navigator.getGamepads?.()?.[pad.index], performance.now(), bank);
+}
+let displayLoad = 0;
+let activeCollector = null;
+let washer = null, stride = 0, carrySwing = 0;
 function setMyGear(level) {
   myGear.clear(); fpGear.clear();
-  (level !== 'wand' && level >= 3 ? myGear : fpGear).add(gearModel(level));
+  activeCollector = null;
+  if (level === 'wand') fpGear.add(washer ??= washerTool());
+  else if (level >= 1 && level <= 3) {
+    if (!collectors.has(level)) {
+      const tool = level === 1 ? retriever() : collector(level);
+      if (level === 3) tool.grip = pickerGrip(tool.root);
+      collectors.set(level, tool);
+    }
+    activeCollector = collectors.get(level);
+    (level === 3 ? myGear : fpGear).add(activeCollector.root);
+  }
+  carryFx.equip(level, activeCollector);
   gearLevel = level;
 }
 
@@ -702,9 +678,12 @@ function textSprite({ w = 512, scale = 2.6, bg, fg, italic = false }) {
 function nameTag(text, color) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const x = c.getContext('2d');
-  x.font = '600 34px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillStyle = 'rgba(20,16,32,0.65)'; x.beginPath(); x.roundRect(8, 8, 240, 48, 18); x.fill();
-  x.fillStyle = color; x.fillText(text, 128, 33);
+  x.font = '800 33px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const width = Math.min(248, Math.ceil(x.measureText(text).width) + 52);
+  const left = (256 - width) / 2;
+  x.fillStyle = '#103d38'; x.beginPath(); x.roundRect(left, 6, width, 52, 21); x.fill();
+  x.fillStyle = color; x.beginPath(); x.arc(left + 19, 32, 9, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#fff9e6'; x.fillText(text, 137, 33, width - 46);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
   s.scale.set(1.6, 0.4, 1); s.renderOrder = 10;
   // Up close a tag would fill the screen (playtest 3: a teenager at the next bay): hide it within 3 m.
@@ -712,10 +691,14 @@ function nameTag(text, color) {
   return s;
 }
 
+function workerLook(p) {
+  const seed = [...p.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
+  return { seed, staff: true, shirt: parseInt(p.color.slice(1), 16), hat: lookHex(p.look?.hat) ?? undefined, vest: lookHex(p.look?.vest) ?? undefined, pocket: !CLASSIC, low: perf.low };
+}
+
 function addMate(p) {
   const g = new THREE.Group();
-  const seed = [...p.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
-  const person = buildPerson({ seed, staff: true, shirt: parseInt(p.color.slice(1), 16), hat: lookHex(p.look?.hat) ?? undefined, vest: lookHex(p.look?.vest) ?? undefined, rig: 'rat', low: perf.low });   // round 11: the stars' cosmetics; design/assets-people.md: the rigged Rat
+  const person = buildPerson(workerLook(p));
   const body = person.root;
   g.add(body);
   const tag = nameTag(p.name, p.color); tag.position.y = (body.userData.height ?? 1.8) + 0.35; g.add(tag);
@@ -731,12 +714,20 @@ let canGeo = null, canMat = null;
 function setMateGear(o, level) {
   if (o.gearLevel === level) return;
   o.gearLevel = level;
-  o.person.setCarry(level === 'wand' || level === 'knife' || level === 'karambit' ? level : level === 1 ? 'tube' : level === 2 ? 'bucket' : 'none');   // fb4-knife2: the crew's knife tier picks the model
-  if (o.gear) { o.body.remove(o.gear); o.gear = null; }
-  if (level !== 'wand' && level >= 3) { o.gear = gearModel(level); o.body.add(o.gear); }
+  o.person.setCarry(level === 'wand' || level === 'knife' || level === 'karambit' ? level : level === 1 ? 'tube' : level === 2 ? 'bucket' : level === 3 ? 'picker' : 'none');   // fb4-knife2: the crew's knife tier picks the model
+  if (o.gear) { o.body.remove(o.gear); o.gear = null; o.drum = null; }
+  if (level !== 'wand' && level >= 3) { o.gear = pushPicker(); o.drum = o.gear.getObjectByName('drum'); o.body.add(o.gear); }
 }
 const lookKeyOf = p => (p.look ? (p.look.hat ?? '') + '|' + (p.look.vest ?? '') : '');   // round 11: a new look rebuilds the mate
-function removeMate(id) { const o = others.get(id); if (o) { scene.remove(o.g); others.delete(id); } }
+function removeMate(id) {
+  const o = others.get(id);
+  if (!o) return;
+  scene.remove(o.g);
+  o.tag.material.map.dispose();
+  o.tag.material.dispose();
+  releasePerson(o.person);
+  others.delete(id);
+}
 
 // ---------------------------------------------------------------- me
 const me = { id: null, x: SIM.SPAWN.x, z: SIM.SPAWN.z, yaw: Math.PI / 2, pitch: -0.2, pocket: 0, down: 0, placed: false };
@@ -764,7 +755,7 @@ function onMsg(m) {
     for (const e of m.ev) onEvent(e);
     applySnapshot(m.s);
   } else if (m.k === 'ack') {
-    for (const id of m.denied ?? []) { const b = balls.get(id); if (b) b.hidden = false; pending.delete(id); pendingCart.delete(id); }
+    for (const id of m.denied ?? []) { carryFx.reject(id); const b = balls.get(id); if (b) b.hidden = false; pending.delete(id); pendingCart.delete(id); }
   }
 }
 
@@ -785,6 +776,13 @@ function onEvent(e) {
   feelEvent(e);
   fun.event(e);   // wave 3: the till, the goal's confetti, the haul's coins
   if (e.t === 'deckFall') onDeckFall(e);   // council round 10 #4: the Deck Cam (views/deck.js plays the fall)
+  if (e.t === 'tube' && e.id === me.id) {
+    const field = FIELD_RETURNS.find(r => r.id === e.at);
+    const target = field ? new THREE.Vector3(field.x, FIELD_RETURN.H - 0.27, field.z + FIELD_RETURN.D / 2)
+      : new THREE.Vector3(TUBE.BOX.x, 0.63, TUBE.BOX.z + 0.28);
+    carryFx.bank(e.n ?? me.pocket, target);
+    tactile(true);
+  }
   if (e.t === 'tube' && e.at) { fieldReturns.thunk(); fieldReturns.whoosh(e.at, e.n ?? 8, camera.position); }   // round 11: the batch whooshes home   // council round 10 §C: a pocket went in a field return
   if (e.t === 'auto') { if (e.by === me.id) toast(e.mode === 'harvest' ? 'WayMow: harvesting.' : 'WayMow: lapping the Track.', 2); else feed(`${nameOf(e.by)} set the cart to ${e.mode}`); }
   if (e.t === 'waymow') feed(e.name ? `A WayMow cart waits politely for ${e.name}.` : 'A WayMow cart waits politely.');   // fb4-auto
@@ -868,11 +866,15 @@ function onEvent(e) {
     }
     case 'gone':
       if (balls.get(e.id)?.kind === 'egg') eggGone(e, balls.get(e.id));   // fb4 eggs: grabbed, or its time ran out
-      if (pendingCart.delete(e.id)) SFX.scoop();
+      if (pendingCart.delete(e.id)) { SFX.scoop(); tactile(); }
       removeBall(e.id);
       break;
     case 'cash':
       floatPay(e);
+      if (e.by === me.id && (e.deposit || e.kind === 'cart')) {
+        if (e.deposit) carryFx.bank(e.n);
+        tactile(true);
+      }
       if (e.n > 0) ballReturn.banked(e.n);   // owner layout: they roll down the pipe to the bank
       if (e.by === me.id && !e.target) SFX.cash(e.n);   // round 14 6.5: the cash HUD's pop says it (no centre toast)
       break;
@@ -1136,7 +1138,7 @@ function applySnapshot(s) {
   }
   me.grime = mine?.grime ?? 0; me.one = mine?.one || false;   // fb4-finale: the giant's number (1: Ball No. 1)
   shedSign.boards.visible = !s.fries?.open;
-  shedSign.fries.scale.y = Math.max(0.05, (s.fries?.stock ?? 0) / FRIES.MAX);
+  shedSign.fries.count = s.fries?.open ? Math.min(FRIES.MAX, Math.max(0, s.fries.stock | 0)) : 0;
   gp = gearPerks(me.gear);
   const held = myHeld();   // fb4-tools: the hand slot decides what hangs in view
   if (held !== gearLevel) setMyGear(held);
@@ -1208,7 +1210,18 @@ function applyCarts(list) {
     setReels(v, my.cartReel);
     const d = c.driver && crew.players.find(p => p.id === c.driver);
     v.driver.visible = !!d;
-    if (d) v.torso.material.color.set(d.color);
+    if (d && CLASSIC) v.torso.material.color.set(d.color);
+    if (d && !CLASSIC) {
+      const hard = !!crew.up?.hardhat;
+      const key = d.id + '|' + d.color + '|' + lookKeyOf(d) + '|' + hard;
+      if (v.driverKey !== key) {
+        if (v.worker) v.worker.geometry.dispose();
+        v.driver.clear();
+        v.worker = seatedWorker(workerLook(d), hard);
+        v.driver.add(v.worker);
+        v.driverKey = key;
+      }
+    }
     v.hood?.material.color.setHex(lookHex(crew.cartPaint) ?? 0x2e7d4f);   // round 11: the crew's cart paint (stars)
   });
   const mine = list.findIndex(c => c.driver === me.id);
@@ -1451,7 +1464,7 @@ function openMend() { releaseMouse(); keys.clear(); garageCan = false; garageMac
 function openGarage() { garageMach = null; garageCan = false; releaseMouse(); keys.clear(); const c = garageCart(), j = garageJobs(c); garage.open({ cart: c.i, gas: j.gas, fix: j.fix }); }
 function openKitchen() { releaseMouse(); keys.clear(); kitchen.open({ menu: menuFor(crew.venue ?? 0) }); }
 // MOW-E, the Club's mower: it rakes a lane of balls into a tidy row and flattens Rats.
-loadRigs();
+loadRigs(['gary']);
 const mowe = createMower({ scene, confetti, camera });
 const garyMarks = createGaryMarks(scene);   // build what's missing #4: a clipboard by every mat Gary will check (red: it fails)
 mowe.setTargets(id => id === me.id ? me : others.get(id)?.g.position ?? null);
@@ -1637,6 +1650,10 @@ function grab(b) {
   // Round 11 (sweep.js): ×N by the crosshair, the climbing blip. Not for pond-dive grabs: they go to the dive bag, which
   // the server's sweep doesn't count, so the ×N would show a bonus that is never paid.
   if (!b.sunk && !me.diving) { sweep.pick(performance.now() / 1000); fun.pick(); }   // wave 3: the tube clicks, the bucket plunks
+  if (!b.sunk && !me.diving && !['one', 'souvenir', 'hazard', 'hazwet'].includes(b.kind)) {
+    carryFx.pickup(b);
+    tactile();
+  }
   link.act(b.sunk ? { t: 'pickup', ball: b.id, pond: true } : { t: 'pickup', ball: b.id });
 }
 // The push picker scoops up whatever you roll over, no button needed.
@@ -2252,7 +2269,7 @@ function renderTodo(dt) {
     const bob = Math.sin(todoT * 4) * 0.2;
     const dist = Math.hypot(tg.x - me.x, tg.z - me.z), far = dist > 8 ? dist / 8 : Math.max(0.45, dist / 8);   // grows with distance; small when you're on it
     tg.s *= far; tg.y *= Math.sqrt(far);
-    todoArrow.g.position.set(tg.x, tg.y + bob * far, tg.z); todoArrow.g.scale.setScalar(tg.s);
+    todoArrow.g.position.set(tg.x, tg.y + bob * far, tg.z); todoArrow.g.scale.setScalar(tg.s * 0.62);
     const dir = document.getElementById('todo-dir');
     if (dir) { let rel = Math.atan2(-(tg.x - me.x), -(tg.z - me.z)) - me.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); H.turn(dir, -rel); }   // wave 2: 5° steps, on change
     todoArrow.ring.position.set(tg.x, 0.05, tg.z); todoArrow.ring.scale.setScalar(tg.s * (1 + 0.15 * Math.sin(todoT * 4)));
@@ -2329,6 +2346,7 @@ function hud(dt = 0) {
     H.text($('pocket'), `Cart ${load} / ${my.cartCap}${(mc.boost ?? 0) > 0 ? `  TURBO ${Math.ceil(mc.boost)}s` : ''}`);
   } else {   // council round 11 8.12 (C #11): the pocket is the server's pocket (a souvenir or hazard in hand is not in it)
     let pn = me.pocket; for (const id of pending) { const k = balls.get(id)?.kind; if (k !== 'souvenir' && k !== 'hazard' && k !== 'hazwet') pn++; }
+    displayLoad = pn;
     const sv = Math.abs(crew.mods?.stadium?.hands?.[me.id] ?? 0);   // souvenirs in hand: their own ×2 chip by the pocket
     H.text($('pocket'), (cap <= 8 ? '●'.repeat(Math.min(pn, cap)) + '○'.repeat(Math.max(0, cap - pn)) : `${pn} / ${cap}`) + (sv ? `  ★${sv} ×2` : ''));
   }
@@ -2340,6 +2358,7 @@ function hud(dt = 0) {
     const u = pickUse(), ix = pickInteract(), useAt = u && !ACTS[u].hand ? u : null, useHand = u && ACTS[u].hand ? u : null;
     const sayOf = (id, b) => (id ? ACTS[id].say(b, pad) ?? null : null);
     let line;
+    H.cls($('prompt'), 'driving', !!mc);
     H.text($('prompt'), !playing() || r2?.cctvOn || storyCard.up || promptBlocked() || crew.phase !== 'shift' || dusk.active ? ''   // ambient: it hides under a full centre card or a stamp, or an item whose box meets it (recs #1; was any centre item, round 7 #3), and in the walk-off (playthrough 5 A9: a stale "Full")
     : me.down > 0 ? 'Seeing stars…'
     : bossFighting(crew.mower) && me.pack && !me.wand && !driving() && !me.diving ? (!knifeOut(me.hand, my.knife) ? BOSS_LINES.needWasher(hbtn)   // fb3-rev: Y does nothing in a cart or the pond   // fb2-washer: how to start washing
@@ -2382,7 +2401,20 @@ function hud(dt = 0) {
 
 // ---------------------------------------------------------------- spraying
 const sprayRay = new THREE.Raycaster(), sprayDir = new THREE.Vector3(), sprayFrom = new THREE.Vector3(), cartCentre = new THREE.Vector3();
-let washTarget = 'cart';
+let washTarget = 'cart', sprayHit = null;
+const rinse = document.getElementById('rinse');
+let shownProgress = null;
+function showRinse(id) {
+  const mud = id?.startsWith('cart') ? crewCarts()[Number(id.slice(4)) || 0]?.mud : crew?.fixtures?.[id];
+  const pct = washProgress(mud);
+  if (pct === shownProgress) return;
+  shownProgress = pct;
+  rinse.hidden = pct === null;
+  if (pct === null) return;
+  rinse.classList.toggle('done', pct === 100);
+  rinse.textContent = pct === 100 ? '✓ Clean' : pct + '%';
+  rinse.style.setProperty('--rinse', pct + '%');
+}
 function flushWash(now) {
   if (washSecs > 0) link.act({ t: 'wash', secs: +washSecs.toFixed(3), target: washTarget });
   sprayStats.sent += washSecs; washSecs = 0; washSent = now;
@@ -2390,12 +2422,13 @@ function flushWash(now) {
 const sprayAim = new THREE.Vector3(), sprayV = new THREE.Vector3();
 function updateSpray(dt, now) {
   const on = (spraying || rtSpray) && me.wand && playing() && me.down <= 0 && !r2?.cctvOn && !driving() && !chatting;   // §7.1: RT or Ⓐ / Click
+  sprayHit = null;
   if (sprayHiss) sprayHiss.set(on ? 1 : 0);
   if (on) {
     camera.getWorldDirection(sprayDir);
-    // Owner notes: the droplets leave the nozzle tip (gearModel's 'nozzleTip') and fly to where the crosshair lands.
+    // Owner notes: the droplets leave the nozzle tip (washerTool's 'nozzleTip') and fly to where the crosshair lands.
     const tipObj = fpGear.getObjectByName('nozzleTip');
-    if (tipObj) tipObj.getWorldPosition(sprayFrom); else sprayFrom.set(0.37, -0.12, -2.08).applyQuaternion(camera.quaternion).add(camera.position);
+    if (tipObj) tipObj.getWorldPosition(sprayFrom); else sprayFrom.set(0.34, -0.19, -1.47).applyQuaternion(camera.quaternion).add(camera.position);
     const R = my.washReach ?? WASH.RANGE, foam = !!my.foam;   // owner playtest 3 §5.1: 7 m, 9 m with the turbo nozzle; the foam cannon
     const reach = sprayDir.y < -0.02 ? Math.min(R + 2, (camera.position.y - 0.04) / -sprayDir.y) : R;
     sprayAim.copy(camera.position).addScaledVector(sprayDir, reach);
@@ -2427,8 +2460,10 @@ function updateSpray(dt, now) {
     for (const w of WASH_TARGETS) if (w.dirt > 0) consider('w:' + w.id, w.x, w.y, w.z, w.r);   // fb2-washables: this venue's weird things (the server checks the reach)
     if (me.pitch < BOOTS.LOOK_DOWN && (me.grime ?? 0) > 0) best = 'self';   // looking down at your boots: the server rinses a layer every 1.5 s (washrules BOOTS.LOOK_DOWN)
     if (best) { if (washTarget !== best) { flushWash(now); washTarget = best; } washSecs += dt; }
+    sprayHit = best;
     sprayStats.frames++; if (best) sprayStats.hits++;
   }
+  showRinse(sprayHit);
   if (washSecs > 0 && now - washSent > 250) flushWash(now);
   const pos = sprayGeo.attributes.position.array;
   drops.forEach((d, i) => {
@@ -2530,6 +2565,7 @@ function frameBody(now) {
   const [px, py] = pollPad(dt);
 
   const drivingNow = driving();
+  let walking = 0;
   {   // fb4-dizzy: the server's seconds, counted down between snapshots once you are up; nothing in the water
     if (me.dizzy > 0 && !(me.down > 0)) me.dizzy = Math.max(0, me.dizzy - dt);
     const on = playing() && me.dizzy > 0 && !(me.down > 0) && !me.diving && !wetPond(me) && !creekDiving(me);
@@ -2564,6 +2600,8 @@ function frameBody(now) {
     else if ((restT += dt) > SPRINT.REGEN_DELAY) stamina = Math.min(maxStam, stamina + dt * maxStam / 3);
     sprinting = wantSprint && stamina > 0;
     const speed = my.walk * (sprinting ? SPRINT.SPEED : 1) * (wetPond(me) || creekDiving(me) ? diveTiers(me.dive).swim : (views?.speedMul(me) ?? wadeFactor(me.x, me.z, world())) * handSpeedMul(me.hand, my.knife)) * carryMul(me.one) * speedMul(dzK);   // fb4-tools: the knife out runs faster; fb4-finale: a giant ball is heavy
+    walking = Math.min(m, 1);
+    stride += walking * speed * dt * 1.85;
     me.x += (fx * cy + fz * sy) * speed * dt;
     me.z += (-fx * sy + fz * cy) * speed * dt;
     if (m > 0.05) { const drum = myGear.getObjectByName('drum'); if (drum) drum.rotation.x -= m * my.walk * dt / 0.28; }
@@ -2585,12 +2623,20 @@ function frameBody(now) {
   }
   terrain.tick(dt, sceneT);
   scoop();
-  drawBalls();
   // My own gear: hand-held things hang below the view, the picker rolls ahead.
+  if (activeCollector?.grip) {
+    activeCollector.grip.rotation.x = -0.205 * THREE.MathUtils.smoothstep(me.pitch, -0.47, 0);
+  }
+  // Only the carried gear swings. Keep the view and spray aim steady.
+  carrySwing += (walking - carrySwing) * Math.min(1, dt * 10);
+  const swingK = activeCollector && !SET.get().reduceMotion ? carrySwing : 0;
+  fpGear.position.set(0.018 * Math.sin(stride) * swingK, 0.012 * Math.cos(2 * stride) * swingK, 0);
+  fpGear.rotation.z = 0.027 * Math.sin(stride) * swingK;
   myGear.position.set(me.x, jmp.y, me.z);
   myGear.rotation.set(0, me.yaw, 0);
   myGear.visible = fpGear.visible = me.down <= 0 && !drivingNow && !r2?.cctvOn && !r2?.revealing && !me.diving && !deckCam.on
     && !r2?.hushing;   // council round 12 #3b (builder 3): the bank's hush frames the crack, no bucket in the way
+  carryFx.pose(dt, fpGear, playing() && (myGear.visible || drivingNow));
   if (!sprayHiss && me.wand) sprayHiss = SFX.sprayLoop?.() ?? null;
   updateSpray(dt, now);
   knifeView.update(dt, knifeOut(me.hand, my.knife) && myGear.visible && !me.diving && playing(), now / 1000, my.knife);   // fb4-tools: the empty-hand slot, once the crew owns knives (fb4-knife2: my.knife is the tier, the model)
@@ -2613,12 +2659,20 @@ function frameBody(now) {
     for (const r of v.reels.children) r.rotation.x -= spin * dt / 0.26;
     tickSensor(v.sensor, !!my.autopilot, !c.driver && crew.phase === 'shift', dt);   // fb4-auto: WayMow (an undriven cart drives itself all shift)
     v.wear?.update(fuelOf(c), wearOf(c), !!crew.garage?.gas, !!crew.garage?.repair); v.wear?.tick(sceneT);   // gauge, dents, smoke: a no-op until a bucket changes
-    v.fill.scale.y = Math.max(0.001, Math.min(1, ((c.load ?? 0) + (mine ? pendingCart.size : 0)) / Math.max(1, my.cartCap)) * 0.45);
+    const retained = c.tip > 0 ? THREE.MathUtils.smoothstep(c.tip / CART.UNLOAD_SECS, 0.42, 0.76) : 1;
+    v.fill.scale.y = Math.max(0.001, Math.min(1, ((c.load ?? 0) + (mine ? pendingCart.size : 0)) / Math.max(1, my.cartCap)) * 0.45 * retained);
     v.fill.position.y = v.fill.scale.y / 2;   // in the tipper's frame (its hinge is at y 0.8)
+    v.loadTop.visible = v.fill.scale.y > 0.08;
+    v.loadTop.position.y = v.fill.scale.y;
     // §5.3: c.tip counts the 1.5 s tip down; the hopper swings up and back over it (eased, so the 10 Hz snapshot reads smooth).
     const tipGoal = (c.tip ?? 0) > 0 ? Math.sin(Math.PI * Math.min(1, 1 - c.tip / CART.UNLOAD_SECS + 0.12)) : 0;
     v.tipK += (tipGoal - v.tipK) * (1 - Math.exp(-dt * 10));
     v.tipper.rotation.x = 1.05 * v.tipK;
+    if (c.tip > 0 && !v.pouring && v.tipK > 0.68 && c.load > 0) {
+      v.pouring = true;
+      carryFx.bank(c.load, undefined, v.tipper);
+    }
+    if (!(c.tip > 0)) v.pouring = false;
     const mud = c.mud ?? 0;
     for (const m of v.splotches) m.visible = mud > m.userData.at;
     v.body.material.color.setRGB(0.95 - 0.45 * mud, 0.94 - 0.55 * mud, 0.9 - 0.65 * mud);
@@ -2629,28 +2683,46 @@ function frameBody(now) {
   });
   if (!engine && drivingNow) engine = SFX.cartEngine();
 
+  const skyKNow = crew.phase === 'shift' ? skyK(crew.today, crew.shiftT / crew.shiftSecs) : crew.phase === 'report' ? 1 : 0;
+  sky.setTime(skyKNow);
+  shade.begin(sky.sunDir, sky.sun.castShadow);
+  shade.cast(SIM.STAND.x, SIM.STAND.z, 0, 2.4, 1.6);
+  if (!CLASSIC) {
+    shade.landmark(SIM.STAND.x, SIM.STAND.z, KIT.hub);
+    for (const r of FIELD_RETURNS) if (r.tier <= (crew.up?.returns ?? 0)) shade.landmark(r.x, r.z, KIT.field);
+  }
+  shade.cast(BANK.x, BANK.z, 0, 4.7, 3.8);
+  shade.cast(52, 22, 0, 18, 6);
+  if (shedSign.g.visible) shade.cast(shedSign.g.position.x, shedSign.g.position.z, 0, 4.2, 2.7);
+  if (garageView.group.visible) shade.cast(garageView.group.position.x, garageView.group.position.z, 0, 10, 4);
+  for (const v of cartViews) if (v?.g.visible) shade.cast(v.g.position.x, v.g.position.z, 0, 2.6, 2);
   const k = 1 - Math.exp(-dt * 12);
   for (const o of others.values()) {
     o.g.position.x += (o.to.x - o.g.position.x) * k;
     o.g.position.z += (o.to.z - o.g.position.z) * k;
     o.g.position.y += ((o.to.jy ?? 0) - o.g.position.y) * k;   // fb2 input: their hop (snapshot jy)
     o.body.rotation.y = o.to.yaw;
+    if (o.g.visible) shade.person(o.g.position.x, o.g.position.z, 0, o.helper ? 0.88 : 1, o.down > 0);
     const speed = Math.hypot(o.g.position.x - o.last.x, o.g.position.z - o.last.z) / Math.max(dt, 1e-3);
     o.last.x = o.g.position.x; o.last.z = o.g.position.z;
     const mode = o.down > 0 ? 'knocked' : speed > 0.4 ? (o.gearLevel === 2 ? 'carry' : 'walk') : 'idle';
     o.person.setMattress(!!crew.up?.mattress && !!crew.up?.hardhat);   // fb2-armour
     o.person.setSuit(!!crew.up?.suit && !!crew.up?.mattress && !!crew.up?.hardhat);   // fb2-knight
     o.person.setHardHat(!!crew.up?.hardhat);   // fb-gary: the Hard hats upgrade shows on every Rat
+    if (o.drum && mode === 'walk') o.drum.rotation.x -= speed * dt / 0.28;
     animatePerson(o.person, dt, { mode, speed });
     if (o.dizzy > 0 && !(o.down > 0)) o.dizzy = Math.max(0, o.dizzy - dt);
     if (o.dizzy > 0 || o.stars?.visible) tickDizzy(o, o.dizzy, sceneT);   // fb4-dizzy: the stars round their head
   }
   crowd.update(dt, camera);
+  for (const t of scenery.shadeTrees) {
+    if ((me.x - t.x) ** 2 + (me.z - t.z) ** 2 < 65 ** 2) shade.cast(t.x, t.z, 0, 5.2 * t.s, 3.6 * t.s);
+  }
+  drawBalls();
+  shade.finish();
 
   // Knocked flat: the camera drops to the grass and tips over, then gets up.
   fall += ((me.down > 0 ? 1 : 0) - fall) * Math.min(1, dt * (me.down > 0 ? 12 : 4));
-  const skyKNow = crew.phase === 'shift' ? skyK(crew.today, crew.shiftT / crew.shiftSecs) : crew.phase === 'report' ? 1 : 0;
-  sky.setTime(skyKNow);   // round 11: Night Range holds the dusk
   if (lowSigns) lowSigns.setLight(skyKNow);
   if (pondSheen) { pondSheen.offset.x += dt * 0.012; pondSheen.offset.y += dt * 0.007; }   // Low's pond ripple
   sky.follow(skyAt.set(me.x, 0, me.z));
@@ -2789,6 +2861,7 @@ function frameBody(now) {
     if (garyView && hush && !plateFade(garyView.g.position.x, garyView.g.position.z, SIM.STAND, hush)) garyView.plate.sprite.visible = garyView.bubble.sprite.visible = false;
   }
   if (link) hud(dt);
+  carryFx.tick(dt, displayLoad);
   ballReturn.update(stationsShown(crew).washer); ballReturn.basket(crew.basket ?? 0, crew.filling?.length ?? 0, crew.basketMax ?? BUCKETS.BASKET); ballReturn.machine(crew.up?.filler ?? 0, crew.machT ?? null); ballReturn.bays(crew.phase === 'shift' ? crew.mats : null, crew.venue); ballReturn.silo(siloFill(crew.silo, crew.filled)); ballReturn.tick(dt); fieldReturns.update(crew.up?.returns ?? 0); fieldReturns.tick(dt, camera.position); dispatchRing.sync(crew.mods?.county?.zone);   // §3.3: the basket's heap   // the pipe runs through the washer once it's in the world
   props.tick(dt, sceneT, crew.phase === 'shift' ? crew.shiftT / crew.shiftSecs : crew.phase === 'report' ? 1 : 0);   // station details (props.js)
   perf.tick(now);
@@ -2825,7 +2898,7 @@ views = createViews({
 perf.attach({ sun: sky.sun, crowd, scuba, ballMesh, venueRate: setHeavyRate, toast: m => toast(m, 3) });
 // Station details and the cheap graphics pass (props.js), scaled by the perf profile.
 const props = createProps({ scene, camera, renderer, perf, sky, me, cartViews, fpGear, myGear, others,
-  crew: () => crew, sprayOn: () => (spraying || rtSpray) && me.wand && playing() && me.down <= 0, ballCount: () => balls.size });
+  crew: () => crew, sprayTarget: () => sprayHit, sprayOn: () => (spraying || rtSpray) && me.wand && playing() && me.down <= 0, ballCount: () => balls.size });
 const dusk = createDusk({ scene, camera, me, others, balls, crew: () => crew, buildPerson, animatePerson, perf, settings: SET.get, fpGear, myGear,
   quiet: () => sayer.busy('STAMP', 'MEMO') || sayer.visible?.key === 'rally' });   // playthrough 5 B3: the pill steps aside
 SET.set({});   // re-apply saved settings now the PA exists

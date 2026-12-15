@@ -2,7 +2,8 @@
 // ball returns' places (web/js/layout.js). Pure: no three.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MUD, SURF, mudField, mudSurface, surfaceAlpha, surfaceThreshold, fieldAt, paintClean } from '../web/js/mud.js';
+import { detailFor } from '../web/js/detail.js';
+import { washProgress, visibleMud, mudAlpha, MUD, SURF, mudField, mudSurface, surfaceAlpha, surfaceThreshold, fieldAt, paintClean } from '../web/js/mud.js';
 
 test('mudSurface: a w x h quad maps onto the field at the mats\' texel size, each seed its own patch', () => {
   const s = mudSurface(3.2, 1.6, 0);
@@ -50,4 +51,27 @@ test('paintClean: reach scales the streak in the memory', () => {
   paintClean(a, 32, 0.5, 0.5, 1, 0, 0.5, 1); paintClean(b, 32, 0.5, 0.5, 1, 0, 0.5, 0.5);
   const lit = m => m.filter(v => v > 0).length;
   assert.ok(lit(b) < lit(a) && lit(b) > 0);
+});
+
+test('wash feedback only shows completion at the spotless threshold', () => {
+  assert.equal(washProgress(undefined), null);
+  assert.equal(washProgress(1), 0);
+  assert.equal(washProgress(0.0501), 99);
+  assert.equal(washProgress(0.05), 100);
+  assert.equal(washProgress(0), 100);
+});
+
+test('Xbox keeps directed wash streaks with a bounded splash rate', () => {
+  const tier = detailFor({ low: true });
+  assert.ok(tier.matStreaks && tier.splash > 0 && tier.splash <= 10);
+  assert.equal(tier.mist, 0);
+});
+
+test('the last dirt is visible until Spotless and heavier mud retains its coverage', () => {
+  const field = mudField(MUD.TEX, 7);
+  const visible = field.density.filter((d, i) => mudAlpha(d, field.noise[i], 0, visibleMud(0.051)) > 0.25);
+  assert.ok(visible.length > field.density.length * 0.03);
+  assert.equal(visibleMud(MUD.CLEAN), 0);
+  assert.equal(visibleMud(0.85), 0.85);
+  for (let i = 1; i <= 100; i++) assert.ok(visibleMud(i / 100) >= visibleMud((i - 1) / 100));
 });

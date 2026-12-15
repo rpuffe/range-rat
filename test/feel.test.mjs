@@ -100,6 +100,18 @@ test('the one price: caked boots lower the Clean % for everyone (one fixture\'s 
   near(crew.cash, Math.round(2 * bv * 100) / 100, 0.011);
 });
 
+test('only a successful pocket deposit triggers the main return pour', () => {
+  const { crew, ps: [a] } = crewOf({ day: 5 });
+  crew.startShift();
+  a.x = SIM.STAND.x; a.z = SIM.STAND.z;
+  crew.bank(4, a.id); // same player getting paid for a delayed tube delivery
+  a.pocket = 2; a.pocketW = 2;
+  crew.deposit(a);
+  crew.deposit(a); // empty
+  assert.equal(a.pocket, 0);
+  assert.deepEqual(crew.events.filter(e => e.t === 'cash' && e.deposit).map(e => e.n), [2]);
+});
+
 // ---- #10a the Orbital ---------------------------------------------------------------------------------------------
 test('Orbital: debris counts 10 balls (solo 15); ground balls never count; Ball No. 1 still falls', () => {
   assert.equal(DEBRIS_BALLS, 10);

@@ -40,14 +40,14 @@ const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t
 // Grass: calm on purpose (owner, after the first pass: "a little too busy and a bit hard to see"). The ground is the
 // backdrop the balls, mats and Rats sit on, so: broad soft tonal patches carry the look; clumps and blades are a
 // whisper; no per-texel speckle and no bright flecks (those were the shimmer on the Low tier, anisotropy 2).
-// The mow lanes (along 'u') get a gentle soft sheen along the lane instead of blades.
+// The mow lanes (along the z axis) get a gentle soft sheen along the lane instead of blades.
 function grass(seed, along) {
   return (u, v, o) => {
     const patch = fbm(u, v, 3, 3, 3, seed);                                  // broad, soft (the tile is 2.4 m)
     const clump = fbm(u, v, 12, 12, 2, seed + 13);                           // clumps (~20 cm), faint
-    const sheen = along === 'u' ? vnoise(u * 6, v * 48, 6, 48, seed + 7)     // mow: long soft streaks along the lane
+    const sheen = along === 'z' ? vnoise(u * 48, v * 12, 48, 12, seed + 7)     // mow: long soft streaks along the lane
       : vnoise(u * 48, v * 32, 48, 32, seed + 7);                            // rough: soft, nearly round blade tufts
-    const l = 0.86 + (patch - 0.5) * 0.36 + (clump - 0.5) * 0.12 + (sheen - 0.5) * (along === 'u' ? 0.1 : 0.06);
+    const l = 0.86 + (patch - 0.5) * 0.36 + (clump - 0.5) * 0.12 + (sheen - 0.5) * (along === 'z' ? 0.1 : 0.06);
     const warm = smooth(0.55, 0.75, patch) * 0.5;                            // light patches a touch warmer (dry), dark ones lusher
     o[0] = l * (1 + 0.05 * warm); o[1] = l; o[2] = l * (1 - 0.08 * warm);
   };
@@ -221,8 +221,8 @@ function leaves(seed) {
 // ---- the set -----------------------------------------------------------------------------------------------------
 // id, size, generator, MEAN (the design-average brightness textures.js compensates for), gpu (false: canvas use only).
 export const TEX_SPECS = Object.freeze([
-  { id: 'grass', size: 512, mean: 0.87, gpu: true, make: () => grass(1962, 'v') },
-  { id: 'mow', size: 512, mean: 0.88, gpu: true, make: () => grass(4417, 'u') },
+  { id: 'grass', size: 512, mean: 0.87, gpu: true, make: () => grass(1962, 'rough') },
+  { id: 'mow', size: 512, mean: 0.88, gpu: true, make: () => grass(4417, 'z') },
   { id: 'turf', size: 256, mean: 0.86, gpu: true, make: () => turf(77) },
   { id: 'dirt', size: 256, mean: 0.86, gpu: true, make: () => dirt(305) },
   { id: 'wood', size: 256, mean: 0.77, gpu: true, make: () => wood(1188) },

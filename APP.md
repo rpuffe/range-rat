@@ -3,3 +3,68 @@
 App-owned: `make upgrade` never touches this file. Record what an agent
 needs to know about this app that the platform contract doesn't cover:
 how to run and verify it locally, gotchas, and decisions.
+
+## Xbox visual checks
+
+- Use Graphics Auto with an Xbox user agent. Explicit Low skips the console
+  profile's 720-row internal cap and dynamic resolution (web/js/perf.js).
+- Use `?perf&pace` for frame times and shift reports. The desktop stress
+  script simulates console load. Verify controller focus and frame pacing
+  on Xbox Edge as well.
+- `node scripts/xbox-stress.mjs --scenarios club4p,cart-muni --secs 180`
+  uses Metal on macOS and Direct3D on Windows. Use `--trail` to inspect
+  the two bridge crossings. Short cart runs can include Gary's arrival
+  in the scene growth metric.
+- With Node 26, use `node --test test/*.test.mjs` to expand the test files.
+
+## Pocket Muni
+
+The selected visual reference is `design/concepts/muni/b-pocket-muni.png`.
+`web/js/pocketmuni.js` builds the clubhouse frontage, cart attachments and
+push picker. Each rigid assembly uses a single vertex-coloured mesh. Picker
+clones share geometry and materials, so animate transforms per player.
+Keep the cart reel width tied to `cartReel` in `sim.js` and the hopper
+contents parented to the tipping hinge.
+
+The crew and nearby golfers use the Pocket Muni proportions in
+`web/js/people.js`. The seated driver is baked from the same parts on a
+change of driver or outfit. Gary still uses his skinned model. Distant
+golfers share one instanced mesh. The projected shadows in
+`web/js/groundshade.js` share a bounded instance buffer. Nearby golf
+balls take the remaining slots after players and landmarks.
+
+The kitchen and garage each batch the fixed building into one mesh
+(`kitchenFront` in `pocketmuni.js` and `shedParts` in `garageview.js`).
+The kitchen tray uses one instanced mesh. Its visible count follows
+the current fry stock in `main.js`. Keep sign positions in sync with
+`signs.js` and the venue layouts when moving a counter or awning.
+
+`web/js/landscape.js` builds the fairway and yard in a single opaque
+mesh. Both mowing directions and the darker shoulders use vertex colours.
+Keep the tee walk aligned with `WALK_Z` in `bays.js`. The planters are
+instanced only at the flower tier of Spruce up.
+
+For pressure washing, `visibleMud` in `web/js/mud.js` boosts the last
+visible patches for rendering only. The reticle reads the server value
+through `washProgress`, with the same 0.05 finish line as the server.
+Xbox Auto uses the existing clean masks on the targeted mat, sign or
+return and the small droplet pool. Keep the feedback independent of
+the server wash rate.
+
+The first-person gear lives in `web/js/equipment.js` and `pocketmuni.js`.
+Keep camera-local collectors and the washer cached across hand changes.
+`props.js` mounts the spray and hose using the washer's named anchors.
+Only the push picker is world-space. Its local grip pivots about the axle,
+leaving the rotating drum, ball instances and crew poses independent.
+
+Keep first-person hands and sleeves out of view. The starter tier leaves
+the camera clear. `web/js/carrymotion.js` handles the tool poses, ball
+flights and optional pad pulses. The HUD always uses the live inventory.
+Play a local pour on a confirmed deposit or tube feed. The later tube
+payout must not empty a new load. Xbox Auto caps flight visuals at 24
+instances, with at most 12 per pour. Reduce Motion skips these effects.
+
+`web/js/park.js` bakes shade into tree and cloud vertices. Use the denser
+crown only beside the yard. The return landmarks project into the same
+bounded ground shadow buffer as the players. The first lobby frames have
+no crew upgrades yet, so field returns default to tier zero.

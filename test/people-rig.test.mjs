@@ -72,11 +72,13 @@ test('the credits ship: beside the files, in the game, and the vendored Skeleton
 });
 
 // -------------------------------------------------------------- with the models loaded
-const ready = await loadRigs(['rat', 'gary'], {
-  importUtils: () => import('../web/lib/SkeletonUtils.js'),
-  load: async url => parse(readFileSync(file(url))),
+test('the models load and clone (the rigs are ready)', async () => {
+  const ready = await loadRigs(['rat', 'gary'], {
+    importUtils: () => import('../web/lib/SkeletonUtils.js'),
+    load: async url => parse(readFileSync(file(url))),
+  });
+  assert.equal(ready, true); assert.ok(rigReady('rat') && rigReady('gary'));
 });
-test('the models load and clone (the rigs are ready)', () => { assert.equal(ready, true); assert.ok(rigReady('rat') && rigReady('gary')); });
 
 const world = (p, bone) => { p.root.updateMatrixWorld(true); return p.puppet.bones[bone].getWorldPosition(new THREE.Vector3()); };
 const target = (p, a) => { p.root.updateMatrixWorld(true); return p.parts.torso.localToWorld(new THREE.Vector3(a.x, a.y, a.z)); };
@@ -152,7 +154,8 @@ test('customers and crowds never get a rig (CPU): only a person who asks does', 
   const c = buildPerson({ seed: 'c7' });
   assert.equal(c.puppet, undefined); assert.equal(c.parts.chest.visible, true);
   const src = readFileSync(new URL('../web/js/main.js', import.meta.url), 'utf8');
-  assert.equal((src.match(/rig: 'rat'/g) ?? []).length, 1, 'only the crew\'s Rats (main.js) ask for the rat rig');
+  assert.match(src, /pocket: !CLASSIC/, 'the live crew uses the procedural Pocket Muni body');
+  assert.match(src, /loadRigs\(\['gary'\]\)/, 'only Gary needs a skinned model');
   assert.doesNotMatch(readFileSync(new URL('../web/js/crowd.js', import.meta.url), 'utf8'), /rig:/);
 });
 

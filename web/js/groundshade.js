@@ -1,0 +1,76 @@
+// Local ground projections for the range. One instanced draw for the moving
+// people, carts and fixed landmarks. No shadow-map render on the Xbox tier.
+import * as THREE from 'three';
+
+export function shadeTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const ramp = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [k, alpha] of [[0, 1], [0.64, 0.95], [0.82, 0.74], [1, 0]])
+    ramp.addColorStop(k, 'rgba(255,255,255,' + alpha + ')');
+  g.fillStyle = ramp;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+export function groundShade(scene, map, capacity = 192) {
+  const mat = new THREE.MeshBasicMaterial({ map, color: 0x112440, opacity: 0.46, transparent: true,
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, capacity);
+  mesh.name = 'range-shade';
+  mesh.count = 0;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1;
+  scene.add(mesh);
+  const m = new THREE.Matrix4();
+  let dx = 0, dz = 1, stretch = 1, count = 0;
+
+  function stamp(x, z, y, width, length) {
+    if (count >= capacity) return;
+    m.set(dz * width, 0, dx * length, x,
+          0, 1, 0, y + 0.017,
+          -dx * width, 0, dz * length, z,
+          0, 0, 0, 1);
+    mesh.setMatrixAt(count++, m);
+  }
+  function cast(x, z, y, width, height) {
+    const reach = height * stretch;
+    stamp(x + dx * reach * 0.45, z + dz * reach * 0.45, y, width, reach + width * 0.78);
+  }
+  return {
+    begin(sun, realShadows) {
+      count = 0;
+      const d = Math.hypot(sun.x, sun.z) || 1;
+      dx = -sun.x / d; dz = -sun.z / d;
+      stretch = Math.min(2.1, d / Math.max(0.1, sun.y));
+      mat.opacity = realShadows ? 0.26 : 0.46;
+    },
+    person(x, z, y, size, down = false) {
+      stamp(x, z, y, size * 0.86, size * 0.71);
+      cast(x, z, y, size * (down ? 1.42 : 0.57), size * (down ? 0.24 : 1.15));
+      if (!down) {
+        const d = size * stretch * 1.04;
+        stamp(x + dx * d, z + dz * d, y, size * 0.69, size * 0.63);
+      }
+    },
+    // Project the mast, sign and dimpled ball as a single connected silhouette.
+    landmark(x, z, kit) {
+      x += kit.mast[0]; z += kit.mast[1];
+      const shaft = kit.mastH * stretch, board = kit.signY * stretch;
+      stamp(x + dx * shaft * 0.5, z + dz * shaft * 0.5, 0, 0.39, shaft * 1.17);
+      stamp(x + dx * board, z + dz * board, 0, kit.signW * Math.abs(dz) + 0.3, kit.signH * stretch);
+      stamp(x + dx * shaft, z + dz * shaft, 0, kit.ballR * 2.15, kit.ballR * 2.4);
+    },
+    // Last in the batch so a crowded patch of turf never displaces a player.
+    ball(x, z, radius) {
+      stamp(x + dx * radius * 0.6, z + dz * radius * 0.6, 0, 2.6 * radius, 3.1 * radius);
+    },
+    cast,
+    finish() {
+      mesh.count = count;
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
+}

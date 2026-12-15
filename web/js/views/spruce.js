@@ -5,6 +5,7 @@
 //   4 lamps along the lot path (bulbs are MeshBasic: no real light)   5 the fountain in the yard
 import * as THREE from 'three';
 import { mergeKit } from '../returnkit.js';   // layout lane: the fountain's stone and water are one mesh
+import { flowerBoxGeometry } from '../landscape.js';
 import { SPRUCE, spruceTier, spruceLine, FENCE, FENCE_RUNS, fenceXs, LAMPS, FOUNTAIN, BEDS } from '../spruce.js';
 
 const FLAGS = [0xe0463a, 0xf2c230, 0x3a8fd9, 0x57b560, 0xffffff, 0xd96bb0];
@@ -62,16 +63,10 @@ export default {
       [SPRUCE.FLOWERS]() {
         const g = new THREE.Group();
         const beds = BEDS.map(x => ({ x, z: FENCE.z - 1.1 }));
-        const box = new THREE.InstancedMesh(new THREE.BoxGeometry(3.6, 0.35, 0.9), lam(0x6b4a2e), beds.length);
-        const m = new THREE.Matrix4(); beds.forEach((b, i) => { m.makeTranslation(b.x, 0.18, b.z); box.setMatrixAt(i, m); });
-        box.frustumCulled = false; g.add(box);
-        const PER = 7, blooms = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 6, 5), lam(0xffffff), beds.length * PER);
-        const c = new THREE.Color();
-        beds.forEach((b, i) => { for (let j = 0; j < PER; j++) {
-          m.makeTranslation(b.x - 1.5 + j * 0.5, 0.5 + ((i + j) % 3) * 0.05, b.z + (j % 2 ? 0.12 : -0.12)); blooms.setMatrixAt(i * PER + j, m);
-          blooms.setColorAt(i * PER + j, c.set(FLAGS[(i + j) % FLAGS.length]));
-        } });
-        blooms.frustumCulled = false; g.add(blooms);
+        const box = new THREE.InstancedMesh(flowerBoxGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }), beds.length);
+        const m = new THREE.Matrix4();
+        beds.forEach((b, i) => box.setMatrixAt(i, m.makeTranslation(b.x, 0, b.z)));
+        g.add(box);
         return g;
       },
       [SPRUCE.LAMPS]() {
