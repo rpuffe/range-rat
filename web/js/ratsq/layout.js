@@ -117,7 +117,7 @@ export function lookOf(crew, { venueName = '', low = false, calm = false } = {})
   if (!staff.length) staff.push({ name: 'Rat', shirt: PAL.orange });
   const day = Math.max(1, crew?.day | 0), top = players.length ? players[day % players.length] : null;   // the board is rehung every morning
   return {
-    crew: (typeof crew?.title === 'string' && crew.title.trim() ? crew.title.trim() : 'The Night Shift').slice(0, 22),
+    crew: (typeof crew?.title === 'string' && crew.title.trim() ? crew.title.trim() : 'The Night Shift').slice(0, 34),
     day, venue: venueName || 'Muni Range',
     cheese: Math.max(0, Math.floor((crew?.cash ?? 0) * CHEESE_PER_DOLLAR)),
     staff, star: (top?.name ?? staff[0].name).slice(0, 12),
