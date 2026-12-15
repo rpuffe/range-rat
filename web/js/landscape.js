@@ -5,11 +5,11 @@ import { mergeParts } from './boxmerge.js';
 
 export function fairwayGeometry() {
   const positions = [], colours = [], indices = [], normals = [];
-  const light = new THREE.Color(0x91bd40), dark = new THREE.Color(0x74a733);
-  const shoulder = new THREE.Color(0x538737), c = new THREE.Color();
+  const light = new THREE.Color(0x96c649), dark = new THREE.Color(0x75aa37);
+  const shoulder = new THREE.Color(0x427844), c = new THREE.Color();
   const rows = [];
   for (let z = -194; z < 10; z += 12) {
-    const cut = rows.length % 4 ? 0.94 : 1.04;
+    const cut = rows.length % 4 ? 0.90 : 1.08;
     rows.push([z + 0.24, cut], [z + 11.76, cut]);
   }
   rows[0][0] = -194;
@@ -20,9 +20,10 @@ export function fairwayGeometry() {
       const x = lane * 2 - 64 + edge;
       for (const [z, cut] of rows) {
         const i = positions.length / 3;
-        const tint = Math.sin(x * 0.43 + z * 0.21) * 0.035;
+        // Broad warm and cool swathes break up the repeating cut without extra texture taps.
+        const tint = .064*Math.sin(x*.31 + z*.16) + .052*Math.cos(x*.13 - z*.27);
         c.copy(lane % 2 ? light : dark).multiplyScalar(cut + tint)
-          .lerp(shoulder, THREE.MathUtils.smoothstep(Math.abs(x), 56, 63));
+          .lerp(shoulder, THREE.MathUtils.smoothstep(Math.abs(x), 53 + 1.7*Math.sin(z*.17), 63));
         positions.push(x, 0, z);
         colours.push(c.r, c.g, c.b);
         normals.push(0, 1, 0);

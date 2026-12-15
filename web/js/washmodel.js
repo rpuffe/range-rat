@@ -106,12 +106,26 @@ function geometry(parts, low) {
   }));
 }
 
+// Find the shapes that touch the grass once, before the primitives are merged.
+// A raised sign needs two footings, while the gnomes need five separate pads.
+function footings(parts) {
+  const pads = [];
+  for (const [kind,x,y,z,a,b,c] of parts) {
+    const bottom = y - (kind === 's' ? b : kind === 'c' ? c/2 : b/2);
+    if (bottom > .035 || pads.some(p => p.x === x && p.z === z)) continue;
+    const width = kind === 'b' ? a : kind === 's' ? a*2 : b*2;
+    const depth = kind === 'c' ? b*2 : kind === 's' ? c*2 : c;
+    pads.push({ x, z, width: width*1.18+.14, depth: depth*1.18+.14 });
+  }
+  return pads;
+}
+
 export function buildItem(id, { low = false } = {}) {
   const item = WEIRD_BY_ID[id];
   if (!item || !MODELS[id]) return null;
   const geo = geometry(MODELS[id], low);
   geo.computeBoundingBox();
-  return { geo, height: geo.boundingBox.max.y, ...washCoat(item.grime, geo.boundingBox) };
+  return { geo, pads: footings(MODELS[id]), height: geo.boundingBox.max.y, ...washCoat(item.grime, geo.boundingBox) };
 }
 
 // ---- the boots -----------------------------------------------------------------------------------------------------

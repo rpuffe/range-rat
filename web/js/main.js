@@ -2717,7 +2717,10 @@ function frameBody(now) {
   shade.cast(52, 22, 0, 18, 6);
   if (shedSign.g.visible) shade.cast(shedSign.g.position.x, shedSign.g.position.z, 0, 4.2, 2.7);
   if (garageView.group.visible) shade.cast(garageView.group.position.x, garageView.group.position.z, 0, 10, 4);
-  for (const v of cartViews) if (v?.g.visible) shade.cast(v.g.position.x, v.g.position.z, 0, 2.6, 2);
+  for (const v of cartViews) if (v?.g.visible) shade.vehicle(v.g, false, v.reels.visible ? v.reelWidth : 0, CART.REEL_AHEAD);
+  for (const w of WASH_TARGETS) {
+    if ((me.x-w.x)**2 + (me.z-w.z)**2 < 45**2) shade.washable(w);
+  }
   const k = 1 - Math.exp(-dt * 12);
   for (const o of others.values()) {
     o.g.position.x += (o.to.x - o.g.position.x) * k;
@@ -2744,8 +2747,6 @@ function frameBody(now) {
   for (const t of scenery.shadeTrees) {
     if ((me.x - t.x) ** 2 + (me.z - t.z) ** 2 < 65 ** 2) shade.cast(t.x, t.z, 0, 5.2 * t.s, 3.6 * t.s);
   }
-  drawBalls();
-  shade.finish();
 
   // Knocked flat: the camera drops to the grass and tips over, then gets up.
   // Movement resumes from the server's landing spot. Only the view interpolates the flight.
@@ -2826,6 +2827,9 @@ function frameBody(now) {
   mowe.update(crew.mower ?? null, me.id, crew.players?.[0]?.color); mowe.setPost(crew.moweWhistle > 0, crew.moweWhistle === 1, crew.moweWhistle === 3 && crew.moweWhistleBy !== me.id ? crew.moweWhistleBy : null);   // round 13 #5a: the whistle on its post, or on a mate's lanyard
   garyMarks.tick(sceneT);
   mowe.tick(dt, sceneT, me);   // playtest round 9: this call had slipped into the comment above (MOW-E froze at the origin)
+  if (mowe.root.visible) shade.vehicle(mowe.root, true);
+  drawBalls();
+  shade.finish();
   chestCheck.sync(crew.pond?.cave?.check ?? null, !!me.diving && inCaveOnly(me.x, me.z)); chestCheck.tick(dt);   // fb4 chest (not playing(): that is false while the overlay is up)
   kitchen.tick(dt);
   if (kitchen.isOpen && (!atShed(me) || me.down > 0)) kitchen.close();

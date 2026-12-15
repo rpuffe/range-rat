@@ -528,3 +528,49 @@ test('MOW-E reuses its shell, wheels and expressions across wash, rage and tame 
   assert.equal(kit.shell.name,'mower-shell');
   assert.ok(kit.shell.userData.rinse);
 });
+
+test('contact shadows follow wheels and reels and leave the ground during a victory hop', () => {
+  const scene = new THREE.Scene(), shade = groundShade(scene,null);
+  const root = new THREE.Group(), m = new THREE.Matrix4();
+  root.rotation.y = Math.PI/2;
+  root.position.set(12,0,5);
+  const mesh = scene.getObjectByName('range-shade');
+  shade.begin({x:0,y:1,z:0},false);
+  shade.vehicle(root,false,4,2);
+  shade.finish();
+  assert.equal(mesh.count,7);
+  mesh.getMatrixAt(2,m);
+  assert.equal(m.elements[12],10);
+  assert.equal(m.elements[14],5);
+  mesh.getMatrixAt(3,m);
+  assert.ok(Math.abs(m.elements[12]-11.2)<.001);
+  assert.ok(Math.abs(m.elements[14]-5.72)<.001);
+  for (const y of [0,.35]) {
+    root.position.y = y;
+    shade.begin({x:1,y:1,z:0},false);
+    shade.vehicle(root,true);
+    shade.finish();
+    assert.equal(mesh.count,y ? 3 : 7);
+  }
+  assert.equal(scene.children.length,1);
+});
+
+test('washables project their own separate feet with no extra mesh per prop', async () => {
+  const {buildItem} = await import('../web/js/washmodel.js');
+  const {WEIRD} = await import('../web/js/washrules.js');
+  const scene = new THREE.Scene(), shade = groundShade(scene,null);
+  for (const {id,x,z} of WEIRD) {
+    const {geo,material,pads} = buildItem(id,{low:true});
+    assert.ok(pads.length > 0 && pads.length <= 5,id);
+    if (id==='gnomes') assert.equal(pads.length,5);
+    if (id==='billboard') assert.equal(pads.length,2);
+    shade.begin({x:1,y:1,z:1},false);
+    shade.washable({id,x,z,pads,mesh:new THREE.Mesh(geo,material)});
+    shade.finish();
+    const batch = scene.getObjectByName('range-shade');
+    assert.equal(batch.count,id==='gnomes' ? 10 : 1+pads.length);
+    assert.ok(batch.instanceMatrix.array.every(Number.isFinite));
+    geo.dispose(); material.dispose();
+  }
+  assert.equal(scene.children.length,1);
+});

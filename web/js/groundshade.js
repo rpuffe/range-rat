@@ -27,11 +27,11 @@ export function groundShade(scene, map, capacity = 192) {
   const m = new THREE.Matrix4();
   let dx = 0, dz = 1, stretch = 1, count = 0;
 
-  function stamp(x, z, y, width, length) {
+  function stamp(x, z, y, width, length, sin = dx, cos = dz) {
     if (count >= capacity) return;
-    m.set(dz * width, 0, dx * length, x,
+    m.set(cos * width, 0, sin * length, x,
           0, 1, 0, y + 0.017,
-          -dx * width, 0, dz * length, z,
+          -sin * width, 0, cos * length, z,
           0, 0, 0, 1);
     mesh.setMatrixAt(count++, m);
   }
@@ -43,7 +43,7 @@ export function groundShade(scene, map, capacity = 192) {
     begin(sun, realShadows) {
       count = 0;
       const d = Math.hypot(sun.x, sun.z) || 1;
-      dx = -sun.x / d; dz = -sun.z / d;
+      dx = -sun.x / d; dz = sun.x || sun.z ? -sun.z / d : 1;
       stretch = Math.min(2.1, d / Math.max(0.1, sun.y));
       mat.opacity = realShadows ? 0.26 : 0.46;
     },
@@ -53,6 +53,33 @@ export function groundShade(scene, map, capacity = 192) {
       if (!down) {
         const d = size * stretch * 1.04;
         stamp(x + dx * d, z + dz * d, y, size * 0.69, size * 0.63);
+      }
+    },
+    // Rotate the contact patches with the wheels. The wider cast follows the sun.
+    vehicle(root, mower = false, reelWidth = 0, reelAhead = 0) {
+      const { x, z } = root.position;
+      const sin = Math.sin(root.rotation.y), cos = Math.cos(root.rotation.y);
+      const half = mower ? .99 : .72;
+      cast(x,z,0,mower ? 2.18 : 2.6,2);
+      stamp(x,z,0,half*2.3,2.74,sin,cos);
+      if (mower) stamp(x-1.34*sin,z-1.34*cos,0,2.65,1.16,sin,cos);
+      if (reelWidth > 0) stamp(x-reelAhead*sin,z-reelAhead*cos,0,reelWidth*1.16,.68,sin,cos);
+      if (root.position.y > .08) return;
+      for (let i=0; i<4; i++) {
+        const side = i%2 ? half : -half;
+        const axle = mower ? (i<2 ? -.698 : .698) : (i<2 ? -.8 : .85);
+        stamp(x+side*cos+axle*sin,z-side*sin+axle*cos,0,mower ? .61 : .44,.7,sin,cos);
+      }
+    },
+    washable(target) {
+      const { x,z,mesh,id } = target;
+      const bounds = mesh.geometry.boundingBox;
+      const width = bounds.max.x-bounds.min.x, height = bounds.max.y;
+      if (id !== 'gnomes') cast(x,z,0,Math.min(width,2.7),height*.81);
+      for (const pad of target.pads) {
+        // Washables face the range, rotated half a turn at placement.
+        if (id === 'gnomes') cast(x-pad.x,z-pad.z,0,.43,height*.86);
+        stamp(x-pad.x,z-pad.z,0,pad.width,pad.depth,0,1);
       }
     },
     // Project the mast, sign and dimpled ball as a single connected silhouette.

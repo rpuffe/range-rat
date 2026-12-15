@@ -60,7 +60,7 @@ export default {
         mesh.castShadow = false; mesh.matrixAutoUpdate = false; mesh.updateMatrix();
         const sign = signSprite(w.msg); sign.position.set(w.x, m.height + SIGN_Y, w.z); sign.visible = false; sign.renderOrder = 5;
         root.add(mesh, sign);
-        const tgt = { mesh, rinse: m.rinse, id: w.id, x: w.x, y: Math.min(1.2, m.height * 0.5), z: w.z, r: Math.max(0.8, w.r), dirt: 1 };
+        const tgt = { mesh, pads: m.pads, rinse: m.rinse, id: w.id, x: w.x, y: Math.min(1.2, m.height * 0.5), z: w.z, r: Math.max(0.8, w.r), dirt: 1 };
         WASH_TARGETS.push(tgt);
         items.push({ w, mesh, sign, model: m, tgt });
       }

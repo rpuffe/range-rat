@@ -56,6 +56,11 @@ Xbox Auto uses the existing clean masks on the targeted mat, sign or
 return and the small droplet pool. Keep the feedback independent of
 the server wash rate.
 
+The shared ground shadow batch includes the carts, MOW-E and washable
+props. Generate prop contact points once in local coordinates from the
+primitive list. Submit the vehicle and crew shadows before nearby balls
+so a pile of balls cannot exhaust the buffer first.
+
 MOW-E uses the indexed parts in `web/js/mowekit.js` and a local wash
 volume. The server locks each attack before it fires. Keep the striped
 charge lane and its swept collision on the same path in `mowe.js`.
