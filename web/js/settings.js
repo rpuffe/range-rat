@@ -6,10 +6,11 @@
 export const KEY = 'rangerat.settings.v1';
 export const HINTS_KEY = 'rangerat.hints.v1';
 
-export const DEFAULTS = Object.freeze({ master: 1, sfx: 1, ambience: 1, pa: 1, paMode: 'voice', look: 1, invertY: false, graphics: 'auto', textSize: 100, reduceMotion: false, deckReplays: true });   // deckReplays: council round 10 #4, the Deck Cam
+export const DEFAULTS = Object.freeze({ master: 1, sfx: 1, ambience: 1, pa: 1, paMode: 'voice', look: 1, invertY: false, graphics: 'auto', antialias: 'auto', textSize: 100, reduceMotion: false, deckReplays: true });   // deckReplays: council round 10 #4, the Deck Cam
 export const TEXT_SIZES = [100, 125, 150];   // percent; scales the whole UI (everything is in em)
 export const LIMITS = Object.freeze({ master: [0, 1], sfx: [0, 1], ambience: [0, 1], pa: [0, 1], look: [0.25, 3] });
 export const PA_MODES = ['voice', 'captions'];
+const AA_MODES = ['auto', 'on', 'off'];
 export const GRAPHICS = ['auto', 'high', 'low'];   // auto: low on Xbox, high elsewhere (perf.js)
 
 const num = (v, lo, hi, d) => {
@@ -24,6 +25,7 @@ export function sanitize(raw) {
   for (const k of Object.keys(LIMITS)) out[k] = num(r[k], LIMITS[k][0], LIMITS[k][1], DEFAULTS[k]);
   out.paMode = PA_MODES.includes(r.paMode) ? r.paMode : DEFAULTS.paMode;
   out.invertY = r.invertY === true;
+  out.antialias = AA_MODES.includes(r.antialias) ? r.antialias : DEFAULTS.antialias;
   out.graphics = GRAPHICS.includes(r.graphics) ? r.graphics : DEFAULTS.graphics;
   const ts = num(r.textSize, 0, 1000, NaN);
   out.textSize = Number.isFinite(ts) ? TEXT_SIZES.reduce((a, b) => (Math.abs(b - ts) < Math.abs(a - ts) ? b : a)) : DEFAULTS.textSize;
@@ -219,7 +221,7 @@ export function padAdjust(el, dx) {
 // from GET /api/credits (web/js/credits.js). Settings opens before play, so it spoils nothing either (owner rule).
 
 // Fill `root` with the settings controls. onBack: the Back button or Esc (B is handled by main.js).
-export function render(root, { onBack } = {}) {
+export function render(root, { onBack, aaStatus } = {}) {
   const s = get();
   root.innerHTML = `<h1>Settings</h1>
   <div class="settings-grid">
@@ -228,6 +230,7 @@ export function render(root, { onBack } = {}) {
     <div class="srow"><span>Corporate PA</span><button type="button" class="quiet" data-toggle="paMode"></button><output></output></div>
     <div class="srow"><span>Invert look Y</span><button type="button" class="quiet" data-toggle="invertY"></button><output></output></div>
     <div class="srow"><span>Graphics</span><button type="button" class="quiet" data-toggle="graphics"></button><output></output></div>
+    <div class="srow"><span>Anti-aliasing</span><button type="button" class="quiet" data-toggle="antialias" aria-label="Anti-aliasing"></button><output></output></div>
     <div class="srow"><span>Text size</span><button type="button" class="quiet" data-toggle="textSize"></button><output></output></div>
     <div class="srow"><span>Reduce motion</span><button type="button" class="quiet" data-toggle="reduceMotion"></button><output></output></div>
     <div class="srow"><span>Deck replays</span><button type="button" class="quiet" data-toggle="deckReplays"></button><output></output></div>
@@ -240,6 +243,11 @@ export function render(root, { onBack } = {}) {
     const c = get();
     root.querySelector('[data-toggle="paMode"]').textContent = c.paMode === 'voice' ? 'Voice + captions' : 'Captions only';
     root.querySelector('[data-toggle="invertY"]').textContent = c.invertY ? 'On' : 'Off';
+    const aa = root.querySelector('[data-toggle="antialias"]');
+    const mode = { auto: 'Auto', on: 'On', off: 'Off' }[c.antialias];
+    const status = aaStatus?.(c);
+    aa.textContent = status ? mode + ' · ' + status : mode;
+    aa.setAttribute('aria-label', 'Anti-aliasing ' + aa.textContent);
     root.querySelector('[data-toggle="graphics"]').textContent = { auto: 'Auto', high: 'High', low: 'Low (smoother)' }[c.graphics];
     root.querySelector('[data-toggle="textSize"]').textContent = c.textSize + '%';
     root.querySelector('[data-toggle="reduceMotion"]').textContent = c.reduceMotion ? 'On' : 'Off';
@@ -252,6 +260,10 @@ export function render(root, { onBack } = {}) {
   }));
   root.querySelector('[data-toggle="paMode"]').addEventListener('click', () => { set({ paMode: get().paMode === 'voice' ? 'captions' : 'voice' }); paint(); });
   root.querySelector('[data-toggle="invertY"]').addEventListener('click', () => { set({ invertY: !get().invertY }); paint(); });
+  root.querySelector('[data-toggle="antialias"]').addEventListener('click', () => {
+    set({ antialias: AA_MODES[(AA_MODES.indexOf(get().antialias) + 1) % AA_MODES.length] });
+    paint();
+  });
   root.querySelector('[data-toggle="graphics"]').addEventListener('click', () => { set({ graphics: GRAPHICS[(GRAPHICS.indexOf(get().graphics) + 1) % GRAPHICS.length] }); paint(); });
   root.querySelector('[data-toggle="textSize"]').addEventListener('click', () => { set({ textSize: TEXT_SIZES[(TEXT_SIZES.indexOf(get().textSize) + 1) % TEXT_SIZES.length] }); paint(); });
   root.querySelector('[data-toggle="reduceMotion"]').addEventListener('click', () => { set({ reduceMotion: !get().reduceMotion }); paint(); });

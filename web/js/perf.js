@@ -22,6 +22,14 @@ export const baseTier = (graphics, ua) => graphics === 'high' ? 'high' : graphic
 
 // The whole quality profile for a tier plus Auto's steps (0..3):
 //   1: render scale 0.85, 2: shadows off, 3: customers down to 6.
+// WebGL fixes native multisampling at context creation. Explicit choices leave
+// the console resolution, shadow and character budgets alone.
+export function wantsAA(settings, ua) {
+  if (settings.antialias === 'on') return true;
+  if (settings.antialias === 'off') return false;
+  return profileFor(baseTier(settings.graphics, ua)).antialias;
+}
+
 // Tiers: 'high', 'low', and 'xbox' (Low plus the console's cuts; .low is true for it too, so every Low path applies).
 // Wave 2 (owner: "prioritize performance even if graphics get worse"): Low has no shadows and no MSAA either.
 export function profileFor(tier, steps = 0) {

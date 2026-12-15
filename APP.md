@@ -15,6 +15,11 @@ how to run and verify it locally, gotchas, and decisions.
   uses Metal on macOS and Direct3D on Windows. Use `--trail` to inspect
   the two bridge crossings. Short cart runs can include Gary's arrival
   in the scene growth metric.
+- Native anti-aliasing is set on WebGL context creation. Settings > Anti-aliasing
+  overrides the tier after a reload. Use `--aa on` or `--aa off` with
+  `scripts/xbox-stress.mjs` to compare the same graphics profile. Auto
+  requests multisampling on High only. The settings panel reports the
+  actual browser context and flags pending changes.
 - With Node 26, use `node --test test/*.test.mjs` to expand the test files.
 
 ## Pocket Muni

@@ -138,3 +138,22 @@ test('hinter fires each new hint once, with the gap, and remembers it', () => {
   assert.equal(shown.filter(x => x === 'dive').length, 1);
   assert.deepEqual(loadSeen(st).filter(x => ['bank', 'crank', 'dive'].includes(x)).sort(), ['bank', 'crank', 'dive']);
 });
+
+test('native AA can be set independently of the Xbox graphics tier and survives a reload', async () => {
+  const { wantsAA, baseTier, profileFor } = await import('../web/js/perf.js');
+  const ua = 'Xbox One';
+  const st = mem();
+  assert.equal(sanitize({ antialias: true }).antialias, 'auto');
+  assert.equal(wantsAA(load(st), ua), false);
+  assert.equal(wantsAA(load(st), 'desktop'), true);
+  for (const antialias of ['on','off','auto']) {
+    save({ graphics: 'auto', antialias }, st);
+    const current = load(st);
+    assert.equal(current.antialias, antialias);
+    assert.equal(wantsAA(current, ua), antialias === 'on');
+    const profile = profileFor(baseTier(current.graphics, ua));
+    assert.equal(profile.maxH, 720);
+    assert.ok(profile.dynRes);
+  }
+  assert.equal(wantsAA({ graphics:'high', antialias:'off' }, ua), false);
+});

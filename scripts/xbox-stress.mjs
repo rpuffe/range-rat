@@ -6,7 +6,7 @@
 // prints the frame-time numbers plus anything that would read as a "crash" on the console.
 //
 //   node scripts/xbox-stress.mjs [--scenarios cart-muni,cart-club,club4p,endless,mowe] [--secs 60] [--throttle 6] [--up '{"robot":1}']
-//                                [--graphics auto|low|high|xbox] [--ua xbox|desktop] [--size 1920x1080]
+//                                [--graphics auto|low|high|xbox] [--aa auto|on|off] [--ua xbox|desktop] [--size 1920x1080]
 //                                [--url http://localhost:8094] [--browser <exe>] [--headful] [--json out.json] [--keep]
 //                                [--profile] [--trail] [--leaks] [--calls] [--shot <path prefix>] [--eval <js>] [--knife]
 //   --knife    fb4-skin: the crew owns the karambit (fb4-knife2: tier 2; --knife 1 the standard knife), and after the scenario's setup this seat keeps its knife out (the hands slot;
@@ -259,7 +259,7 @@ async function openPage(cdpPort, preset, tweak = s => s) {
   if (LEAKS) await page.send('Page.addScriptToEvaluateOnNewDocument', { source: LEAK_HOOK });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { sessionStorage.setItem('range-rat.seat', ${JSON.stringify(JSON.stringify(seat))}); } catch {}` });
   const g = GRAPHICS === 'xbox' ? 'auto' : GRAPHICS;
-  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('rangerat.settings.v1', ${JSON.stringify(JSON.stringify({ graphics: g }))}); } catch {}` });
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('rangerat.settings.v1', ${JSON.stringify(JSON.stringify({ graphics: g, antialias: opt('--aa', 'auto') }))}); } catch {}` });
   await page.send('Page.bringToFront'); await page.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
   await page.send('Page.navigate', { url: `${base}/?debug&perf` });
   const ev = async (expr, timeout = 30000) => {

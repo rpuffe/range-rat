@@ -88,7 +88,7 @@ import { applyCurrent } from './creekdive.js';   // council round 10 #5: builder
 import { createViews } from './views/index.js';
 import { joinLine } from './joinline.js';   // loop 11 (C #5)
 import { guardFrame, guardContext } from './glguard.js';   // the perf lane: a frame throw or a lost context never leaves a dead screen
-import { createPerf, profileFor, baseTier } from './perf.js';
+import { createPerf, wantsAA } from './perf.js';
 import { createPace } from './pace.js'; const pace = createPace({ search: location.search, storage: (() => { try { return sessionStorage; } catch { return null; } })(), clipboard: navigator.clipboard }); pace.bind(document.getElementById('pace-copy'));   // ?pace: the pace log
 import { setHeavyRate } from './venues.js';
 import { createProps } from './props.js';
@@ -164,8 +164,13 @@ const sweep = createSweep({ root: document.getElementById('crosshair')?.parentEl
 
 // ---------------------------------------------------------------- scene
 const canvas = $('c');
-// The perf lane: MSAA only on High (it's fixed when the context is made; Low and the Xbox tier skip it, a big GPU saving at 1080p).
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: profileFor(baseTier(SET.get().graphics, navigator.userAgent)).antialias });
+const requestedAA = wantsAA(SET.get(), navigator.userAgent);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: requestedAA });
+function aaStatus(settings) {
+  if (wantsAA(settings, navigator.userAgent) !== requestedAA) return 'Reload to apply';
+  const active = renderer.getContext().getContextAttributes()?.antialias;
+  return active ? 'Active' : requestedAA ? 'Unavailable' : 'Inactive';
+}
 renderer.shadowMap.enabled = true;
 // Graphics tiers + the ?perf overlay (perf.js): pixel ratio / render-height cap come from resize() via perf.size().
 const perf = createPerf({ renderer, ua: navigator.userAgent, graphics: SET.get().graphics, search: location.search });
@@ -1955,7 +1960,7 @@ function toggleStore(on = !storeOpen) {
 function openSettings(on) {
   $('settings').classList.toggle('hidden', !on);
   $('pause').classList.toggle('hidden', on || !paused);
-  if (on) { SET.render($('settings'), { onBack: () => openSettings(false) }); focusFirst($('settings')); }
+  if (on) { SET.render($('settings'), { aaStatus, onBack: () => openSettings(false) }); focusFirst($('settings')); }
   else if (paused) $('settings-open').focus();   // fb2 qa: B hands focus back to the Settings button
   else focusFirst($('pause'));
 }
