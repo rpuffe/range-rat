@@ -81,7 +81,10 @@ Play a local pour on a confirmed deposit or tube feed. The later tube
 payout must not empty a new load. Xbox Auto caps flight visuals at 24
 instances, with at most 12 per pour. Reduce Motion skips these effects.
 
-`web/js/park.js` bakes shade into tree and cloud vertices. Use the denser
+`web/js/park.js` bakes shade into tree and cloud vertices. `parkHills` builds the
+skyline as one mesh: three ridges with small woods on the nearest. Keep the
+near ridge a warm, bright green and let only the far ones go hazy blue.
+Keep the fairway's `macro` low in `main.js`: blotchy grass reads as dirt. Use the denser
 crown only beside the yard. The return landmarks project into the same
 bounded ground shadow buffer as the players. The first lobby frames have
 no crew upgrades yet, so field returns default to tier zero.

@@ -574,3 +574,22 @@ test('washables project their own separate feet with no extra mesh per prop', as
   }
   assert.equal(scene.children.length,1);
 });
+
+test('wooded hills stay outside every venue and within the old skyline triangle budget', async () => {
+  const { parkHills } = await import('../web/js/park.js');
+  const { MAP } = await import('../web/js/map.js');
+  for (const low of [true,false]) {
+    const hills = parkHills(low);
+    const { position, normal, color } = hills.attributes;
+    const oldHills = (low ? 16 : 26) + 18;
+    assert.ok(hills.index.count / 3 <= oldHills * 32 * 30, 'triangles ' + hills.index.count / 3);
+    assert.equal(position.count, color.count);
+    assert.equal(position.count, normal.count);
+    for (const a of [position,normal,color]) assert.ok(a.array.every(Number.isFinite));
+    for (let i=0; i<position.count; i++) {
+      const x = position.getX(i), z = position.getZ(i);
+      assert.ok(x < MAP.FIELD.xMin || x > MAP.YARDS.xMax || z < MAP.FIELD.zMin || z > MAP.FIELD.zMax);
+    }
+    hills.dispose();
+  }
+});
