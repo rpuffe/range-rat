@@ -48,7 +48,7 @@ export const MINI = {
   GATE: { x: -64, z: -20 },                              // Gary drives in from here...
   INSPECT: { x: -10, z: -24 },                           // ...and parks here with his clipboard
   CART_PARK: { x: 5, z: -27 },
-  CART_LOOP: [[5, -22], [30, -6], [34, 30], [10, 44], [-12, 40], [-34, 6], [-30, -18], [-8, -24]],   // round the felt, clear of the pond
+  CART_LOOP: [[5, -22], [30, -6], [34, 30], [10, 44], [-12, 42], [-36, 34], [-37, 6], [-30, -18], [-8, -24]],   // round the felt, clear of the pond
   WASH: { x: 47, z: -31 },                               // the muddy bay sign the washer keeps cleaning
   STUCK: { x: -30, z: 13 },                              // where the cart bogs down (the pond's rim)
   BALL_R: 0.42, GOLF_R: 2.135, MOUSE_H: 6.5,

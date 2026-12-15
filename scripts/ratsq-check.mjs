@@ -31,6 +31,8 @@ try {
   for (let i = 0; i < 30; i++) { await b.ev('rr.startShift(), true'); if (await b.waitFor("rr.crew.phase === 'shift'", 2)) break; }
   await clearCards(b);
   if (!flag('--hud')) await b.ev("(() => { const s = document.createElement('style'); s.textContent = 'body > *:not(canvas):not(#ratsq-veil) { visibility: hidden !important; }'; document.head.append(s); })(), true");
+  // Pictures only: my own carried tool (it hangs off the camera) out of the way.
+  if (SHOTS && !flag('--tool')) await b.ev("(() => { for (const c of rr.camera.children) Object.defineProperty(c, 'visible', { get: () => false, set() {} }); })(), true");
   const shot = async name => { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); const s = await b.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 88 }); writeFileSync(join(SHOTS, name + '.jpg'), Buffer.from(s.data, 'base64')); console.log('shot', name); };
   const stand = (dx, dz, pitch) => b.ev(`(() => { const me = rr.me; me.x = ${HOLE.x + dx}; me.z = ${HOLE.z + dz}; me.yaw = Math.atan2(-(${HOLE.x} - me.x), -(${HOLE.z} - me.z)); me.pitch = ${pitch}; })(), true`);
   const info = () => b.ev('(() => { const r = rr.renderer.info; return { calls: r.render.calls, tris: r.render.triangles, geo: r.memory.geometries, tex: r.memory.textures, prog: r.programs?.length ?? 0 }; })()');

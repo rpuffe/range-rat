@@ -1,6 +1,6 @@
 // Range Rat²: the way in, as seen from the range. A mouse hole in the Rat Cabin's floor slab, dressed like a tiny Pocket
 // Muni shopfront, and the clues that lead to it: footprints from the hat stand, crumbs, a thimble, the mice's own
-// ball-on-a-pole landmark. One merged vertex-coloured mesh and one small glow quad; no texture, no per-frame work
+// ball-on-a-pole landmark. One merged vertex-coloured mesh and one small additive glow mesh; no texture, no per-frame work
 // unless a Rat is close (views/ratsq.js flickers the glow then). Range frame, metres.
 import * as THREE from 'three';
 import { mergeParts } from '../boxmerge.js';
@@ -49,8 +49,17 @@ export function buildEntrance(low = false) {
 
   const mesh = new THREE.Mesh(mergeParts(parts), new THREE.MeshLambertMaterial({ vertexColors: true }));
   mesh.name = 'ratsq-door'; g.add(mesh);
-  // The light inside: a warm quad just in front of the dark arch.
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.62, H * 0.5), new THREE.MeshBasicMaterial({ color: PAL.glow, transparent: true, opacity: 0.85 }));
-  glow.position.set(X, yb + H * 0.3, Z + 0.0095); glow.name = 'ratsq-glow'; g.add(glow);
+  // The light inside: a warm quad in the arch and its spill across the paving (one additive mesh, vertex colours, no
+  // texture). From standing height the spill is what you notice first.
+  const pos = [], col = [], idx = [], gw = W * 0.31, gy0 = yb + 0.01, gy1 = yb + H * 0.62, gz = Z + 0.0095;
+  const v = (x, y, z, k) => { pos.push(x, y, z); col.push(1.0 * k, 0.66 * k, 0.26 * k); return pos.length / 3 - 1; };
+  { const a0 = v(X - gw, gy0, gz, 1), a1 = v(X + gw, gy0, gz, 1), a2 = v(X + gw, gy1, gz, 0.55), a3 = v(X - gw, gy1, gz, 0.55); idx.push(a0, a1, a2, a0, a2, a3); }
+  const fan = low ? 8 : 12, c0 = v(X, yb + 0.004, Z + 0.02, 0.26), R = 0.34;
+  let prev = -1;
+  for (let i = 0; i <= fan; i++) { const a = Math.PI * (0.12 + 0.76 * i / fan), k = v(X + Math.cos(a) * R * 0.8, yb + 0.004, Z + 0.02 + Math.sin(a) * R, 0); if (prev >= 0) idx.push(c0, k, prev); prev = k; }
+  const gg = new THREE.BufferGeometry();
+  gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); gg.setIndex(idx);
+  const glow = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  glow.name = 'ratsq-glow'; glow.renderOrder = 2; g.add(glow);
   return { group: g, glow };
 }
