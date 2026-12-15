@@ -1,0 +1,68 @@
+// The Upper Deck's structure and the bay dividers (Pocket Muni). Built for the Xbox first: everything fixed on the deck
+// (legs, back wall, rail posts, the striped beam, the stairs) is ONE vertex-coloured mesh, and the dividers are ONE
+// InstancedMesh of a small merged panel. Nothing here runs per frame. The deck's floor stays its own mesh in venues.js
+// (it fades while the camera is under it). Budgets are pinned in test/deckkit.test.mjs.
+import * as THREE from 'three';
+import { mergeParts } from './boxmerge.js';
+
+export const DECK_ART = Object.freeze({
+  X0: -20, X1: 20, Z0: 2, Z1: 6, Y: 3,        // the floor's footprint and its top (venues.js live.deck)
+  WALL_Z: 6.1, WALL_TOP: 6.2,                 // the back wall
+  RAIL_Z: 2.15, BEAM_Y: 4.86,                 // the bay posts at the front, and the beam over them
+  STAIR_X0: -24.55, STEP: 0.9, RISE: 0.5, STEPS: 6, STAIR_Z: 4, STAIR_D: 3,   // the stairs at the left end, rising toward +x
+});
+const CREAM = 0xfbf1dc, RED = 0xe04e37, TEAL = 0x1d7f6b, TEAL_D = 0x16604f, GOLD = 0xf3b63a, STONE = 0xdccfb6;
+const box = (w, h, d, color, x, y, z, o = {}) => ({ w, h, d, color, x, y, z, ...o });
+
+// The deck's fixed structure, in the range's frame. 1 draw call.
+export function deckGeometry() {
+  const A = DECK_ART, P = [], len = A.X1 - A.X0, xc = (A.X0 + A.X1) / 2;
+  // The legs: cream posts on teal feet, a teal cap under the floor.
+  for (let i = 0; i <= 10; i++) {
+    const x = -19.6 + i * 3.92, z = 3.9;
+    P.push(box(0.3, 2.7, 0.3, CREAM, x, 1.35, z), box(0.46, 0.36, 0.46, TEAL, x, 0.18, z), box(0.5, 0.14, 0.5, TEAL, x, 2.63, z));
+  }
+  // A fascia round the floor's edge.
+  P.push(box(len + 0.1, 0.34, 0.08, TEAL, xc, A.Y - 0.15, A.Z0 - 0.04));
+  for (const s of [-1, 1]) P.push(box(0.08, 0.34, A.Z1 - A.Z0, TEAL, s * (len / 2 + 0.04), A.Y - 0.15, (A.Z0 + A.Z1) / 2));
+  // The back wall: a teal wainscot, cream boards between teal pilasters, a cap, and a red and cream parapet.
+  P.push(box(len, 0.9, 0.3, TEAL, xc, A.Y + 0.45, A.WALL_Z), box(len, 1.84, 0.26, CREAM, xc, A.Y + 1.82, A.WALL_Z), box(len + 0.2, 0.16, 0.42, CREAM, xc, A.Y + 2.82, A.WALL_Z));
+  for (let i = 0; i < 20; i++) P.push(box(len / 20, 0.3, 0.3, i % 2 ? CREAM : RED, A.X0 + (i + 0.5) * len / 20, A.WALL_TOP - 0.15, A.WALL_Z));
+  for (let i = 0; i <= 10; i++) P.push(box(0.3, 2.9, 0.4, TEAL, A.X0 + i * 4, A.Y + 1.45, A.WALL_Z));
+  for (let i = 0; i < 10; i++) P.push(box(0.5, 0.5, 0.32, GOLD, A.X0 + 2 + i * 4, A.Y + 1.85, A.WALL_Z, { rz: Math.PI / 4 }));   // a diamond a bay
+  // The bay posts at the front, the striped beam over them and the low rail.
+  for (let i = 0; i <= 10; i++) P.push(box(0.22, 1.8, 0.22, CREAM, A.X0 + i * 4, A.Y + 0.9, A.RAIL_Z), box(0.34, 0.2, 0.34, TEAL, A.X0 + i * 4, A.Y + 0.1, A.RAIL_Z));
+  for (let i = 0; i < 20; i++) P.push(box(len / 20, 0.22, 0.26, i % 2 ? CREAM : RED, A.X0 + (i + 0.5) * len / 20, A.BEAM_Y, A.RAIL_Z));
+  P.push(box(len, 0.08, 0.08, GOLD, xc, A.Y + 0.5, A.RAIL_Z - 0.05));
+  // The stairs: stone steps with a red runner, and a gold handrail on cream balusters down each side.
+  const zs = [A.STAIR_Z - A.STAIR_D / 2 + 0.05, A.STAIR_Z + A.STAIR_D / 2 - 0.05];
+  for (let i = 0; i < A.STEPS; i++) {
+    const x = A.STAIR_X0 + i * A.STEP, h = (i + 1) * A.RISE;
+    P.push(box(A.STEP, h, A.STAIR_D, STONE, x, h / 2, A.STAIR_Z), box(A.STEP + 0.05, 0.07, A.STAIR_D + 0.08, CREAM, x - 0.025, h - 0.035, A.STAIR_Z), box(A.STEP, 0.03, 1.6, RED, x, h + 0.015, A.STAIR_Z));
+    for (const z of zs) P.push(box(0.07, 0.9, 0.07, CREAM, x, h + 0.45, z));
+  }
+  const run = (A.STEPS - 1) * A.STEP, rise = (A.STEPS - 1) * A.RISE, rl = Math.hypot(run, rise) + 0.5;
+  for (const z of zs) P.push(box(rl, 0.08, 0.1, GOLD, A.STAIR_X0 + run / 2, A.RISE + rise / 2 + 0.9, z, { rz: Math.atan2(rise, run) }));
+  const g = mergeParts(P);
+  g.computeBoundingSphere(); g.computeBoundingBox();
+  return g;
+}
+
+// One bay divider about the middle of its foot, running along z: a cream board in a teal frame.
+export const DIVIDER = Object.freeze({ H: 1.1, LEN: 1.8 });
+export function dividerGeometry() {
+  const D = DIVIDER, e = D.LEN / 2 - 0.05, P = [
+    box(0.06, 0.72, D.LEN - 0.2, CREAM, 0, 0.6, 0),
+    box(0.1, D.H, 0.1, TEAL, 0, D.H / 2, -e), box(0.1, D.H, 0.1, TEAL, 0, D.H / 2, e),
+    box(0.09, 0.08, D.LEN, TEAL, 0, D.H - 0.04, 0), box(0.08, 0.1, D.LEN - 0.2, TEAL_D, 0, 0.19, 0),
+  ];
+  return mergeParts(P);
+}
+
+// The dividers at [[x, z]] (each one's middle): one InstancedMesh, written once. venues.js sets .count as bays are built.
+export function buildDividers(spots, mat) {
+  const im = new THREE.InstancedMesh(dividerGeometry(), mat, spots.length), M = new THREE.Matrix4();
+  spots.forEach(([x, z], i) => im.setMatrixAt(i, M.makeTranslation(x, 0, z)));
+  im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; im.name = 'bay_dividers';
+  return im;
+}

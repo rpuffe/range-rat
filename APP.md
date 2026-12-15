@@ -166,3 +166,13 @@ first in its index. While the camera is inside the car, its
 Keep the roof flat at `LIFT_ART.ROOF` (Gary stands there) and the mast's
 radius unchanged (the star named Gary frames it). The budgets are pinned
 in `test/lift.test.mjs`.
+
+## The Upper Deck and the bay dividers
+
+`web/js/deckkit.js` merges the deck's legs, back wall, bay posts, striped
+beam, rail and stairs into one mesh. The floor stays its own mesh in
+`venues.js` because it fades while the camera is under it. The bay
+dividers are one InstancedMesh of a small merged panel, and
+`live.setBays` still sets its count. Keep the bay openings clear between
+the low rail and the beam. The budgets are pinned in
+`test/deckkit.test.mjs`.

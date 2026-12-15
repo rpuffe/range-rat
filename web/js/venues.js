@@ -10,6 +10,7 @@ import { SIGN_BY_ID, yawOf, tagSign, JUMBO } from './signs.js';
 import { LINE_Z } from './bays.js';   // the mat line's z (the Club's awning and dividers follow it)
 import { standGeometry, fanMaterial, buildFans } from './stands.js';
 import { buildLift, lightYs, mastR } from './lift.js';
+import { deckGeometry, buildDividers } from './deckkit.js';
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
 
 export const SIGN_TEXT = [
@@ -98,9 +99,10 @@ export function createVenues(scene, { low = () => false } = {}) {
       // white dividers between the mats (mats at x -18..18 step 4; dividers at +-2 offsets)
       // Round 11 (bays.js): in build order, so the drawn count follows the bays built: the old ten's eleven, then the new
       // wing's (x -28..-48: -26, -30 .. -50). live.setBays(n) shows n + 1 (n + 2 once the wing starts: the crew bay's gap).
-      const dv = []; for (let i = 0; i <= 10; i++) dv.push([-20 + i * 4, 0.55, LINE_Z + 1.0, 0.08, 1.1, 1.8]);
-      for (let i = 0; i <= 6; i++) dv.push([-26 - i * 4, 0.55, LINE_Z + 1.0, 0.08, 1.1, 1.8]);
-      const dvm = boxes(dv, white); g.add(dvm);
+      // Pocket Muni (deckkit.js): a cream board in a teal frame, still one instanced draw.
+      const dv = []; for (let i = 0; i <= 10; i++) dv.push([-20 + i * 4, LINE_Z + 1.0]);
+      for (let i = 0; i <= 6; i++) dv.push([-26 - i * 4, LINE_Z + 1.0]);
+      const dvm = buildDividers(dv, lambert(0xffffff, { vertexColors: true, emissive: 0x2a2319 })); g.add(dvm);
       // the wing's own awning (the old one stops at x -23.5): one roof and valance, stretched over the wing bays built
       const wing = new THREE.Group(); g.add(wing);
       const wRoof = box(1, 0.25, 3.2, green, 0, 3.1, LINE_Z), wVal = box(1, 0.5, 0.12, white, 0, 2.85, LINE_Z - 1.55);
@@ -142,7 +144,6 @@ export function createVenues(scene, { low = () => false } = {}) {
       // The Upper Deck: x +-20 (it used to run to 23.5, over the ball washer at 21.5), z 2..6, top y 3.
       // The stairs climb from x -25 to the deck's left end at -20. The deck loungers stand at its rail (z 2.4).
       const g = grp('tiered');
-      const conc = TEX.mat('concrete', 0x8d8f96, { world: 2, bump: 1 }), dark = lambert(0x23252d);
       // Council round 12, 4a (builder 4): the black slab. The underside read as a void (black-on-black under a top-lit
       // deck), so the decking glows a warm wood (emissive, one material, no new draw call) and the back wall is a mid
       // grey. And a cutaway: while the camera is under the deck the floor fades to 35 % (DECK_CUT), set in the floor's
@@ -156,17 +157,11 @@ export function createVenues(scene, { low = () => false } = {}) {
         if (deckMat.opacity !== o) { deckMat.opacity = o; deckMat.depthWrite = o >= 1; }
       };
       g.add(floor);
-      g.add(box(40, 3.2, 0.3, TEX.mat('concrete', 0x8a8e98, { world: 2, emissive: 0x2a2c32 }), 0, 4.6, 6.1));    // back wall (was 0x23252d: the black slab's other half; its +z face is in the sun's shade)
-      const legs = []; for (let i = 0; i <= 10; i++) legs.push([-19.6 + i * 3.92, 1.35, 3.9, 0.35, 2.7, 0.35]);
-      g.add(boxes(legs, conc, true));
-      // 10 bay openings: pillars between bays on the deck front, rail across the top
-      const pil = []; for (let i = 0; i <= 10; i++) pil.push([-20 + i * 4, 3.9, 2.15, 0.25, 1.8, 0.25]);
-      g.add(boxes(pil, lambert(0xf4f1e8), true));
-      g.add(box(40, 0.12, 0.2, lambert(0xf4f1e8), 0, 4.85, 2.15));
-      g.add(box(40, 0.1, 0.1, dark, 0, 3.5, 2.1));                 // low rail
-      // stairs at the left end, rising toward +x onto the deck
-      const st = []; for (let i = 0; i < 6; i++) st.push([-24.55 + i * 0.9, (i + 1) * 0.5 - 0.25, 4, 0.9, (i + 1) * 0.5, 3]);
-      g.add(boxes(st, conc, true));
+      // Pocket Muni (deckkit.js): the legs, the back wall, the bay posts, the striped beam, the rail and the stairs are
+      // one vertex-coloured mesh (they were seven draws of grey concrete). A little emissive: the wall's +z face and
+      // everything under the floor are in the sun's shade.
+      const frame = new THREE.Mesh(deckGeometry(), lambert(0xffffff, { vertexColors: true, emissive: 0x2a2319 }));
+      frame.name = 'deck_frame'; frame.castShadow = true; g.add(frame);
       live.deck = { group: g, xMin: -20, xMax: 20, y: 3, zRail: 2.4, stairsX: -24.55 };
       // neon strips: one instanced mesh, per-instance colour cycled in tick
       const nm = new THREE.InstancedMesh(BOX, new THREE.MeshBasicMaterial({ color: 0xffffff }), 11);
