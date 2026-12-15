@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HOLE, holeOpen, eyesOnHole, nearHole, PROMPTS, MINI, ROLES, GARY, MICE, BITS, BIT_IDS, createDeck, lookOf, shirtFor, lookKey, CAM, newCam, stepCam, camPose, zoomStep, PAL } from '../web/js/ratsq/layout.js';
 import { SHACK, CORNER, TOYS, TOY_R } from '../web/js/cabin.js';
+import { ERRAND, ERRAND_SECS, ROUTES, errandAt, runnerPose } from '../web/js/ratsq/errand.js';
 import { MAP } from '../web/js/map.js';
 import { createViews } from '../web/js/views/registry.js';
 import { wordCount } from '../web/js/say.js';
@@ -120,7 +121,7 @@ test('lazy: only views/ratsq.js loads the miniature, and only with a dynamic imp
   for (const f of walk(join(WEB, 'js')).filter(f => f.endsWith('.js') && !f.includes(`${join('js', 'ratsq')}`) && !f.endsWith(join('views', 'ratsq.js')))) {
     assert.doesNotMatch(readFileSync(f, 'utf8'), heavy, f);
   }
-  for (const f of ['entrance.js', 'layout.js']) for (const line of readFileSync(join(WEB, 'js/ratsq', f), 'utf8').split('\n')) if (/^\s*import\s/.test(line)) assert.doesNotMatch(line, /(stage|world|props|mice|show)\.js/, `${f}: ${line}`);
+  for (const f of ['entrance.js', 'layout.js', 'errand.js', 'runners.js']) for (const line of readFileSync(join(WEB, 'js/ratsq', f), 'utf8').split('\n')) if (/^\s*import\s/.test(line)) assert.doesNotMatch(line, /(stage|world|props|mice|show)\.js/, `${f}: ${line}`);
 });
 
 test('hidden: nothing outside the feature names it (no HUD, map, tip, shop or tutorial line)', () => {
@@ -129,4 +130,55 @@ test('hidden: nothing outside the feature names it (no HUD, map, tip, shop or tu
   for (const f of files) assert.doesNotMatch(readFileSync(f, 'utf8'), /mouse hole|ratsq|Range Rat²/i, f);
   const strings = s => s.split('\n').map(l => l.replace(/\/\/.*$/, '')).join('\n');   // main.js may mention it in a comment, never in a string
   assert.doesNotMatch(strings(readFileSync(join(WEB, 'js/main.js'), 'utf8')), /mouse hole|ratsq|Range Rat²/i);
+});
+
+// ---------------------------------------------------------------- the ball run (errand.js)
+const runsOf = (day, secs = 600, dt = 0.1) => {   // every pose of every mouse over a shift
+  const out = [];
+  for (let t = 0; t < secs; t += dt) { const e = errandAt(t, day); if (e) for (let i = 0; i < ERRAND.MAX; i++) { const p = runnerPose(e, i); if (p.on) out.push({ t, k: e.k, i, ...p }); } }
+  return out;
+};
+
+test('ball run: one run is home before the next slot can start, and the first leaves early in the shift', () => {
+  assert.ok(ERRAND_SECS < ERRAND.EVERY - ERRAND.JITTER, `a run lasts ${ERRAND_SECS.toFixed(1)} s`);
+  assert.equal(errandAt(0, 1), null);
+  assert.equal(errandAt(-5, 1), null);
+  const first = runsOf(1, 60)[0];
+  assert.ok(first && first.t >= ERRAND.FIRST && first.t <= ERRAND.FIRST + ERRAND.JITTER + 0.2, `first mouse at ${first?.t}`);
+});
+
+test('ball run: the same clock and day give every screen the same mice; another day gives another pattern', () => {
+  const a = errandAt(100.25, 3), b = errandAt(100.25, 3);
+  assert.deepEqual(a, b);
+  if (a) assert.deepEqual(runnerPose(a, 0), runnerPose(b, 0));
+  const sig = day => [0, 1, 2, 3, 4, 5].map(k => { const e = errandAt(ERRAND.FIRST + k * ERRAND.EVERY + ERRAND.JITTER + 1, day); return `${e.n}${e.spot}`; }).join(' ');
+  assert.notEqual(sig(1), sig(2));
+  const sizes = new Set(); for (let d = 1; d < 30; d++) for (const p of runsOf(d, 200, 1)) sizes.add(p.i);
+  assert.deepEqual([...sizes].sort(), [0, 1, 2]);   // sometimes one mouse, sometimes three
+});
+
+test('ball run: every mouse starts and ends at the hole, runs out empty-handed and comes home with a ball', () => {
+  for (const day of [1, 2, 7]) {
+    const by = new Map();
+    for (const p of runsOf(day, ERRAND.FIRST + 8 * ERRAND.EVERY - 1, 0.05)) { const key = `${p.k}:${p.i}`; if (!by.has(key)) by.set(key, []); by.get(key).push(p); }
+    assert.ok(by.size >= 6);
+    for (const [key, ps] of by) {
+      const a = ps[0], z = ps[ps.length - 1], far = ps.reduce((m, p) => (p.d > m.d ? p : m));
+      for (const end of [a, z]) { assert.ok(Math.hypot(end.x - HOLE.x, end.z - HOLE.z) < 0.4, `${key} ends ${end.x},${end.z}`); assert.ok(end.s < 0.75, `${key} is small at the hole`); }
+      assert.equal(a.carry, 0); assert.equal(z.carry, 1);
+      assert.ok(far.z < -5 && far.s === 1, `${key} reaches the fairway`);
+      for (let i = 1; i < ps.length; i++) assert.ok(Math.hypot(ps[i].x - ps[i - 1].x, ps[i].z - ps[i - 1].z) <= ERRAND.OUT * 0.05 + 1e-6, `${key} never jumps`);
+    }
+  }
+});
+
+test('ball run: the path keeps out of the cabin, off the porch and inside the nets, and follows the footprints', () => {
+  for (const r of ROUTES) for (let i = 1; i < r.pts.length; i++) for (let k = 0; k <= 40; k++) {
+    const x = r.pts[i - 1][0] + (r.pts[i][0] - r.pts[i - 1][0]) * k / 40, z = r.pts[i - 1][1] + (r.pts[i][1] - r.pts[i - 1][1]) * k / 40;
+    if (i > 1) assert.ok(!(x > SHACK.PORCH.x0 && x < SHACK.x1 && z < SHACK.z1 && z > SHACK.DECK.z0), `in the cabin or on the porch at ${x.toFixed(2)},${z.toFixed(2)}`);
+    assert.ok(x > MAP.FIELD.xMin && x < MAP.FIELD.xMax && z > MAP.FIELD.zMin && z < MAP.FIELD.zMax);
+    assert.ok(Math.hypot(x - CORNER.x, z - CORNER.z) > 2, 'clear of the fountain');
+  }
+  const turn = ERRAND.WAY[2];   // the corner by the hat stand, where the footprints start
+  assert.ok(Math.abs(turn[0] - (TOYS[1].x + 0.75)) < 0.3 && turn[1] > SHACK.z1);
 });

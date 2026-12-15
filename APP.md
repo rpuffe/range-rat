@@ -112,6 +112,14 @@ a row to `BITS` and a script to `BIT_SCRIPTS` in `bits.js`. The cast's
 budget (12 draws, 9k triangles, 5k on Low) is pinned in
 `test/ratsq-show.test.mjs`. Xbox Auto builds the Low set.
 
+The ball run is the moving clue. Every 46 seconds or so, one to three mice
+leave the hole, fetch a ball each from the near fairway and carry it home.
+`errand.js` (pure) places them from the shift clock and the day, so the crew
+sees the same mice and nothing is sent. The balls are the mice's own: no
+real ball is touched. `runners.js` draws them as three InstancedMeshes,
+hidden between runs. Keep `ERRAND.WAY` on the footprints and clear of the
+porch. `--run` on the check script pictures a run and reports its cost.
+
 `node scripts/ratsq-check.mjs --shots <dir>` takes the pictures on the
 real game; `--perf` measures frames, draw calls and leaks in and out.
 The dev server refuses any path with a dot-folder in it, so from a

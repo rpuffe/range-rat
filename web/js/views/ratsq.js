@@ -7,11 +7,14 @@
 //
 // Nothing here talks to the server: looking in is local to your screen, your Rat just stands there. The shift clock,
 // your crew and your cash carry on. Interact looks in; Interact again, or Back, stands up. Use steps closer.
+// The mice also fetch balls from the range every so often (ratsq/errand.js): three draw calls while a run is on, none between.
 // It is never named on the HUD, the map, the shop or a tip. The only prompt is the one at the hole itself.
 import * as SET from '../settings.js';
 import { VENUES } from '../sim.js';
 import { HOLE, PROMPTS, holeOpen, eyesOnHole, nearHole, lookOf } from '../ratsq/layout.js';
 import { buildEntrance } from '../ratsq/entrance.js';
+import { errandAt } from '../ratsq/errand.js';
+import { buildRunners } from '../ratsq/runners.js';
 
 const EYE = 1.65, FADE = 0.28, ZOOM_WORD = [PROMPTS.closer, PROMPTS.closer, PROMPTS.wider];
 
@@ -21,6 +24,7 @@ export default {
   create(ctx) {
     const me = ctx.me, input = { panX: 0, panZ: 0, yaw: 0, pitch: 0 };
     let door = null, open = false, shown = true;
+    let runners = null, lastRun = -1, runClock = null; const errand = {};
     let stage = null, loading = null, failed = false, warm = false;
     // idle -> in (fade to black) -> inside -> out (fade to black) -> idle. `fade` is the black's opacity.
     let state = 'idle', drawing = false, fade = 0, veil = null, held = { yaw: 0, pitch: 0 }, baseYaw = 0, phase0 = '', zoom = 0, nearT = 0, visits = 0, told = false;
@@ -34,6 +38,15 @@ export default {
         try { stage = m.createStage({ low: !!ctx.perf?.low, sfx: ctx.SFX }); res(stage); } catch (e) { rej(e); }
       }))).catch(e => { failed = true; loading = null; console.warn('[ratsq]', e); return null; });
       return loading;
+    }
+    // The ball run, on the shift clock so the whole crew sees the same mouse (in the lobby, this screen's own clock).
+    function runErrands(t) {
+      const c = ctx.crew(), ph = c?.phase;
+      const clock = runClock ?? (ph === 'shift' ? c.shiftT : ph === 'lobby' ? t : -1);
+      const e = shown && clock >= 0 ? errandAt(clock, c?.day ?? 1, errand) : null;
+      if (!e) { if (runners.group.visible) runners.hide(); return; }
+      runners.place(e, calm());
+      if (e.k !== lastRun) { lastRun = e.k; if (nearHole(me, 10)) ctx.SFX?.squeak?.(); }
     }
     function setFade(v) {
       fade = v;
@@ -62,16 +75,17 @@ export default {
     }
 
     const api = {
-      show(on) { shown = on; if (door) door.group.visible = on && open; if (!on && state !== 'idle') { depart(); setFade(0); } },
+      show(on) { shown = on; if (door) door.group.visible = on && open; if (!on) runners?.hide(); if (!on && state !== 'idle') { depart(); setFade(0); } },
       onSnapshot(s) {
         const want = holeOpen(s.up);
-        if (want && !door) { door = buildEntrance(!!ctx.perf?.low); ctx.scene.add(door.group); }
-        if (want !== open) { open = want; if (door) door.group.visible = open && shown; }
+        if (want && !door) { door = buildEntrance(!!ctx.perf?.low); ctx.scene.add(door.group); runners = buildRunners(!!ctx.perf?.low); ctx.scene.add(runners.group); }
+        if (want !== open) { open = want; if (door) door.group.visible = open && shown; if (!open) runners?.hide(); }
       },
       tick(dt, t) {
         if (state === 'idle') {
           if (fade > 0) setFade(Math.max(0, fade - dt / FADE));
           if (!open) return;
+          runErrands(t);
           if ((nearT -= dt) <= 0) { nearT = 0.5; if (nearHole(me)) load(); }             // fetch and build it before they find the hole
           if (door && nearHole(me, 9)) door.glow.material.opacity = 0.7 + 0.2 * Math.sin(t * 7.3) * Math.sin(t * 2.1);
           return;
@@ -117,7 +131,7 @@ export default {
       interact() { if (state === 'inside') { leave(); return true; } if (can()) { enter(); return true; } return null; },
       unlatch() { if (state === 'inside' || state === 'in') { leave(); return true; } return null; },
       // For scripts (?debug): rr.ratsq.
-      debug: { get state() { return state; }, get stage() { return stage; }, get fade() { return fade; }, enter: () => { if (state === 'idle' && open) enter(); }, leave, load, hole: HOLE },
+      debug: { get state() { return state; }, get stage() { return stage; }, get fade() { return fade; }, enter: () => { if (state === 'idle' && open) enter(); }, leave, load, hole: HOLE, get runners() { return runners; }, set runClock(v) { runClock = v; } },
     };
     if (globalThis.rr) globalThis.rr.ratsq = api.debug;
     return api;

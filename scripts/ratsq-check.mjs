@@ -5,6 +5,7 @@
 //   --bits mowe,gary   only these bits (--bits none: no bits)   --graphics auto|high|low   --ua xbox|desktop   --preset club4   --hud
 //   --quick            skip the entrance and the stock close-ups   --calm   Reduce Motion on
 //   --at "name:fx,fz,zoom[,yaw,pitch];..."   extra pictures with the camera put there (zoom 0 wide, 1 mid, 2 close)
+//   --run              only the ball run (errand.js): pictures of the mice out on the range, and what a run adds to a frame
 //   --bit-at "mowe:3,6,9"   when (seconds in) to picture a bit, instead of the defaults
 // Run it through a path with no dot-folder in it (the dev server refuses those): see APP.md, "Range Rat²".
 // It walks a Rat to the hole, looks down at it and presses the real Interact key, so the prompt path is tested too.
@@ -12,6 +13,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startServer, startBrowser, openPage, presetSave, sleep, tap, pct, clearCards } from './cdpkit.mjs';
 import { HOLE, BIT_IDS } from '../web/js/ratsq/layout.js';
+import { ERRAND, ROUTES, errandAt, runnerPose } from '../web/js/ratsq/errand.js';
 
 const args = process.argv.slice(2);
 const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
@@ -51,6 +53,32 @@ try {
   const useTap = async () => { await b.ev('rr.pressAct(), true'); await sleep(80); await b.ev('rr.releaseAct(), true'); };   // the Use button (click / RT)
 
   out.builtBeforeNear = await b.ev('!!rr.ratsq.stage');   // must be false: nothing is fetched until a Rat is near
+  main: {
+  if (flag('--run')) {
+    // The ball run, frozen at moments of a three-mouse run (the debug clock), seen from a Rat standing nearby.
+    const day = await b.ev('rr.crew.day'); let k = 0; while (errandAt(ERRAND.FIRST + k * ERRAND.EVERY + ERRAND.JITTER + 1, day).n < 3) k++;
+    const e0 = errandAt(ERRAND.FIRST + k * ERRAND.EVERY + ERRAND.JITTER + 1, day), t0 = ERRAND.FIRST + k * ERRAND.EVERY + ERRAND.JITTER + 1 - e0.u, R = ROUTES[e0.spot], tOut = R.len / ERRAND.OUT;
+    const see = async (name, u, back, up = 1.65, side = 0) => {   // stand `back` metres behind mouse 0 (and `side` to its left), looking at it
+      const p = runnerPose(errandAt(t0 + u, day), 0), ex = p.x - Math.sin(p.yaw) * back + Math.cos(p.yaw) * side, ez = p.z - Math.cos(p.yaw) * back - Math.sin(p.yaw) * side;
+      await b.ev(`(() => { rr.ratsq.runClock = ${t0 + u}; const me = rr.me; me.x = ${ex}; me.z = ${ez}; me.yaw = Math.atan2(-(${p.x} - me.x), -(${p.z} - me.z)); me.pitch = ${-Math.atan2(up - 0.1, Math.hypot(p.x - ex, p.z - ez))}; })(), true`);
+      await sleep(500); await shot(name); return info();
+    };
+    out.run = { day, k, mice: e0.n, secs: +(tOut + ERRAND.GRAB + R.len / ERRAND.BACK).toFixed(1) };
+    await see('run-1-leaving', 1.1, -2.2, 1.65, 0.8);
+    await see('run-2-plaza', 3.6, -3, 1.65, 1.5);
+    await see('run-3-fairway', tOut - 1.2, 3.5);
+    await see('run-4-pickup', tOut + ERRAND.GRAB * 0.55, -1.6, 1.65, 0.6);
+    await see('run-5-home-close', tOut + ERRAND.GRAB + 3, -1.5, 1.65, 0.5);
+    const on = await see('run-6-home-far', tOut + ERRAND.GRAB + 6, -9, 1.65, 2);
+    await see('run-7-door', tOut + ERRAND.GRAB + (R.len - 1.2) / ERRAND.BACK, -2.4, 1.65, -1.2);
+    await see('run-8-from-the-tee', tOut + ERRAND.GRAB + 2, -14, 1.65, 3);
+    await b.ev(`(() => { rr.ratsq.runClock = ${t0 - 2}; })(), true`); await sleep(400);
+    const off = await info();
+    await b.ev(`(() => { rr.ratsq.runClock = ${t0 + tOut + ERRAND.GRAB + 2}; })(), true`); await sleep(400);
+    const on2 = await info();
+    out.run.cost = { between: off, during: on2, calls: on2.calls - off.calls, tris: on2.tris - off.tris };
+    break main;
+  }
   // 1. the hidden entrance, as a Rat would come across it
   if (flag('--calm')) await b.ev("import('/js/settings.js').then(S => S.set({ reduceMotion: true })), true");
   if (!QUICK) { await stand(-1.6, 1.5, -0.42); await sleep(1500); await shot('1-entrance');
@@ -108,6 +136,7 @@ try {
       let t = 0;
       for (const [i, at] of (WAITS[id] ?? [4]).entries()) { if (!i) { await camTo(...(BITCAM[id] ?? [0, -6, 1])); if (id === 'stare') await b.ev("rr.ratsq.stage.cam.zoom = 1, true"); } await sleep((at - t) * 1000); t = at; await shot(`bit-${id}-${i + 1}`); }
     }
+  }
   }
   if (await state() === 'inside') await leave();
   out.errors = [...await b.ev('__sw.errors'), ...b.ev0];
