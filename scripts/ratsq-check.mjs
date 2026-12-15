@@ -42,6 +42,7 @@ try {
   const enter = async () => { await stand(0.25, 1.25, -0.9); await sleep(250); await tap(b, 'KeyE'); return b.waitFor("rr.ratsq.state === 'inside' && rr.ratsq.fade < 0.02", 15); };
   const leave = async () => { await tap(b, 'KeyE'); return b.waitFor("rr.ratsq.state === 'idle' && rr.ratsq.fade < 0.02", 10); };
   const state = () => b.ev('rr.ratsq.state');
+  const useTap = async () => { await b.ev('rr.pressAct(), true'); await sleep(80); await b.ev('rr.releaseAct(), true'); };   // the Use button (click / RT)
 
   out.builtBeforeNear = await b.ev('!!rr.ratsq.stage');   // must be false: nothing is fetched until a Rat is near
   // 1. the hidden entrance, as a Rat would come across it
@@ -79,8 +80,8 @@ try {
     await sleep(1200);
     const camTo = (fx, fz, zoom, yaw = 0, pitch = 0.46) => b.ev(`(() => { const c = rr.ratsq.stage.cam; c.fx = ${fx}; c.fz = ${fz}; c.zoom = ${zoom}; c.yaw = ${yaw}; c.pitch = ${pitch}; })(), true`);
     if (!QUICK) {
-      await tap(b, 'Space'); await sleep(1600); await shot('2-range-mid');   // the real Use key steps closer
-      await tap(b, 'Space'); await sleep(1600); await shot('3-mice-close');
+      await useTap(); await sleep(1600); await shot('2-range-mid');   // Use steps closer
+      await useTap(); await sleep(1600); await shot('3-mice-close');
       await camTo(22, -30, 2); await sleep(1400); await shot('3-golfers-close');
       await camTo(-22, -36, 2); await sleep(1400); await shot('3-clubhouse-close');
       await camTo(-48, 28, 2, 0.4, 0.35); await sleep(1400); await shot('3-cabin-close');
