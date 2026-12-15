@@ -86,3 +86,43 @@ Spruce up celebrations reuse the crew's deposit and named wash events.
 A plain hopper wash also sends `washed`, without an item id. Keep it out
 of the celebration trigger. The fountain also reacts when the first
 player approaches, resetting after everyone leaves the outer radius.
+
+## Range Rat² (the mouse hole)
+
+A hidden mouse hole in the Rat Cabin's floor slab (north wall, back corner;
+`HOLE` in `web/js/ratsq/layout.js`) opens a miniature range run by mice.
+It is never named on the HUD, map, shop or tips. Keep it that way.
+
+`web/js/views/ratsq.js` owns the entrance, the fade and the input. The
+miniature (`web/js/ratsq/stage.js` and the modules it imports) is fetched
+with a dynamic import when a Rat first comes within `HOLE.NEAR` metres,
+and built once. While you look in, `main.js` draws `views.stage()` instead
+of the range, so only one scene is ever drawn. Nothing is sent to the
+server. Everything shared between the modules is in `layout.js` (pure,
+`test/ratsq.test.mjs`).
+
+The set (`world.js`, `set.js`, `signs.js`, merged by `kit.js`) is six draw
+calls: every sign shares one canvas atlas, and the cheese and incident
+counters have a small canvas of their own. Each mover in `props.js` is one
+skinned mesh whose bones are its moving parts. Every mouse is a row of
+instances in shared InstancedMeshes (`mice.js`, `castkit.js`): outfit,
+face and held item are variants baked into the same geometry and picked
+per instance. Clips are pure functions in `clips.js`. Add a bit by adding
+a row to `BITS` and a script to `BIT_SCRIPTS` in `bits.js`. The cast's
+budget (12 draws, 9k triangles, 5k on Low) is pinned in
+`test/ratsq-show.test.mjs`. Xbox Auto builds the Low set.
+
+The ball run is the moving clue. Every 46 seconds or so, one to three mice
+leave the hole, fetch a ball each from the near fairway and carry it home.
+`errand.js` (pure) places them from the shift clock and the day, so the crew
+sees the same mice and nothing is sent. The balls are the mice's own: no
+real ball is touched. `runners.js` draws them as three InstancedMeshes,
+hidden between runs. Keep `ERRAND.WAY` on the footprints and clear of the
+porch. `--run` on the check script pictures a run and reports its cost.
+
+`node scripts/ratsq-check.mjs --shots <dir>` takes the pictures on the
+real game; `--perf` measures frames, draw calls and leaks in and out.
+The dev server refuses any path with a dot-folder in it, so from a
+worktree under `.claude/` run it through a symlink:
+`ln -s "$PWD" /tmp/rr`, then
+`NODE_OPTIONS="--preserve-symlinks --preserve-symlinks-main" node /tmp/rr/scripts/ratsq-check.mjs ...`.

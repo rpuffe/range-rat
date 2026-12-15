@@ -101,7 +101,7 @@ export async function startBrowser({ headful = false, exe = null } = {}) {
   const proc = spawn(exe, [`--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', `--window-size=${VW},${VH}`,
     '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
     '--disable-extensions', '--disable-sync', '--disable-component-extensions-with-background-pages',
-    '--ignore-gpu-blocklist', '--enable-gpu', '--disable-features=CalculateNativeWinOcclusion', '--use-angle=d3d11', '--enable-precise-memory-info',
+    '--ignore-gpu-blocklist', '--enable-gpu', '--disable-features=CalculateNativeWinOcclusion', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-precise-memory-info',
     ...(headful ? [] : ['--headless=new']), 'about:blank'], { stdio: 'ignore' });
   for (let i = 0; i < 100; i++) { try { const r = await http('GET', `http://127.0.0.1:${port}/json/version`); if (r.json) break; } catch {} await sleep(100); }
   // The first tab a fresh headless browser opens over its start page can stay hidden (no rAF): open and close one first.
