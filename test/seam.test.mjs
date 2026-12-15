@@ -126,24 +126,27 @@ test('GOLDEN: a whole seeded crew plays out identically at the Muni and the Club
   // fb4-auto: the Club pair re-recorded for one cause, the teenagers picking the thickest unclaimed patch (spread.js)
   // instead of the nearest ball: origin/main plus only the stepHelpers change (crew.mjs, spread.js) gives exactly these;
   // without it, 7078b56f / 3b4a45c5 again. The Muni run has no teenagers and is unchanged.
-  assert.equal(fnv(crewRun(CLUB_SAVE)), '4090ab26');   // was 7078b56f (layout lane LINE_Z = -2, fb2-washer's gunk fight)
+  // Pocket Muni: 55f4ed6 with only mowe.js changed reproduces both Club hashes.
+  // The new entrance and locked attack paths give this idle crew 6 hits instead of 8.
+  // The old rules give 4090ab26 / 5efb2704. The Muni fingerprints stay unchanged.
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '79e1c441');
 });
 
 test('GOLDEN: with the dragon eggs off, the crew runs are the pre-egg fingerprints', (t) => {
   EGGS.ON = 0; t.after(() => { EGGS.ON = 1; });
   assert.equal(fnv(crewRun(null)), '39024192');
-  assert.equal(fnv(crewRun(CLUB_SAVE)), '4090ab26');
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '79e1c441');
 });
 
 test('GOLDEN: with the creek snags off, the Club run is the pre-round-10 fingerprint', (t) => {
   SNAG.ON = 0; EGGS.ON = 0; t.after(() => { SNAG.ON = 1; EGGS.ON = 1; });   // fb4 eggs: and no eggs
-  assert.equal(fnv(crewRun(CLUB_SAVE)), '5efb2704');   // layout + fb2-washer + fb3-rev's runOver + fb4-auto's teenagers (as above; was 3b4a45c5)
+  assert.equal(fnv(crewRun(CLUB_SAVE)), 'ad1a0efd');   // layout + fb2-washer + fb3-rev's runOver + fb4-auto's teenagers (as above; was 3b4a45c5)
 });
 
 test('GOLDEN: a module that lives at venue 2+ changes nothing at venues 0-1', () => {
   const noisy = { id: 'noisy', venue: 2, kpi: () => 0, launchMod: (c, st, shot) => ({ ...shot, vx: shot.vx + 9 }), tick: c => { c.cash += 1000; } };
   assert.equal(fnv(crewRun(null, { modules: [noisy] })), 'b523272c');
-  assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), '4090ab26');
+  assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), '79e1c441');
 });
 
 // ---- the fourth gauge ------------------------------------------------------------------------------------------------

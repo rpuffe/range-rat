@@ -2268,18 +2268,38 @@ export class Crew {
     this.pa(crash ? 'crash' : encore ? 'rogue2' : 'rogue', { big: true });   // the build-up's one centre text (its caption)
     this.dirty = true;
   }
+  mowerLaunch(p, m, charging) {
+    // Sweep the landing path with dry-land collision checks, even for crews with amphibious carts.
+    const world = { ...this.world(), amph: 0 };
+    const dx = p.x - m.x, dz = p.z - m.z;
+    // Deflect to the nearer side of the charging mower so it cannot park over the landing.
+    const side = dx * Math.cos(m.yaw) - dz * Math.sin(m.yaw);
+    const yaw = charging ? m.yaw + (side < 0 ? .72 : -.72) : Math.atan2(-dx,-dz);
+    const distance = m.gunk <= BOSS.ENRAGE ? 6 : 5;
+    const start = { x: p.x, z: p.z, left: p.down };
+    for (let d = .25; d <= distance; d += .25) {
+      const x = start.x - d*Math.sin(yaw), z = start.z - d*Math.cos(yaw);
+      if (cartBlocked(x,z,world) || z > MAP.FIELD.zMax) break;
+      p.x = x; p.z = z;
+    }
+    p.jy = 0;
+    p.launch = start;
+  }
   stepBossFight(dt) {
     const m = this.mower;
     if (bossLive(m)) this.lookUntil = this.moweLookUntil = Math.max(this.lookUntil ?? 0, this.custT + 1);   // customers' balls can't flatten a Rat (or, 9.10, a helper) mid-fight
     const rats = [];
     for (const p of this.players.values()) rats.push({ id: p.id, x: p.x, z: p.z, down: p.down, driving: this.driving(p), diving: !!p.diving, aloft: this.aloft(p), online: p.online > 0, holding: !!p.holding });
+    const charging = m.mode === 'charge';
     const r = stepBoss(m, dt, { balls: this.balls, rats, weigh: b => this.moweWeigh(b) });
     for (const id of r.eaten) { this.balls.delete(id); this.events.push({ t: 'gone', id, by: 'mower' }); }
     if (r.eaten.length) this.dirty = true;
     for (const id of r.knocked) {
       const p = this.players.get(id);
       if (!p || p.down > 0) continue;
-      this.knockDown(p, 'mower'); this.stats.runOver++;   // the shared knockdown (armour, pocket spill): nothing here touches p.down or p.pocket
+      const hit = this.knockDown(p, 'mower');
+      if (hit.downSecs > 0) this.mowerLaunch(p, m, charging);
+      this.stats.runOver++;
       p.shift.mowed = (p.shift.mowed ?? 0) + 1;
     }
     if (r.aimStart) this.events.push({ t: 'moweLaser', st: 'aim', x: m.x, z: m.z });   // the telegraph (a beep for the targeted Rat)
@@ -2779,6 +2799,7 @@ export class Crew {
     for (const p of this.players.values()) {
       if (p.down > 0) p.down = Math.max(0, p.down - dt);
       else if (p.dizzy > 0) p.dizzy = Math.max(0, p.dizzy - dt);   // fb4-dizzy
+      if (p.launch && p.down <= 0) p.launch = null;
       if (p.online === 0 && now - p.seenAt > GRACE_MS) this.removePlayer(p);
     }
     for (const h of this.helpers) if (h.down > 0) h.down = Math.max(0, h.down - dt);
@@ -2825,7 +2846,7 @@ export class Crew {
       return hit;
     }
     p.down = hit.downSecs;
-    if (!p.helper && dizzies(by, hit.downSecs)) p.dizzy = DIZZY.SECS;   // fb4-dizzy: set, not added (a re-hit restarts it); it runs once you are up
+    if (!p.helper && dizzies(by, hit.downSecs)) p.dizzy = by === 'mower' ? Math.max(p.dizzy ?? 0, DIZZY.MOWER) : DIZZY.SECS;
     if (p.helper) p.target = null;
     this.stats.knockdowns++; this.dirty = true;
     if (p.shift) p.shift.knockdowns++;
@@ -3056,6 +3077,7 @@ export class Crew {
       mult: this.mult, venue: this.venue, venueDay: this.venueDay, endless: this.endless, ...(this.test ? { test: true } : {}),   // round 11: skip-ahead test crew
       players: [...this.players.values()].map(p => ({
         id: p.id, name: p.name, color: p.color, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(3), ...(p.jy > 0.005 && p.down <= 0 ? { jy: +p.jy.toFixed(2) } : {}),
+        ...(p.launch && p.down > 0 ? { launch: p.launch } : {}),
         pocket: p.pocket, down: +p.down.toFixed(2), ...(p.dizzy > 0 ? { dizzy: +p.dizzy.toFixed(1) } : {}), online: p.online > 0, gear: p.gear, wand: p.wand, hand: p.hand, ...(p.can ? { can: 1 } : {}),
         ...(this.perks.armour?.mattress ? { saveSecs: saveRemaining(this.perks.armour, p.matSaveT, now / 1000) } : {}),
         spray: !!p.wand && now - p.washAt < 400,   // owner notes: mates see your spray (wash acts land every 250 ms)

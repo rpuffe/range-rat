@@ -509,3 +509,22 @@ test('crew deposits, yard washes and fountain arrivals trigger one bounded scene
   view.tick(.8,0);
   assert.ok(duck.position.y < 2.5);
 });
+
+test('MOW-E reuses its shell, wheels and expressions across wash, rage and tame states', async () => {
+  const { mowerKit } = await import('../web/js/mowekit.js');
+  const kit = mowerKit(), parts = kit.body.children.map(o=>o.geometry);
+  for (const state of [{gunk:1},{gunk:.5,cough:true},{gunk:.23,enraged:true},{kind:'tame',blocked:true}]) {
+    const snap = {kind:'boss',x:0,z:0,yaw:0,...state};
+    kit.update(snap,'#00aaff');
+    kit.animate(snap,.05,1,null,true,false);
+    const visible = kit.body.children.filter(o=>o.visible);
+    assert.ok(visible.length <= 9);
+    assert.ok(visible.reduce((n,o)=>n+o.geometry.index.count/3,0)<10500);
+    for (const o of visible) {
+      assert.ok(parts.includes(o.geometry));
+      assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));
+    }
+  }
+  assert.equal(kit.shell.name,'mower-shell');
+  assert.ok(kit.shell.userData.rinse);
+});

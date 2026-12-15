@@ -1,5 +1,5 @@
 // fb4-dizzy: a golf ball that floors you leaves you dizzy for DIZZY.SECS once you are back up (server-owned, in the
-// snapshot mates get); a re-hit restarts it; armour that keeps you standing gives none; other hit sources give none.
+// snapshot mates get); a re-hit restarts it; armour that keeps you standing gives none; MOW-E has its own shorter timer.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DIZZY, dizzyK, noSprint, speedMul, weave, sway, steerWobble } from '../web/js/dizzyrules.js';
@@ -76,8 +76,8 @@ test('armour: a hard hat still floors you, so still dizzy; a BOING, a CLANG or a
   assert.equal(suit.c.knockDown(suit.p).kind, 'suit'); assert.ok(!(suit.p.dizzy > 0));   // inside the window: balls lost, still standing
 });
 
-test('only a golf ball: the knife, the cart, Gary and MOW-E knock you down without the stars', () => {
-  for (const by of ['knife', 'cart', 'gary', 'mower']) {
+test('the knife, the cart and Gary knock you down without the stars', () => {
+  for (const by of ['knife', 'cart', 'gary']) {
     const { c, p } = crewWith();
     c.knockDown(p, by);
     assert.ok(p.down > 0, by); assert.ok(!(p.dizzy > 0), `${by}: not dizzy`);

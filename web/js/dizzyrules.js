@@ -2,16 +2,16 @@
 //
 // The server owns the timer (Crew.knockDown sets p.dizzy = DIZZY.SECS on a golf-ball knockdown; it counts down only once
 // the Rat is back on their feet, so the full SECS is felt standing up; the snapshot carries it, so mates see the stars).
-// A new ball hit restarts it (set, never added). Only a ball that floors you counts: a mattress BOING, a suit CLANG or a
-// suit hit inside its window keeps you standing and clear-headed; the knife, the cart, Gary and MOW-E don't make you dizzy.
+// A new ball hit restarts it (set, never added). MOW-E also gives a shorter wobble on landing: a mattress BOING, a suit CLANG or a
+// suit hit inside its window keeps you standing and clear-headed; the knife, the cart, and Gary don't make you dizzy.
 //
 // The client turns the seconds left into a strength k (dizzyK): 1 for the first HOLD seconds, then an eased fade to 0 at
 // the end, and every effect scales with k: a mild camera sway, a weave on the walk input, a small speed cut, a wobble
 // on the cart's steering. No sprint for the first NO_SPRINT seconds.
-export const DIZZY = { SECS: 17, HOLD: 5, NO_SPRINT: 4, SPEED_CUT: 0.15 };
+export const DIZZY = { SECS: 17, MOWER: 9, HOLD: 5, NO_SPRINT: 4, SPEED_CUT: 0.15 };
 
-// A golf ball (by === null in Crew.knockDown) that put you on the grass.
-export const dizzies = (by, downSecs) => by === null && downSecs > 0;
+// A golf ball or MOW-E that put you on the grass.
+export const dizzies = (by, downSecs) => (by === null || by === 'mower') && downSecs > 0;
 
 // Strength 0..1 from the seconds left: full for HOLD s, then a smoothstep down to 0.
 export function dizzyK(left) {

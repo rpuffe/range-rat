@@ -7,6 +7,7 @@ import { createWashables } from '../web/js/washables.js';
 import { BOSS, BOSS_LINES, newBoss, stepBoss, washGunk, gunkSecs, gunkPct, bossBoard, bossSnap, bossAt, bossDue, updateSnap, cleanMowe, powerDown, bossFighting, bossPayout, fightSecs } from '../web/js/mowe.js';
 import { PA_LINES } from '../web/js/pa.js';
 import { wordCount } from '../web/js/say.js';
+import { MAP } from '../web/js/map.js';
 import { Crew } from '../server/crew.mjs';
 
 const step = (s, secs, ctx = {}, dt = 0.05) => { const outs = []; for (let i = 0; i < Math.round(secs / dt); i++) outs.push(stepBoss(s, dt, ctx)); return outs; };
@@ -273,4 +274,105 @@ test('crew: spraying MOW-E washes it; the half line, the clean win, and the nigh
   assert.ok(n * 0.5 * crew.perks.washRate >= g0 - 1 && n * 0.5 < g0 / crew.perks.washRate + 2, 'about gunkSecs of spray');
   assert.equal(halfEvents, 1, 'the half line once');
   assert.ok(p.shift.moweWash > 0); assert.ok(crew.moweSt.tame); assert.ok(crew.moweSt.pack);
+});
+
+test('MOW-E locks the marked route and the charge stops at its advertised endpoint', () => {
+  for (const n of [1,4]) for (const encore of [false,true]) {
+    const s = newBoss({n,encore});
+    Object.assign(s,{phase:'hunt',mode:'intro',burst:false,mt:2,x:52,z:-18,yaw:Math.PI/2,gunk:.2,ft:65});
+    const prey = {id:1,x:63,z:-18};
+    const tick = () => stepBoss(s,.05,{rats:[prey]});
+    tick();
+    while (!s.locked && s.mode === 'rev') assert.deepEqual(tick().knocked,[]);
+    const {lane,yaw} = bossSnap(s);
+    assert.equal(lane.locked,true);
+    assert.ok(s.revT-s.mt >= BOSS.REV_LOCK-.051);
+    assert.ok(Math.abs(lane.length-4)<.01);
+    prey.z -= 8;
+    while (s.mode === 'rev' || s.mode === 'charge') {
+      assert.deepEqual(tick().knocked,[]);
+      assert.equal(s.yaw,yaw);
+    }
+    assert.ok(Math.abs(s.x-BOSS.BOX.x1)<.001);
+    assert.ok(Math.abs(s.z+18)<.001);
+  }
+});
+
+test('the last quarter accelerates new attacks without stealing the warning already in progress', () => {
+  const windup = gunk => {
+    const s = newBoss({n:2});
+    Object.assign(s,{phase:'hunt',mode:'intro',burst:false,mt:2,x:0,z:-20,yaw:0,gunk});
+    stepBoss(s,.05,{rats:[{id:1,x:0,z:-27}]});
+    return s;
+  };
+  const a = windup(.26), b = windup(.25);
+  assert.equal(bossSnap(a).enraged,false);
+  assert.equal(bossSnap(b).enraged,true);
+  assert.ok(b.cspeed > a.cspeed && b.revT < a.revT);
+  const {revT,cspeed} = a;
+  washGunk(a,1);
+  assert.ok(bossSnap(a).enraged);
+  assert.equal(a.revT,revT);
+  assert.equal(a.cspeed,cspeed);
+  const aimTime = s => {
+    Object.assign(s,{mode:'charge',cd:0,run:0,mt:0});
+    stepBoss(s,.05);
+    return s.aimT;
+  };
+  assert.ok(aimTime(b) < aimTime(windup(1)));
+  assert.ok(b.aimT > BOSS.AIM_LOCK);
+});
+
+test('both attacks launch an unprotected Rat, landing before recovery with no repeated hit', () => {
+  for (const mode of ['charge','fire']) {
+    const {crew,ps:[p],tick} = mk();
+    const s = crew.mower = newBoss({n:1});
+    Object.assign(s,{phase:'hunt',mode,x:10,z:-20,yaw:0,cd:9,cspeed:8,
+      laser:{st:1,yaws:[0],lock:true}});
+    p.x=10; p.z=-21.1;
+    crew.stepBossFight(.05);
+    const mine = () => crew.snapshot().players.find(r=>r.id===p.id);
+    assert.equal(mine().launch.z,-21.1);
+    assert.ok(Math.abs(Math.hypot(mine().x-10,mine().z+21.1)-5)<.01);
+    if (mode === 'charge') assert.ok(Math.abs(mine().x-10)>3);
+    else assert.equal(mine().z,-26.1);
+    const dizzy = mine().dizzy;
+    assert.ok(dizzy > 0 && p.down > BOSS.FLIGHT);
+    tick(.8);
+    assert.equal(s.knocks,1);
+    assert.equal(mine().dizzy,dizzy);
+    tick(1.8);
+    assert.equal(mine().down,0);
+    assert.equal(mine().launch,undefined);
+    assert.ok(mine().dizzy > 0 && mine().dizzy < dizzy);
+  }
+});
+
+test('MOW-E respects a mattress save and stops a launch at the field boundary', () => {
+  const {crew,ps:[p]} = mk({up:{hardhat:1,mattress:1}});
+  const s = crew.mower = newBoss({n:1});
+  Object.assign(s,{phase:'hunt',mode:'fire',x:10,z:-20,yaw:0,laser:{st:1,yaws:[0],lock:true}});
+  p.x=10; p.z=-23;
+  crew.stepBossFight(.05);
+  assert.equal(s.knocks,1);
+  assert.equal(p.z,-23);
+  assert.ok(!p.down && !p.launch && !p.dizzy);
+  const edge = MAP.FIELD.xMax;
+  p.x=edge-.5;
+  s.x=60; s.z=p.z;
+  crew.mowerLaunch(p,s);
+  assert.equal(p.x,edge);
+});
+
+test('the opening windup starts inside the arena and an enraged hit travels six metres', () => {
+  const m = fightOf(1);
+  for (let i=0; i<400 && m.mode==='intro'; i++) stepBoss(m,.05);
+  assert.equal(m.mode,'rev');
+  assert.ok(m.x >= BOSS.BOX.x0 && m.x <= BOSS.BOX.x1);
+  const {crew,ps:[p]} = mk();
+  Object.assign(m,{mode:'fire',x:10,z:-20,yaw:0,gunk:.2,laser:{st:1,yaws:[0],lock:true}});
+  crew.mower = m;
+  p.x=10; p.z=-22;
+  crew.stepBossFight(.05);
+  assert.equal(p.z,-28);
 });

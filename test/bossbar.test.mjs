@@ -21,3 +21,14 @@ test('boss bar: drains in 5 % steps as the crew washes (few DOM writes a fight)'
   assert.ok(seen.size <= 21, `at most 21 distinct widths, saw ${seen.size}`);
   for (const p of seen) assert.equal(p % 5, 0);
 });
+
+test('the boss bar announces a lock, the last quarter, and each safe spray window', () => {
+  const boss = {kind:'boss',phase:'hunt',gunk:.25,enraged:true};
+  const tell = state => bossBarSpec({...boss,...state});
+  assert.match(tell({}).name,/ENRAGED/);
+  assert.equal(tell({lane:{locked:false}}).side,'CHARGE · 25%');
+  assert.equal(tell({lane:{locked:true}}).side,'DODGE! · 25%');
+  assert.equal(tell({laser:{lock:false}}).side,'LASER · 25%');
+  assert.equal(tell({laser:{lock:true}}).side,'STEP OUT! · 25%');
+  assert.equal(tell({cough:true}).side,'COUGHING · SPRAY!');
+});

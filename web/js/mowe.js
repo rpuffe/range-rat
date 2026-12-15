@@ -59,8 +59,9 @@ export const BOSS = {
   COUGH_T: [4, 3],
   RAMP: 60,
   HAPPY: 3.5,               // s it spins and honks when clean, before it drives home
-  REV_T: [1.0, 0.6], REV_LOCK: 0.3, CHARGE: [6.5, 9], CHARGE_MAX: 2.4, CHARGE_OVER: 3,   // the dash locks its aim 0.3 s before it goes
-  AIM_T: [1.7, 1.1], AIM_LOCK: 0.6, FIRE_T: 0.5, LASER_HALF: 0.9, LASER_LEN: 70, FAN: 0.6,   // the laser: lines show for AIM_T, the last AIM_LOCK s they stand still
+  ENRAGE: 0.25, BOOST: 1.3, FLIGHT: .64,
+  REV_T: [1.45, 1.15], REV_LOCK: 0.65, CHARGE: [6.5, 9], CHARGE_MAX: 2.4, CHARGE_OVER: 3,   // the dash locks its aim 0.3 s before it goes
+  AIM_T: [1.9, 1.45], AIM_LOCK: 0.75, FIRE_T: 0.5, LASER_HALF: 0.9, LASER_LEN: 70, FAN: 0.6,   // the laser: lines show for AIM_T, the last AIM_LOCK s they stand still
   AIM_TURN: 200 * D2R, REV_TURN: 240 * D2R, INTRO_PAUSE: 1.5,
   BODY_R: 1.2,              // m added to the washer's reach: MOW-E is a big target
   TIDY: 1.5,                // the bounty x1.5 for a tidy crew (at most one knockdown each)
@@ -153,6 +154,8 @@ export function mowedLine(st, t) {
 // The near lanes' serpentine: along -14, back along -24, along -36, back along -24, and round again.
 const WP = (() => { const [a, b, c] = BOSS.LANES, { X0, X1 } = BOSS; return [[X0, a], [X1, a], [X1, b], [X0, b], [X0, c], [X1, c], [X1, b], [X0, b]].map(([x, z]) => ({ x, z })); })();
 export const BOSS_PATH = WP;
+// Begin the first windup inside the arena, so the first dash doesn't snap to its edge.
+const entrance = { x: BOSS.BOX.x0 + 3, z: WP[0].z };
 
 export function newBoss({ n = 4, encore = false, crash = false } = {}) {
   n = clampN(n);
@@ -162,7 +165,7 @@ export function newBoss({ n = 4, encore = false, crash = false } = {}) {
     gunk: 1, washed: 0, shook: false,   // the meter (1 caked .. 0 clean) and the spray-seconds that went on it
     catcher: n >= 3 ? BOSS.CATCHER_3P : BOSS.CATCHER,
     k, tele: encore ? 0.9 : n <= 2 ? 1.2 : 1, knockR: n === 1 ? BOSS.KNOCK_R_SOLO : BOSS.KNOCK_R,   // the encore is 10 % faster and tells 10 % less; a crew of 1–2 gets a longer tell
-    x: BOSS.SHED.x, z: BOSS.SHED.z, yaw: Math.atan2(-(WP[0].x - BOSS.SHED.x), -(WP[0].z - BOSS.SHED.z)),
+    x: BOSS.SHED.x, z: BOSS.SHED.z, yaw: Math.atan2(-(entrance.x - BOSS.SHED.x), -(WP[0].z - BOSS.SHED.z)),
     burst: true, eaten: 0, eatenW: 0, eatT: BOSS.EAT_EVERY, immune: {}, target: null, aim: null, last: null,
     mode: null, mt: 0, chg: 1, laser: null, nb: 1, locked: false, aimT: 0, revT: 0, cd: 0, run: 0, cspeed: 0,
     coughs: 0, coughT: 0, flash: 0, sink: 0, by: {}, knocks: 0, out: null, moving: false, crew: n,
@@ -209,12 +212,18 @@ function driveTo(s, g, speed, dt, stop = 0.6) {
   s.x += dx / d * step; s.z += dz / d * step; s.moving = true;
   return d - step <= stop;
 }
-const inBox = s => {
-  const B = BOSS.BOX, H = BOSS.HOSE;
-  s.x = Math.max(B.x0, Math.min(B.x1, s.x)); s.z = Math.max(B.z0, Math.min(B.z1, s.z));
-  const dx = s.x - H.x, dz = s.z - H.z, d = Math.hypot(dx, dz);
-  if (d > H.r) { s.x = H.x + dx / d * H.r; s.z = H.z + dz / d * H.r; }
-};
+// Use the same endpoint for the telegraph and the actual dash. Clip the straight
+// path at the first wall or the hose limit instead of sliding along the boundary.
+function chargeLength(s) {
+  const f = fwd(s), B = BOSS.BOX, H = BOSS.HOSE;
+  const dx = s.x - H.x, dz = s.z - H.z;
+  const dot = dx*f.x + dz*f.z;
+  const hose = Math.sqrt(Math.max(0, dot*dot + H.r*H.r - dx*dx - dz*dz)) - dot;
+  const wall = (p,v,min,max) => v === 0 ? Infinity : ((v > 0 ? max : min) - p) / v;
+  const aim = s.aim ? Math.hypot(s.aim.x-s.x,s.aim.z-s.z) + BOSS.CHARGE_OVER : 12;
+  return Math.max(0, Math.min(aim, BOSS.CHARGE_MAX*s.cspeed, hose,
+    wall(s.x,f.x,B.x0,B.x1), wall(s.z,f.z,B.z0,B.z1)));
+}
 const inArena = b => { const B = BOSS.BOX; return b.x >= B.x0 && b.x <= B.x1 && b.z >= B.z0 && b.z <= B.z1 && Math.hypot(b.x - BOSS.HOSE.x, b.z - BOSS.HOSE.z) <= BOSS.HOSE.r; };
 // The tame pet's goal: the resting ball in the arena with the most others within SEEK_R (ties: the nearest), or null.
 export function richest(s, balls, within = inArena) {
@@ -263,19 +272,27 @@ export function inBeam(s, psi, p, half = BOSS.LASER_HALF) {
   const along = (p.x - ox) * dx + (p.z - oz) * dz, perp = Math.abs((p.x - ox) * dz - (p.z - oz) * dx);
   return along >= 0 && along <= BOSS.LASER_LEN && perp <= half;
 }
+// Sample speed when winding up. Washing across the threshold can't shorten a live warning.
+const enraged = s => s.gunk > 0 && s.gunk <= BOSS.ENRAGE;
+function windup(s, times, floor) {
+  return Math.max(floor, lerp(progress(s), times) * s.tele * (enraged(s) ? .8 : 1));
+}
+
 function enter(s, mode, rats, out) {
   s.mode = mode; s.mt = 0; s.laser = null;
   const r = progress(s);
   if (mode === 'rev') {   // it picks the next Rat and swings round to them
     const prey = nextTarget(s, rats); s.last = prey?.id ?? s.last;
     s.target = prey?.id ?? null; s.aim = prey ? { x: prey.x, z: prey.z } : null; out.target = s.target;
-    s.revT = lerp(r, BOSS.REV_T) * s.tele;
+    s.revT = windup(s, BOSS.REV_T, .95);
+    s.cspeed = lerp(r, BOSS.CHARGE) * s.k * (enraged(s) ? BOSS.BOOST : 1);
+    s.locked = false;
   }
-  if (mode === 'charge') { s.cd = s.aim ? Math.hypot(s.aim.x - s.x, s.aim.z - s.z) + BOSS.CHARGE_OVER : 12; s.run = 0; s.cspeed = lerp(r, BOSS.CHARGE) * s.k; }
+  if (mode === 'charge') { s.cd = chargeLength(s); s.run = 0; }
   if (mode === 'aim') {
     const prey = nextTarget(s, rats); s.last = prey?.id ?? s.last;
     s.target = prey?.id ?? null; s.aim = prey ? { x: prey.x, z: prey.z } : { x: BOSS.HOSE.x - 40, z: s.z }; out.target = s.target;
-    s.aimT = lerp(r, BOSS.AIM_T) * s.tele; s.nb = beamCount(r, s.n); s.locked = false; out.aimStart = true;
+    s.aimT = windup(s, BOSS.AIM_T, 1.2); s.nb = beamCount(r, s.n); s.locked = false; out.aimStart = true;
     s.laser = { st: 0, yaws: laserYaws(s.yaw, s.nb), lock: false };
   }
   if (mode === 'fire') { s.laser = { st: 1, yaws: laserYaws(s.yaw, s.nb), lock: true }; out.fire = true; }
@@ -315,20 +332,28 @@ export function stepBoss(s, dt, ctx = {}) {
   s.moving = false;
   switch (s.mode) {
     case 'intro': {   // out of the shed to the first lane, then a breath before the first charge
-      if (s.burst) { const w = WP[0]; const d = steer(s, w.x, w.z, BOSS.BURST, dt, Math.PI * 4); s.moving = true; if (d < 1.5) { s.burst = false; s.mt = 0; } }
+      if (s.burst) { const w = entrance; const d = steer(s, w.x, w.z, BOSS.BURST, dt, Math.PI * 4); s.moving = true; if (d < 1.5) { s.burst = false; s.mt = 0; } }
       else if (s.mt >= BOSS.INTRO_PAUSE) enter(s, 'rev', rats, out);
       break;
     }
     case 'rev': {
       const prey = rats.find(p => p.id === s.target);
       if (prey && s.mt < s.revT - BOSS.REV_LOCK && targetable(prey)) s.aim = { x: prey.x, z: prey.z };   // it tracks them, then locks
-      if (s.aim) turnTo(s, s.aim.x, s.aim.z, BOSS.REV_TURN, dt);
+      if (!s.locked && s.aim) turnTo(s, s.aim.x, s.aim.z, Math.max(BOSS.REV_TURN, Math.PI / (s.revT - BOSS.REV_LOCK)), dt);
+      if (s.mt >= s.revT - BOSS.REV_LOCK) s.locked = true;
       if (s.mt >= s.revT) enter(s, 'charge', rats, out);
       break;
     }
     case 'charge': {   // a straight dash at where they stood: sidestep it
-      const f = fwd(s), step = s.cspeed * dt;
-      s.x += f.x * step; s.z += f.z * step; s.run += step; s.moving = true; inBox(s);
+      const f = fwd(s), step = Math.min(s.cd - s.run, s.cspeed * dt);
+      s.x += f.x * step; s.z += f.z * step; s.run += step; s.moving = step > 0;
+      for (const p of rats) {
+        if (!huntable(s, p)) continue;
+        const dx = s.x - p.x, dz = s.z - p.z;
+        const back = Math.min(step, Math.max(0,dx*f.x + dz*f.z));
+        if (Math.hypot(dx-back*f.x, dz-back*f.z) >= s.knockR) continue;
+        out.knocked.push(p.id); s.knocks++; s.immune[p.id] = s.clock + BOSS.IMMUNE;
+      }
       if (s.run >= s.cd || s.mt >= BOSS.CHARGE_MAX) { s.chg--; enter(s, s.chg > 0 ? 'rev' : 'aim', rats, out); }
       break;
     }
@@ -336,7 +361,7 @@ export function stepBoss(s, dt, ctx = {}) {
       const prey = rats.find(p => p.id === s.target);
       if (!s.locked) {
         if (prey && targetable(prey)) s.aim = { x: prey.x, z: prey.z };
-        turnTo(s, s.aim.x, s.aim.z, BOSS.AIM_TURN, dt);
+        turnTo(s, s.aim.x, s.aim.z, Math.max(BOSS.AIM_TURN, Math.PI / (s.aimT - BOSS.AIM_LOCK)), dt);
         if (s.mt >= s.aimT - BOSS.AIM_LOCK) s.locked = true;
       }
       s.laser = { st: 0, yaws: laserYaws(s.yaw, s.nb), lock: s.locked };
@@ -368,11 +393,6 @@ export function stepBoss(s, dt, ctx = {}) {
     }
     if (best && s.eatT >= BOSS.EAT_EVERY - 1e-9) { out.eaten.push(best.id); s.eaten++; s.eatenW += (ctx.weigh ?? (() => 1))(best); s.eatT = 0; }
   }
-  // Knock: only the charge's body (the laser's hits are above).
-  if (s.mode === 'charge') for (const p of rats) {
-    if (!huntable(s, p) || Math.hypot(p.x - s.x, p.z - s.z) >= s.knockR) continue;
-    out.knocked.push(p.id); s.knocks++; s.immune[p.id] = s.clock + BOSS.IMMUNE;
-  }
   return out;
 }
 
@@ -387,10 +407,14 @@ export const gunkPct = g => Math.max(0, Math.min(100, Math.ceil(Math.max(0, Math
 // What the clients see. gunk is the meter above MOW-E (1 caked .. 0 clean).
 export function bossSnap(s) {
   if (!s || s.kind !== 'boss') return null;
-  const fight = bossFighting(s), r2 = v => Math.round(v * 100) / 100;
+  const fight = bossFighting(s), r2 = v => Math.ceil(v * 100 - 1e-9) / 100;
   return { kind: 'boss', encore: s.encore, phase: s.phase, t: s.t, x: s.x, z: s.z, yaw: s.yaw, eaten: s.eaten,
     mode: fight ? s.mode : null, target: s.target, out: s.out, crew: s.crew, gunk: r2(s.gunk ?? 1), moving: s.moving, shook: !!s.shook,
-    laser: fight && s.laser ? { st: s.laser.st, lock: s.laser.lock, yaws: s.laser.yaws.map(r2) } : null,   // the beams' world yaws (forward is (-sin, -cos))
+    enraged: fight && enraged(s),
+    ...(fight && (s.mode === 'rev' || s.mode === 'charge') ? {
+      lane: { locked: s.locked, radius: s.knockR, length: s.mode === 'charge' ? s.cd - s.run : chargeLength(s) },
+    } : {}),
+    laser: fight && s.laser ? { st: s.laser.st, lock: s.laser.lock, yaws: s.laser.yaws } : null,   // the beams' world yaws (forward is (-sin, -cos))
     cough: fight && s.mode === 'cough', wet: s.flash > 0,   // the breather; a Rat's spray is landing on it
     rage: fight && (s.mode === 'rev' || s.mode === 'aim'), rev: fight && s.mode === 'rev' && s.mt > (s.revT ?? 0) - 0.5,
     crash: !!s.crash };

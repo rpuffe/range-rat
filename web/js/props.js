@@ -895,6 +895,11 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
   const localImpact = new THREE.Vector3();
   function spraySurfaces(dt) {
     const id = sprayTarget();
+    if (id === 'mower' && mow.root?.visible && mow.deck) {
+      const hit = ray.intersectObject(mow.deck,false)[0];
+      if (hit) mow.deck.userData.rinse(hit.point,dt);
+      return hit?.point;
+    }
     if (id?.startsWith('w:')) {
       const target = WASH_TARGETS.find(w => 'w:' + w.id === id);
       const hit = target && ray.intersectObject(target.mesh, false)[0];
@@ -948,25 +953,7 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
   }
 
   // ---------------------------------------------------------------- MOW-E
-  const mow = { root: scene.getObjectByName('mower'), pulley: null, blade: null, chute: new THREE.Vector3(), last: new THREE.Vector3(), clipC: 0 };
-  if (mow.root) {
-    let deck = null;
-    mow.root.traverse(o => { if (o.isGroup && Math.abs(o.position.z + 1.5) < 0.01 && Math.abs(o.position.y - 0.28) < 0.01) deck = o; });
-    if (deck) {
-      mow.blade = deck.children.find(c => c.isGroup) ?? null;
-      add(deck, new THREE.CylinderGeometry(0.2, 0.2, 0.06, 16), M(0xd24a3a, 0.5, 0.2), 0, 0.12, 0);
-      mow.pulley = add(deck, merge([[new THREE.CylinderGeometry(0.12, 0.12, 0.05, 12), null], [new THREE.BoxGeometry(0.22, 0.06, 0.03), null]]), steel, 0, 0.17, 0);
-      add(deck, new THREE.BoxGeometry(0.3, 0.16, 0.4), M(0x2b2b33, 0.7, 0.1), 1.2, -0.02, 0.1, { rz: -0.35 });
-      bolts(deck, [[-1.0, 0.095, -0.38], [1.0, 0.095, -0.38], [-1.0, 0.095, 0.38], [1.0, 0.095, 0.38]]);
-      mow.deck = deck;
-    }
-    const body = mow.root.children[0];
-    if (body) {
-      add(body, new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8), M(0x2b2b33, 0.4, 0.6), -0.4, 1.35, 0.75);
-      for (const x of [-0.4, 0.4]) add(body, new THREE.CircleGeometry(0.07, 12), new THREE.MeshBasicMaterial({ color: 0xfff4d0 }), x, 0.65, -0.851, { ry: Math.PI });
-      bolts(body, [[-0.6, 0.9, 0.9, Math.PI / 2], [0.6, 0.9, 0.9, Math.PI / 2]]);
-    }
-  }
+  const mow = { root: scene.getObjectByName('mower'), deck: scene.getObjectByName('mower-shell'), last: new THREE.Vector3() };
 
   // main.js's spray droplets: round and soft instead of square.
   for (const o of scene.children) if (o.isPoints && o.material?.isPointsMaterial && !o.material.map) { o.material.map = softDot; o.material.size = 0.11; o.material.depthWrite = false; o.material.needsUpdate = true; }
@@ -1186,13 +1173,13 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
 
   function tickMower(dt) {
     if (!mow.root?.visible) return;
-    if (mow.pulley && mow.blade) mow.pulley.rotation.y = mow.blade.rotation.y * 1.6;
+
     mow.root.getWorldPosition(tmp);
     const moved = tmp.distanceTo(mow.last) / Math.max(dt, 1e-3); mow.last.copy(tmp);
     if (clips.cap && moved > 0.5 && moved < 40 && mow.deck) {
       const e = emit(30, dt, clipCarry); clipCarry = e.carry;
       for (let i = 0; i < e.n; i++) {
-        tmp.set(1.35, 0.0, 0.1); mow.deck.localToWorld(tmp);
+        tmp.set(1.22, .26, -1.29); mow.deck.localToWorld(tmp);
         tmp2.set(1, 0, 0).transformDirection(mow.deck.matrixWorld);
         clips.spawn(tmp.x, tmp.y, tmp.z, tmp2.x * R(2, 4) + R(-0.5, 0.5), R(0.8, 2), tmp2.z * R(2, 4) + R(-0.5, 0.5), R(0.6, 1.1), 0.04, 0.03, 6, 1);
       }

@@ -1182,11 +1182,17 @@ function applySnapshot(s) {
   const people = [...s.players, ...(s.helpers ?? []).map(h => ({ ...h, helper: true, color: '#b9c0c8', online: true }))];
   for (const p of people) {
     seen.add(p.id);
-    if (p.id === me.id) { me.pocket = p.pocket; me.down = p.down; me.dizzy = p.dizzy ?? 0; continue; }
+    if (p.id === me.id) {
+      if (p.launch || me.launch) { me.x = p.x; me.z = p.z; }
+      me.flight = p.launch ? Math.max(me.launch ? me.flight : 0, p.launch.left - p.down) : 0;
+      me.launch = p.launch;
+      me.pocket = p.pocket; me.down = p.down; me.dizzy = p.dizzy ?? 0; continue;
+    }
     if (others.has(p.id) && others.get(p.id).lookKey !== lookKeyOf(p)) removeMate(p.id);   // round 11: they changed hats overnight
     if (!others.has(p.id)) addMate(p);
     const o = others.get(p.id);
-    o.to = { x: p.x, z: p.z, yaw: p.yaw, jy: p.jy ?? 0 }; o.down = p.down; o.dizzy = p.dizzy ?? 0;
+    o.to = { x: p.x, z: p.z, yaw: p.yaw, jy: p.jy ?? 0 }; o.flight = p.launch ? Math.max(o.launch ? o.flight : 0, p.launch.left - p.down) : 0;
+    o.launch = p.launch; o.down = p.down; o.dizzy = p.dizzy ?? 0;
     o.g.visible = (p.online || p.down > 0) && !p.diving && !(s.carts ?? [s.cart]).some(c => c?.driver === p.id);   // drivers are drawn in their cart; divers are the boil
     setMateGear(o, p.helper ? 1 : heldOf(p.hand, p.gear, my.knife));   // fb4-tools: a mate shows their slot (the knife too, fb3-rev)
     if (p.can && !o.canMesh) { o.canMesh = new THREE.Mesh(canGeo ??= new THREE.BoxGeometry(0.22, 0.3, 0.12), canMat ??= lambert(0xd8352a)); o.canMesh.position.set(0.42, 0.55, 0.1); o.body.add(o.canMesh); }   // a mate's gas can, in hand
@@ -2467,7 +2473,7 @@ function updateSpray(dt, now) {
     for (const [id, o] of others) if (!o.helper && o.g.visible) consider('p:' + id, o.g.position.x, 1.0, o.g.position.z, 0.6);   // Hose a Friend
     for (const fx of FIXTURES) if (fixtureBuilt(fx.id, crew?.nMats ?? 10)) consider(fx.id, fx.x, fx.id === 'sign' ? 2.0 : fx.id === 'stand' ? 0.6 : 0.1, fx.z, fx.r);   // round 11: no unbuilt bay
     if (crew?.venue === 4) for (const b of balls.values()) if (b.rest && (b.kind === 'hazard' || b.kind === 'hazwet')) consider('h:' + b.id, b.x, 0.1, b.z, 0.7);   // round 11: County hazards
-    if (bossFighting(crew?.mower)) consider('mower', crew.mower.x, 0.9, crew.mower.z, 1.5);   // council round 11 #1: MOW-E (the server checks its back)
+    if (bossFighting(crew?.mower)) consider('mower', crew.mower.x, 0.9, crew.mower.z, 1.5);
     for (const w of WASH_TARGETS) if (w.dirt > 0) consider('w:' + w.id, w.x, w.y, w.z, w.r);   // fb2-washables: this venue's weird things (the server checks the reach)
     if (me.pitch < BOOTS.LOOK_DOWN && (me.grime ?? 0) > 0) best = 'self';   // looking down at your boots: the server rinses a layer every 1.5 s (washrules BOOTS.LOOK_DOWN)
     if (best) { if (washTarget !== best) { flushWash(now); washTarget = best; } washSecs += dt; }
@@ -2712,6 +2718,10 @@ function frameBody(now) {
     o.g.position.x += (o.to.x - o.g.position.x) * k;
     o.g.position.z += (o.to.z - o.g.position.z) * k;
     o.g.position.y += ((o.to.jy ?? 0) - o.g.position.y) * k;   // fb2 input: their hop (snapshot jy)
+    if (o.launch && o.flight < BOSS.FLIGHT) {
+      const u = Math.min(1,(o.flight += dt)/BOSS.FLIGHT);
+      o.g.position.set(o.launch.x+(o.to.x-o.launch.x)*u, 6*u*(1-u), o.launch.z+(o.to.z-o.launch.z)*u);
+    }
     o.body.rotation.y = o.to.yaw;
     if (o.g.visible) shade.person(o.g.position.x, o.g.position.z, 0, o.helper ? 0.88 : 1, o.down > 0);
     const speed = Math.hypot(o.g.position.x - o.last.x, o.g.position.z - o.last.z) / Math.max(dt, 1e-3);
@@ -2733,7 +2743,9 @@ function frameBody(now) {
   shade.finish();
 
   // Knocked flat: the camera drops to the grass and tips over, then gets up.
-  fall += ((me.down > 0 ? 1 : 0) - fall) * Math.min(1, dt * (me.down > 0 ? 12 : 4));
+  // Movement resumes from the server's landing spot. Only the view interpolates the flight.
+  const flight = me.launch ? Math.min(1,(me.flight += dt)/BOSS.FLIGHT) : 1;
+  fall += ((me.down > 0 && flight > .72 ? 1 : 0) - fall) * Math.min(1, dt * (me.down > 0 ? 12 : 4));
   if (lowSigns) lowSigns.setLight(skyKNow);
   if (pondSheen) { pondSheen.offset.x += dt * 0.012; pondSheen.offset.y += dt * 0.007; }   // Low's pond ripple
   sky.follow(skyAt.set(me.x, 0, me.z));
@@ -2755,6 +2767,11 @@ function frameBody(now) {
       if (afl !== afloatNow) { afloatNow = afl; link?.act({ t: 'float', on: afl }); }
     } else { diveEye = null; if (afloatNow) { afloatNow = false; link?.act({ t: 'float', on: false }); } }   // fb3-rev: the server keeps a float request until you are under, so out of the water it is cleared
     camera.position.set(me.x, creek ? CREEK_DIVE.BED + CREEK_DIVE.EYE : under ? diveEye : EYE - fall * (EYE - 0.25) + jmp.y, me.z);
+    if (flight < 1) {
+      camera.position.x += (me.launch.x-me.x)*(1-flight);
+      camera.position.z += (me.launch.z-me.z)*(1-flight);
+      if (!SET.get().reduceMotion) camera.position.y += 5.6*flight*(1-flight);
+    }
     if (crew.phase === 'lobby' && (crew.venue ?? 0) >= 2) camera.position.z += 6;   // council round 11 8.15 (C #9): the lobby view clears the deck's pillars
     if (under !== !!scene.userData.under) {    // murky green, a flashlight, the surface overhead
       scene.userData.under = under;
@@ -2801,7 +2818,7 @@ function frameBody(now) {
   board.tick(dt);
   board.hideFloats(popsHidden());   // round 14 6.6, hotfix: pay floats gone at once while any centre item is up
   confetti.tick(dt);        // the shared confetti pool (round 6: the bell's stamp, the huddle)
-  mowe.update(crew.mower ?? null, me.id); mowe.setPost(crew.moweWhistle > 0, crew.moweWhistle === 1, crew.moweWhistle === 3 && crew.moweWhistleBy !== me.id ? crew.moweWhistleBy : null);   // round 13 #5a: the whistle on its post, or on a mate's lanyard
+  mowe.update(crew.mower ?? null, me.id, crew.players?.[0]?.color); mowe.setPost(crew.moweWhistle > 0, crew.moweWhistle === 1, crew.moweWhistle === 3 && crew.moweWhistleBy !== me.id ? crew.moweWhistleBy : null);   // round 13 #5a: the whistle on its post, or on a mate's lanyard
   garyMarks.tick(sceneT);
   mowe.tick(dt, sceneT, me);   // playtest round 9: this call had slipped into the comment above (MOW-E froze at the origin)
   chestCheck.sync(crew.pond?.cave?.check ?? null, !!me.diving && inCaveOnly(me.x, me.z)); chestCheck.tick(dt);   // fb4 chest (not playing(): that is false while the overlay is up)

@@ -51,6 +51,13 @@ Xbox Auto uses the existing clean masks on the targeted mat, sign or
 return and the small droplet pool. Keep the feedback independent of
 the server wash rate.
 
+MOW-E uses the indexed parts in `web/js/mowekit.js` and a local wash
+volume. The server locks each attack before it fires. Keep the striped
+charge lane and its swept collision on the same path in `mowe.js`.
+An unprotected hit sends the landing position and a flight origin in
+the downed player's snapshot. Interpolate the camera and crew models
+only. The existing armor saves, recovery and wash timers still apply.
+
 The first-person gear lives in `web/js/equipment.js` and `pocketmuni.js`.
 Keep camera-local collectors and the washer cached across hand changes.
 `props.js` mounts the spray and hose using the washer's named anchors.
