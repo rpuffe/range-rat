@@ -143,3 +143,14 @@ The dev server refuses any path with a dot-folder in it, so from a
 worktree under `.claude/` run it through a symlink:
 `ln -s "$PWD" /tmp/rr`, then
 `NODE_OPTIONS="--preserve-symlinks --preserve-symlinks-main" node /tmp/rr/scripts/ratsq-check.mjs ...`.
+
+## Stadium stands
+
+`web/js/stands.js` builds each stand as one merged mesh and its 140 fans as
+one InstancedMesh, so a stand is two draw calls. The fans' matrices are
+written once. Their bob, wave and raised arms run in the vertex shader from
+`uT` and `uBob` (`live.fans` in `venues.js`), which `tick` sets from
+`crowdBob`. Do not add a per-frame matrix loop. Both meshes keep real
+bounds so a stand that is off screen is not drawn. Xbox Auto builds the low
+fan (48 triangles, no arms). The budgets are pinned in
+`test/stands.test.mjs`. Seat colours follow the souvenir rail's sections.
