@@ -33,13 +33,18 @@ try {
   await clearCards(b);
   if (!flag('--hud')) await b.ev("(() => { const s = document.createElement('style'); s.textContent = 'body > *:not(canvas):not(#ratsq-veil) { visibility: hidden !important; }'; document.head.append(s); })(), true");
   // Pictures only: my own carried tool (it hangs off the camera) out of the way.
-  if (SHOTS && !flag('--tool')) await b.ev("(() => { for (const c of rr.camera.children) Object.defineProperty(c, 'visible', { get: () => false, set() {} }); })(), true");
+  if (SHOTS && !flag('--tool')) await b.ev("(() => { for (const c of [...rr.camera.children, ...rr.scene.children.filter(c => c.isGroup && !c.name && c.getObjectByName('drum'))]) Object.defineProperty(c, 'visible', { get: () => false, set() {} }); })(), true");
   const shot = async name => { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); const s = await b.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 88 }); writeFileSync(join(SHOTS, name + '.jpg'), Buffer.from(s.data, 'base64')); console.log('shot', name); };
   const stand = (dx, dz, pitch) => b.ev(`(() => { const me = rr.me; me.x = ${HOLE.x + dx}; me.z = ${HOLE.z + dz}; me.yaw = Math.atan2(-(${HOLE.x} - me.x), -(${HOLE.z} - me.z)); me.pitch = ${pitch}; })(), true`);
   const info = () => b.ev('(() => { const r = rr.renderer.info; return { calls: r.render.calls, tris: r.render.triangles, geo: r.memory.geometries, tex: r.memory.textures, prog: r.programs?.length ?? 0 }; })()');
   const heap = async () => { await b.page.send('HeapProfiler.collectGarbage').catch(() => {}); await sleep(150); await b.page.send('HeapProfiler.collectGarbage').catch(() => {}); const m = await b.page.send('Performance.getMetrics'); return +((m.metrics.find(x => x.name === 'JSHeapUsedSize')?.value ?? 0) / 1048576).toFixed(2); };
-  const frames = async secs => { await b.ev('__sw.frames.length = 0, __sw.rec = true'); await sleep(secs * 1000); const f = await b.ev('(__sw.rec = false, __sw.frames.slice())', 60000);
-    return { n: f.length, fps: +(f.length / secs).toFixed(1), p50: +pct(f, 0.5).toFixed(1), p95: +pct(f, 0.95).toFixed(1), p99: +pct(f, 0.99).toFixed(1), worst: +Math.max(0, ...f).toFixed(0) }; };
+  await b.page.send('Performance.enable').catch(() => {});
+  const cpu = async () => { const m = (await b.page.send('Performance.getMetrics')).metrics, v = k => m.find(x => x.name === k)?.value ?? 0; return { task: v('TaskDuration'), script: v('ScriptDuration') }; };
+  const census = () => b.ev("(() => { const st = rr.ratsq.stage; if (!st) return null; let n = 0; const g = new Set(), m = new Set(); st.scene.traverse(o => { n++; if (o.geometry) g.add(o.geometry.uuid); if (o.material) m.add(o.material.uuid); }); return { objects: n, geos: g.size, mats: m.size }; })()");
+  // Frame intervals are capped by vsync, so they only show trouble. cpuMs is the main thread's busy time per frame
+  // (CDP TaskDuration, under the CPU throttle): that is the number that says how much work a frame is.
+  const frames = async secs => { const c0 = await cpu(); await b.ev('__sw.frames.length = 0, __sw.rec = true'); await sleep(secs * 1000); const f = await b.ev('(__sw.rec = false, __sw.frames.slice())', 60000), c1 = await cpu();
+    return { cpuMs: +((c1.task - c0.task) * 1000 / Math.max(1, f.length)).toFixed(2), scriptMs: +((c1.script - c0.script) * 1000 / Math.max(1, f.length)).toFixed(2), n: f.length, fps: +(f.length / secs).toFixed(1), p50: +pct(f, 0.5).toFixed(1), p95: +pct(f, 0.95).toFixed(1), p99: +pct(f, 0.99).toFixed(1), worst: +Math.max(0, ...f).toFixed(0) }; };
   const enter = async () => { await stand(0.25, 1.25, -0.9); await sleep(250); await tap(b, 'KeyE'); return b.waitFor("rr.ratsq.state === 'inside' && rr.ratsq.fade < 0.02", 15); };
   const leave = async () => { await tap(b, 'KeyE'); return b.waitFor("rr.ratsq.state === 'idle' && rr.ratsq.fade < 0.02", 10); };
   const state = () => b.ev('rr.ratsq.state');
@@ -69,10 +74,15 @@ try {
     await b.page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     await leave();
     // Leaks: in and out, over and over. Everything was built on the first visit, so nothing should climb.
+    // A control first: stand outside for as long as the rounds will take, so the game's own churn (customers, balls)
+    // is not blamed on the hole.
+    const k0 = await info(), kh0 = await heap(), tk = Date.now(); await sleep(CYCLES * 2600); const k1 = await info(), kh1 = await heap();
+    out.control = { secs: Math.round((Date.now() - tk) / 1000), heapMB: [kh0, kh1], geo: [k0.geo, k1.geo], tex: [k0.tex, k1.tex], programs: [k0.prog, k1.prog] };
+    const s0 = await census(), tc = Date.now();
     const h0 = await heap(), g0 = await info(), dom0 = await b.ev("document.getElementsByTagName('*').length");
     for (let i = 0; i < CYCLES; i++) { if (!await enter()) throw new Error('cycle ' + i + ': stuck at ' + await state()); await sleep(700); if (!await leave()) throw new Error('cycle ' + i + ': never left'); }
     const h1 = await heap(), g1 = await info(), dom1 = await b.ev("document.getElementsByTagName('*').length");
-    out.cycles = { n: CYCLES, heapMB: [h0, h1], geo: [g0.geo, g1.geo], tex: [g0.tex, g1.tex], programs: [g0.prog, g1.prog], dom: [dom0, dom1] };
+    out.cycles = { secs: Math.round((Date.now() - tc) / 1000), stage: [s0, await census()], n: CYCLES, heapMB: [h0, h1], geo: [g0.geo, g1.geo], tex: [g0.tex, g1.tex], programs: [g0.prog, g1.prog], dom: [dom0, dom1] };
     await sleep(1500);
     out.outsideAfter = await info();
   }

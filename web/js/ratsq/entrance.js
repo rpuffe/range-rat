@@ -52,9 +52,9 @@ export function buildEntrance(low = false) {
   // The light inside: a warm quad in the arch and its spill across the paving (one additive mesh, vertex colours, no
   // texture). From standing height the spill is what you notice first.
   const pos = [], col = [], idx = [], gw = W * 0.31, gy0 = yb + 0.01, gy1 = yb + H * 0.62, gz = Z + 0.0095;
-  const v = (x, y, z, k) => { pos.push(x, y, z); col.push(1.0 * k, 0.66 * k, 0.26 * k); return pos.length / 3 - 1; };
+  const v = (x, y, z, k) => { pos.push(x, y, z); col.push(1.0 * k, 0.52 * k, 0.08 * k); return pos.length / 3 - 1; };
   { const a0 = v(X - gw, gy0, gz, 1), a1 = v(X + gw, gy0, gz, 1), a2 = v(X + gw, gy1, gz, 0.55), a3 = v(X - gw, gy1, gz, 0.55); idx.push(a0, a1, a2, a0, a2, a3); }
-  const fan = low ? 8 : 12, c0 = v(X, yb + 0.004, Z + 0.02, 0.26), R = 0.34;
+  const fan = low ? 8 : 12, c0 = v(X, yb + 0.004, Z + 0.02, 0.2), R = 0.36;
   let prev = -1;
   for (let i = 0; i <= fan; i++) { const a = Math.PI * (0.12 + 0.76 * i / fan), k = v(X + Math.cos(a) * R * 0.8, yb + 0.004, Z + 0.02 + Math.sin(a) * R, 0); if (prev >= 0) idx.push(c0, k, prev); prev = k; }
   const gg = new THREE.BufferGeometry();

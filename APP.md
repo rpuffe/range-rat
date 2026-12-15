@@ -101,9 +101,16 @@ of the range, so only one scene is ever drawn. Nothing is sent to the
 server. Everything shared between the modules is in `layout.js` (pure,
 `test/ratsq.test.mjs`).
 
-The set is one merged vertex-coloured mesh plus a few instanced pools.
-Every mouse is a row of instances in shared InstancedMeshes (`mice.js`).
-Add a bit by adding a row to `BITS` and a script in `show.js`.
+The set (`world.js`, `set.js`, `signs.js`, merged by `kit.js`) is six draw
+calls: every sign shares one canvas atlas, and the cheese and incident
+counters have a small canvas of their own. Each mover in `props.js` is one
+skinned mesh whose bones are its moving parts. Every mouse is a row of
+instances in shared InstancedMeshes (`mice.js`, `castkit.js`): outfit,
+face and held item are variants baked into the same geometry and picked
+per instance. Clips are pure functions in `clips.js`. Add a bit by adding
+a row to `BITS` and a script to `BIT_SCRIPTS` in `bits.js`. The cast's
+budget (12 draws, 9k triangles, 5k on Low) is pinned in
+`test/ratsq-show.test.mjs`. Xbox Auto builds the Low set.
 
 `node scripts/ratsq-check.mjs --shots <dir>` takes the pictures on the
 real game; `--perf` measures frames, draw calls and leaks in and out.
