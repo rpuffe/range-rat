@@ -21,6 +21,7 @@
 //         speedMul(me) -> number|null       // walking speed multiplier here (null = the usual wade rule)
 //         capturing() -> true               // freeze walking (a ride, a cutscene)
 //         camera(cam, dt) -> true           // you placed the camera this frame (after main.js did)
+//         stage() -> { scene, camera }|null // draw this scene instead of the range this frame (views/ratsq.js)
 //         banner(s) -> string | {text, bg, fg} | null   // the Board's slogan when there's no Last Call / Gary
 //         amb(s) -> { crowd?, ... }         // ambience overrides (e.g. the Stadium's crowd level)
 //         reportLines(r) -> [string]        // plain-text lines for the shift report card
@@ -62,6 +63,7 @@ import robot from './robot.js';   // fb4-robot: GERALD, the range robot
 import upgrades from './upgrades.js';   // fb3-vis: the upgrades that act on the range show there (upgradevis.js), and the purchase reveal
 import spraymarks from './spraymarks.js';   // fb4-spray: a drop over everything that needs spraying, and the HUD's "3 TO SPRAY"
 import secrets from './secrets.js';   // fb4 secrets: the hidden props for three finds (story.js FIND_SPOTS)
+import ratsq from './ratsq.js';   // Range Rat²: the mouse hole under the Rat Cabin (ratsq/layout.js)
 
 export const VIEWS = [
   tiered,
@@ -94,6 +96,7 @@ export const VIEWS = [
   upgrades,
   spraymarks,
   secrets,
+  ratsq,
 ];
 
 // main.js: createViews(ctx) runs the list above (views/registry.js has the runner; tests use it directly).

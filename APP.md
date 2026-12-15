@@ -86,3 +86,28 @@ Spruce up celebrations reuse the crew's deposit and named wash events.
 A plain hopper wash also sends `washed`, without an item id. Keep it out
 of the celebration trigger. The fountain also reacts when the first
 player approaches, resetting after everyone leaves the outer radius.
+
+## Range Rat² (the mouse hole)
+
+A hidden mouse hole in the Rat Cabin's floor slab (north wall, back corner;
+`HOLE` in `web/js/ratsq/layout.js`) opens a miniature range run by mice.
+It is never named on the HUD, map, shop or tips. Keep it that way.
+
+`web/js/views/ratsq.js` owns the entrance, the fade and the input. The
+miniature (`web/js/ratsq/stage.js` and the modules it imports) is fetched
+with a dynamic import when a Rat first comes within `HOLE.NEAR` metres,
+and built once. While you look in, `main.js` draws `views.stage()` instead
+of the range, so only one scene is ever drawn. Nothing is sent to the
+server. Everything shared between the modules is in `layout.js` (pure,
+`test/ratsq.test.mjs`).
+
+The set is one merged vertex-coloured mesh plus a few instanced pools.
+Every mouse is a row of instances in shared InstancedMeshes (`mice.js`).
+Add a bit by adding a row to `BITS` and a script in `show.js`.
+
+`node scripts/ratsq-check.mjs --shots <dir>` takes the pictures on the
+real game; `--perf` measures frames, draw calls and leaks in and out.
+The dev server refuses any path with a dot-folder in it, so from a
+worktree under `.claude/` run it through a symlink:
+`ln -s "$PWD" /tmp/rr`, then
+`NODE_OPTIONS="--preserve-symlinks --preserve-symlinks-main" node /tmp/rr/scripts/ratsq-check.mjs ...`.

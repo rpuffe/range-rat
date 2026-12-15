@@ -1,0 +1,100 @@
+// Range Rat² (the mouse hole): headless screenshots and the perf check, on the real game (scripts/cdpkit.mjs).
+//   node scripts/ratsq-check.mjs --shots design/shots/ratsq          the entrance, the range, the mice, each bit
+//   node scripts/ratsq-check.mjs --perf [--secs 30] [--throttle 6]   frames, draw calls and triangles out and in, then
+//                                                                    --cycles 30 enter / leave rounds for leaks
+//   --bits mowe,gary   only these bits (--bits none: no bits)   --graphics auto|high|low   --ua xbox|desktop   --preset club4   --hud
+//   --quick            skip the entrance and the stock close-ups   --calm   Reduce Motion on
+//   --at "name:fx,fz,zoom[,yaw,pitch];..."   extra pictures with the camera put there (zoom 0 wide, 1 mid, 2 close)
+//   --bit-at "mowe:3,6,9"   when (seconds in) to picture a bit, instead of the defaults
+// Run it through a path with no dot-folder in it (the dev server refuses those): see APP.md, "Range Rat²".
+// It walks a Rat to the hole, looks down at it and presses the real Interact key, so the prompt path is tested too.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { startServer, startBrowser, openPage, presetSave, sleep, tap, pct, clearCards } from './cdpkit.mjs';
+import { HOLE, BIT_IDS } from '../web/js/ratsq/layout.js';
+
+const args = process.argv.slice(2);
+const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
+const flag = k => args.includes(k);
+const SHOTS = opt('--shots'), PERF = flag('--perf'), SECS = Number(opt('--secs', '30')), THROTTLE = Number(opt('--throttle', '6')), CYCLES = Number(opt('--cycles', '30'));
+const BITS = (opt('--bits') ?? BIT_IDS.join(',')).split(',').filter(x => BIT_IDS.includes(x));
+const QUICK = flag('--quick'), AT = (opt('--at') ?? '').split(';').filter(Boolean).map(x => { const [name, v] = x.split(':'); return [name, v.split(',').map(Number)]; });
+const WAITS = { bigball: [5, 9], cheese: [4, 8], gary: [6, 10], bonk: [3.5, 5.5], mowe: [4, 8, 12], stuck: [5, 9], stare: [3.5], scope: [4], hole3: [5, 8], heist: [4, 7] };   // seconds into a bit worth a picture
+
+if (opt('--bit-at')) for (const x of opt('--bit-at').split(';')) { const [id, v] = x.split(':'); WAITS[id] = v.split(',').map(Number); }
+const srv = await startServer(), br = await startBrowser();
+const out = { errors: [] };
+try {
+  const save = presetSave(opt('--preset', 'club4'));
+  save.up = { ...save.up, cabin: 4, spruce: Math.max(save.up?.spruce ?? 0, 2) };
+  const b = await openPage(br.port, srv.base, { save, tier: opt('--graphics', 'auto'), xbox: opt('--ua', 'xbox') === 'xbox', name: 'Robert' });
+  for (let i = 0; i < 30; i++) { await b.ev('rr.startShift(), true'); if (await b.waitFor("rr.crew.phase === 'shift'", 2)) break; }
+  await clearCards(b);
+  if (!flag('--hud')) await b.ev("(() => { const s = document.createElement('style'); s.textContent = 'body > *:not(canvas):not(#ratsq-veil) { visibility: hidden !important; }'; document.head.append(s); })(), true");
+  const shot = async name => { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); const s = await b.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 88 }); writeFileSync(join(SHOTS, name + '.jpg'), Buffer.from(s.data, 'base64')); console.log('shot', name); };
+  const stand = (dx, dz, pitch) => b.ev(`(() => { const me = rr.me; me.x = ${HOLE.x + dx}; me.z = ${HOLE.z + dz}; me.yaw = Math.atan2(-(${HOLE.x} - me.x), -(${HOLE.z} - me.z)); me.pitch = ${pitch}; })(), true`);
+  const info = () => b.ev('(() => { const r = rr.renderer.info; return { calls: r.render.calls, tris: r.render.triangles, geo: r.memory.geometries, tex: r.memory.textures, prog: r.programs?.length ?? 0 }; })()');
+  const heap = async () => { await b.page.send('HeapProfiler.collectGarbage').catch(() => {}); await sleep(150); await b.page.send('HeapProfiler.collectGarbage').catch(() => {}); const m = await b.page.send('Performance.getMetrics'); return +((m.metrics.find(x => x.name === 'JSHeapUsedSize')?.value ?? 0) / 1048576).toFixed(2); };
+  const frames = async secs => { await b.ev('__sw.frames.length = 0, __sw.rec = true'); await sleep(secs * 1000); const f = await b.ev('(__sw.rec = false, __sw.frames.slice())', 60000);
+    return { n: f.length, fps: +(f.length / secs).toFixed(1), p50: +pct(f, 0.5).toFixed(1), p95: +pct(f, 0.95).toFixed(1), p99: +pct(f, 0.99).toFixed(1), worst: +Math.max(0, ...f).toFixed(0) }; };
+  const enter = async () => { await stand(0.25, 1.25, -0.9); await sleep(250); await tap(b, 'KeyE'); return b.waitFor("rr.ratsq.state === 'inside' && rr.ratsq.fade < 0.02", 15); };
+  const leave = async () => { await tap(b, 'KeyE'); return b.waitFor("rr.ratsq.state === 'idle' && rr.ratsq.fade < 0.02", 10); };
+  const state = () => b.ev('rr.ratsq.state');
+
+  out.builtBeforeNear = await b.ev('!!rr.ratsq.stage');   // must be false: nothing is fetched until a Rat is near
+  // 1. the hidden entrance, as a Rat would come across it
+  if (flag('--calm')) await b.ev("import('/js/settings.js').then(S => S.set({ reduceMotion: true })), true");
+  if (!QUICK) { await stand(-1.6, 1.5, -0.42); await sleep(1500); await shot('1-entrance');
+    await stand(0.35, 0.9, -0.95); await sleep(600); await shot('1-entrance-close'); }
+  if (flag('--hud')) out.prompt = await b.ev("document.body.innerText.includes('mouse hole')");
+
+  if (PERF) {
+    await stand(0.3, 1.3, -0.2); await sleep(3000);
+    if (THROTTLE > 1) await b.page.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
+    await sleep(1500);
+    out.outside = { ...(await frames(SECS)), ...(await info()) };
+    await b.page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  }
+  if (!await enter()) throw new Error('never got inside: state ' + await state());
+  await sleep(2500);
+  await shot('2-range');
+  if (PERF) {
+    if (THROTTLE > 1) await b.page.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
+    await sleep(1500);
+    out.inside = { ...(await frames(SECS)), ...(await info()) };
+    await b.page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await leave();
+    // Leaks: in and out, over and over. Everything was built on the first visit, so nothing should climb.
+    const h0 = await heap(), g0 = await info(), dom0 = await b.ev("document.getElementsByTagName('*').length");
+    for (let i = 0; i < CYCLES; i++) { if (!await enter()) throw new Error('cycle ' + i + ': stuck at ' + await state()); await sleep(700); if (!await leave()) throw new Error('cycle ' + i + ': never left'); }
+    const h1 = await heap(), g1 = await info(), dom1 = await b.ev("document.getElementsByTagName('*').length");
+    out.cycles = { n: CYCLES, heapMB: [h0, h1], geo: [g0.geo, g1.geo], tex: [g0.tex, g1.tex], programs: [g0.prog, g1.prog], dom: [dom0, dom1] };
+    await sleep(1500);
+    out.outsideAfter = await info();
+  }
+  if (SHOTS) {
+    if (await state() !== 'inside') await enter();
+    await sleep(1200);
+    const camTo = (fx, fz, zoom, yaw = 0, pitch = 0.46) => b.ev(`(() => { const c = rr.ratsq.stage.cam; c.fx = ${fx}; c.fz = ${fz}; c.zoom = ${zoom}; c.yaw = ${yaw}; c.pitch = ${pitch}; })(), true`);
+    if (!QUICK) {
+      await tap(b, 'Space'); await sleep(1600); await shot('2-range-mid');   // the real Use key steps closer
+      await tap(b, 'Space'); await sleep(1600); await shot('3-mice-close');
+      await camTo(22, -30, 2); await sleep(1400); await shot('3-golfers-close');
+      await camTo(-22, -36, 2); await sleep(1400); await shot('3-clubhouse-close');
+      await camTo(-48, 28, 2, 0.4, 0.35); await sleep(1400); await shot('3-cabin-close');
+    }
+    for (const [name, v] of AT) { await camTo(...v); await sleep(1500); await shot('at-' + name); }
+    await camTo(0, -6, 0);
+    for (const id of BITS) {
+      await leave(); await enter(); await sleep(600);
+      await b.ev(`rr.ratsq.stage.show.force(${JSON.stringify(id)}), true`);
+      let t = 0;
+      for (const [i, at] of (WAITS[id] ?? [4]).entries()) { await sleep((at - t) * 1000); t = at; await b.ev("rr.ratsq.stage.cam.zoom = 1, true"); await shot(`bit-${id}-${i + 1}`); }
+    }
+  }
+  if (await state() === 'inside') await leave();
+  out.errors = [...await b.ev('__sw.errors'), ...b.ev0];
+  await b.close();
+} catch (e) { out.failed = String(e?.stack ?? e); } finally { await br.kill(); srv.kill(); }
+console.log(JSON.stringify(out, null, 1));
+process.exit(out.failed || out.errors.length ? 1 : 0);

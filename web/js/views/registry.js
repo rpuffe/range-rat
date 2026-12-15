@@ -34,6 +34,7 @@ export function createViews(ctx, views = []) {
     speedMul: me => first('speedMul', me),
     capturing: () => first('capturing') === true,
     camera: (cam, dt) => first('camera', cam, dt) === true,
+    stage: () => first('stage'),   // Range Rat²: { scene, camera } to draw INSTEAD of the range this frame, or null
     // The Board's slogan: the newest venue's view speaks first (round 7: the Orbital's CLEAR THE SKY and the
     // Stadium's THREE-MINUTE WARNING outrank the Upper Deck's standing sign).
     banner(s) { for (const e of live().reverse()) { const r = e.inst.banner?.(s); if (r != null && r !== false) return r; } return null; },

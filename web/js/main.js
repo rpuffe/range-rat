@@ -2877,7 +2877,8 @@ function frameBody(now) {
   props.tick(dt, sceneT, crew.phase === 'shift' ? crew.shiftT / crew.shiftSecs : crew.phase === 'report' ? 1 : 0);   // station details (props.js)
   perf.tick(now);
   window.rr?.shotCam?.(camera);   // ?debug only: overview shots place the camera here (nothing sets it in play)
-  if (!chestCheck.isOpen) renderer.render(scene, camera);   // fb4 chest: the check's overlay covers the whole screen; skip the 3D frame under it
+  const stage = views?.stage();   // Range Rat²: a view may show its own scene instead of the range (views/ratsq.js)
+  if (!chestCheck.isOpen) renderer.render(stage?.scene ?? scene, stage?.camera ?? camera);   // fb4 chest: the check's overlay covers the whole screen; skip the 3D frame under it
 }
 // The perf lane (glguard.js): the next frame is asked for first, so one throw can never freeze the picture for good.
 const frame = guardFrame(frameBody, { render: () => renderer.render(scene, camera) });
@@ -2895,7 +2896,7 @@ r2 = setupRound2({
 });
 // Round 4: the venue views (views/index.js). Everything a view may touch comes in through this ctx.
 views = createViews({
-  scene, camera, me, board, SFX, keys, terrain, sky, rightNet, rightPoles, cartPose, cartViews, world, nameOf, toast, say, feed, showMemo,
+  scene, camera, renderer, me, board, SFX, keys, terrain, sky, rightNet, rightPoles, cartPose, cartViews, world, nameOf, toast, say, feed, showMemo,
   perf,                      // round 6: views read perf.low (the Tiered flags drop to 32 px, the ring re-aims at 5 Hz)
   chevron: (x, z, secs) => edgeChev.show(x, z, secs),   // council round 13 #7a (builder 2): the screen-edge chevron toward the inspector
   venues: r2.venueParts,     // venues.js parts: the deck, both stands and crowds (crowdBob), the jumbotron, the Lift car (carY)
