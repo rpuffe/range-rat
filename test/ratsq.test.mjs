@@ -87,6 +87,7 @@ test('what the mice copy from upstairs is read-only and survives any snapshot', 
     assert.ok(E.staff.length >= 1 && Number.isInteger(E.staff[0].shirt)); assert.ok(E.cheese >= 0 && E.day >= 1 && E.crew.length > 0 && E.star.length > 0);
   }
   assert.notEqual(lookKey(L), lookKey(lookOf({ ...crew, day: 8 }, { venueName: 'Range Club' })), 'a new day repaints the signs');
+  assert.notEqual(lookKey(L), lookKey(lookOf(crew, { venueName: 'Range Club', calm: true })), 'Reduce Motion reaches the set on the next visit');
   assert.equal(lookKey(L), lookKey(lookOf({ ...crew, cash: 99999 }, { venueName: 'Range Club' })), 'cash alone does not (the counter is its own small canvas)');
 });
 

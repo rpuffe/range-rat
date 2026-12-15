@@ -45,7 +45,7 @@ try {
   // (CDP TaskDuration, under the CPU throttle): that is the number that says how much work a frame is.
   const frames = async secs => { const c0 = await cpu(); await b.ev('__sw.frames.length = 0, __sw.rec = true'); await sleep(secs * 1000); const f = await b.ev('(__sw.rec = false, __sw.frames.slice())', 60000), c1 = await cpu();
     return { cpuMs: +((c1.task - c0.task) * 1000 / Math.max(1, f.length)).toFixed(2), scriptMs: +((c1.script - c0.script) * 1000 / Math.max(1, f.length)).toFixed(2), n: f.length, fps: +(f.length / secs).toFixed(1), p50: +pct(f, 0.5).toFixed(1), p95: +pct(f, 0.95).toFixed(1), p99: +pct(f, 0.99).toFixed(1), worst: +Math.max(0, ...f).toFixed(0) }; };
-  const enter = async () => { await stand(0.25, 1.25, -0.9); await sleep(250); await tap(b, 'KeyE'); return b.waitFor("rr.ratsq.state === 'inside' && rr.ratsq.fade < 0.02", 15); };
+  const enter = async () => { await stand(0.25, 1.25, -0.9); await b.waitFor('!!rr.ratsq.stage', 20); await sleep(250); if (flag('--hud') && out.prompt === undefined) { await sleep(400); out.prompt = await b.ev("document.body.innerText.includes('mouse hole')"); await shot('1-prompt'); } await tap(b, 'KeyE'); return b.waitFor("rr.ratsq.state === 'inside' && rr.ratsq.fade < 0.02", 15); };
   const leave = async () => { await tap(b, 'KeyE'); return b.waitFor("rr.ratsq.state === 'idle' && rr.ratsq.fade < 0.02", 10); };
   const state = () => b.ev('rr.ratsq.state');
   const useTap = async () => { await b.ev('rr.pressAct(), true'); await sleep(80); await b.ev('rr.releaseAct(), true'); };   // the Use button (click / RT)
@@ -55,7 +55,6 @@ try {
   if (flag('--calm')) await b.ev("import('/js/settings.js').then(S => S.set({ reduceMotion: true })), true");
   if (!QUICK) { await stand(-1.6, 1.5, -0.42); await sleep(1500); await shot('1-entrance');
     await stand(0.35, 0.9, -0.95); await sleep(600); await shot('1-entrance-close'); }
-  if (flag('--hud')) out.prompt = await b.ev("document.body.innerText.includes('mouse hole')");
 
   if (PERF) {
     await stand(0.3, 1.3, -0.2); await sleep(3000);
@@ -80,7 +79,11 @@ try {
     out.control = { secs: Math.round((Date.now() - tk) / 1000), heapMB: [kh0, kh1], geo: [k0.geo, k1.geo], tex: [k0.tex, k1.tex], programs: [k0.prog, k1.prog] };
     const s0 = await census(), tc = Date.now();
     const h0 = await heap(), g0 = await info(), dom0 = await b.ev("document.getElementsByTagName('*').length");
-    for (let i = 0; i < CYCLES; i++) { if (!await enter()) throw new Error('cycle ' + i + ': stuck at ' + await state()); await sleep(700); if (!await leave()) throw new Error('cycle ' + i + ': never left'); }
+    // The geometry count after every round, and how many of those geometries belong to the miniature: a leak in the
+    // hole would climb every round; the game's own churn (customers, balls, effects) comes in bursts.
+    const trace = [], mine = () => b.ev("(() => { const g = new Set(); rr.ratsq.stage.scene.traverse(o => { if (o.geometry) g.add(o.geometry.uuid); }); return g.size; })()");
+    for (let i = 0; i < CYCLES; i++) { if (!await enter()) throw new Error('cycle ' + i + ': stuck at ' + await state()); await sleep(700); if (!await leave()) throw new Error('cycle ' + i + ': never left'); trace.push((await info()).geo); }
+    out.trace = { geoAfterEachRound: trace.join(' '), stageGeos: await mine() };
     const h1 = await heap(), g1 = await info(), dom1 = await b.ev("document.getElementsByTagName('*').length");
     out.cycles = { secs: Math.round((Date.now() - tc) / 1000), stage: [s0, await census()], n: CYCLES, heapMB: [h0, h1], geo: [g0.geo, g1.geo], tex: [g0.tex, g1.tex], programs: [g0.prog, g1.prog], dom: [dom0, dom1] };
     await sleep(1500);

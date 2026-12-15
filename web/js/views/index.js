@@ -90,13 +90,13 @@ export const VIEWS = [
   //
   happyhour,
   spruce,
+  ratsq,   // ahead of the cabin: at the hole, its Interact beats the hat stand's
   cabin,
   washables,
   robot,
   upgrades,
   spraymarks,
   secrets,
-  ratsq,
 ];
 
 // main.js: createViews(ctx) runs the list above (views/registry.js has the runner; tests use it directly).

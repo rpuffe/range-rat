@@ -354,7 +354,7 @@ const mowe = {
       if (once(st, 2 + q * 0.7, dt) || once(st, 5 + q * 0.6, dt)) c.emote(i, q % 2 ? 'sweat' : '!', 1.4);
     }
     // Two pressure washers.
-    const W = [c.i.washer, c.i.driver];
+    const W = MOWE_SQUAD; W[0] = c.i.washer; W[1] = c.i.driver;
     for (let q = 0; q < 2; q++) {
       const i = W[q], s = M[i];
       if (t < 1.5) {
@@ -634,6 +634,7 @@ const heist = {
   end(c) { c.props.cheese?.hide(1); },
 };
 
+const MOWE_SQUAD = new Int8Array(2);   // the two with washers (no array a frame)
 // ---------------------------------------------------------------- yawn (our own): it is catching
 const YAWN = ['slacker', 'picker', 'banker', 'washer', 'golferB', 'golferA', 'rookie'];
 const yw = { t: 0 };

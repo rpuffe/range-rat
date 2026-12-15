@@ -131,7 +131,7 @@ export function lookOf(crew, { venueName = '', low = false, calm = false } = {})
 // The staff mouse in role slot i wears player (i mod crew size)'s shirt.
 export const shirtFor = (look, i) => look.staff[i % look.staff.length].shirt;
 // The miniature's signs are repainted only when this changes.
-export const lookKey = L => [L.crew, L.day, L.venue, L.star, L.cabin, +L.bunting, +L.flowers, +L.hat, L.armour, L.staff.map(s => s.shirt).join('.'), +L.low].join('|');
+export const lookKey = L => [L.crew, L.day, L.venue, L.star, L.cabin, +L.bunting, +L.flowers, +L.hat, L.armour, L.staff.map(s => s.shirt).join('.'), +L.low, +L.calm].join('|');
 
 // ---------------------------------------------------------------- the camera (mini frame)
 // You look from the mouse hole's side. The left stick slides the focus over the range, the look stick orbits a little,
