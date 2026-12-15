@@ -49,7 +49,13 @@
   #hud .top > span:not(:empty) { background: #103d38; border-radius: 0.55em; padding: 0 0.55em;
     font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: none; box-shadow: 0 0.11em #092b29; }
   #cash { color: #ffda61; }
-  #pocket { letter-spacing: 0.055em; }
+  #pocket { letter-spacing: 0.055em; position: relative; }
+  #pocket[data-guard]::after {
+    content: attr(data-guard); position: absolute; top: calc(100% + 0.45em); left: 50%; transform: translateX(-50%);
+    font-size: 0.65em; line-height: 1.5; font-weight: 800; letter-spacing: normal; white-space: nowrap;
+    color: #d6ffab; background: #103d38; border-radius: 0.55em; padding: 0.02em 0.65em;
+  }
+  #pocket.charging::after { color: #ffdb75; }
   #hud #value, #hud #crewline { background: rgba(10, 46, 43, 0.88); border-radius: 0.42em; padding: 0.07em 0.5em; color: var(--ink); }
   #hud #todo { background: #103d38; border-left: 0.32em solid #ffb327; border-radius: 0.52em; }
   #value { position: absolute; top: calc(var(--hud-y) + 2.34em); left: var(--hud-x); font-size: 0.85em;

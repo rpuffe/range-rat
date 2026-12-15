@@ -48,6 +48,7 @@
 // free port unless --url is given; the page needs ?debug (window.rr) and reads window.rr.renderer. Headless Edge
 // renders WebGL on the real GPU here (--use-angle=d3d11); the numbers are for before/after comparisons on one machine,
 // not absolute console timings. Use it before and after any change that might cost frames.
+import { WEIRD_BY_ID } from '../web/js/washrules.js';
 import { spawn } from 'node:child_process';
 import { request } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
@@ -317,8 +318,9 @@ const SCEN = {
   washables: { preset: 'club4', async setup(b) {
     if (!await b.ev('!!rr.crew.pack')) { await b.ev('__walkLoop([[-10, -20], [10, -35], [20, -15]]), true'); return 'no backpack on this code: walking'; }
     await b.ev("rr.link.act({ t: 'hand' }), true");
-    await walkTo(b, -30, 8.6);
-    await b.ev(`(() => { clearInterval(window.__wa); window.__wa = setInterval(() => { const me = rr.me, dx = -30 - me.x, dz = 5.6 - me.z; me.yaw = Math.atan2(-dx, -dz); me.pitch = -0.3;
+    const { x, z } = WEIRD_BY_ID.mosscart;
+    await walkTo(b, x, z - 3);
+    await b.ev(`(() => { clearInterval(window.__wa); window.__wa = setInterval(() => { const me = rr.me, dx = ${x} - me.x, dz = ${z} - me.z; me.yaw = Math.atan2(-dx, -dz); me.pitch = -0.3;
       if (!rr.crew.players.find(p => p.id === me.id)?.wand) { rr.link.act({ t: 'hand' }); } else rr.pressAct(); }, 50); })(), true`);
   } },
   boots: { preset: 'muni4', async setup(b) {

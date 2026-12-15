@@ -1021,6 +1021,10 @@ function onEvent(e) {
       // 'hat' (floored, but only e.lost balls spilled), or 'bare'. One float over the Rat, one short toast to the Rat hit.
       const armour = e.armour ?? 'bare', hat = armour === 'hat' || armour === 'mattress' || armour === 'suit';
       const o = e.id === me.id ? me : others.get(e.id)?.g?.position;
+      if (armour !== 'bare' && !SET.get().reduceMotion) {
+        if (e.id === me.id) tactile(true);
+        else others.get(e.id)?.person.armourImpact(armour);
+      }
       if (armour === 'clang') {   // fb2-knight: the suit's free save
         SFX.clang();
         if (o) board.floatText(o.x, 2.4, o.z, 'CLANG!', '#cfd8e6');
@@ -1125,6 +1129,12 @@ function applySnapshot(s) {
   const mine = s.players.find(p => p.id === me.id);
   if (mine && !me.placed) { me.x = mine.x; me.z = mine.z; me.yaw = mine.yaw; me.pitch = (s.venue ?? 0) >= SPAWN_PITCH.VENUE_FROM ? SPAWN_PITCH.FROM : 0; me.placed = true; spawnT = s.phase === 'shift' ? 0 : Infinity; }   // clocked in at the yard (round 13 #6: the pitch eases down at venues ≥ 1)
   me.can = !!mine?.can;   // carrying a full gas can
+  const pocket = $('pocket');
+  if (mine?.saveSecs != null) {
+    const label = (my.armour.suit ? 'Armor' : 'Mattress') + (mine.saveSecs > 0 ? ' · ' + mine.saveSecs + 's' : ' ready');
+    if (pocket.dataset.guard !== label) pocket.dataset.guard = label;
+  } else if (pocket.dataset.guard) delete pocket.dataset.guard;
+  H.cls(pocket, 'charging', mine?.saveSecs > 0);
   { const had = !!me.pack; me.pack = !!s.pack; me.hand = cleanHand(mine?.hand); if (me.pack && !had && s.phase === 'shift') packAt = performance.now(); }   // fb2-washer
   me.gear = mine?.gear ?? 0; if (!!mine?.wand && !me.wand) wandAt = performance.now(); me.wand = !!mine?.wand;   // the wand's full prompt runs 3 s from here
   me.diving = !!mine?.diving; me.creek = !!mine?.creek; me.dive = mine?.dive ?? 0; me.air = mine?.air ?? diveTiers(me.dive).air; me.bag = mine?.bag ?? 0; me.treasure = mine?.treasure ?? null;
@@ -1212,12 +1222,12 @@ function applyCarts(list) {
     v.driver.visible = !!d;
     if (d && CLASSIC) v.torso.material.color.set(d.color);
     if (d && !CLASSIC) {
-      const hard = !!crew.up?.hardhat;
-      const key = d.id + '|' + d.color + '|' + lookKeyOf(d) + '|' + hard;
+      const { hat, mattress, suit } = my.armour;
+      const key = d.id + '|' + d.color + '|' + lookKeyOf(d) + '|' + (suit ? 3 : mattress ? 2 : hat ? 1 : 0);
       if (v.driverKey !== key) {
         if (v.worker) v.worker.geometry.dispose();
         v.driver.clear();
-        v.worker = seatedWorker(workerLook(d), hard);
+        v.worker = seatedWorker(workerLook(d), hat, mattress, suit);
         v.driver.add(v.worker);
         v.driverKey = key;
       }
@@ -2406,7 +2416,8 @@ const rinse = document.getElementById('rinse');
 let shownProgress = null;
 function showRinse(id) {
   const mud = id?.startsWith('cart') ? crewCarts()[Number(id.slice(4)) || 0]?.mud : crew?.fixtures?.[id];
-  const pct = washProgress(mud);
+  const prop = id?.startsWith('w:') && WASH_TARGETS.find(w => 'w:' + w.id === id);
+  const pct = prop ? 100 - Math.round(prop.dirt * 100) : washProgress(mud);
   if (pct === shownProgress) return;
   shownProgress = pct;
   rinse.hidden = pct === null;

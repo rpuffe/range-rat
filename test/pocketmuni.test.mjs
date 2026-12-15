@@ -374,3 +374,138 @@ test('the landmark projects its mast, sign and ball in the shared shadow buffer'
   shade.finish();
   assert.equal(mesh.count, 5);
 });
+
+test('Pocket Muni workwear swaps cleanly, shares meshes and resets after an impact', () => {
+  const opts = { staff: true, pocket: true, low: true, seed: 'armor', shirt: 0x19cc77 };
+  const a = buildPerson(opts), b = buildPerson(opts);
+  const { hardHat, helmet, mattress, suitBody, headMesh, chest, pack } = a.parts;
+  const cap = headMesh.geometry;
+  a.setHardHat(true);
+  assert.notEqual(headMesh.geometry, cap);
+  assert.ok(hardHat.visible && !helmet.visible);
+  a.setPack(true);
+  a.setMattress(true);
+  assert.ok(mattress.visible && pack.position.z < -0.3);
+  a.armourImpact('boing');
+  animatePerson(a, 0.05, { mode: 'walk' });
+  assert.ok(mattress.scale.y < 1);
+  for (let i = 0; i < 10; i++) animatePerson(a, 0.05, { mode: 'idle' });
+  assert.equal(mattress.scale.y, 1);
+  a.setSuit(true);
+  assert.ok(helmet.visible && suitBody.visible && headMesh.visible);
+  assert.ok(!chest.visible && !mattress.visible && !hardHat.visible);
+  a.armourImpact('clang');
+  animatePerson(a, 0.045, { mode: 'walk' });
+  assert.ok(helmet.rotation.z > 0);
+  assert.equal(b.parts.helmet.rotation.z, 0);
+  for (const k of ['hardHat', 'helmet', 'suitBody', 'mattress']) {
+    const geo = a.parts[k].geometry;
+    assert.equal(geo, b.parts[k].geometry);
+    assert.ok(geo.attributes.position.count / 3 < 1800, k);
+    for (const attr of Object.values(geo.attributes)) assert.ok(attr.array.every(Number.isFinite));
+  }
+  a.setSuit(false); a.setMattress(false); a.setHardHat(false);
+  assert.equal(headMesh.geometry, cap);
+  assert.ok(chest.visible && !helmet.visible && !mattress.visible);
+  for (const p of [a, b]) releasePerson(p);
+});
+
+test('armored cart drivers retain one mesh and roof clearance', () => {
+  for (const suit of [false, true]) {
+    const m = seatedWorker({ seed: 81, low: true, shirt: 0xcb3355 }, true, true, suit);
+    const b = new THREE.Box3().setFromObject(m);
+    assert.equal(m.children.length, 0);
+    assert.ok(b.max.y < 2.15, 'driver height ' + b.max.y);
+    assert.ok(b.min.y > 0.29);
+    m.geometry.dispose();
+  }
+});
+
+test('washer pack and dive goggles are shared across the crew and clear the helmet', () => {
+  const opts = { staff: true, pocket: true, low: true };
+  const a = buildPerson({ ...opts, seed: 8 }), b = buildPerson({ ...opts, seed: 13 });
+  a.setPack(true); b.setPack(true);
+  assert.equal(a.parts.pack.geometry, b.parts.pack.geometry);
+  assert.ok(a.parts.pack.geometry.attributes.position.count / 3 < 1100);
+  const masks = new Set();
+  for (const tier of [1, 2, 3]) {
+    a.setDive(tier); b.setDive(tier);
+    assert.equal(a.mask.geometry, b.mask.geometry);
+    masks.add(a.mask.geometry);
+    a.setHardHat(true); a.setMattress(true); a.setSuit(true);
+    assert.ok(a.mask.position.y > 0.21);
+    assert.ok(a.mask.geometry.attributes.position.count / 3 < 700);
+    assert.ok(a.parts.pack.position.z < -0.3);
+  }
+  assert.equal(masks.size, 3);
+  a.setDive(0);
+  assert.ok(!a.mask.visible && b.mask.visible);
+  releasePerson(a); releasePerson(b);
+});
+
+test('every yard oddity has a bounded indexed mesh and a local, resettable rinse mask', async () => {
+  const { WEIRD } = await import('../web/js/washrules.js');
+  const { buildItem } = await import('../web/js/washmodel.js');
+  const programs = new Set();
+  for (const low of [true, false]) for (const {id} of WEIRD) {
+    const m = buildItem(id, {low});
+    assert.ok(m.geo.index.count / 3 < (low ? 5000 : 9500), id);
+    assert.ok(m.geo.attributes.position.array.every(Number.isFinite));
+    assert.ok(m.height > 0);
+    programs.add(m.material.customProgramCacheKey());
+    const shader = { uniforms:{}, vertexShader:'', fragmentShader:'' };
+    m.material.onBeforeCompile(shader);
+    const tex = shader.uniforms.rinseMap.value;
+    assert.equal(tex.image.data.byteLength, 32768);
+    const pt = m.geo.boundingBox.getCenter(new THREE.Vector3());
+    m.rinse(pt, .05);
+    const painted = tex.image.data.filter(v => v > 0).length;
+    assert.ok(painted > 0 && painted < tex.image.data.length / 4, id);
+    m.setDirt(.4);
+    assert.equal(tex.image.data.filter(v => v > 0).length, painted);
+    m.setDirt(0);
+    assert.ok(tex.image.data.every(v => v === 0));
+    let disposed = false;
+    tex.addEventListener('dispose', () => disposed = true);
+    m.material.dispose(); m.geo.dispose();
+    assert.ok(disposed);
+  }
+  assert.equal(programs.size, 1);
+});
+
+test('Rat Cabin toys stay single indexed parts with finite normals', async () => {
+  const toys = await import('../web/js/cabintoys.js');
+  for (const build of Object.values(toys)) {
+    const geo = build();
+    assert.ok(geo.index.count / 3 < 6500, build.name);
+    for (const a of Object.values(geo.attributes)) assert.ok(a.array.every(Number.isFinite));
+    geo.dispose();
+  }
+});
+
+test('crew deposits, yard washes and fountain arrivals trigger one bounded scenery celebration', async () => {
+  const {default: spruce} = await import('../web/js/views/spruce.js');
+  const scene = new THREE.Scene(), view = spruce.create({scene});
+  const snap = { up:{spruce:5}, players:[] };
+  view.onSnapshot(snap);
+  const [paint, bunting, flowers, lamps, fountain] = scene.children[0].children;
+  const duck = fountain.children[1];
+  const buffers = [paint.children[1].instanceMatrix, bunting.children[0].geometry.attributes.position,
+    flowers.children[0].instanceMatrix, lamps.children[1].instanceColor];
+  const initial = buffers.map(b => b.array.slice());
+  for (const e of [{t:'cash',n:12}, {t:'washed',id:'gnomes'}, null]) {
+    if (e) view.onEvent(e);
+    else { snap.players.push({x:52,z:4.6}); view.onSnapshot(snap); }
+    view.tick(.8, 0);
+    assert.ok(duck.position.y > 4);
+    buffers.forEach((b,i) => assert.notDeepEqual(b.array, initial[i]));
+    view.tick(1.1, 0);
+    assert.ok(duck.position.y < 2.5);
+    buffers.forEach((b,i) => assert.deepEqual(b.array, initial[i]));
+  }
+  view.onSnapshot(snap);
+  view.onEvent({t:'washed',n:10});
+  view.onEvent({t:'cash',kind:'helper',n:15});
+  view.tick(.8,0);
+  assert.ok(duck.position.y < 2.5);
+});

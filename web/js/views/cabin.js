@@ -6,6 +6,8 @@
 // Every toy's still parts are one merged mesh too; only what moves (the thrown hat, the mascot, the flag's cloth) is its
 // own mesh. The plaza floor and the signed arch are two more draw calls, shown once anything on the corner is owned.
 import * as THREE from 'three';
+import * as SET from '../settings.js';
+import { hatStand, tossedHat, radio, dimples, mast, pennant } from '../cabintoys.js';
 import { CABIN, TOYS, CORNER, SHACK, cabinTier, cabinLook, lookKey, toyAt, promptFor, TUNES, TUNE_STEP, nextTune, mascotLine, HAT_COLOURS, FLAG, cabinLine } from '../cabin.js';
 import { mergeKit } from '../returnkit.js';
 import { spruceTier, SPRUCE } from '../spruce.js';
@@ -138,48 +140,26 @@ export default {
     const make = {
       [CABIN.HATS]() {
         const g = at(CABIN.HATS);
-        const parts = [[new THREE.CylinderGeometry(0.05, 0.08, 1.9, 6), 0x5a4636, T(0, 0.95, 0)]];
-        for (let i = 0; i < 4; i++) {            // four pegs, a hat on each
-          const a = i * Math.PI / 2;
-          parts.push([new THREE.ConeGeometry(0.2, 0.3, 8), HAT_COLOURS[i], T(Math.cos(a) * 0.3, 1.7 + (i % 2) * 0.1, Math.sin(a) * 0.3)]);
-        }
-        g.add(kit(parts));
-        hatMesh = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.34, 8), new THREE.MeshLambertMaterial({ color: HAT_COLOURS[0] })); hatMesh.visible = false; g.add(hatMesh);
+        g.position.z -= .38; // Keep the outer caps clear of the porch post.
+        g.add(new THREE.Mesh(hatStand(), MAT));
+        hatMesh = new THREE.Mesh(tossedHat(), new THREE.MeshLambertMaterial({vertexColors:true}));
+        hatMesh.visible = false; g.add(hatMesh);
         return g;
       },
       [CABIN.RADIO]() {
         const g = at(CABIN.RADIO);
-        g.add(kit([
-          [new THREE.BoxGeometry(0.9, 0.6, 0.6), 0x8a6a3c, T(0, 0.3, 0)],
-          [new THREE.BoxGeometry(0.6, 0.35, 0.22), 0x2d3340, T(0, 0.78, 0)],
-          [new THREE.CircleGeometry(0.09, 10), 0xffd36b, T(0.15, 0.78, 0.115)],     // the dial, on the front
-          [new THREE.CylinderGeometry(0.01, 0.01, 0.7, 4), 0xcccccc, T(-0.2, 1.2, 0, 0, 0, 0.3)],
-        ]));
+        g.add(new THREE.Mesh(radio(), MAT));
         return g;
       },
       [CABIN.MASCOT]() {
         const g = at(CABIN.MASCOT);
-        const parts = [
-          [new THREE.CapsuleGeometry(0.45, 0.7, 4, 10), 0xb98a4e, T(0, 0.95, 0)],
-          [new THREE.SphereGeometry(0.42, 12, 10), 0xb98a4e, T(0, 1.9, 0)],
-          [new THREE.BoxGeometry(0.14, 0.14, 0.04), 0xffffff, T(0, 1.75, 0.41)],
-          [new THREE.SphereGeometry(0.08, 6, 5), 0x5a2f2a, T(0, 1.86, 0.4)],
-        ];
-        for (const sx of [-1, 1]) {
-          parts.push([new THREE.SphereGeometry(0.12, 8, 6), 0xb98a4e, T(sx * 0.3, 2.28, 0)]);
-          parts.push([new THREE.SphereGeometry(0.07, 6, 5), 0x111111, T(sx * 0.15, 1.98, 0.37)]);
-          parts.push([new THREE.CapsuleGeometry(0.1, 0.45, 3, 6), 0xb98a4e, T(sx * 0.58, 1.1, 0, 0, 0, sx * 0.35)]);
-        }
-        mascot = kit(parts); g.add(mascot);     // one mesh: the wobble turns the whole gopher
+        mascot = new THREE.Mesh(dimples(), MAT); g.add(mascot);
         return g;
       },
       [CABIN.FLAG]() {
         const g = at(CABIN.FLAG);
-        g.add(kit([
-          [new THREE.CylinderGeometry(0.05, 0.08, FLAG.TOP + 0.3, 6), 0xe9e6dc, T(0, (FLAG.TOP + 0.3) / 2, 0)],
-          [new THREE.SphereGeometry(0.1, 6, 5), 0xc9a13a, T(0, FLAG.TOP + 0.35, 0)],
-        ]));
-        flagCloth = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.7), new THREE.MeshLambertMaterial({ color: 0x2f9e55, side: THREE.DoubleSide }));
+        g.add(new THREE.Mesh(mast(), MAT));
+        flagCloth = new THREE.Mesh(pennant(), MAT);
         flagCloth.position.set(0.65, FLAG.BOTTOM, 0); g.add(flagCloth);
         st.flag = 0; st.flagTo = 0;
         return g;
@@ -254,7 +234,10 @@ export default {
     const apply = () => {
       for (let k = 1; k <= CABIN.FLAG; k++) {
         if (tier >= k && !built.has(k)) { const g = make[k](); root.add(g); built.set(k, g); }
-        const g = built.get(k); if (g) g.visible = on && tier >= k;
+        const g = built.get(k);
+        if (!g) continue;
+        g.visible = on && tier >= k;
+        if (k === CABIN.HATS || k === CABIN.RADIO) g.position.y = tier >= CABIN.MASCOT ? 0 : -.15;
       }
       const want = tier >= 1 || spr >= SPRUCE.FOUNTAIN;
       if (want && !corner) corner = buildCorner();
@@ -275,7 +258,10 @@ export default {
         rebuild(t, up, s ?? ctx.crew?.());   // a string compare unless the look (or the trophy shelf) changed
         if (t !== tier || sp !== spr) { tier = t; spr = sp; apply(); }
       },
-      onEvent(e) { if (e.t === 'buy' && e.id === 'cabin') { ctx.SFX?.jackpot?.(); ctx.feed?.(cabinLine(e.level), '#e8c27a'); } },
+      onEvent(e) {
+        if (e.t === 'buy' && e.id === 'cabin') { ctx.SFX?.jackpot?.(); ctx.feed?.(cabinLine(e.level), '#e8c27a'); }
+        if (e.t === 'washed' && e.id && tier >= CABIN.MASCOT && !SET.get().reduceMotion) st.wob = 0;
+      },
       prompt(btn, ibtn) { const k = toyAt(ctx.me, tier); return k ? promptFor(k, ibtn) : null; },   // fb4 controls: a toy is a fixed thing (Ⓧ / E)
       interact() { const k = toyAt(ctx.me, tier); if (!k) return false; play(k); return true; },
       tick(dt) {

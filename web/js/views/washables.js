@@ -1,12 +1,12 @@
 // fb2-washables, client side, at every venue (server: server/venues/washables.mjs; rules: web/js/washrules.js).
 //   - The weird things: this venue's two or three filthy things in the yard, each ONE merged vertex-coloured mesh on ONE
-//     shared material (washmodel.js). The dirt is the server's number; the vertices re-colour only when it changes (that is
-//     while somebody sprays it, a few times a second at most). A clean one shows its secret on a sign (a sprite, only then).
+//     shader program (washcoat.js). The server sets overall dirt, the local jet paints the details. A clean one shows its secret on a sign (a sprite, only then).
 //   - Muddy boots: a muddy Rat leaves brown prints (one pooled InstancedMesh, a handful of instances, placed when a Rat
 //     has walked a step, never per frame), and your own boots stand ahead of you when you look down (two meshes, moved only
 //     while you look down).
 // Xbox: built lazily; Low builds coarser models and half the prints. No lights, no per-frame work except your boots.
 import * as THREE from 'three';
+import * as SET from '../settings.js';
 import { WEIRD, venueKey, weirdAt, weirdPrompt, WEIRD_NEAR, weirdKnifePrompt, WEIRD_KNIFE_NEAR, BOOTS, bootHex, leavesPrint, BOOT_LINES } from '../washrules.js';
 import { buildItem, bootGeo } from '../washmodel.js';
 import { WASH_TARGETS } from '../washtargets.js';
@@ -24,7 +24,7 @@ function signSprite(text) {
   g.fillText(text, 256, 50);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-  sp.scale.set(3.2, 0.6, 1);
+  sp.scale.set(2.48, 0.465, 1);
   return sp;
 }
 
@@ -43,24 +43,24 @@ export default {
   create(ctx) {
     const low = !!ctx.perf?.low;
     const root = new THREE.Group(); root.name = 'washables'; ctx.scene.add(root);
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });   // ONE material for every thing at every venue
+    let salute = null;
     let key = -1, items = [], chevShift = null;
 
     function clear() {
-      for (const it of items) { root.remove(it.mesh, it.sign); it.mesh.geometry.dispose(); it.sign.material.map.dispose(); it.sign.material.dispose(); }
-      items = []; WASH_TARGETS.length = 0;
+      for (const it of items) { root.remove(it.mesh, it.sign); it.mesh.geometry.dispose(); it.mesh.material.dispose(); it.sign.material.map.dispose(); it.sign.material.dispose(); }
+      salute = null; items = []; WASH_TARGETS.length = 0;
     }
     function build(k) {
       clear(); key = k;
       for (const w of weirdAt(k)) {
         const m = buildItem(w.id, { low });
         if (!m) continue;
-        const mesh = new THREE.Mesh(m.geo, mat);
+        const mesh = new THREE.Mesh(m.geo, m.material);
         mesh.position.set(w.x, 0, w.z); mesh.rotation.y = Math.PI;   // the front looks down the range
         mesh.castShadow = false; mesh.matrixAutoUpdate = false; mesh.updateMatrix();
         const sign = signSprite(w.msg); sign.position.set(w.x, m.height + SIGN_Y, w.z); sign.visible = false; sign.renderOrder = 5;
         root.add(mesh, sign);
-        const tgt = { id: w.id, x: w.x, y: Math.min(1.2, m.height * 0.5), z: w.z, r: Math.max(0.8, w.r), dirt: 1 };
+        const tgt = { mesh, rinse: m.rinse, id: w.id, x: w.x, y: Math.min(1.2, m.height * 0.5), z: w.z, r: Math.max(0.8, w.r), dirt: 1 };
         WASH_TARGETS.push(tgt);
         items.push({ w, mesh, sign, model: m, tgt });
       }
@@ -142,6 +142,10 @@ export default {
         if (e.t === 'washed') {
           const w = WEIRD.find(x => x.id === e.id);
           if (!w) return;
+          if (w.id === 'gnomes' && !SET.get().reduceMotion) {
+            const mesh = items.find(it => it.w === w)?.mesh;
+            if (mesh) salute = { mesh, time: 0 };
+          }
           ctx.SFX?.cleanJingle?.();
           ctx.toast(w.msg, 3);
           ctx.feed?.(`Crew tip: $${(e.tip ?? 0).toFixed(2)}`);
@@ -165,7 +169,16 @@ export default {
         }
         return !best ? null : knife ? weirdKnifePrompt(best.w, hbtn) : weirdPrompt(best.w, btn);
       },
-      tick() {
+      tick(dt) {
+        if (salute) {
+          const { mesh } = salute;
+          const u = Math.min(1, (salute.time += dt) / .82);
+          const hop = u === 1 ? 0 : Math.sin(u * 2 * Math.PI);
+          mesh.position.y = Math.abs(hop) * .16;
+          mesh.rotation.x = hop * .19;
+          mesh.updateMatrix();
+          if (u === 1) salute = null;
+        }
         const me = ctx.me, on = me.pitch < BOOTS.SHOW_DOWN && ctx.playing() && !ctx.driving() && me.down <= 0 && !me.diving;
         if (on || myBoots[0].visible) showBoots(on, me);
       },

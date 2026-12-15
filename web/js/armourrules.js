@@ -22,6 +22,13 @@ export const armourOf = (up = {}) => {
   return { hat, mattress, suit: (up?.suit ?? 0) > 0 && mattress };
 };
 
+// Match the free-save window even after a reconnect or a mid-shift upgrade.
+export function saveRemaining(armour, lastSaveT, now) {
+  if (!armour?.mattress || lastSaveT == null) return 0;
+  const cd = armour.suit ? ARMOUR.SUIT_CD : ARMOUR.MATTRESS_CD;
+  return Math.max(0, Math.ceil(cd - (now - lastSaveT)));
+}
+
 // One hit. carried = the balls in the victim's hands (the pocket). lastSaveT = when this Rat's mattress last said BOING
 // (seconds on any clock, -Infinity or undefined for never); now = the same clock.
 // Returns { kind, saved, lose, keep, downSecs, lastSaveT }:

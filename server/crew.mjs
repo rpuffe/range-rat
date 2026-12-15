@@ -7,7 +7,7 @@
 // features) and design/council-round2.md (promotion, the PA, the ball washer,
 // grime, Ready Up, the ledger, records, the venues, the Last Bucket).
 
-import { armourHit } from '../web/js/armourrules.js';
+import { armourHit, saveRemaining } from '../web/js/armourrules.js';
 import { DIZZY, dizzies } from '../web/js/dizzyrules.js';   // fb4-dizzy: a golf ball to the head leaves you seeing stars   // fb2-armour: what a hit costs (hats, mattresses), for every source of hits
 import { JUMP } from '../web/js/jump.js';   // fb2 input: the hop's height ceiling
 import { atFieldReturn } from '../web/js/layout.js';   // council round 10 §C: the field ball returns
@@ -3057,6 +3057,7 @@ export class Crew {
       players: [...this.players.values()].map(p => ({
         id: p.id, name: p.name, color: p.color, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(3), ...(p.jy > 0.005 && p.down <= 0 ? { jy: +p.jy.toFixed(2) } : {}),
         pocket: p.pocket, down: +p.down.toFixed(2), ...(p.dizzy > 0 ? { dizzy: +p.dizzy.toFixed(1) } : {}), online: p.online > 0, gear: p.gear, wand: p.wand, hand: p.hand, ...(p.can ? { can: 1 } : {}),
+        ...(this.perks.armour?.mattress ? { saveSecs: saveRemaining(this.perks.armour, p.matSaveT, now / 1000) } : {}),
         spray: !!p.wand && now - p.washAt < 400,   // owner notes: mates see your spray (wash acts land every 250 ms)
         diving: p.diving, ...(p.creekDiving ? { creek: true } : {}), air: +p.air.toFixed(1), bag: p.bag, dive: p.dive, treasure: p.treasure, grime: p.grime, one: p.one,
         ready: this.ready.has(p.id), signed: this.signed.has(p.id), ...(this.looks[p.name] ? { look: this.looks[p.name] } : {}), ...(this.clockOut?.has(p.id) ? { clockOut: true } : {}),

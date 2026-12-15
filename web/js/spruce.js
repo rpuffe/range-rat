@@ -16,11 +16,11 @@ export const SPRUCE = { PAINT: 1, BUNTING: 2, FLOWERS: 3, LAMPS: 4, FOUNTAIN: 5 
 export const SPRUCE_ROW = {
   id: 'spruce', title: 'Spruce up', minDay: 3, tiers: [
     { name: 'As found', desc: 'The range looks like a range. Chipped, mostly.' },
-    { name: 'Fresh paint', cost: 100, minDay: 3, desc: 'White posts and rails all along the yard fence. It smells like a promotion.' },
-    { name: 'Bunting', cost: 350, minDay: 3, desc: 'Flags over the fence. Nobody knows what the occasion is.' },
-    { name: 'Flower beds', cost: 900, minDay: 4, desc: 'Planters along the fence. The members will say something about them.' },
-    { name: 'Lamp posts', cost: 4_000, minVenue: 1, desc: 'A lit path from the lot to the gate. The cars park straighter now.' },
-    { name: 'The fountain', cost: 8_000, minVenue: 1, desc: 'A fountain in Rat Corner. It does nothing but spurt. Members photograph it.' },
+    { name: 'Fresh paint', cost: 100, minDay: 3, desc: 'White rails. The fence tips its caps when you bank balls or finish a wash job.' },
+    { name: 'Bunting', cost: 350, minDay: 3, desc: 'Flags do the wave when the crew banks balls or washes a yard oddity.' },
+    { name: 'Flower beds', cost: 900, minDay: 4, desc: 'Planters jump for joy on deposits and finished wash jobs.' },
+    { name: 'Lamp posts', cost: 4_000, minVenue: 1, desc: 'The path lights put on a colour show when you bank or finish a wash job.' },
+    { name: 'The fountain', cost: 8_000, minVenue: 1, desc: 'Walk up to the fountain in Rat Corner. The duck sticks the landing. Usually.' },
   ],
 };
 export const spruceTier = up => Math.max(0, Math.min(SPRUCE_ROW.tiers.length - 1, (up?.spruce ?? 0) | 0));

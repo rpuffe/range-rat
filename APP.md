@@ -68,3 +68,21 @@ instances, with at most 12 per pour. Reduce Motion skips these effects.
 crown only beside the yard. The return landmarks project into the same
 bounded ground shadow buffer as the players. The first lobby frames have
 no crew upgrades yet, so field returns default to tier zero.
+
+Pocket Muni crew gear uses the cached, vertex-coloured meshes in
+`web/js/workwear.js`. Keep the seated driver merged and refresh it on
+armor tier changes. `saveSecs` is the remaining free-save cooldown on
+the server. A value of zero means ready. The field is absent without
+the mattress upgrade. Reduce Motion skips the impact animations.
+
+The yard oddities use a separate wash rule. Their meter reads the crew's
+integer dirt percentage from `mods.washables.d` and reaches clean at zero
+after the server applies `DIRT_DONE`. Each model uses one indexed draw and
+a local 32³ byte rinse volume in `washcoat.js`. Exact jet tracks stay local.
+The crew shares progress, completion and the tip. The Xbox washables
+scenario aims at the Club cart using its coordinates in `washrules.js`.
+
+Spruce up celebrations reuse the crew's deposit and named wash events.
+A plain hopper wash also sends `washed`, without an item id. Keep it out
+of the celebration trigger. The fountain also reacts when the first
+player approaches, resetting after everyone leaves the outer radius.

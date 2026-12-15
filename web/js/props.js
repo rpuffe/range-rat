@@ -13,6 +13,7 @@
 // it can't find is skipped. Station props attach to the station's own group, in its local
 // frame, so a later rotation of a group carries them along.
 import * as THREE from 'three';
+import { WASH_TARGETS } from './washtargets.js';
 import { SIM, WASH, FRIES, LINE, BAYS, BANK } from './sim.js';   // round 11: LINE, the whole line (bays.js)
 import { BASKET } from './layout.js';
 import { LINE_Z, WALK_Z } from './bays.js';
@@ -891,7 +892,15 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
   }
   // My jet on a dirty sign or return: streak its clean memory where it lands.
   const surfMeshes = [];
+  const localImpact = new THREE.Vector3();
   function spraySurfaces(dt) {
+    const id = sprayTarget();
+    if (id?.startsWith('w:')) {
+      const target = WASH_TARGETS.find(w => 'w:' + w.id === id);
+      const hit = target && ray.intersectObject(target.mesh, false)[0];
+      if (hit) target.rinse(target.mesh.worldToLocal(localImpact.copy(hit.point)), dt);
+      return hit?.point;
+    }
     if (!D.matStreaks || !surfaces.length) return;
     surfMeshes.length = 0; for (const S of surfaces) if (S.mesh.visible && S.id === sprayTarget()) surfMeshes.push(S.mesh);
     if (!surfMeshes.length) return;

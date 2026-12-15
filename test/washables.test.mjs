@@ -173,8 +173,10 @@ test('boots: the grime still drops at the morning, and the snapshot carries it f
 test('the client pieces exist and are cheap by construction', () => {
   const v = src('../web/js/views/washables.js');
   assert.ok(/new THREE\.InstancedMesh/.test(v) && /prints\.count/.test(v), 'prints are one pooled InstancedMesh');
-  assert.equal((v.match(/new THREE\.MeshLambertMaterial/g) ?? []).length, 2, 'one shared material for every thing + one for your boots');
-  assert.ok(!/\bPointLight|SpotLight\b/.test(v) && !/\bonBeforeCompile\b/.test(v));
+  assert.equal((v.match(/new THREE\.MeshLambertMaterial/g) ?? []).length, 1, 'one shared boot material');
+  const coat = src('../web/js/washcoat.js');
+  assert.ok(!/\bPointLight|SpotLight\b/.test(v + coat));
+  assert.ok(v.includes('it.mesh.material.dispose()') && coat.includes('brush.dispose()'));
   assert.ok(/low \? BOOTS\.PRINTS_LOW/.test(v) && /ctx\.perf\?\.low/.test(v), 'Low: fewer prints, coarser models');
   const p = src('../web/js/people.js'); assert.ok(p.includes('always = !opts.low'), 'Low: only muddy boots are drawn on a Rat');
 });

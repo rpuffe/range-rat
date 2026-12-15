@@ -23,6 +23,7 @@
 // (down range, for an unrotated root). personAddress() stands them at a ball.
 
 import * as THREE from 'three';
+import * as workwear from './workwear.js';
 import { skinnedKarambit, skinnedStdKnife } from './knifeskin.js';   // fb4-skin: the karambit in its photo skin; fb4-knife2: the standard knife
 import { bootGeo } from './washmodel.js';   // fb2-washables: the Rats' boots
 import { bootHex } from './washrules.js';
@@ -482,14 +483,14 @@ function buildPersonNow(opts) {
   }
   const makeHead = pocket ? pocketHead : headGeo;
   const headMesh = mk(makeHead(skin, hairStyle, hair, hatStyle, hatCol, Math.floor(rv[14] * 3)), head);
-  const hardHat = mk(hardHatGeo(), head); hardHat.visible = false;   // classic / procedural people; the rig gets its own on the Head bone (setHardHat)
-  if (pocket) {
-    hardHat.position.y = 0.018;
-    hardHat.scale.set(0.96, 1, 0.99);
-  }
-  const mattress = mk(mattressGeo(false), torso); mattress.visible = false;   // fb2-armour
-  const suitBody = mk(suitGeo(false, !!opts.low), torso); suitBody.visible = false;   // fb2-knight
-  const helmet = mk(helmetGeo(shirt, !!opts.low), head); helmet.visible = false;   // fb2-knight
+  const uniform = pocket && staff, low = !!opts.low;
+  const capFace = headMesh.geometry;
+  const plainFace = uniform ? pocketHead(skin, hairStyle === 'long' ? 'short' : hairStyle, hair, 'none', 0, Math.floor(rv[14] * 3)) : null;
+  const hardHat = mk(uniform ? cached('workHat|' + low, () => workwear.hardHat(low)) : hardHatGeo(), head);
+  const mattress = mk(uniform ? cached('quilt|' + low, () => workwear.mattress(low)) : mattressGeo(false), torso);
+  const suitBody = mk(uniform ? cached('plate|' + shirt + low, () => workwear.breastplate(shirt, low)) : suitGeo(false, low), torso);
+  const helmet = mk(uniform ? cached('helm|' + shirt + low, () => workwear.greatHelm(shirt, low)) : helmetGeo(shirt, low), head);
+  hardHat.visible = mattress.visible = suitBody.visible = helmet.visible = false;
   const mkArm = s => ({
     up: mk(pocket ? cached('muniSleeve|' + shirt, () => paint(new THREE.CapsuleGeometry(0.083, 0.13, 3, 9), shirt)) : upperGeo(shirt), torso),
     fo: mk(pocket ? pocketForearm(skin, staff) : foreGeo(skin, sleeve), torso),
@@ -502,21 +503,42 @@ function buildPersonNow(opts) {
   const wand = mk(wandGeo(), torso); wand.visible = false;
   const karambit = skinnedKarambit(); torso.add(karambit); karambit.visible = false; karambit.scale.setScalar(2.2);   // fb4-tools: the karambit at 2.2x real size, so it reads across the range; fb4-skin: the same photo skin as first person
   const knife = skinnedStdKnife(); torso.add(knife); knife.visible = false; knife.scale.setScalar(2.2);   // fb4-knife2: the standard knife (the first tier), the same size and skin
-  const pack = mk(packGeo(), torso, 0, 0.3, -0.2); pack.visible = false;   // fb2-washer: on the back (-z), under the head
+  const pack = mk(uniform ? cached('washerPack|' + low, () => workwear.washerPack(low)) : packGeo(), torso, 0, 0.3, -0.2); pack.visible = false;   // fb2-washer: on the back (-z), under the head
   const bag = mk(bagGeo(bagCol), torso, 0.03, 0.3, -0.19); bag.rotation.set(-0.14, 0, 0.32); bag.visible = false;
 
+  function fitWorkwear(person) {
+    if (!uniform) return;
+    const covered = person.suit || person.hard;
+    headMesh.geometry = covered ? plainFace : capFace;
+    chest.visible = !person.suit;
+    pack.position.z = person.suit ? -0.32 : person.mat ? -0.368 : -0.25;
+    if (person.mask) {
+      person.mask.position.y = covered ? 0.233 : 0.222;
+      person.mask.scale.setScalar(covered ? 1.06 : 0.94);
+    }
+  }
   const p = {
     root,
-    parts: { body, rig, torso, head, headMesh, chest, pelvis, legL: legs.L, legR: legs.R, armL, armR, club, bucket, tube, wand, bag, knife, karambit, pack },
+    parts: { body, rig, torso, head, headMesh, chest, hardHat, mattress, suitBody, helmet, pelvis, legL: legs.L, legR: legs.R, armL, armR, club, bucket, tube, wand, bag, knife, karambit, pack },
     carry: 'none', slash: -1, club: false, clubKind: iron ? 'iron' : 'driver',
     height, build, pocket, sd: (hashStr(String(seed)) % 1000) / 1000,
     ball: new THREE.Vector3(),         // root-local ground point of the ball in address/swing
     anim: { mode: null, t: 0, time: 0, phase: 0, blend: 1, dur: 0.2, prev: null, from: newPose(), cur: newPose(), tgt: newPose() },
+    armourImpact(kind) {
+      if (!uniform) return;
+      if (this.impact) {
+        this.parts[this.impact].scale.setScalar(1);
+        this.parts[this.impact].rotation.z = 0;
+      }
+      this.impact = kind === 'clang' || kind === 'suit' ? 'helmet' : kind === 'boing' || kind === 'mattress' ? 'mattress' : 'hardHat';
+      this.impactTime = 0;
+    },
     // The Hard hats upgrade: a yellow hard hat on this Rat, on the rigged model and on the classic fallback alike.
     setHardHat(on) {
       on = !!on;
       if (this.hard === on) return;
       this.hard = on;
+      fitWorkwear(this);
       hardHat.visible = on && !this.puppet && !this.suit;
       if (this.puppet) {
         if (!this.rigHard) {
@@ -532,20 +554,26 @@ function buildPersonNow(opts) {
       tier = Math.max(0, Math.min(3, tier | 0));
       if (this.diveT === tier) return;
       this.diveT = tier;
-      if (!this.mask && tier) { this.mask = new THREE.Mesh(maskGeo(tier), sharedMat()); head.add(this.mask); }
-      if (this.mask) { if (tier) this.mask.geometry = maskGeo(tier); this.mask.visible = tier > 0 && !this.puppet; }
+      if (tier) {
+        const geo = uniform ? cached('diveMask|' + tier + low, () => workwear.diveMask(MASK_HEX[tier], low)) : maskGeo(tier);
+        if (!this.mask) { this.mask = new THREE.Mesh(geo, sharedMat()); head.add(this.mask); }
+        else this.mask.geometry = geo;
+      }
+      if (this.mask) this.mask.visible = tier > 0 && !this.puppet;
       if (this.puppet && tier) {
         const K = 1 / this.puppet.scale;
         if (!this.rigMask) { this.rigMask = this.puppet.attach('Head', new THREE.Mesh(maskGeo(tier), sharedMat())); this.rigMask.scale.setScalar(1.12 * K); this.rigMask.position.y = -0.03 * K; }
         this.rigMask.geometry = maskGeo(tier);
       }
       if (this.rigMask) this.rigMask.visible = tier > 0;
+      fitWorkwear(this);
     },
     // fb2-armour: the Mattresses upgrade, taped front and back (the rig carries its own on the Torso bone).
     setMattress(on) {
       on = !!on;
       if (this.mat === on) return;
       this.mat = on;
+      fitWorkwear(this);
       mattress.visible = on && !this.puppet && !this.suit;
       if (this.puppet) {
         if (!this.rigMat) {
@@ -561,6 +589,7 @@ function buildPersonNow(opts) {
       on = !!on;
       if (this.suit === on) return;
       this.suit = on;
+      fitWorkwear(this);
       suitBody.visible = on && !this.puppet;
       helmet.visible = on && !this.puppet;
       hardHat.visible = !!this.hard && !on && !this.puppet;
@@ -946,6 +975,15 @@ const MODES = new Set(['idle', 'walk', 'carry', 'address', 'swing', 'knocked', '
 export function animatePerson(p, dt, state = { mode: 'idle' }) {
   const A = p.anim;
   dt = Math.min(Math.max(dt || 0, 0), 0.1);
+  if (p.impact) {
+    p.impactTime += dt;
+    const k = Math.min(1, p.impactTime / 0.38);
+    const bounce = Math.sin(k * Math.PI * 4) * (1 - k) ** 2;
+    const gear = p.parts[p.impact];
+    if (p.impact === 'mattress') gear.scale.set(1 + 0.1 * bounce, 1 - 0.16 * bounce, 1 + 0.13 * bounce);
+    else gear.rotation.z = bounce * 0.16;
+    if (k === 1) p.impact = null;
+  }
   let mode = state?.mode ?? 'idle';
   if (!MODES.has(mode)) mode = 'idle';
   if (mode !== A.mode) {
@@ -966,9 +1004,13 @@ export function animatePerson(p, dt, state = { mode: 'idle' }) {
 
 // The driver stays in the seat pose. Bake only the visible parts when the
 // occupant or their look changes, so a moving cart adds one draw per driver.
-export function seatedWorker(options, hardHat) {
+export function seatedWorker(options, hardHat, mattress = false, suit = false) {
   const person = buildPerson({ ...options, pocket: true, staff: true });
   person.setHardHat(hardHat);
+  person.setMattress(mattress);
+  person.setSuit(suit);
+  // Tuck the crest back under the cart roof.
+  if (suit) person.parts.helmet.scale.y = 0.92;
   person.anim.mode = null;
   animatePerson(person, 0, { mode: 'sit' });
   person.root.scale.setScalar(0.92 / person.height);

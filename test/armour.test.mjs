@@ -141,3 +141,19 @@ test('Crew.knockDown with a suit: CLANG, then a tenth lost with no knockdown, no
   const mat = crewWith({ hardhat: 1, mattress: 1 }, 60);
   mat.c.knockDown(mat.p); assert.equal(mat.c.events.filter(e => e.t === 'knock').at(-1).armour, 'boing');
 });
+
+test('the snapshot reports each free save countdown using the server clock', () => {
+  for (const suit of [0, 1]) {
+    const { c, p, tick } = crewWith({ hardhat: 1, mattress: 1, suit }, 20);
+    Object.assign(p, { yaw: 0, online: 1, air: 0, hand: 'gear' });
+    const secs = () => c.snapshot().players[0].saveSecs;
+    const cd = suit ? ARMOUR.SUIT_CD : ARMOUR.MATTRESS_CD;
+    assert.equal(secs(), 0);
+    c.knockDown(p);
+    assert.equal(secs(), cd);
+    tick(cd - 0.2);
+    assert.equal(secs(), 1);
+    tick(0.2);
+    assert.equal(secs(), 0);
+  }
+});
