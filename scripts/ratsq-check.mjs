@@ -19,7 +19,8 @@ const flag = k => args.includes(k);
 const SHOTS = opt('--shots'), PERF = flag('--perf'), SECS = Number(opt('--secs', '30')), THROTTLE = Number(opt('--throttle', '6')), CYCLES = Number(opt('--cycles', '30'));
 const BITS = (opt('--bits') ?? BIT_IDS.join(',')).split(',').filter(x => BIT_IDS.includes(x));
 const QUICK = flag('--quick'), AT = (opt('--at') ?? '').split(';').filter(Boolean).map(x => { const [name, v] = x.split(':'); return [name, v.split(',').map(Number)]; });
-const WAITS = { bigball: [5, 9], cheese: [4, 8], gary: [6, 10], bonk: [3.5, 5.5], mowe: [4, 8, 12], stuck: [5, 9], stare: [3.5], scope: [4], hole3: [5, 8], heist: [4, 7] };   // seconds into a bit worth a picture
+const BITCAM = { bigball: [4, 14, 1], cheese: [-6, -18, 1], gary: [-12, -26, 1], bonk: [14, 8, 1], mowe: [14, 4, 1], stuck: [-28, 14, 1], scope: [44, 30, 2, -0.3, 0.4], hole3: [-44, 28, 2, 0.45, 0.38], heist: [-10, -38, 2], yawn: [-4, -16, 1] };   // where to look for each
+const WAITS = { bigball: [5, 9], cheese: [4, 8], gary: [6, 10], bonk: [3.5, 5.5], mowe: [4, 8, 12], stuck: [5, 9], stare: [3.5], scope: [4], hole3: [5, 8], heist: [4, 7, 10], yawn: [4, 8] };   // seconds into a bit worth a picture
 
 if (opt('--bit-at')) for (const x of opt('--bit-at').split(';')) { const [id, v] = x.split(':'); WAITS[id] = v.split(',').map(Number); }
 const srv = await startServer(), br = await startBrowser();
@@ -92,7 +93,7 @@ try {
       await leave(); await enter(); await sleep(600);
       await b.ev(`rr.ratsq.stage.show.force(${JSON.stringify(id)}), true`);
       let t = 0;
-      for (const [i, at] of (WAITS[id] ?? [4]).entries()) { await sleep((at - t) * 1000); t = at; await b.ev("rr.ratsq.stage.cam.zoom = 1, true"); await shot(`bit-${id}-${i + 1}`); }
+      for (const [i, at] of (WAITS[id] ?? [4]).entries()) { if (!i) { await camTo(...(BITCAM[id] ?? [0, -6, 1])); if (id === 'stare') await b.ev("rr.ratsq.stage.cam.zoom = 1, true"); } await sleep((at - t) * 1000); t = at; await shot(`bit-${id}-${i + 1}`); }
     }
   }
   if (await state() === 'inside') await leave();

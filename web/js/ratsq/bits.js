@@ -657,4 +657,4 @@ const yawn = {
 };
 
 export const BIT_SCRIPTS = [bigball, cheese, gary, bonk, mowe, stuck, stare, scope, hole3, heist, yawn];
-export const EXTRA_BITS = [{ id: 'yawn', gap: 8 }];
+export const EXTRA_BITS = [];   // bits not yet listed in layout.js BITS (none: yawn moved there)

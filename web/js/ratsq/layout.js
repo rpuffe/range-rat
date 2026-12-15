@@ -91,6 +91,7 @@ export const BITS = [
   { id: 'scope', gap: 6 },     // the telescope, and what it sees upstairs
   { id: 'hole3', gap: 8 },     // the even smaller mouse hole
   { id: 'heist', gap: 8 },     // a cheese payment goes missing
+  { id: 'yawn', gap: 8 },      // it is catching: one yawn goes round the whole staff
 ];
 export const BIT_IDS = BITS.map(b => b.id);
 export const BIT_FIRST = 5;            // s of calm before the first bit of a visit

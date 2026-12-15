@@ -8,6 +8,9 @@ import { register } from 'node:module';
 const url = new URL('../web/lib/three.module.min.js', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(
   `export async function resolve(s, c, next) { return s === 'three' ? { url: ${JSON.stringify(url)}, shortCircuit: true } : next(s, c); }`));
+// The real set and props paint their signs on canvases. Node has none: a canvas whose context swallows every call.
+const ctx2d = () => new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? () => ({ width: 10 }) : /ImageData$/.test(String(k)) ? (...v) => { const n = v.filter(Number.isFinite), w = n.at(-2) || 1, h = n.at(-1) || 1; return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }; } : /^create.*Gradient$/.test(String(k)) ? () => ({ addColorStop() {} }) : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: ctx2d, style: {} }) };
 const { createMice, ITEM } = await import('../web/js/ratsq/mice.js');
 const { buildProps } = await import('../web/js/ratsq/props.js');
 const { buildWorld } = await import('../web/js/ratsq/world.js');
@@ -92,7 +95,7 @@ test('the deck deals every bit once before any repeats, the first after a calm s
   S.run(BIT_FIRST - 0.5);
   assert.equal(S.show.state().bit, null);
   S.run(400);
-  const played = S.show.state().played, n = BIT_IDS.length + 1;
+  const played = S.show.state().played, n = BIT_IDS.length;
   assert.ok(played.length >= n, `only ${played.length} bits in 400 s`);
   assert.equal(new Set(played.slice(0, n)).size, n);
 });

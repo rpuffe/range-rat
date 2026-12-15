@@ -62,7 +62,7 @@ test('the cast: eight working mice and Gary, each role once, homes inside the bo
 });
 
 test('the deck: every bit once before any repeats, never the same bit twice running', () => {
-  assert.ok(BITS.length >= 10); assert.equal(new Set(BIT_IDS).size, BITS.length);
+  assert.ok(BITS.length >= 11); assert.equal(new Set(BIT_IDS).size, BITS.length);
   for (let seed = 1; seed <= 40; seed++) {
     let s = seed * 7919; const rng = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const d = createDeck(BIT_IDS, rng), seen = [];
