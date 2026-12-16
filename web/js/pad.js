@@ -18,17 +18,21 @@ const dead = (x, y) => { const m = Math.hypot(x, y); if (m < DZ) return [0, 0]; 
 
 // The first connected pad, as a snapshot: sticks (dead-zoned), triggers 0..1,
 // buttons held, and which were pressed/released since the last read.
-export function readPad(pads, prev) {
+// extra: buttons held some other way (padkeys.js: the controller arriving as key events). They are OR-ed in,
+// so a press that arrives both ways is still one press. With no pad connected they make a snapshot on their own.
+export function readPad(pads, prev, extra = null) {
   const gp = [...(pads ?? [])].find(p => p && p.connected && (p.mapping === 'standard' || p.buttons.length >= 16));
-  if (!gp) return null;
-  const val = i => { const b = gp.buttons[i]; return b ? (typeof b === 'object' ? b.value || (b.pressed ? 1 : 0) : b) : 0; };
-  const down = gp.buttons.map((b, i) => (typeof b === 'object' ? b.pressed : b > 0.5) || (i === BTN.LT || i === BTN.RT ? val(i) > 0.5 : false));
-  const [lx, ly] = dead(gp.axes[0] ?? 0, gp.axes[1] ?? 0);
-  const rawR = [gp.axes[2] ?? 0, gp.axes[3] ?? 0];
+  if (!gp && !extra && !prev?.down?.some(Boolean)) return null;   // one more snapshot after the last key-button lets go, for its release
+  const btns = gp?.buttons ?? [], axes = gp?.axes ?? [];
+  const val = i => { const b = btns[i]; return b ? (typeof b === 'object' ? b.value || (b.pressed ? 1 : 0) : b) : extra?.[i] ? 1 : 0; };
+  const down = Array.from({ length: Math.max(btns.length, extra?.length ?? 0, gp ? 0 : prev?.down?.length ?? 0) }, (_, i) => { const b = btns[i];
+    return !!extra?.[i] || (b != null && ((typeof b === 'object' ? b.pressed : b > 0.5) || (i === BTN.LT || i === BTN.RT ? val(i) > 0.5 : false))); });
+  const [lx, ly] = dead(axes[0] ?? 0, axes[1] ?? 0);
+  const rawR = [axes[2] ?? 0, axes[3] ?? 0];
   const [rx, ry] = dead(rawR[0], rawR[1]);
   const was = prev?.down ?? [];
   return {
-    id: gp.id, index: gp.index, lx, ly, rx, ry, rawR, lt: val(BTN.LT), rt: val(BTN.RT), down,
+    id: gp?.id ?? 'keys', index: gp?.index ?? -1, lx, ly, rx, ry, rawR, lt: val(BTN.LT), rt: val(BTN.RT), down,
     pressed: down.map((d, i) => d && !was[i]), released: down.map((d, i) => !d && !!was[i]),
     active: down.some(Boolean) || Math.hypot(lx, ly) > 0 || Math.hypot(rx, ry) > 0,
   };

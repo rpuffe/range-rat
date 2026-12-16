@@ -22,6 +22,31 @@ how to run and verify it locally, gotchas, and decisions.
   actual browser context and flags pending changes.
 - With Node 26, use `node --test test/*.test.mjs` to expand the test files.
 
+## Controller menus
+
+Every card works with the controller alone: the D-pad or left stick moves
+focus, A confirms, B backs out, LB / RB page. `pollPad` in `web/js/main.js`
+does this for every card through `navTargets` and `navPick` in
+`web/js/pad.js`, so a new card needs focusable buttons and nothing else.
+Give its main button `data-primary`.
+
+Edge on Xbox has two modes. In "game controls" the page gets the Gamepad
+API. In the default browser mode the sticks drive a cursor and the D-pad
+arrives as key events. `web/js/padkeys.js` turns those key events (the
+arrows and Enter on an Xbox, Windows' gamepad keys anywhere) back into pad
+buttons, and `readPad` merges them with the real pad, so both modes run the
+same code. On a PC the arrows and Enter stay keyboard keys.
+
+The shop opens three ways: D-pad up in a shift, the Shop button on the
+report and the lobby, and Shop on the pause card.
+
+`node scripts/padnav-check.mjs` drives every card on the real game three
+times: a gamepad, key events only, and a PC keyboard and mouse. It also
+fails if any control on a card cannot be reached or traps focus. Run it
+through a symlink from a worktree, as for `ratsq-check.mjs` below. Add
+`--trace` to print each press. On a console, load the game with `?padlog`:
+the overlay prints the buttons, the last key event and the focused control.
+
 ## Pocket Muni
 
 The selected visual reference is `design/concepts/muni/b-pocket-muni.png`.
