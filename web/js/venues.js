@@ -9,6 +9,7 @@ import { MAP } from './map.js';
 import { SIGN_BY_ID, yawOf, tagSign, JUMBO } from './signs.js';
 import { LINE_Z } from './bays.js';   // the mat line's z (the Club's awning and dividers follow it)
 import { standGeometry, fanMaterial, buildFans } from './stands.js';
+import { buildLift, lightYs, mastR } from './lift.js';
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
 
 export const SIGN_TEXT = [
@@ -227,16 +228,15 @@ export function createVenues(scene, { low = () => false } = {}) {
       // The Lift (MAP.LIFT, beside the Mower Shed): a 2.6 m platform, the tower just behind it (+z), and the car,
       // which rests on the platform and rises only with riders (parts.carY; the Orbital view drives it).
       const g = grp('orbital');
+      // Pocket Muni (lift.js): the mast, the pad and the car are one mesh each on one material.
       const L = MAP.LIFT, tz = L.z + 1.9;
-      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 400, 10), TEX.mat('metal', 0xc8ccd6, { world: 2 }));
-      cyl.position.set(L.x, 200, tz); g.add(cyl); live.tower = cyl;   // playthrough 4 C5: the Orbital view hides it under the dusk camera
-      g.add(new THREE.Mesh(new THREE.CylinderGeometry(L.r, L.r + 0.2, 0.3, 16), TEX.mat('concrete', 0x555a66, { world: 1.5 })).translateX(L.x).translateY(0.15).translateZ(L.z));
-      const car = new THREE.Group();
-      car.add(box(2, 2.4, 2, lambert(0xf4f1e8), 0, 0, 0)); car.add(box(2.1, 0.5, 2.1, lambert(0x1d6b3a), 0, 1.4, 0));
-      car.position.set(L.x, live.carY, L.z); g.add(car); live.car = car;
-      // blinking lights up the tower: one instanced mesh, one shared material that toggles
+      const lift = buildLift(L, lambert(0xffffff, { vertexColors: true, emissive: 0x332b20 }), live.carY);
+      g.add(lift.tower, lift.pad, lift.car);
+      live.tower = lift.tower;   // playthrough 4 C5: the Orbital view hides it under the dusk camera
+      live.car = lift.car;
+      // blinking lights up the tower, one on each flank of every collar: one instanced mesh, one shared material that toggles
       blinkMat = new THREE.MeshBasicMaterial({ color: 0xff2200 });
-      const lights = []; for (let y = 20; y <= 380; y += 30) lights.push([L.x, y, tz + 0.6, 0.35, 0.35, 0.35]);
+      const lights = []; for (const y of lightYs()) for (const s of [-1, 1]) lights.push([L.x + s * (mastR(y) + 0.32), y, tz, 0.3, 0.3, 0.3]);
       const bl = boxes(lights, blinkMat); g.add(bl); live.blinkers = bl;
       // floating ball debris: sprites, high up
       const c = document.createElement('canvas'); c.width = c.height = 64;

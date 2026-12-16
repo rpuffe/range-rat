@@ -157,3 +157,15 @@ written once. Their bob, wave and raised arms run in the vertex shader from
 bounds so a stand that is off screen is not drawn. Xbox Auto builds the low
 fan (48 triangles, no arms). The budgets are pinned in
 `test/stands.test.mjs`. Seat colours follow the souvenir rail's sections.
+
+## The Orbital's Lift
+
+`web/js/lift.js` builds the mast, the boarding pad and the car as one
+merged mesh each on one shared material, so the Lift is three draw calls
+plus the instanced warning lights. The winch is a list of parts that
+`views/upgrades.js` merges into its own mesh. The car's ceiling comes
+first in its index. While the camera is inside the car, its
+`onBeforeRender` draws only the ceiling, so a rider's view stays clear.
+Keep the roof flat at `LIFT_ART.ROOF` (Gary stands there) and the mast's
+radius unchanged (the star named Gary frames it). The budgets are pinned
+in `test/lift.test.mjs`.

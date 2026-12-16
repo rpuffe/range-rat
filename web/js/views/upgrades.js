@@ -14,6 +14,7 @@
 // the only thing here that runs per frame, and only while it is up.
 import * as THREE from 'three';
 import { mergeParts } from '../boxmerge.js';
+import { winchParts } from '../lift.js';
 import { MAP } from '../map.js';
 import { TUBE } from '../dive.js';
 import { POND } from '../sim.js';
@@ -162,12 +163,8 @@ const BUILD = {
     return { parts, labels: [[L.CONVEYOR, p.x, 0.62, p.z - 1.05, 0.72, 0.18, Math.PI]] };
   },
   'tether:1'() {
-    const w = SPOTS.WINCH, tz = MAP.LIFT.z + 1.9;
-    return { parts: [
-      B(1.5, 0.6, 1.1, w.x, 0.3, w.z, DARK), G(new THREE.CylinderGeometry(0.45, 0.45, 1.1, 12), w.x, 1.0, w.z, YELLOW, { rz: Math.PI / 2 }),
-      B(0.1, 0.8, 1.1, w.x - 0.6, 0.9, w.z, DARK), B(0.1, 0.8, 1.1, w.x + 0.6, 0.9, w.z, DARK),
-      rod({ x: w.x, y: 1.4, z: w.z }, { x: MAP.LIFT.x + 0.7, y: 60, z: tz }, 0.05, YELLOW, 5),   // the cable, up the tower
-    ], labels: [[L.WINCH, w.x, 0.32, w.z - 0.56, 1.2, 0.26, Math.PI]] };
+    const w = SPOTS.WINCH;
+    return { parts: winchParts(w, MAP.LIFT), labels: [[L.WINCH, w.x, 0.32, w.z - 0.56, 1.2, 0.26, Math.PI]] };
   },
 };
 
