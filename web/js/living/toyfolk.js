@@ -44,12 +44,16 @@ export const POSES = {
 };
 
 const E = new THREE.Euler(), V = new THREE.Vector3();
-const cache = new Map();
+const cache = new Map(), byLook = new WeakMap();   // byLook: a look object's own poses, so a pose flip in a frame builds no key string
 
 export function folkGeo(look, poseName = 'stand', low = false) {
-  const key = JSON.stringify(look) + poseName + (low ? 'L' : 'H');
-  let g = cache.get(key);
+  let mine = byLook.get(look);
+  if (!mine) byLook.set(look, mine = [new Map(), new Map()]);
+  let g = mine[low ? 1 : 0].get(poseName);
   if (g) return g;
+  const key = JSON.stringify(look) + poseName + (low ? 'L' : 'H');
+  g = cache.get(key);
+  if (g) { mine[low ? 1 : 0].set(poseName, g); return g; }
   const p = POSES[poseName] ?? POSES.stand, s = sculpt(low), belly = look.belly ?? 1;
   // A limb hangs from (x, y): a cylinder of length L swung forward by a and out to the side by o.
   const limb = (x, y, L, r, a, o, side, color, tip) => {
@@ -78,7 +82,7 @@ export function folkGeo(look, poseName = 'stand', low = false) {
     else if (look.hat === 'hard') s.cyl(0.17, 0.2, 0.3, look.hatCol, 0, 1.58, 0, 0, 0, low ? 7 : 10);
   }
   g = s.geo();
-  cache.set(key, g);
+  cache.set(key, g); mine[low ? 1 : 0].set(poseName, g);
   return g;
 }
 
