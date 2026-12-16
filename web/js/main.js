@@ -203,7 +203,7 @@ scene.add(ground);
 // Fairway and service yard share one opaque surface.
 {
   const g = fairwayGeometry();
-  const s = new THREE.Mesh(g, TEX.mat('mow', 0xffffff, { world: 2.4, mode: 'top', macro: 0.3, vertexColors: true }));
+  const s = new THREE.Mesh(g, TEX.mat('mow', 0xffffff, { world: 0.93, mode: 'top', macro: 0.4, vertexColors: true }));
   s.position.y = 0.005; s.receiveShadow = true; s.name = 'mow-stripes';
   scene.add(s);
 }

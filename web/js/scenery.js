@@ -8,7 +8,7 @@ import { MAP, creekProject } from './map.js';
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
 import { WALK_Z } from './bays.js';
 import { FENCE, FENCE_RUNS, fenceXs } from './spruce.js';
-import { evergreen, leafyCrown } from './park.js';
+import { evergreen, leafyCrown, parkHills } from './park.js';
 import { treeSpots } from './treespots.js';   // fb4-polish: where the trees stand   // map review R9: the fence's gaps and stretches, one copy
 
 // Key coordinates for the customer-arrival feature (metres, world space).
@@ -216,34 +216,10 @@ export function createScenery(scene, { lowDetail = false } = {}) {
 
   // ---------- 3. Distant hills ----------
   {
-    const items = [];
-    const n = lowDetail ? 16 : 26;
-    const cols = [0x418c88, 0x388989, 0x5b9882, 0x39848a, 0x469d8a];
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + R(-0.08, 0.08);
-      const r = R(320, 580);
-      const h = R(35, 85);
-      items.push({
-        p: [Math.sin(a) * r, -h * 0.25, -Math.cos(a) * r - 100],
-        s: [R(110, 220), h, R(90, 150)], ry: R(0, 3), c: cols[i % cols.length],
-      });
-    }
-    // vertex-colour gradient: shaded valleys at the base, sunlit warm tops (multiplies instance colour)
-    for (let i = 0; i < 18; i++) {
-      const a = i * Math.PI / 9;
-      items.push({ p: [Math.sin(a) * 252, -8, Math.cos(a) * 250 - 100],
-        s: [65 + i % 3 * 16, 25 + i * 13 % 20, 55 + i % 4 * 8],
-        c: [0x479567, 0x80b343, 0x419868, 0x75af4a][i % 4] });
-    }
-    const hillGeo = new THREE.SphereGeometry(1, 32, 16);
-    const hp = hillGeo.attributes.position;
-    const hc = new Float32Array(hp.count * 3);
-    for (let i = 0; i < hp.count; i++) {
-      const k = Math.min(1, Math.max(0, (hp.getY(i) + 0.25) / 1.25));
-      hc[i * 3] = 0.62 + 0.62 * k; hc[i * 3 + 1] = 0.66 + 0.5 * k; hc[i * 3 + 2] = 0.78 + 0.1 * k - 0.1 * k * k * 2;
-    }
-    hillGeo.setAttribute('color', new THREE.BufferAttribute(hc, 3));
-    inst(hillGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, emissive: 0x10332a }), items);
+    // Preserve the six placement draws per former hill for the lot and clubhouse.
+    for (let i = 0; i < 6 * (lowDetail ? 16 : 26); i++) rnd();
+    const hills = mesh(parkHills(lowDetail), lambert(0xffffff, { vertexColors:true, emissive:0x0d2a17 }), 0,0,0);
+    hills.name = 'park-hills';
   }
 
   let setArch = () => {};   // playthrough 4 B9: section 4 fills it in (the arch sign)

@@ -43,11 +43,13 @@ const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t
 // The mow lanes (along the z axis) get a gentle soft sheen along the lane instead of blades.
 function grass(seed, along) {
   return (u, v, o) => {
-    const patch = fbm(u, v, 3, 3, 3, seed);                                  // broad, soft (the tile is 2.4 m)
-    const clump = fbm(u, v, 12, 12, 2, seed + 13);                           // clumps (~20 cm), faint
+    // Keep the broad wash on rough grass. Smaller offset tufts break up the short cut.
+    const cells = along === 'z' ? 8 : 3;
+    const patch = fbm(u, v, cells, cells, 3, seed);
+    const clump = along === 'z' ? fbm(u, v, 21, 16, 2, seed + 13) : fbm(u, v, 12, 12, 2, seed + 13);
     const sheen = along === 'z' ? vnoise(u * 48, v * 12, 48, 12, seed + 7)     // mow: long soft streaks along the lane
       : vnoise(u * 48, v * 32, 48, 32, seed + 7);                            // rough: soft, nearly round blade tufts
-    const l = 0.86 + (patch - 0.5) * 0.36 + (clump - 0.5) * 0.12 + (sheen - 0.5) * (along === 'z' ? 0.1 : 0.06);
+    const l = (along === 'z' ? 0.88 : 0.86) + (patch - 0.5) * 0.36 + (clump - 0.5) * 0.12 + (sheen - 0.5) * (along === 'z' ? 0.1 : 0.06);
     const warm = smooth(0.55, 0.75, patch) * 0.5;                            // light patches a touch warmer (dry), dark ones lusher
     o[0] = l * (1 + 0.05 * warm); o[1] = l; o[2] = l * (1 - 0.08 * warm);
   };
