@@ -154,7 +154,7 @@ export function lockerCard(name, r, p, up, names) {
   const kit = [];
   if (p) kit.push(names?.gear?.[p.gear ?? 0] ?? 'Bare hands');
   if (p?.dive > 0 && names?.dive?.[p.dive]) kit.push(names.dive[p.dive]);
-  if (up?.suit) kit.push('Suit of armour'); else if (up?.mattress) kit.push('Mattress, taped on'); else if (up?.hardhat) kit.push('Hard hat');
+  if (p) { if (up?.suit) kit.push('Suit of armour'); else if (up?.mattress) kit.push('Mattress, taped on'); else if (up?.hardhat) kit.push('Hard hat'); }
   const feats = [];
   if (rec.days) feats.push(`${num(rec.days)} shift${rec.days === 1 ? '' : 's'} worked`);
   if (rec.banked) feats.push(`${num(rec.banked)} balls banked`);

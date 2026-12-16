@@ -160,11 +160,11 @@ export const AT = Object.freeze({
   PHOTOS: { x0: 0.25, x1: 3.3, y: 1.75 },                                  // south wall
   GREEN: { x0: -0.45, x1: 3.3, z0: -HL + 0.2, z1: -HL + 1.05, tee: 0.0, cup: 2.85 },
   ARCADE: { x: -2.95, z: -6.2, ry: Math.PI / 4 },
-  ROPE: { x0: -HW + 0.2, x1: -0.6 },                                       // the carpet in from the door
+  ROPE: { x0: -HW + 0.2, x1: -0.6, sign: { x: -1.9, z: DOOR.z + 1.15 } },                                       // the carpet in from the door
   TANK: { x: 0.9, z: -1.55, len: 2.0, d: 0.55 },
   GOLD: { x: 0.9, z: -3.75 },
   LAMPS: [{ x: 0, z: -4.4 }, { x: 0, z: 0 }, { x: 0, z: 4.2 }],
-  PLANTS: [{ x: -3.2, z: 2.05 }, { x: 3.2, z: 0.2 }, { x: 3.15, z: 5.3 }],
+  PLANTS: [{ x: -3.2, z: 2.05 }, { x: 3.2, z: 0.2 }, { x: 2.95, z: 5.25 }],
 });
 export const lockerZ = i => AT.LOCKERS.z0 + (i + 0.5) * AT.LOCKERS.w;
 export const SEATS = Object.freeze([   // { x, z, yaw (the way you face), y (eye drop) }
@@ -211,7 +211,7 @@ export function spotsOf(own) {
   add('board', 'board', -HW, AT.BOARD.z, 1.9);
   add('tv', 'tv', -HW, AT.TV.z, 2.6, { slot: 'tv' });
   SEATS.forEach((c, i) => add(`seat${i}`, 'seat', c.x, c.z, 1.0, { n: i, ...(i < 4 ? { slot: 'seat' } : {}) }));
-  add('sign', 'sign', (AT.STALL.doorX0 + AT.STALL.doorX1) / 2 + 0.95, AT.STALL.z0, 1.5);
+  add('sign', 'sign', AT.STALL.x1, (AT.STALL.z0 + HL) / 2 - 0.25, 1.4);
   add('toilet', 'toilet', AT.TOILET.x, AT.TOILET.z, 1.5, { slot: 'toilet' });
   add('bell', 'bell', AT.BELL.x, AT.BELL.z, 1.4);
   add('fridge', 'fridge', AT.FRIDGE.x, AT.FRIDGE.z, 1.6, { slot: 'fridge' });
@@ -224,10 +224,10 @@ export function spotsOf(own) {
   add('photos', 'photos', (AT.PHOTOS.x0 + AT.PHOTOS.x1) / 2 + 0.5, -HL, 2.4);
   add('putt', 'putt', AT.GREEN.tee, AT.GREEN.z0 + 0.4, 1.3);
   add('arcade', own.has('arcade1') ? 'arcade' : 'site', AT.ARCADE.x, AT.ARCADE.z, 1.7, { slot: 'arcade' });
-  add('neon', 'site', -HW, AT.WINDOW.z1 + 0.35, 1.3, { slot: 'neon' });
+  if (levelOf(own, 'neon') < 2) add('neon', 'wire', -HW, AT.WINDOW.z1 + 0.35, 1.3, { slot: 'neon' });   // a wire in the wall: nothing to do but buy
   add('plant', 'plant', AT.PLANTS[0].x, AT.PLANTS[0].z, 1.2, { slot: 'plants' });
-  add('lamp', 'site', -HW, DOOR.z + 1.0, 1.2, { slot: 'lights' });
-  add('rope', 'site', -1.6, DOOR.z, 1.1, { slot: 'rope' });
+  if (levelOf(own, 'lights') < 2) add('lamp', 'switch', -HW, DOOR.z + 1.0, 1.2, { slot: 'lights' });
+  if (!own.has('rope1')) add('rope', 'site', AT.ROPE.sign.x, AT.ROPE.sign.z, 1.2, { slot: 'rope' });
   add('tank', own.has('tank1') ? 'tank' : 'site', AT.TANK.x, AT.TANK.z, 1.5, { slot: 'tank' });
   add('gold', own.has('gold1') ? 'gold' : 'site', AT.GOLD.x, AT.GOLD.z, 1.3, { slot: 'gold' });
   return s;
@@ -239,7 +239,7 @@ export function focusOf(pose, spots, aim = 0.95) {
   for (const sp of spots) {
     const dx = sp.x - pose.x, dz = sp.z - pose.z, d = Math.hypot(dx, dz);
     if (d > sp.r) continue;
-    const dot = d < 0.35 ? 1 : (fx * dx + fz * dz) / d;
+    const dot = d < 0.05 ? 1 : (fx * dx + fz * dz) / d;
     if (dot < Math.cos(aim)) continue;
     const sc = dot * 2 - d / sp.r;
     if (sc > score) { score = sc; best = sp; }

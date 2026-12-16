@@ -39,7 +39,7 @@ export const LINES = Object.freeze({
   tank: ['A fish looks at you. Then away.', 'That one is called Bogey.'],
   gold: ['It holds nothing. It is perfect.', 'You may not put balls in it.'],
   site: ['A cardboard sign. Somebody has plans.'],
-  tvOff: 'Click. The quiet is nice.',
+  tvOff: 'Off. The quiet is nice.',
   dartsBull: 'BULLSEYE. With a golf ball.',
   puttIn: 'In the cup!',
   boss: 'MOW-E is loose. Break over.',
