@@ -207,3 +207,12 @@ dividers are one InstancedMesh of a small merged panel, and
 `live.setBays` still sets its count. Keep the bay openings clear between
 the low rail and the beam. The budgets are pinned in
 `test/deckkit.test.mjs`.
+
+## The washer's nozzles
+
+`web/js/nozzlekit.js` gives the pressure washer one nozzle shape a tier of
+the wand row: the red stub, the wide yellow fan, the long green turbo and
+the foam cannon with its bottle. Each is one small cached mesh, and
+`props.js` swaps the geometry when the tier changes. The colours still come
+from `NOZZLE` in `upgradevis.js`. The dive gear has no model of its own:
+mates see a mask whose frame colour follows the tier (`people.js`).
