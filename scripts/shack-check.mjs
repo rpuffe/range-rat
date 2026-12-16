@@ -130,7 +130,16 @@ try {
     mp.aSeesB = await b.ev('rr.shack.held'); mp.bSeesA = await c.ev('rr.shack.held');
     mp.mateInRoomScene = await b.ev('(() => { let n = 0; rr.shack.stage.scene.traverse(o => { if (o.parent === rr.shack.people) n += o.children.length; }); return n; })()');
     await shot('60-mp-a-sees-b', b); await shot('61-mp-b-sees-a', c);
-    // A purchase by one shows for both; the TV is one switch.
+    // A real purchase through the buttons: A faces the fridge and presses Use twice (the second press pays).
+    { const cashA = await b.ev('rr.crew.cash'), bit = 1 << ITEMS.findIndex(i => i.id === 'fridge1');
+      await stand(b, AT.FRIDGE.x, AT.FRIDGE.z - 1.3, AT.FRIDGE.x, WALL.N, 0); await sleep(500);
+      mp.buyPrompt = await b.ev("document.getElementById('prompt')?.textContent ?? ''");
+      await b.ev('rr.pressAct(), true'); await sleep(120); await b.ev('rr.releaseAct(), true'); await sleep(400);
+      mp.notBoughtOnFirstPress = (((await mine(b)).o ?? 0) & bit) === 0;
+      mp.confirmPrompt = await b.ev("document.getElementById('prompt')?.textContent ?? ''");
+      await b.ev('rr.pressAct(), true'); await sleep(120); await b.ev('rr.releaseAct(), true'); await sleep(700);
+      mp.boughtForBoth = (((await mine(c)).o ?? 0) & bit) !== 0; mp.paid = +(cashA - await b.ev('rr.crew.cash')).toFixed(2); }
+    // A pick by one shows for both; the TV is one switch.
     const cash0 = await b.ev('rr.crew.cash'), own0 = (await mine(b)).o;
     await b.ev("rr.shack.act({ k: 'pick', slot: 'floor', key: 'concrete' }), true"); await sleep(500);
     mp.pickShared = (await mine(c)).f === undefined;

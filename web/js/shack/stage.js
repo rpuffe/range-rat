@@ -104,7 +104,7 @@ export function createStage({ low = false, fov = 70 } = {}) {
       const B = AT.BOARD;
       if (i <= 0) return out(W + 1.25, B.y, B.z, W, B.y, B.z);
       const k = i - 1, u = (132 + (k % 3) * 252) / 768, v = (160 + Math.floor(k / 3) * 228) / 512, z = B.z - (u - 0.5) * B.w, y = B.y + (0.5 - v) * B.h;
-      return out(W + 0.5, y, z, W, y, z);
+      return out(W + 0.62, y, z, W, y, z);
     }
     if (kind === 'locker') return out(E - AT.LOCKERS.d - 1.0, 1.15, lockerZ(i), E, 1.12, lockerZ(i));
     if (kind === 'cabinet') { const p = cabinetSlot(i); return out(p.x - 0.78, p.y + 0.06, p.z, p.x, p.y - 0.02, p.z); }

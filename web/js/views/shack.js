@@ -229,7 +229,7 @@ export default {
       },
       onEvent(e) {
         if (e.t !== 'shack') return;
-        if (e.k === 'book' && e.to === me.id) { book = e.book; bookV++; if (inside()) refresh(); else if (stage && state === 'idle') (globalThis.requestIdleCallback ?? setTimeout)(() => { if (state === 'idle') refresh(); }); }
+        if (e.k === 'book' && e.to === me.id) { book = e.book; bookV++; if (inside()) refresh(); }   // outside, the room is built behind the black on the way in: never a hitch in the range
         else if (e.k === 'buy') { const it = ITEM_BY_ID[e.id]; ctx.SFX?.till?.(); if (it) ctx.feed?.(`${e.by === me.id ? 'You' : ctx.nameOf(e.by)} bought ${it.name} for the Shack. ${it.line}`, WARM); if (inside()) act({ k: 'book' }); }
         else if (e.k === 'out' && e.id === me.id && (e.why === 'boss' || e.why === 'down')) say(e.why === 'boss' ? 'boss' : 'thrown', 0);
         else if (!inside()) return;

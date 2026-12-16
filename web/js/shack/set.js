@@ -419,7 +419,7 @@ function extras(b, s, look, at) {
     const R = AT.ROPE; b.box(R.x1 - R.x0, 0.014, 1.2, C.velvet, (R.x0 + R.x1) / 2, 0.007, DOOR.z);
     for (const k of [-1, 1]) { for (const x of [R.x0 + 0.9, R.x1 - 0.1]) { b.cyl(0.025, 0.025, 0.95, 6, C.brass, x, 0.475, DOOR.z + k * 0.75); b.cyl(0.1, 0.12, 0.03, seg, C.brass, x, 0.015, DOOR.z + k * 0.75); b.ball(0.045, 6, C.brass, x, 0.97, DOOR.z + k * 0.75); }
       b.box(R.x1 - R.x0 - 1.0, 0.05, 0.05, C.velvet, (R.x0 + R.x1) / 2 + 0.4, 0.82, DOOR.z + k * 0.75); }
-  } else site(b, s, AT.ROPE.sign.x, AT.ROPE.sign.z, Math.PI / 2 + 0.3);
+  } else site(b, s, AT.ROPE.sign.x, AT.ROPE.sign.z, -Math.PI / 2 + 0.3);   // facing whoever walks in
   // The aquarium: a cabinet, glass, gravel; the fish are the stage's.
   const T = AT.TANK;
   if (own.has('tank1')) {
