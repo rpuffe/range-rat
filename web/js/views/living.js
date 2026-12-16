@@ -33,7 +33,11 @@ export default {
       catch (e) { console.warn('[living] ' + id, e); }
     }
     const F = { t: -1, day: 1, venue: 0, dt: 0, sceneT: 0, calm: false, low, cam: ctx.camera.position, me: ctx.me, crew: null, wind: { x: 0, z: 1, k: 0.3 }, force: null };
-    let shown = true, hooked = false, muted = false;
+    let shown = true, hooked = false, muted = false, compiled = 0;
+    // Compile every shader the systems use now, in the background, so nothing links the first time it comes on screen
+    // (three's compile walks hidden meshes too). Once at the start, and once more when the moments' cast is all built.
+    const compile = () => { const r = ctx.renderer; if (!r) return; for (const id in systems) { const g = systems[id]?.group; if (!g) continue; try { (r.compileAsync ? r.compileAsync(g, ctx.camera, ctx.scene) : Promise.resolve(r.compile(g, ctx.camera, ctx.scene))).catch(() => {}); } catch { /* cosmetic */ } } };
+    compile();
     const setVisible = on => { for (const id in systems) { const s = systems[id]; if (s?.group) s.group.visible = on; } };
     const api = {
       mute(on = true) { muted = !!on; },   // scripts: the same page with and without the living world (perf A/B)
@@ -53,6 +57,7 @@ export default {
         F.day = crew?.day ?? 1; F.venue = venueOf(crew); F.dt = dt; F.sceneT = sceneT; F.crew = crew;
         F.calm = !!SET.get().reduceMotion;
         windAt(F.t, F.day, F.wind);
+        if (compiled < 1 && systems.moments?.warmed) { compiled = 1; compile(); }
         // A system that throws is switched off for good (and says so once): the rest of the world carries on.
         for (const id in systems) {
           const s = systems[id];

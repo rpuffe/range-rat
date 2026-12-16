@@ -19,6 +19,20 @@ export function buildMoments({ scene, low, ctx }) {
   const SLOW = low ? 40 : 60, CULL = low ? 110 : 170;
   let shown = false, lastId = '', lastU = 0;
   const hide = () => { if (shown) { cast.hideAll(); shown = false; lastId = ''; } };
+  // Between moments, rehearse the library off stage: one beat of one moment a frame, at size zero, so every prop and
+  // pose a moment at this venue will need is already built when it plays (no hitch on the Xbox as it starts).
+  const W = { id: '', i: 0, k: 0, u: 0, seed: 0 }, BEATS = 8;
+  let wi = 0, wb = 0, wVenue = -1;
+  function warm(F) {
+    if (wVenue !== F.venue) { wVenue = F.venue; wi = 0; wb = 0; }
+    while (wi < MOMENTS.length && (F.venue < MOMENTS[wi].venues[0] || F.venue > MOMENTS[wi].venues[1])) wi++;
+    if (wi >= MOMENTS.length) return;
+    const def = MOMENTS[wi];
+    W.id = def.id; W.i = wi; W.u = def.secs * (wb + 0.5) / BEATS; W.seed = wb * 7919;
+    cast.begin(0);
+    try { SCRIPTS[def.id](W.u, W, cast, F); } finally { cast.end(); }
+    if (++wb >= BEATS) { wb = 0; wi++; }
+  }
   return {
     group, cast,
     place(F) {
@@ -27,7 +41,7 @@ export function buildMoments({ scene, low, ctx }) {
         const i = momentIndex(F.force.id);
         if (i >= 0) { M.id = F.force.id; M.i = i; M.k = 0; M.u = F.force.u; M.seed = Math.floor(hash(F.day, i) * 1e9); m = M; }
       } else m = momentAt(F.t, F.day, F.venue, M, !!F.crew?.gary);
-      if (!m) return hide();
+      if (!m) { hide(); if (wi < MOMENTS.length) warm(F); return; }
       const def = MOMENTS[m.i], d = Math.hypot(F.cam.x - def.at[0], F.cam.z - def.at[1]);
       if (d > CULL) return hide();
       if (d > SLOW && shown && m.id === lastId && m.u >= lastU && m.u - lastU < 1 / 12) return;    // far away: keep last frame
@@ -36,6 +50,7 @@ export function buildMoments({ scene, low, ctx }) {
       cast.end();
       shown = true; lastId = m.id; lastU = m.u;
     },
+    get warmed() { return wi >= MOMENTS.length; },   // every moment at this venue has been rehearsed
     stats() { const s = cast.stats(); s.id = shown ? lastId : ''; return s; }
   };
 }

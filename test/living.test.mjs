@@ -119,3 +119,17 @@ test('asking the same thing every frame builds nothing new', async () => {
     a.walk(0, 0, 0, 0, d, { run }); assert.equal(a.mesh.geometry, folkGeo(LOOKS.kid, pose, true), pose);
   }
 });
+
+test('between moments the library is rehearsed off stage: everything is built, nothing is drawn', async () => {
+  const { buildMoments } = await import('../web/js/living/moments.js');
+  const { MOMENTS } = await import('../web/js/living/momentrules.js');
+  const M = buildMoments({ scene: new THREE.Scene(), low: true, ctx: {} });
+  const F = { t: 1, day: 2, venue: 1, dt: 1 / 60, sceneT: 0, calm: false, low: true, cam: new THREE.Vector3(0, 1.7, -2), me: { x: 0, z: -2 }, crew: { phase: 'shift', up: {} }, wind: { x: 0, z: 1, k: 0.4 }, force: null };
+  assert.equal(M.warmed, false);
+  for (let i = 0; i < MOMENTS.length * 8 + 4; i++) { M.place(F); assert.equal(M.stats().draws, 0, 'a rehearsal is never on screen'); }   // t = 1: before the first slot
+  assert.equal(M.warmed, true);
+  const built = M.cast.built();
+  assert.ok(built > 20, 'the cast is built: ' + built);
+  for (const m of MOMENTS) if (m.venues[0] <= 1 && m.venues[1] >= 1) for (const k of [0.2, 0.5, 0.8]) { F.force = { id: m.id, u: m.secs * k }; M.place(F); }
+  assert.equal(M.cast.built(), built, 'playing a moment after the rehearsal builds no new prop or actor');
+});
