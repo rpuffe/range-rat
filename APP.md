@@ -207,3 +207,46 @@ dividers are one InstancedMesh of a small merged panel, and
 `live.setBays` still sets its count. Keep the bay openings clear between
 the low rail and the beam. The budgets are pinned in
 `test/deckkit.test.mjs`.
+
+## The Living World
+
+`web/js/views/living.js` keeps one clock and runs four systems under
+`web/js/living/`. Everything shared is a function of the shift clock and
+the day (`clock.js`: `hash`, `slotAt`, `windAt`), so the crew sees the same
+goose in the same place and nothing is sent. Reactions to a nearby player
+(a goose hissing, a frog diving, a customer's nod) are local to a screen.
+Nothing touches a real ball, the economy or the save.
+
+- Wildlife (`wildrules.js`, `wildkit.js`, `wildlife.js`): ducks, a duck
+  family, geese, squirrels, perched birds, butterflies and bees, frogs and
+  one rare visitor on about a day in three. Squirrels need the near trees
+  from `ctx.scenery.shadeTrees`.
+- Breeze (`breezerules.js`, `breezekit.js`, `breeze.js`): leaves, pond
+  rings, lily pads and fish, the road behind the lot at z 46, and one cheap
+  effect per venue. Leaves, rings and bugs move in the vertex shader. The
+  bunting and flower beds sway through an `onBeforeCompile` patch found by
+  the names `spruce-bunting` and `spruce-flowers` in `views/spruce.js`.
+- Moments (`momentrules.js`, `momentcast.js`, `moments.js`,
+  `momentscripts*.js`): 28 little scenes, one about every 95 seconds, three
+  slots in four, dealt like a deck so a day does not repeat one. Add a
+  moment with a row in `MOMENTS` and a script of the same id. A Gary moment
+  never plays while the real Gary is on site.
+- Customers (`custbits.js`, `regroster.js`, `regulars.js`): bits on the
+  real customers through `crowd.setBits`, which only replaces the pose of a
+  customer who is addressing the ball. A real swing always wins. The
+  regulars are toy figures on a seven-day roster and never take a mat.
+
+Every animal, prop and person is a rigid vertex-coloured toy on the one
+material from `toykit.js`. A pool with nothing on it is not drawn, so an
+idle system costs no draw calls. People are flipbook actors from
+`toyfolk.js` (one mesh, a few poses, no bones). Graphics Low and Xbox Auto
+build fewer and simpler copies and slow far updates. Reduce Motion removes
+hops, spins, flashes and sway. Budgets and determinism are pinned in
+`test/living*.test.mjs`.
+
+`node scripts/living-check.mjs --shots <dir>` pictures the tour and every
+moment on the real game. `--perf` compares frames, draw calls and triangles
+with the living world on and muted in the same page. `--day N` picks who is
+in. Run it through a symlink, as for the check script above.
+`rr.living.force(id, seconds)` holds a moment, `rr.living.mute(true)` turns
+everything off, and `?noliving` never builds it.

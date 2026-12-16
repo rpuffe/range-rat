@@ -44,15 +44,23 @@ try {
 
   if (SHOTS && ONLY !== 'moments') {
     for (const [name, cam] of [...Object.entries(TOUR), ...AT]) { await stand(cam); await sleep(900); await shot('tour-' + name); }
+    // A customer's bit: wait for one to start (they come every half minute or so each), then look along the tee line.
+    await stand([8, 3.2, 0.5, -0.1, 55]);
+    if (await b.waitFor('rr.living.stats().regulars?.bits > 0', 75)) for (const k of [0, 1, 2]) { await sleep(900); await shot('tour-custbit-' + k); }
     out.stats = await b.ev('rr.living.stats()');
   }
   if (SHOTS && ONLY !== 'tour') {
     out.moments = {};
     for (const m of MOMENTS) {
       if (PICK && !PICK.includes(m.id)) continue;
-      // Stand where a Rat could be (inside the field), about 18 m short of the moment, and look at it through a longer lens.
-      const [ax, az] = m.at ?? [0, -20], sx = Math.max(-58, Math.min(58, ax * 0.9)), sz = az > 9 ? 7 : Math.min(7, az + 18);
-      await stand([sx, sz, Math.atan2(-(ax - sx), -(az - sz)), m.where === 'sky' ? 0.22 : -0.04, Math.hypot(ax - sx, az - sz) > 24 ? 26 : 40]);
+      // Find where the moment is (the middle of whatever it is showing half way through), stand where a Rat could be
+      // (inside the field) about 16 m short of it, and look at it.
+      await b.ev(`rr.living.force(${JSON.stringify(m.id)}, ${(m.secs * 0.5).toFixed(2)}), true`); await sleep(300);
+      const c = await b.ev(`(() => { const g = rr.scene.getObjectByName('living-moments'), M = new rr.scene.matrix.constructor(), e = M.elements; let n = 0, x = 0, y = 0, z = 0;
+        g.traverse(o => { if (!o.isMesh || !o.visible) return; if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); if (e[0] || e[5]) { x += e[12]; y += e[13]; z += e[14]; n++; } } } else { x += o.position.x; y += o.position.y; z += o.position.z; n++; } });
+        return n ? [x / n, y / n, z / n] : null; })()`) ?? [...(m.at ?? [0, -20]), 0].map((v, i) => i === 1 ? 0 : v);
+      const ax = c[0], ay = c[1], az = c[2] ?? c[1], sx = Math.max(-60, Math.min(60, ax * 0.85)), sz = az > 4 ? 7.5 : Math.min(7.5, az + 16), d = Math.hypot(ax - sx, az - sz);
+      await stand([sx, sz, Math.atan2(-(ax - sx), -(az - sz)), Math.atan2(ay - 1.2, d), d > 30 ? 22 : d > 18 ? 32 : 45]);
       for (const k of [0.3, 0.6, 0.85]) {
         await b.ev(`rr.living.force(${JSON.stringify(m.id)}, ${(m.secs * k).toFixed(2)}), true`); await sleep(350);
         await shot(`moment-${m.id}-${Math.round(k * 100)}`);
