@@ -176,3 +176,16 @@ dividers are one InstancedMesh of a small merged panel, and
 `live.setBays` still sets its count. Keep the bay openings clear between
 the low rail and the beam. The budgets are pinned in
 `test/deckkit.test.mjs`.
+
+## The jumbotron and the Owner's statue
+
+`web/js/jumbokit.js` merges the Stadium jumbotron's frame into one mesh.
+The screen stays a separate plane, because `views/stadium.js` finds it by
+its plane geometry and draws on it. Keep the legs at `JUMBO.LEG` and inside
+`JUMBO.D` (the repair shed stands behind one), and keep the space under the
+cabinet open: the promotion reveal looks through it.
+
+`web/js/statuekit.js` builds the Owner's statue as one indexed mesh. Xbox
+Auto gets the low build. The name plate hangs at `PLINTH.PLATE_Y` on the
+plinth's flat front face. The budgets for both are pinned in
+`test/jumbokit.test.mjs`.
