@@ -64,6 +64,7 @@ import upgrades from './upgrades.js';   // fb3-vis: the upgrades that act on the
 import spraymarks from './spraymarks.js';   // fb4-spray: a drop over everything that needs spraying, and the HUD's "3 TO SPRAY"
 import secrets from './secrets.js';   // fb4 secrets: the hidden props for three finds (story.js FIND_SPOTS)
 import ratsq from './ratsq.js';   // Range Rat²: the mouse hole under the Rat Cabin (ratsq/layout.js)
+import living from './living.js';   // the Living World: wildlife, breeze, customers with personalities, little moments (living/)
 
 export const VIEWS = [
   tiered,
@@ -97,6 +98,7 @@ export const VIEWS = [
   upgrades,
   spraymarks,
   secrets,
+  living,
 ];
 
 // main.js: createViews(ctx) runs the list above (views/registry.js has the runner; tests use it directly).
