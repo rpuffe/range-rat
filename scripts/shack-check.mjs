@@ -105,10 +105,15 @@ try {
     out.perf.inside = await frames(SECS);
     out.perf.stage = await b.ev('rr.shack.stage.stats');
     await goOut(b); await sleep(600);
+    // What the room itself holds (its own scene), so a leak of ours is told apart from the range's own first draws.
+    const census = () => b.ev("(() => { const g = new Set(), m = new Set(); let n = 0; rr.shack.stage.scene.traverse(o => { n++; if (o.geometry) g.add(o.geometry.uuid); for (const x of [].concat(o.material ?? [])) m.add(x.uuid); }); return { objects: n, geometries: g.size, materials: m.size }; })()");
+    const c0 = await census();
     const h0 = await heap(), i0 = await info(b), dom0 = await b.ev('document.getElementsByTagName("*").length');
     for (let i = 0; i < CYCLES; i++) { if (!(await goIn(b))) { out.errors.push(`cycle ${i}: did not get in`); break; } await sleep(250); await goOut(b); await sleep(150); }
     const h1 = await heap(), i1 = await info(b), dom1 = await b.ev('document.getElementsByTagName("*").length');
-    out.perf.leak = { cycles: CYCLES, heapMB: [h0, h1], geometries: [i0.geo, i1.geo], textures: [i0.tex, i1.tex], dom: [dom0, dom1] };
+    // The same stretch of time again without going in: what the range's own geometry count does on its own.
+    await sleep(CYCLES * 900); const i2 = await info(b);
+    out.perf.leak = { cycles: CYCLES, heapMB: [h0, h1], geometries: [i0.geo, i1.geo], idleDrift: i2.geo - i1.geo, textures: [i0.tex, i1.tex], dom: [dom0, dom1], room: [c0, await census()] };
     await client.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   }
 
