@@ -16,6 +16,7 @@
 
 import * as THREE from 'three';
 import { distantGolfer } from './pocketmuni.js';
+import { bagForLook } from './baykit.js';
 import { custPos, CUST } from './customers.js';
 
 const PASTELS = [0xf2b6c0, 0xb8d8f0, 0xc9e4b5, 0xf5dfa0, 0xd5c3ec, 0xf4c7a4, 0xa9dcd6, 0xe3e3e3];
@@ -40,7 +41,13 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
   const makeLite = () => ({ visible: false });
   function makeFull(f) {
     const p = buildPerson({ seed: 'c' + (f.look % 64), pocket: true });
-    p.setClub(true, f.look % 2 ? 'iron' : 'driver');
+    p.setClub(f.st === 'playing', f.look % 2 ? 'iron' : 'driver');
+    // Reuse the bay bag on the walk in and out, in place of the loose club.
+    const bag = p.parts.bag;
+    bag.geometry = bagForLook(f.look);
+    bag.position.set(0.23,-0.31,-0.29);
+    bag.scale.setScalar(0.87);
+    bag.rotation.set(-0.18,Math.PI,-0.37);
     p.setCarry(f.carry ? 'bucket' : 'none');
     p.root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     p.root.visible = false; root.add(p.root); return p;
@@ -127,6 +134,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
         p.root.position.set(f.x, f.y, f.z); p.root.rotation.y = f.yaw;
         // Round 10 #3: a drinker sways, 0.2 rad x min(1, mugs / 3) (the snapshot's per-seat mugs).
         p.root.rotation.z = f.mug > 0 ? Math.sin(t * 1.7 + f.cust) * 0.2 * Math.min(1, f.mug / 3) : 0;
+        if (p.club !== (f.st === 'playing')) p.setClub(f.st === 'playing');
         if (f.carry !== (p.carry === 'bucket')) p.setCarry(f.carry ? 'bucket' : 'none');
         f.acc += dt;
         if (dCam > nearM && (frame + f.cust) % 3) continue;      // far: every third frame
@@ -141,6 +149,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
         if (f.st !== 'playing') f.k = -1;
         state.reduceMotion = reduceMotion;
         animatePerson(p, adt, state);
+        p.parts.bag.visible = !p.club;
       } else if (f.lite) {
         f.lite.visible = show;
         if (!show || nLite >= LITE_MAX) continue;

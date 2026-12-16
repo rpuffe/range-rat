@@ -203,7 +203,7 @@ function upperPos(c, t, opt = {}) {
     const end = uu >= r.tA + r.tG + r.tB || (c.hold && uu >= r.tHold);
     return at(p.x, p.y, p.z, { yaw: end ? 0 : heading(p.hx, p.hz), speed: end ? 0 : CUST.WALK, act: end ? 'wait' : 'walk', carry: true });
   }
-  if (c.st === 'playing') return at(sx, UPPER.FLOOR, UPPER.Z, { act: u < CUST.SETUP ? 'set' : 'play', carry: true });
+  if (c.st === 'playing') return at(sx, UPPER.FLOOR, UPPER.Z, { act: u < CUST.SETUP ? 'set' : 'play', carry: false });
   if (c.st === 'wait' || c.st === 'sulk') return at(sx, UPPER.FLOOR, UP_DECK_Z, { act: c.st, carry: true });
   if (c.st === 'leave') {
     const r = upperLeaveRoute(c.mat, dx), p = poly3At(r.P, Math.min(u, r.dur) * CUST.WALK), done = u >= r.dur;

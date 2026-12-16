@@ -430,14 +430,27 @@ const vestGeo = (vest) => cached(`vest|${vest}`, () => lathe([[0.15, 0.0], [0.16
 
 const clubGeo = (kind) => cached(`club|${kind}`, () => {
   const L = CLUB_LEN[kind];
-  const parts = [cyl(0.017, 0.015, 0.24, 8, 0, -0.12, 0, 0x1d1d22), cyl(0.0105, 0.011, L - 0.24, 6, 0, -0.24 - (L - 0.24) / 2, 0, 0xc8ccd2)];
-  if (kind === 'iron') parts.push(paint(new THREE.BoxGeometry(0.1, 0.05, 0.028).translate(-0.036, -L, 0), 0xc8ccd2));
-  else parts.push(ell(0.058, 1, 0.7, 0.9, -0.03, -L, 0, 0x22283a, 10, 7));
+  const parts = [cyl(0.022, 0.018, 0.24, 8, 0, -0.12, 0, 0x22333a),
+    cyl(0.013, 0.012, L - 0.24, 7, 0, -0.24 - (L - 0.24) / 2, 0, 0xc8dadd),
+    cyl(0.021, 0.021, 0.031, 8, 0, -0.225, 0, 0xfdb127),
+    cyl(0.018, 0.02, 0.07, 8, 0, -L+0.065, 0, 0x153344)];
+  if (kind === 'iron') {
+    parts.push(paint(new THREE.BoxGeometry(0.128, 0.067, 0.039).rotateX(-0.24).translate(-0.05, -L, 0), 0xc0d1d9),
+      paint(new THREE.BoxGeometry(0.086, 0.024, 0.018).translate(-0.053, -L, -0.02), 0x105747));
+  } else {
+    parts.push(ell(0.079, 1, 0.71, 0.92, -0.039, -L, 0, 0x182438, 10, 7),
+      ell(0.056, 1, 0.54, 0.35, -0.04, -L, 0.054, 0xb6c5cc, 8, 5),
+      ell(0.042, 1, 0.27, 0.93, -0.04, -L+0.048, 0, 0xf76520, 8, 4));
+  }
   return merge(parts);
 });
 
 const bucketGeo = () => cached('bucket', () => {
   const parts = [paint(new THREE.CylinderGeometry(0.14, 0.11, 0.25, 12, 3).translate(0, -0.245, 0), (x, y) => y > -0.15 ? shade(BUCKET, 1.2) : BUCKET)];
+  parts.push(cyl(0.147,0.147,0.027,12,0,-0.13,0,0x228edb),
+    cyl(0.117,0.117,0.02,12,0,-0.36,0,0x154175),
+    cyl(0.135,0.132,0.022,12,0,-0.215,0,0xfff0c3),
+    paint(new THREE.BoxGeometry(0.106,0.029,0.032).translate(0,0,0),0xffba19));
   const balls = [[0, -0.1, 0], [0.07, -0.11, 0], [-0.07, -0.11, 0], [0, -0.11, 0.07], [0, -0.11, -0.07], [0.05, -0.095, 0.05], [-0.05, -0.095, -0.05], [0.05, -0.095, -0.05], [-0.05, -0.095, 0.05]];
   for (const [x, y, z] of balls) parts.push(ell(0.036, 1, 1, 1, x, y, z, 0xfbfaf6, 6, 4));
   parts.push(paint(new THREE.TorusGeometry(0.12, 0.007, 4, 10, Math.PI).translate(0, -0.12, 0), 0x8a8f99));

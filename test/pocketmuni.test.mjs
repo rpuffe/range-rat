@@ -692,3 +692,83 @@ test('Gary uses the fleet buffers and keeps his gestures independent of cart tra
   v.g.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)));
   releasePerson(v.fig);
 });
+
+test('hitting stations follow purchased bays, upper seat order and customer ball supplies', async () => {
+  const {createBayKit, numberGeometry} = await import('../web/js/baykit.js');
+  const {UPPER} = await import('../web/js/customers.js');
+  const {TEE_Z} = await import('../web/js/bays.js');
+  const scene = new THREE.Scene(), kit = createBayKit(scene);
+  const lower = scene.getObjectByName('bay-surrounds'), upper = scene.getObjectByName('upper-surrounds');
+  const balls = scene.getObjectByName('practice-balls'), bag = scene.getObjectByName('golf-bags-1');
+  const play = {st:'playing',left:30,look:7};
+  const s = {phase:'shift',players:[{online:true}],venue:0,ct:1,nMats:6,mats:[play]};
+  s.mats[10] = {...play};
+  kit.update(s);
+  assert.equal(lower.count,6);
+  assert.equal(upper.count,0);
+  assert.equal(bag.count,1);
+  assert.equal(balls.count,16);
+  const m = new THREE.Matrix4();
+  balls.getMatrixAt(0,m);
+  assert.ok(Math.abs(m.elements[14]-TEE_Z)<1e-5);
+  const version = balls.instanceMatrix.version;
+  kit.update(s);
+  assert.equal(balls.instanceMatrix.version,version);
+  kit.shot(0,1);
+  play.left = 1;
+  kit.update(s);
+  assert.equal(balls.count,0);
+  s.ct = 1.6;
+  kit.update(s);
+  assert.equal(balls.count,1);
+  play.st = 'sulk';
+  kit.update(s);
+  assert.equal(bag.visible,false);
+  assert.equal(balls.visible,false);
+  s.venue = 2;
+  s.mats[UPPER.FROM] = {...play,st:'playing'};
+  s.mats[UPPER.FROM+2] = {...play,st:'playing'};
+  kit.update(s);
+  assert.equal(upper.count,2);
+  assert.equal(bag.count,1);
+  balls.getMatrixAt(0,m);
+  assert.equal(m.elements[12],UPPER.X[2]);
+  assert.ok(Math.abs(m.elements[14]-UPPER.Z)<1e-5);
+  s.nMats = 16; s.up = {build:3};
+  s.mats = Array.from({length:22},(_,i)=>({st:'playing',left:40,look:i}));
+  kit.update(s);
+  assert.equal(balls.count,22*16);
+  assert.equal(upper.count,6);
+  assert.equal(lower.count,16);
+  assert.equal(scene.children.length,6);
+  for (const batch of scene.children) {
+    assert.ok(batch.isInstancedMesh && batch.count<=batch.instanceMatrix.count);
+    assert.ok(batch.instanceMatrix.array.every(Number.isFinite));
+    assert.ok(batch.geometry.index.count/3<750);
+  }
+  assert.equal(numberGeometry().index.count,18);
+  kit.update({...s,phase:'report'});
+  assert.equal(balls.count,0);
+  assert.equal(bag.count,0);
+});
+
+test('a nearby customer shoulders their own bag between turns and switches to the club on the mat', async () => {
+  const {createCrowd} = await import('../web/js/crowd.js');
+  const {bagForLook} = await import('../web/js/baykit.js');
+  const people = await import('../web/js/people.js');
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+  const c = createCrowd({scene,people});
+  const update = st => {
+    c.sync([{cust:41,st,t0:0,look:11}],0.1);
+    c.update(0.04,camera);
+  };
+  update('arrive');
+  const {bag,club} = c.root.children.find(m=>m.userData.person).userData.person.parts;
+  assert.equal(bag.geometry,bagForLook(11));
+  assert.ok(bag.visible && !club.visible);
+  update('playing');
+  assert.ok(club.visible && !bag.visible);
+  update('leave');
+  assert.ok(bag.visible && !club.visible);
+  c.clear();
+});

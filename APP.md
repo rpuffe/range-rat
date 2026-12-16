@@ -50,6 +50,13 @@ golfers share one instanced mesh. The projected shadows in
 `web/js/groundshade.js` share a bounded instance buffer. Nearby golf
 balls take the remaining slots after players and landmarks.
 
+Hitting stations in `web/js/baykit.js` share six instanced batches at most
+across the line, wing and Upper Deck. Keep the original ground mat boxes
+as direct scene children for the wash shader in `props.js`. A single number
+mesh labels the turf and both sides of each sign. The tray and tee are
+visual indicators of the customer's remaining balls. The bucket itself
+comes from the shared pool in `ballreturn.js`.
+
 The kitchen and garage each batch the fixed building into one mesh
 (`kitchenFront` in `pocketmuni.js` and `shedParts` in `garageview.js`).
 The kitchen tray uses one instanced mesh. Its visible count follows

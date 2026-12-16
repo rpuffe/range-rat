@@ -33,6 +33,7 @@ import { createKnifeView } from './knife.js';
 import { WASH_TARGETS } from './washtargets.js';   // fb2-washables: the weird things the spray can reach
 import { BOOTS, bootsPrompt } from './washrules.js';
 import { createBayLine } from './bayline.js';                                          // round 11 (owner): Build more bays
+import { createBayKit, numberGeometry } from './baykit.js';
 import { fixtureBuilt, LINE_Z } from './bays.js';
 import { SIM, MATS, LINE, advanceBall, atStand, clampToField, SHOP, nextPrice, shopShows, tierLock, shopDay, shopVday as SHOP_VDAY, priceScale, perks,
   CART, BAYS, atBay, underReels, stepCart, gearPerks, WASH, money, SPRINT, sprintSecs, FIXTURES, FIXTURE_BY_ID, POND, inPond, onDock, FRIES, atShed, KIND_NAMES, KIND_BLURB, debutFloat, lobbyTagline,
@@ -217,16 +218,16 @@ const shopVday = () => worldVday(crew?.venue, SHOP_VDAY(crew?.phase, crew?.venue
 // The mats. Customers (crowd.js) walk in at the gate, grab a bucket at the
 // stand, hit it from a mat, and walk out. A filthy mat gets refused.
 // Round 11 (owner, bays.js): the whole line (the new wing too); only the built bays show (bayline.js, per snapshot).
-const bayMeshes = [];
+const bayMeshes = [], bayKit = createBayKit(scene), numberFaces = numberGeometry();
 for (const m of LINE) {
   const mat = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.04, 1.6), TEX.textured(lambert(0x2f6b2a), 'turf'));   // own material: props.js gives each its mud
   mat.position.set(m.x, 0.02, LINE_Z); mat.receiveShadow = true; scene.add(mat);
   // The mat's number (1-10) on its back edge, so "Mat 4" is a callout (a waiting customer names it).
-  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const g = cv.getContext('2d');
-  g.fillStyle = 'rgba(255,255,255,0.9)'; g.font = '700 46px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(String(m.i + 1), 32, 34);
-  const num = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5).rotateX(-Math.PI / 2),
+  g.fillStyle = '#fff6dc'; g.font = '900 88px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(String(m.i + 1), 64, 68, 114);
+  const num = new THREE.Mesh(numberFaces,
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
   num.position.set(m.x, 0.045, LINE_Z + 0.62); num.renderOrder = 1; scene.add(tagSign(num, `mat.${m.i + 1}`, { x: 0, y: 1, z: 0 }));
   bayMeshes.push({ mat, num });
@@ -238,7 +239,7 @@ const crowd = createCrowd({ scene, shade, people: { buildPerson, animatePerson, 
 // Council round 10 #3: the upper bays too (customers.js matOfShot reads the spawn point).
 function customerSwing(x, y, z) {
   const i = matOfShot(x, y, z);
-  if (i >= 0) crowd.onMatShot(i);
+  if (i >= 0) { crowd.onMatShot(i); bayKit.shot(i, crew.ct); }
 }
 
 // The ball return (owner layout; it was the bucket stand): the bin by the mats where picked balls turn into cash.
@@ -1134,6 +1135,7 @@ function applySnapshot(s) {
   if (paused) pauseGoals();   // council round 10 #1: the Goals panel stays live while paused
   my = perks(s.up);
   if (s.mats) crowd.sync(s.mats, s.ct);
+  bayKit.update(s);
   bayLine.update(s, r2?.venueParts);   // round 11 (owner): only the built bays exist; a new one looks fresh for its first day
   const mine = s.players.find(p => p.id === me.id);
   if (mine && !me.placed) { me.x = mine.x; me.z = mine.z; me.yaw = mine.yaw; me.pitch = (s.venue ?? 0) >= SPAWN_PITCH.VENUE_FROM ? SPAWN_PITCH.FROM : 0; me.placed = true; spawnT = s.phase === 'shift' ? 0 : Infinity; }   // clocked in at the yard (round 13 #6: the pitch eases down at venues ≥ 1)
@@ -2750,6 +2752,7 @@ function frameBody(now) {
     if (o.dizzy > 0 || o.stars?.visible) tickDizzy(o, o.dizzy, sceneT);   // fb4-dizzy: the stars round their head
   }
   crowd.update(dt, camera, SET.get().reduceMotion);
+  bayKit.shadows(shade,me);
   for (const t of scenery.shadeTrees) {
     if ((me.x - t.x) ** 2 + (me.z - t.z) ** 2 < 65 ** 2) shade.cast(t.x, t.z, 0, 5.2 * t.s, 3.6 * t.s);
   }

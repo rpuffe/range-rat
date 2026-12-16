@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { PIPE_DIRECT, PIPE_WASHER, PIPE_FEED, PIPE_SECS, BASKET, BASKET_SLOTS, BUCKET, RACK, DISPENSER, CHUTE_BUCKETS,
   FILLER, FILLER_BUCKET, FIELD_RETURNS, FIELD_RETURN, RETURN_TUBE, TUBE_TRUNK, TUBE_BRANCH, fieldReturns, tubeRoute, siloLevelY, TUBE_POSTS } from './layout.js';
-import { SILO, MATS, BUCKETS } from './sim.js';
+import { SILO, LINE, BUCKETS } from './sim.js';
 import { UPPER, PLAY_Z, bucketFor } from './customers.js';
 // (the tube's posts come from layout.js TUBE_POSTS: round 11)
 import { whoosh } from './tubesfx.js';
@@ -47,6 +47,9 @@ function bucketGeometry() {
   return mergeParts([
     [new THREE.CylinderGeometry(R, R0, H * 0.82, 14, 1, true), 0x2f6fbf, T(0, H * 0.41, 0)],
     [new THREE.CylinderGeometry(R + 0.004, R * 0.97, H * 0.18, 14, 1, true), 0x5b93d6, T(0, H * 0.91, 0)],
+    [new THREE.CylinderGeometry(R + 0.012, R + 0.012, 0.028, 14, 1, true), 0x208edb, T(0, H, 0)],
+    [new THREE.CylinderGeometry(R0 + (R-R0)*0.64 + 0.004, R0 + (R-R0)*0.56 + 0.004, H*0.08, 14, 1, true), 0xfff0c3, T(0, H*0.6, 0)],
+    [new THREE.BoxGeometry(0.118,0.034,0.038), 0xffba19, T(0,H+R,0)],
     [new THREE.CircleGeometry(R0, 14), 0x24589a, T(0, 0.004, 0, -Math.PI / 2)],
     [new THREE.TorusGeometry(R, 0.008, 4, 16, Math.PI), 0x9aa1a8, T(0, H, 0)],
   ]);
@@ -198,7 +201,7 @@ export function createBallReturn(scene, { pool = 24 } = {}) {
       tween.t = 0; tween.from.x = src.x; tween.from.y = 0; tween.from.z = src.z;
       if (by === 'machine') machShown = 0; else chuteF[0] = 0;
     },
-    // The playing bays' buckets: the snapshot's lower mats ({ st, left }) and the venue (balls a bucket).
+    // Ground floor, extension and Upper Deck use the same bucket pool.
     bays(mats, venue) { bays = mats ?? null; bayVenue = venue | 0; },
     alarm(on) { lamp.visible = !!on; },
     tick(dt) {
@@ -226,10 +229,12 @@ export function createBallReturn(scene, { pool = 24 } = {}) {
       if (mach != null) addBucket(FILLER_BUCKET.x, 0, FILLER_BUCKET.z, machBusy ? machShown : 0);
       if (bays) {
         const per = bucketFor(bayVenue);
-        for (let i = 0; i < bays.length && i < UPPER.FROM; i++) {
-          const m = bays[i], mat = MATS[i];
-          if (!m || !mat || m.st !== 'playing' || !(m.left > 0)) continue;
-          addBucket(mat.x - 1.25, 0, PLAY_Z + 0.45, m.left / per);
+        for (let i = 0; i < bays.length; i++) {
+          const m = bays[i];
+          if (m?.st !== 'playing' || !(m.left > 0)) continue;
+          const upper = i >= UPPER.FROM;
+          const x = upper ? UPPER.X[i - UPPER.FROM] : LINE[i].x;
+          addBucket(x - 1.36, upper ? UPPER.FLOOR : 0, (upper ? UPPER.Z : PLAY_Z) + 0.45, m.left / per);
         }
       }
       buckets.count = nb; heaps.count = nh;
