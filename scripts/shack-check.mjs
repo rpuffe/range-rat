@@ -28,7 +28,7 @@ const saveFor = () => {
   const save = presetSave(opt('--preset', 'club4'));
   save.up = { ...save.up, cabin: LOOK === 'bare' ? 1 : 4, spruce: Math.max(save.up?.spruce ?? 0, 2) };
   save.cash = 900_000; save.venue = Math.max(save.venue ?? 0, LOOK === 'full' ? 5 : 1);
-  save.mods = { ...(save.mods ?? {}), shack: { own: OWN, pick: PICK } };
+  if (LOOK !== 'bare') save.mods = { ...(save.mods ?? {}), shack: { own: OWN, pick: PICK } };   // bare: the preset as it is, a save from before the Shack
   if (LOOK !== 'bare') save.trophies = { spent: 2, cooked: 3, picked: 3, dived: 4, dealt: 5 };
   return save;
 };
@@ -144,7 +144,8 @@ try {
     mp.aOutBIn = Object.keys((await mine(b)).in ?? {}).length === 1 && (await c.ev('rr.shack.state')) === 'inside';
     await sleep(500); mp.bHiddenFromOutside = await b.ev('(() => { const id = Object.keys(rr.crew.mods.shack.in)[0], o = rr.others.get(id); let p = o.g.parent; while (p && p !== rr.scene) p = p.parent; return p !== rr.scene; })()');
     await c.ev('rr.shack.stand(), true'); await goOut(c); await sleep(400);
-    mp.bBackInRange = await b.ev('(() => { for (const o of rr.others.values()) if (!o.helper && o.g.parent !== rr.scene) return false; return true; })()');
+    mp.bBackInRange = await b.waitFor('(() => { for (const o of rr.others.values()) if (!o.helper && o.g.parent !== rr.scene) return false; return true; })()', 5) === true;
+    if (!mp.bBackInRange) mp.debug = await b.ev('JSON.stringify({ held: rr.shack.held, ins: rr.crew.mods.shack.in ?? null, parents: [...rr.others.values()].map(o => [o.helper, o.g.parent?.name ?? o.g.parent?.type ?? null]) })');
     out.errors.push(...c.ev0); await c.close();
   }
   out.errors.push(...await b.ev('__sw.errors'), ...b.ev0);

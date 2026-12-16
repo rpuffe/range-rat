@@ -7,7 +7,9 @@
 //   here       the few things that move: the fridge door, the TV picture, the bell, the dart and putt balls, the
 //              aiming ring and power needle, the cabinet's pointer, the fish. Each is one small mesh, shown when needed.
 //
-// No lights (the light is baked into vertex colours), no shadow maps, no post-processing. tick allocates nothing.
+// The room is unlit: its light is baked into vertex colours. The two lights below exist only for visiting crewmates
+// (their avatars are lit materials); they cost the room's own shaders nothing. No shadow maps, no post-processing.
+// tick allocates nothing.
 import * as THREE from 'three';
 import { WALL, AT, isOn, lookKey, lockerZ } from './rules.js';
 import { buildSet, cabinetSlot } from './set.js';
@@ -23,6 +25,8 @@ export function createStage({ low = false, fov = 70 } = {}) {
   const camera = new THREE.PerspectiveCamera(fov, 16 / 9, 0.05, 40);
   camera.rotation.order = 'YXZ';
   const room = new THREE.Group(); scene.add(room);
+  scene.add(new THREE.HemisphereLight(0xfff0d8, 0x7a5a40, 1.25));
+  { const lamp = new THREE.DirectionalLight(0xffe2b4, 1.5); lamp.position.set(-2, 6, 1.5); scene.add(lamp); }
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = ATLAS_SIZE;
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = !low; tex.minFilter = low ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter; tex.anisotropy = low ? 1 : 4;
   const SOLID = new THREE.MeshBasicMaterial({ vertexColors: true }), SIGN = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true });
@@ -37,7 +41,7 @@ export function createStage({ low = false, fov = 70 } = {}) {
   let chan = 0, chanT = 0;
   const bell = new THREE.Mesh(new THREE.SphereGeometry(0.06, low ? 8 : 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), GOLD); room.add(bell);
   let bellT = -1;
-  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0214 * 2.2, low ? 6 : 10, low ? 4 : 8), PLAIN, DARTS.BALLS + 1); balls.frustumCulled = false; room.add(balls);
+  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0214 * 1.7, low ? 6 : 10, low ? 4 : 8), PLAIN, DARTS.BALLS + 1); balls.frustumCulled = false; room.add(balls);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.05, low ? 10 : 18), RED); ring.visible = false; room.add(ring);
   const needle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.06, 0.14), RED); needle.visible = false; room.add(needle);
   const pointer = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.09, 6), GOLD); pointer.rotation.x = Math.PI; pointer.visible = false; room.add(pointer);

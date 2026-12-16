@@ -46,7 +46,8 @@ function putOut(crew, st, p, why) {
 }
 const shut = crew => crew.phase !== 'shift' || bossLive(crew.mower) || !shackOpen(crew.up);
 const mayEnter = (crew, p) => !shut(crew) && !(p.down > 0) && !crew.driving(p) && !p.diving && !p.one && nearDoor(p);
-// One Rat's action clock: at most one shack action every RATE.ACT s (a held button cannot flood the crew's events).
+// One Rat's action clocks, one per kind of action: at most one of a kind every RATE.ACT s, so a held button cannot flood
+// the crew's events and a `sit` sent in the same breath as an `out` cannot swallow it.
 function rate(st, p, now, key = 'act', secs = RATE.ACT) {
   const k = `${key}:${p.id}`, last = st.clock.get(k) ?? -Infinity;
   if ((now - last) / 1000 < secs) return false;
@@ -148,7 +149,7 @@ export default {
     if (a?.t !== 'shack' || typeof a.k !== 'string') return false;
     const now = crew.now(), inside = st.in.has(p.id);
     if (a.k === 'book') { if (rate(st, p, now, 'book', RATE.BOOK)) { ensure(crew, st); say(crew, { k: 'book', to: p.id, book: book(crew, st) }); } return true; }
-    if (!rate(st, p, now)) return true;
+    if (!rate(st, p, now, a.k)) return true;
     if (a.k === 'in') {
       if (inside || !mayEnter(crew, p)) return true;
       st.in.set(p.id, -1); p.x = DOOR.IN.x; p.z = DOOR.IN.z; p.movedAt = now; crew.dirty = true;

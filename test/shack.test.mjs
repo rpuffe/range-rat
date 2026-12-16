@@ -363,6 +363,11 @@ test('actions are rate limited and need you inside', () => {
   assert.equal(st().on, 0);
   assert.equal(st().rats.Quinn, undefined);
   assert.equal(crew.flush().ev.filter(e => e.t === 'shack').length, 0, 'a Rat outside changes nothing');
+  // Different kinds of action do not starve each other: a sit and a step outside in the same message both land.
+  crew.input(p, { a: [{ t: 'shack', k: 'sit', n: 0 }, { t: 'shack', k: 'score', g: 'putt', n: 2 }, { t: 'shack', k: 'out' }] });
+  assert.ok(!st().in.has(p.id), 'the out was not rate-limited away by the sit');
+  assert.equal(st().rats.Pat.putt, 2);
+  goIn(p); crew.flush();
   act(p, { k: 'pulse', id: 'fireworks' }); act(p, { k: 'tog', id: 'gravity' });
   assert.equal(crew.flush().ev.filter(e => e.t === 'shack').length, 0, 'only the known switches and sounds');
 });

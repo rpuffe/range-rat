@@ -25,7 +25,7 @@ import { lockerNames, lockerCard, cabinetOf, photosOf, bookKey, CABINET_SLOTS } 
 import { PROMPT, LINES, ARCADE, TV_CHANNELS, lineAt } from '../shack/words.js';
 import { DARTS, dartScore, sway, throwAt, puttPower, puttResult } from '../shack/games.js';
 
-const FADE = 0.26, NEAR = 16, WARM = '#e8c27a';
+const FADE = 0.26, NEAR = 16, WARM = '#e8c27a', SIT = { mode: 'sit' }, SIT_SINK = 0.06;
 const KIT = { gear: SHOP_BY_ID.gear.tiers.map(t => t.name), dive: DIVE_ROW.tiers.map(t => t.name) };
 
 export default {
@@ -37,7 +37,7 @@ export default {
     const held = new Map();                                           // playerId -> the holder their avatar sits in
     let stage = null, loading = null, failed = false, warm = false, shown = true;
     // idle -> in (fade to black, the server lets us in) -> inside -> out (fade to black) -> idle.
-    let state = 'idle', fade = 0, veil = null, waitT = 0, nearT = 0, told = false, wasIn = false;
+    let state = 'idle', fade = 0, veil = null, waitT = 0, nearT = 0, told = false, wasIn = false, healT = 0;
     let snap = null, mine = null, book = null, bookV = 0, sig = '', data = null;
     let solids = [], spots = [], focus = null, focusT = 0, seat = -1, insp = null, armed = null;
     const cursor = { floor: 0, wall: 0 }, n = {};                     // n: how many times each line list has been read
@@ -111,6 +111,7 @@ export default {
     function release(id) {
       const h = held.get(id), o = ctx.mate(id);
       if (o && o.g.parent === h) ctx.scene.add(o.g);
+      if (o?.gear) o.gear.visible = true;
       people.remove(h); held.delete(id);
     }
     function syncMates() {
@@ -124,7 +125,8 @@ export default {
         if (!h) { h = new THREE.Group(); people.add(h); held.set(id, h); }
         if (o.g.parent !== h) h.add(o.g);
         const gx = o.g.position.x, gz = o.g.position.z, s = ins[id] >= 0 ? SEATS[ins[id]] : null, r = s ?? toRoom(gx, gz);
-        h.position.set(r.x - gx, 0, r.z - gz);
+        h.position.set(r.x - gx, s ? -SIT_SINK : 0, r.z - gz);
+        if (o.gear) o.gear.visible = !s;   // a push picker does not fit under the table
       }
     }
 
@@ -238,6 +240,7 @@ export default {
         syncMates();
         if (state === 'idle') {
           if (fade > 0) setFade(Math.max(0, fade - dt / FADE));
+          if (amIn()) { if ((healT += dt) > 1) { healT = 0; act({ k: 'out' }); } } else healT = 0;   // the server thinks I am still in (a lost message): tell it again
           if ((nearT -= dt) <= 0) { nearT = 0.5; if (shackOpen(snap?.up) && nearDoor(me, NEAR)) load(); }   // fetch and build it before they reach the door
           return;
         }
@@ -287,7 +290,14 @@ export default {
       stage() {
         if (state !== 'inside' && !(state === 'out' && wasIn)) return null;
         if (Math.hypot(ctx.camera.position.x - me.x, ctx.camera.position.z - me.z) > 8) return null;
-        if (mine?.in) for (const id in mine.in) if (mine.in[id] >= 0 && id !== me.id) { const o = ctx.mate(id); if (o) { animatePerson(o.person, 0, { mode: 'sit' }); o.body.rotation.y = SEATS[mine.in[id]].yaw; } }
+        // A seated crewmate: main.js has just posed them standing (it does not know about chairs). Two long steps
+        // of the sit pose finish its blend before this frame is drawn; their clock is put back so they breathe normally.
+        if (mine?.in) for (const id in mine.in) if (mine.in[id] >= 0 && id !== me.id) {
+          const o = ctx.mate(id); if (!o?.person?.anim) continue;
+          const A = o.person.anim, t0 = A.time;
+          animatePerson(o.person, 0.1, SIT); animatePerson(o.person, 0.1, SIT); A.time = t0;
+          o.body.rotation.y = SEATS[mine.in[id]].yaw;
+        }
         return stage;
       },
       prompt(btn, ibtn) {
