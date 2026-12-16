@@ -32,18 +32,18 @@ function weddingPhoto(u, M, cast, F) {
   // the goose: in from the east, honks in front of them, chases the groom, strolls off
   if (u > 6) {
     const d = 3.1 * (u - 6);
-    if (u < 9.6) goose.put(0, lerp(-18, -26, d / 11), 0, lerp(41, 33.5, d / 11), -2.33, 1.5, 0, wob(u, 3, 0.12, F));
-    else if (u < 11) goose.put(0, -26, 0, 33.5, PI, 1.5 + (F.calm ? 0 : 0.25 * Math.abs(Math.sin(u * 11))), 0.0);
-    else if (u < 16.5) { const a = 3.14 + (u - 11) * 2.2 - 0.9, e = ease(u, 11, 11.8); goose.put(0, lerp(-26, -26 + 2.6 * Math.sin(a), e), 0, lerp(33.5, 36 + 2.6 * Math.cos(a), e), a + PI / 2, 1.5, 0.15, wob(u, 3.5, 0.15, F)); }
-    else { const q = Math.min(1, (u - 16.5) / 5); if (q < 1) goose.put(0, lerp(-26 + 2.6 * Math.sin(3.14 + 4.5 * 2.2 - 0.9), -14, q), 0, lerp(36 + 2.6 * Math.cos(3.14 + 4.5 * 2.2 - 0.9), 45, q), 1.0, 1.5, 0, wob(u, 3, 0.1, F)); }
+    if (u < 9.6) goose.put(0, lerp(-18, -26, d / 11), 0, lerp(41, 33.5, d / 11), -2.33, 1.9, 0, wob(u, 3, 0.12, F));
+    else if (u < 11) goose.put(0, -26, 0, 33.5, PI, 1.9 + (F.calm ? 0 : 0.3 * Math.abs(Math.sin(u * 11))), 0.0);
+    else if (u < 16.5) { const a = 3.14 + (u - 11) * 2.2 - 0.9, e = ease(u, 11, 11.8); goose.put(0, lerp(-26, -26 + 2.6 * Math.sin(a), e), 0, lerp(33.5, 36 + 2.6 * Math.cos(a), e), a + PI / 2, 1.9, 0.15, wob(u, 3.5, 0.15, F)); }
+    else { const q = Math.min(1, (u - 16.5) / 5); if (q < 1) goose.put(0, lerp(-26 + 2.6 * Math.sin(3.14 + 4.5 * 2.2 - 0.9), -14, q), 0, lerp(36 + 2.6 * Math.cos(3.14 + 4.5 * 2.2 - 0.9), 45, q), 1.0, 1.9, 0, wob(u, 3, 0.1, F)); }
   }
 }
 
 // Dimples, the golf-ball mascot, waves, trips over a cone and rolls away.
 function mascotTrip(u, M, cast, F) {
   const m = cast.prop('dimples'), cone = cast.prop('cone'), cx = 10;
-  if (u < 7.6) cone.put(0, cx, 0, 39.4, 0, 1.2);
-  else { const t = u - 7.6, y = arc(0.3, 10, t); if (y > 0 || t < 0.5) cone.put(0, cx + 1.2 * t, Math.max(0, y), 39.4 + 4.6 * t, F.calm ? 0 : t * 6, 1.2, F.calm ? 0 : t * 5); }   // punted into the trees
+  if (u < 7.6) cone.put(0, cx, 0, 39.4, 0, 1.7);
+  else { const t = u - 7.6, y = arc(0.3, 10, t); if (y > 0 || t < 0.5) cone.put(0, cx + 1.2 * t, Math.max(0, y), 39.4 + 4.6 * t, F.calm ? 0 : t * 6, 1.7, F.calm ? 0 : t * 5); }   // punted into the trees
   if (u < 7.5) {
     let z = 38, yaw = 0, y = 0, roll = 0;
     if (u < 4.4) { z = 46 - 8 * u / 4.4; yaw = PI; roll = wob(u, 1.6, 0.1, F); y = hop(u, 3.4, 0.06, F); }          // waddles in
@@ -69,7 +69,7 @@ const TJ_T = [0, 7, 14, 17, 25], TJ_V = [-52, -4, -4, 14, 80];
 function turtleJam(u, M, cast, F) {
   const tu = cast.prop('turtle'), carts = cast.prop('golfcart'), a = cast.who('golfer'), n = F.low ? 2 : 3;
   const tz = 42.4 + 0.4 * (u - 1.5);
-  if (u > 1.5 && tz < 50.8) tu.put(0, 0, 0, tz, 0, 2, 0, wob(u, 0.8, 0.04, F));
+  if (u > 1.5 && tz < 50.8) tu.put(0, 0, 0, tz, 0, 2.8, 0, wob(u, 0.8, 0.04, F));
   for (let j = 0; j < n; j++) {
     const x = pw(u - 0.6 * j, TJ_T, TJ_V) - 3.6 * j;
     if (x > 72) { carts.off(j); continue; }
@@ -83,22 +83,22 @@ function turtleJam(u, M, cast, F) {
 const R_RAC = route([[51.6, 8.4], [49.5, 6.2], [47, 4.1], [42.8, 3.6]]);
 const R_FLEE = route([[42.8, 3.6], [46, 3.4], [48.5, 5], [47.5, 8.2], [47.5, 9.6], [47.5, 19]]);
 const R_CHEF = route([[45.5, 8.6], [44.8, 5.2], [46.6, 3.3], [47.2, 8.2]]);
-const RT = [3.5, 4.3, 5.1, 5.9, 6.7, 7.5], RD = [0, 3, 3, 6.3, 6.3, 10.5];
+const FT = [8.4, 8.9, 11.9], FD = [0, 0, 20.3], RT = [3.5, 4.3, 5.1, 5.9, 6.7, 7.5], RD = [0, 3, 3, 6.3, 6.3, 10.5];
 const CHT = [8.3, 9.1, 10, 11.4, 13.4, 17.2], CHD = [0, 3.5, 6.1, 11, 11, 0];
 function raccoonHotdog(u, M, cast, F) {
   const r = cast.prop('raccoon'), dog = cast.prop('hotdog'), chef = cast.who('chef');
-  if (u < 3.5) { const k = ease(u, 0.3, 2.2); along(R_RAC, 0, S); r.put(0, 51.6, -0.55 + 0.4 * k, 8.4, S.yaw + Math.sin(u * 1.9) * 0.6 * ph(u, 1.8, 3), 1.5); }   // rises behind the can
+  if (u < 3.5) { const k = ease(u, 0.3, 2.2); along(R_RAC, 0, S); r.put(0, 51.6, -0.85 + 0.6 * k, 8.4, S.yaw + Math.sin(u * 1.9) * 0.6 * ph(u, 1.8, 3), 2.3); }   // rises behind the can
   else if (u < 8.4) {
     const d = pw(u, RT, RD); go(R_RAC, d);
     const reach = ease(u, 7.2, 7.8);
-    r.put(0, S.x, 0.2 * reach, S.z, S.yaw, 1.5, -0.7 * reach, 0);
-    if (u < 8) dog.put(0, 42.4, 1.03, 4.4, 1.57, 1.3); else dog.put(0, S.x, 0.55, S.z + 0.4, S.yaw, 1.3);
+    r.put(0, S.x, 0.3 * reach, S.z, S.yaw, 2.3, -0.7 * reach, 0);
+    if (u < 8) dog.put(0, 42.4, 1.03, 4.4, 1.57, 2.2); else dog.put(0, S.x, 0.8, S.z + 0.5, S.yaw, 2.2);
   } else if (u < 11.9) {
-    const d = pw(u, [8.4, 8.9, 11.9], [0, 0, 20.3]);
+    const d = pw(u, FT, FD);
     go(R_FLEE, d);
     const v = Math.sin(PI * ph(d, 8, 11));                       // up and over the fence
-    r.put(0, S.x, 1.4 * v, S.z, S.yaw, 1.5, -0.5 * v, wob(u, 4, 0.1, F));
-    dog.put(0, S.x, 0.55 + 1.4 * v, S.z + 0.35 * Math.cos(S.yaw), S.yaw, 1.3);
+    r.put(0, S.x, 1.4 * v, S.z, S.yaw, 2.3, -0.5 * v, wob(u, 4, 0.1, F));
+    dog.put(0, S.x, 0.8 + 1.4 * v, S.z + 0.5 * Math.cos(S.yaw), S.yaw, 2.2);
   }
   if (u > 8.3 && u < 17.4) {
     const d = pw(u, CHT, CHD), back = u > 13.4;
@@ -119,14 +119,14 @@ function skunkBench(u, M, cast, F) {
   }
   // the skunk
   const sd = u < 6 ? -1 : 1.6 * (u - 6);
-  if (sd >= 0 && u < 12.1) { go(R_SK, sd); sk.put(0, S.x, 0, S.z, S.yaw, 1.5, 0, wob(u, 3, 0.05, F)); }
+  if (sd >= 0 && u < 12.1) { go(R_SK, sd); sk.put(0, S.x, 0, S.z, S.yaw, 2.3, 0, wob(u, 3, 0.05, F)); }
   else if (u >= 12.1 && u < 17.5) {
     const turn = ease(u, 12.1, 13), up = ease(u, 13, 14);
-    sk.put(0, -27.2, 0, 7.6, PI / 2 - PI * turn, 1.5, 0.9 * up, wob(u, 6, 0.08, F) * up);
+    sk.put(0, -27.2, 0, 7.6, PI / 2 - PI * turn, 2.3, 0.9 * up, wob(u, 6, 0.08, F) * up);
   } else if (u >= 17.5) {
     const d = 2.4 * (u - 19.5);
-    if (u < 19.5) sk.put(0, lerp(-27.2, -24.2, ease(u, 17.5, 18.3)), 0.45 * ease(u, 18.3, 18.8), lerp(7.6, 8.3, ease(u, 17.5, 18.3)), PI, 1.5);
-    else if (d < 12) sk.put(0, -24.2 - d, 0, 8.3 - 0.7 * Math.min(1, d / 2), -PI / 2, 1.5, 0, wob(u, 3, 0.05, F));
+    if (u < 19.5) sk.put(0, lerp(-27.2, -24.2, ease(u, 17.5, 18.3)), 0.45 * ease(u, 18.3, 18.8), lerp(7.6, 8.3, ease(u, 17.5, 18.3)), PI, 2.3);
+    else if (d < 12) sk.put(0, -24.2 - d, 0, 8.3 - 0.7 * Math.min(1, d / 2), -PI / 2, 2.3, 0, wob(u, 3, 0.05, F));
   }
   // the cloud, and the golfers run for the gate
   if (u >= 13.5 && u < 21.5) {

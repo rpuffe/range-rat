@@ -9,7 +9,6 @@
 //
 // begin() clears whatever last frame put, end() uploads and hides the rest, so between moments (nothing begun) the
 // whole cast is invisible and costs no draw calls. A moment stays within 7 meshes; test/living-moments.test.mjs checks.
-import * as THREE from 'three';
 import { PAL, sculpt, makePool, trisOf } from './toykit.js';
 import { LOOKS, folkGeo, makeActor } from './toyfolk.js';
 
@@ -37,14 +36,14 @@ const PROPS = {
   cart: [1, 0, 0, s => { s.box(.6, .05, .95, STEEL, 0, .3).box(.6, .34, .04, STEEL, 0, .5, .47).box(.6, .34, .04, STEEL, 0, .5, -.47).box(.04, .34, .95, STEEL, .3, .5).box(.04, .34, .95, STEEL, -.3, .5)
     .box(.62, .04, .04, PAL.red, 0, .98, -.52).box(.04, .45, .04, PAL.red, .28, .75, -.5).box(.04, .45, .04, PAL.red, -.28, .75, -.5).box(.26, .32, .2, PAL.gold, .1, .55, .15).ell(.13, 1, 1, 1, PAL.teal, -.12, .55, -.1);
     for (const [x, z] of [[-.25, -.38], [.25, -.38], [-.25, .38], [.25, .38]]) s.ell(.07, 1, 1, 1, INK, x, .07, z); }],
-  goose: [1, 0, 0, s => { s.ell(.3, 1, .75, 1.5, 0xf2efe6, 0, .5, 0).ell(.2, 1, .8, 1, 0x8f8b82, .28, .55, -.1).ell(.2, 1, .8, 1, 0x8f8b82, -.28, .55, -.1).cyl(.05, .07, .55, 0xf2efe6, 0, .9, .32, .35, 0).ell(.1, 1, .9, 1.2, 0xf2efe6, 0, 1.2, .46)
+  goose: [1, 0, 0, s => { s.ell(.3, 1, .75, 1.5, 0xf2efe6, 0, .5, 0).ell(.2, .3, .8, 1.5, 0xe3dfd3, .27, .55, -.1).ell(.2, .3, .8, 1.5, 0xe3dfd3, -.27, .55, -.1).cyl(.05, .07, .55, 0xf2efe6, 0, .9, .32, .35, 0).ell(.1, 1, .9, 1.2, 0xf2efe6, 0, 1.2, .46)
     .box(.06, .04, .16, ORANGE, 0, 1.17, .62).cone(.08, .22, 0xf2efe6, 0, .62, -.52, -1.9).ell(.02, 1, 1, 1, INK, .06, 1.24, .5).ell(.02, 1, 1, 1, INK, -.06, 1.24, .5).cyl(.02, .02, .3, ORANGE, .1, .15, .05).cyl(.02, .02, .3, ORANGE, -.1, .15, .05).box(.1, .02, .14, ORANGE, .1, .02, .1).box(.1, .02, .14, ORANGE, -.1, .02, .1); }],
   club: [3, 0, 1, s => { s.cyl(.014, .014, 1, 0xc9ced6, 0, 0).cyl(.022, .022, .3, INK, 0, .42).box(.14, .06, .07, STEEL, .06, -.48); }],   // origin in the middle: it spins and swings about its centre
   golfcart: [3, 1, 0, s => { s.box(1.15, .4, 2.2, W, 0, .55).box(1.1, .28, .7, W, 0, .5, 1.1).box(1, .1, .5, PAL.stone, 0, .85, -.2).box(1, .4, .08, PAL.stone, 0, 1.1, -.5).box(1.4, .06, 1.7, W, 0, 1.95, -.2)
     .box(.05, 1.1, .05, STEEL, .65, 1.4, .55).box(.05, 1.1, .05, STEEL, -.65, 1.4, .55).box(.05, 1.1, .05, STEEL, .65, 1.4, -.9).box(.05, 1.1, .05, STEEL, -.65, 1.4, -.9).box(1, .05, .6, STEEL, 0, .82, -1.2);
     for (const [x, z] of [[-.6, -.75], [.6, -.75], [-.6, .8], [.6, .8]]) s.cyl(.27, .27, .2, INK, x, .27, z, 0, Math.PI / 2); }],
   crate: [5, 1, 1, s => { s.box(.56, .4, .56, W, 0, .2).box(.58, .06, .58, BROWN, 0, .08).box(.58, .06, .58, BROWN, 0, .33); }],
-  umbrellaIn: [1, 1, 1, s => { s.cone(.62, .3, W, 0, 1.0, 0, Math.PI, 0, 8).cyl(.015, .015, 1.1, INK, 0, .55).cyl(.03, .03, .1, BROWN, 0, 0); s.P[0].y = 1.12; }],   // blown inside out
+  umbrellaIn: [1, 1, 1, s => { s.cone(.62, .3, W, 0, 1.12, 0, Math.PI, 0, 8).cyl(.015, .015, 1.1, INK, 0, .55).cyl(.03, .03, .1, BROWN, 0, 0); }],   // blown inside out
   umbrella: [1, 1, 1, s => { s.cone(.62, .3, W, 0, 1.15, 0, 0, 0, 8).cyl(.015, .015, 1.1, INK, 0, .55).cyl(.03, .03, .1, BROWN, 0, 0); }],
   raccoon: [1, 0, 0, s => { s.ell(.2, 1, .8, 1.5, GREY, 0, .28, 0).ell(.13, 1.1, .95, 1, GREY, 0, .36, .3).ell(.1, 1.3, .45, .6, INK, 0, .4, .38).ell(.04, 1, 1, 1, W, .05, .41, .44).ell(.04, 1, 1, 1, W, -.05, .41, .44).ell(.03, 1, 1, 1, INK, 0, .35, .46)
     .ell(.04, 1, 1.2, .6, GREY, .09, .5, .26).ell(.04, 1, 1.2, .6, GREY, -.09, .5, .26).ell(.09, .9, .9, 2.4, GREY, 0, .36, -.5, .5).ell(.095, .92, .92, .6, INK, 0, .42, -.7, .5).ell(.095, .92, .92, .6, INK, 0, .42, -.4, .5)
@@ -74,7 +73,7 @@ const PROPS = {
     .box(.05, 1, .05, STEEL, .38, 1.6, -.8).box(.05, 1, .05, STEEL, -.38, 1.6, -.8).box(.9, .05, .5, STEEL, 0, 2.1, -.8);
     for (const x of [-1, 1]) s.cyl(.6, .6, .3, INK, x * .65, .6, -.4, 0, Math.PI / 2).cyl(.32, .32, .22, INK, x * .55, .32, 1, 0, Math.PI / 2).cyl(.26, .26, .32, PAL.gold, x * .65, .6, -.4, 0, Math.PI / 2); }],
   ufo: [1, 0, 0, s => { s.ell(1.3, 1, .26, 1, 0xb7c0cc, 0, 0).ell(.6, 1, 1, 1, 0x8fe3ff, 0, .22).ell(.5, 1, .35, 1, GREY, 0, -.18); for (let i = 0; i < 6; i++) s.ell(.12, 1, .8, 1, PAL.gold, Math.sin(i * 1.047) * 1.1, -.02, Math.cos(i * 1.047) * 1.1); }],
-  beam: [1, 0, 1, s => { s.cone(1, 1, 0xfff3a8, 0, .5, 0, 0, 0, 12); }],
+  beam: [1, 0, 1, s => { s.cone(1, 1, 0xfff7c4, 0, .5, 0, 0, 0, 12); }],
   skunk: [1, 0, 0, s => { s.ell(.2, 1, .8, 1.5, INK, 0, .25, 0).box(.06, .01, .5, W, 0, .44, 0).ell(.1, 1, 1, 1.1, INK, 0, .3, .32).ell(.035, 1, 1, 1, W, 0, .29, .42).ell(.13, .8, 2.2, .8, INK, 0, .55, -.38, .35).ell(.07, .6, 2, .6, W, 0, .6, -.36, .35)
     .cyl(.035, .035, .2, INK, .1, .1, .18).cyl(.035, .035, .2, INK, -.1, .1, .18).cyl(.035, .035, .2, INK, .1, .1, -.18).cyl(.035, .035, .2, INK, -.1, .1, -.18); }],
   dimples: [1, 0, 0, s => { s.ell(.5, 1, 1, 1, W, 0, .85).ell(.1, 1, 1, .5, 0xd8d3c4, .3, .95, .38).ell(.1, 1, 1, .5, 0xd8d3c4, -.3, .75, .4).ell(.1, 1, 1, .5, 0xd8d3c4, .0, 1.2, .35).ell(.1, 1, 1, .5, 0xd8d3c4, .35, .65, .3)
@@ -130,8 +129,7 @@ export function createCast({ group, low }) {
       return { draws, tris };
     },
     // Everything built so far (the tests check it stops growing).
-    built: () => plist.length + flist.length,
-    visibleMeshes: () => group.children.filter(m => m.visible)
+    built: () => plist.length + flist.length
   };
   return cast;
 }

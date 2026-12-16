@@ -1,6 +1,6 @@
 // The Living World: moments, the choreography, part 4: the sky, and the moments that belong to one venue (the Club's
 // members, the Stadium's band, the County's farm, the Orbital's visitor). Same contract as part 1.
-import { PI, ph, ease, lerp, pw, stride, swap, hop, wob, held, arc, toward, inw, beam, swing } from './momentscripts-kit.js';
+import { PI, ph, ease, lerp, pw, stride, hop, wob, held, arc, toward, beam, swing } from './momentscripts-kit.js';
 
 // A kid's kite snags on the windsock pole (60, -10; the top is at 6 m), tugs, and pops free.
 function kiteStuck(u, M, cast, F) {
@@ -11,7 +11,7 @@ function kiteStuck(u, M, cast, F) {
   else if (u < 7.6) { const e = ease(u, 6, 7.6); x = lerp(58 + 4 * Math.sin(3), 60.3, e); y = lerp(13 + 3 * Math.sin(4.2), 5.5, e); z = lerp(-13 + 2 * Math.cos(2.4), -10.3, e); roll = 0.3 * Math.sin(u * 3); }
   else if (u < 13.2) { x = 60.3; y = 5.5; z = -10.3; roll = F.calm ? 0.1 : 0.25 * Math.sin(u * 8); }
   else { const t = u - 13.2; x = 60.3 + 9 * t; y = 5.5 + 6 * t; z = -10.3 - 14 * t; roll = F.calm ? 0 : 0.5 * Math.sin(u * 5); }
-  if (y < 70) { kite.put(0, x, y, z, Math.atan2(kx - x, kz - z) * 0.3 + (F.calm ? 0 : 0.2 * Math.sin(u * 4)), 1.8, -0.5, roll); beam(str, 0, kx - 0.2, 1.4, kz, x, y - 0.5, z); }
+  if (y < 70) { kite.put(0, x, y, z, Math.atan2(kx - x, kz - z) * 0.3 + (F.calm ? 0 : 0.2 * Math.sin(u * 4)), 2.6, -0.5, roll); beam(str, 0, kx - 0.2, 1.4, kz, x, y - 0.5, z); }
   // the kid tugs, hauls, falls back, cheers
   const tug = u > 7.6 && u < 13.2 ? 0.25 * Math.sin(u * 5 * (F.calm ? 0.3 : 1)) : 0;
   kid.pose(u < 7.6 ? 'reach' : u < 13.4 ? 'reach' : u < 16 ? 'cheer' : 'wave').put(kx, 0, kz, Math.atan2(60.3 - kx, -10 - kz), 1, -0.3 + tug * (F.calm ? 0.3 : 1) + (u > 13.2 && u < 13.8 ? -0.4 : 0));
@@ -37,7 +37,7 @@ function sheepStreak(u, M, cast, F) {
   const sh = cast.prop('sheep'), wool = cast.prop('puff'), fm = cast.who('farmer');
   const sx = u < 6.5 ? -50 + 8.5 * u : u < 8.5 ? -5 : -5 + 8.5 * (u - 8.5), sz = -24 + (u < 6.5 || u > 8.5 ? 1.5 * Math.sin(u * 1.8) : 0);
   const look = u >= 6.5 && u < 8.5, syaw = look ? toward(F, sx, sz) : PI / 2;
-  sh.put(0, sx, look ? 0 : hop(u, 6, 0.12, F), sz, syaw, 1.3, look ? 0 : 0.1, wob(u, 4, 0.08, F));
+  sh.put(0, sx, look ? 0 : hop(u, 6, 0.12, F), sz, syaw, 1.7, look ? 0 : 0.1, wob(u, 4, 0.08, F));
   // the farmer is six metres behind, until the dive
   const fx = u < 6.5 ? sx - 6 : u < 8.4 ? sx - 6 + 0.5 * (u - 6.5) : -5.2, fz = u < 8.4 ? sz : -24;
   if (u < 8.4) stride(fm, fx, fz, PI / 2, fx + 60, true, F);
@@ -46,7 +46,7 @@ function sheepStreak(u, M, cast, F) {
   else stride(fm, -3.7 + 2.5 * (u - 12.5), -24, PI / 2, 2.5 * (u - 12.5), false, F);
   // the fleece: in his hands, then flung up as he dives, then back in his arms
   const wx = u < 8.4 ? fx + 0.4 : u < 9.4 ? fx + 1.5 + 1.2 * (u - 8.4) : u < 10.6 ? -2.8 : -3.7 + 2.5 * Math.max(0, u - 12.5) + 0.4;
-  wool.put(0, wx, u < 8.4 ? 1.0 : u < 9.4 ? Math.max(0.3, arc(1.0, 4, u - 8.4)) : u < 10.6 ? 0.3 : 1.0, fz, 0, 0.9); wool.paint(0, 0xffffff);
+  wool.put(0, wx, u < 8.4 ? 1.0 : u < 9.4 ? Math.max(0.3, arc(1.0, 4, u - 8.4)) : u < 10.6 ? 0.3 : 1.0, fz, 0, 1.3); wool.paint(0, 0xffffff);
 }
 
 // Two farmers race tractors across the far fairway, swapping the lead in clouds of dust.
@@ -76,7 +76,7 @@ function ufoBall(u, M, cast, F) {
   const rock = F.calm ? 0 : (u > 10 && u < 12.5 ? 0.35 * Math.sin(u * 14) : 0.06 * Math.sin(u * 2));
   ufo.put(0, x, y, z, F.calm ? 0 : u * 1.5, 2.2, rock, rock * 0.5);
   const on = ph(u, 6, 7) * (1 - ph(u, 10, 10.8));
-  if (on > 0) beamP.put(0, x, 0, z, 0, 2.4 * on, 0, 0, (y - 0.3) * on);
+  if (on > 0) beamP.put(0, x, 0, z, 0, 1.6 * on, 0, 0, (y - 0.3) * on);
   const up = ease(u, 7, 10);
   if (u < 10.6) ball.put(0, bx, 0.1 + (hy - 1.2) * up, bz, F.calm ? 0 : u * 6, 1.4);
 }

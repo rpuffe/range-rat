@@ -2,23 +2,23 @@
 // z = -8 (they collide with nothing); the only rule is to stay out of the tee line. Same contract as part 1: pure in u and
 // the seed, no allocation. Whatever is still on stage when the moment ends shrinks away (cast.k), so nothing pops.
 import { route } from './clock.js';
-import { S, PI, ph, ease, lerp, pw, go, stride, swap, hop, wob, held, arc, toward, inw, beam } from './momentscripts-kit.js';
+import { S, PI, ph, ease, lerp, pw, go, stride, swap, hop, wob, held, arc, inw, beam } from './momentscripts-kit.js';
 
 const SPLASH = [0xbfe6f5, 0x8a5e3b];
 
+const weave = (u, lag) => -16 + 2.2 * Math.sin(u * 1.1 - lag);        // both zigzag a little as they run
 // The groundskeeper chases a goose east; the goose turns round and chases him back west.
 function gooseChase(u, M, cast, F) {
   const k = cast.who('keeper'), g = cast.prop('goose');
-  const zz = ph => -16 + 2.2 * Math.sin(u * 1.1 - ph);
-  let gx, kx, gyaw, kyaw, size = 1.4, lean = 0;
+  let gx, kx, gyaw, kyaw, size = 1.9, lean = 0;
   if (u < 9.5) { gx = -50 + 4.7 * u; kx = gx - 3 + 0.03 * u; gyaw = kyaw = PI / 2; }
   else if (u < 11.5) {
     const e = ease(u, 9.5, 10.2); gx = -5.3; kx = -8.3 - 0.4 * (u - 9.5); gyaw = PI / 2 - PI * e; kyaw = PI / 2 - PI * ease(u, 10.4, 11.2);
-    size = 1.4 + (F.calm ? 0.1 : 0.2 * Math.abs(Math.sin(u * 10))); lean = 0.3;                       // the hiss
+    size = 1.9 + (F.calm ? 0.1 : 0.25 * Math.abs(Math.sin(u * 10))); lean = 0.3;                       // the hiss
   } else { const t = u - 11.5; gx = -5.3 - 5.9 * t; kx = -9.1 - 5.5 * t; gyaw = kyaw = -PI / 2; }
-  g.put(0, gx, hop(u, 5, 0.06, F), zz(0.6) + (u > 11.5 ? 0.4 : 0), gyaw, size, lean, wob(u, u > 9.5 ? 5 : 3, 0.2, F));
-  if (u > 9.5 && u < 11.5) swap(k, u, 4, 'flail', 'shrug', F).put(kx, 0, zz(0), kyaw, 1, F.calm ? 0 : -0.1);
-  else stride(k, kx, zz(0), kyaw, Math.abs(kx), true, F);
+  g.put(0, gx, hop(u, 5, 0.06, F), weave(u, 0.6) + (u > 11.5 ? 0.4 : 0), gyaw, size, lean, wob(u, u > 9.5 ? 5 : 3, 0.2, F));
+  if (u > 9.5 && u < 11.5) swap(k, u, 4, 'flail', 'shrug', F).put(kx, 0, weave(u, 0), kyaw, 1, F.calm ? 0 : -0.1);
+  else stride(k, kx, weave(u, 0), kyaw, Math.abs(kx), true, F);
 }
 
 // A golfer's club slips out of his hands, helicopters downrange, and he does the walk of shame to fetch it.
@@ -32,8 +32,8 @@ function clubThrow(u, M, cast, F) {
     a.pose(p < 0.4 ? 'hips' : p < 0.75 ? 'reach' : 'cheer').put(-56, 0, -2, PI + 0.8 * ease(p, 0.4, 0.7) - 1.9 * 0.5 * ph(p, 0.7, 1));
     held(club, 0, -56, 0.95, -2.3, PI, F.calm ? -0.5 : swingP < 0.6 ? lerp(-0.5, 2.4, ease(swingP, 0.3, 0.6)) : lerp(2.4, -2.4, ease(swingP, 0.6, 0.75)));
   } else {
-    if (fly < tl) club.put(0, -56 + 1.1 * fly, Math.max(0.04, arc(1.2, 9, fly)), -2 - 7 * fly, F.calm ? 0.4 : fly * 14, 1, 1.5);   // the helicopter
-    else if (u < 15.9) club.put(0, -53.9, 0.04, -15.6, 0.7, 1, 1.5);
+    if (fly < tl) club.put(0, -56 + 1.1 * fly, Math.max(0.04, arc(1.2, 9, fly)), -2 - 7 * fly, F.calm ? 0.4 : fly * 14, 1.8, 1.5);   // the helicopter
+    else if (u < 15.9) club.put(0, -53.9, 0.04, -15.6, 0.7, 1.8, 1.5);
     const watch = ease(u, 5.4, 6);
     if (u < 7.6) a.pose(u < 6.8 ? 'stand' : 'shrug').put(-56, 0, -2, lerp(PI, 2.84 * 0 + PI + 0.4, watch));
     else if (u < 15.2) { go(R_SHAME, 1.8 * (u - 7.6)); stride(a, S.x, S.z, S.yaw, 1.8 * (u - 7.6), false, F); }
@@ -62,40 +62,42 @@ function pondFall(u, M, cast, F) {
 }
 
 // A golf cart sways under a tower of crates and a parasol; the parasol sails off and a crate bounces along behind on a rope.
-const TOWER = [0xe9c27a, 0xc99a5b, 0xdccfb6, 0xf3b63a];
+const TOWER = [0xe9c27a, 0xc99a5b, 0xdccfb6, 0xf3b63a, 0xe9c27a];
 function cartTower(u, M, cast, F) {
   const cart = cast.prop('golfcart'), cr = cast.prop('crate'), um = cast.prop('umbrella'), rope = cast.prop('string'), a = cast.who('golfer3');
   const dir = M.seed & 1 ? -1 : 1, x = dir * (-62 + 5.7 * u), z = -26, yaw = dir * PI / 2;
   const lean = F.calm ? 0 : (0.05 + 0.09 * ph(u, 0, 7)) * Math.sin(u * 2.3) + 0.02 * Math.sin(u * 7);
-  cart.put(0, x, hop(u, 6, 0.03, F), z, yaw, 1, 0, 0); cart.paint(0, 0x1d7f6b);
-  const rx = x - dir * 1.2, ry = 0.85;
-  a.pose('sit').put(x + dir * 0.1, 0.15, z + 0.25 * dir, yaw);
-  const n = F.low ? 3 : 4;
+  cart.put(0, x, hop(u, 6, 0.03, F), z, yaw, 1.2, 0, 0); cart.paint(0, 0x1d7f6b);
+  const rx = x - dir * 1.4, ry = 1.0, n = F.low ? 3 : 5, top = n - 1;
+  a.pose('sit').put(x + dir * 0.1, 0.18, z + 0.3 * dir, yaw, 1.2);
   for (let i = 0; i < n; i++) {
-    const off = lean * (ry + i * 0.4) * 1.6;
-    if (i === 3 && u > 7) {
+    const off = lean * (ry + i * 0.52) * 1.6;
+    if (i === top && u > 7) {
       // the top crate slides off and trails on a rope, bouncing
-      const e = ease(u, 7, 7.6), tx = rx - dir * (0.2 + 3.2 * e), ty = u < 7.6 ? lerp(ry + 1.2, 0.2, e) : 0.2 + (F.calm ? 0 : Math.abs(Math.sin(u * 5)) * 0.45);
-      cr.put(3, tx, ty, z, F.calm ? 0 : (u - 7) * 4, 1, F.calm ? 0 : (u - 7) * 3);
-      beam(rope, 0, rx, 0.9, z, tx, ty + 0.2, z); cr.paint(3, TOWER[3]);
-    } else { cr.put(i, rx + off * 0.0, ry + 0.2 + i * 0.4, z + off, 0.1 * i * lean, 1); cr.paint(i, TOWER[i]); }
+      const e = ease(u, 7, 7.6), tx = rx - dir * (0.2 + 3.4 * e), ty = u < 7.6 ? lerp(ry + 0.2 + i * 0.52, 0.2, e) : 0.25 + (F.calm ? 0 : Math.abs(Math.sin(u * 5)) * 0.5);
+      cr.put(i, tx, ty, z, F.calm ? 0 : (u - 7) * 4, 1.3, F.calm ? 0 : (u - 7) * 3);
+      beam(rope, 0, rx, 0.9, z, tx, ty + 0.25, z);
+    } else cr.put(i, rx, ry + 0.25 + i * 0.52, z + off, 0.1 * i * lean, 1.3);
+    cr.paint(i, TOWER[i]);
   }
-  if (u < 7) um.put(0, rx, ry + 0.2 + n * 0.4 + 0.1, z + lean * (ry + n * 0.4) * 1.6, 0, 1.2, 0, lean * 3);
-  else { const t = u - 7; um.put(0, rx - dir * 2 * t + F.wind.x * 3 * t, ry + 1.8 + 3 * t - 0.2 * t * t, z + F.wind.z * 3 * t, F.calm ? 0 : t * 4, 1.2 * (1 - ph(t, 4, 5)), F.calm ? 0 : t * 2, F.calm ? 0 : t * 3); }
+  const uy = ry + 0.3 + n * 0.52;
+  if (u < 7) um.put(0, rx, uy, z + lean * (ry + n * 0.52) * 1.6, 0, 1.5, 0, lean * 3);
+  else { const t = u - 7; um.put(0, rx - dir * 2 * t + F.wind.x * 3 * t, uy + 3 * t - 0.2 * t * t, z + F.wind.z * 3 * t, F.calm ? 0 : t * 4, 1.5 * (1 - ph(t, 4, 5)), F.calm ? 0 : t * 2, F.calm ? 0 : t * 3); }
 }
 
 // A gust takes a golfer's hat; he chases it clear off the fairway.
 function hatChase(u, M, cast, F) {
-  const a = cast.who('golfer3'), hat = cast.prop('hat'), dir = M.seed & 1 ? -1 : 1;
-  const gx = u < 8.5 ? -62 + 4.4 * u : u < 15 ? -24.6 + 7 * (u - 8.5) : -24.6 + 7 * 6.5;
-  const x = dir * (-62 + 4.4 * Math.min(u, 8.5) + (u > 8.5 ? 7 * (u - 8.5) - 4.4 * (u - 8.5) : 0)), z = -14;
-  if (u < 8.5) stride(a, x, z, dir * PI / 2, u * 4.4, false, F);
-  else {
-    const dive = inw(u, 13.6, 14.4) ? Math.sin(PI * ph(u, 13.6, 14.4)) : 0;
-    if (dive > 0) a.pose('reach').put(x, 0.1, z, dir * PI / 2, 1, 1.3 * dive); else stride(a, x, z, dir * PI / 2, x, true, F);
+  const a = cast.who('golfer3'), hat = cast.prop('hat'), dir = M.seed & 1 ? -1 : 1, z = -14, yaw = dir * PI / 2;
+  const gx = u < 8.5 ? -62 + 4.4 * u : -24.6 + 7 * (u - 8.5), x = dir * gx;           // brisk walk in, then a sprint
+  if (u < 8.5) stride(a, x, z, yaw, u * 4.4, false, F);
+  else if (inw(u, 13.6, 14.4)) a.pose('reach').put(x, 0.1, z, yaw, 1, 1.3 * Math.sin(PI * ph(u, 13.6, 14.4)));     // the dive
+  else stride(a, x, z, yaw, gx, true, F);
+  const t = u - 8.5, hx = dir * (-24.6 + 9 * t);
+  if (u < 8.5) hat.put(0, x, 1.55, z, 0, 1.8);
+  else if (Math.abs(hx) < 70) {
+    const y = t < 1.2 ? 1.55 + 1.6 * Math.sin(PI * ph(t, 0, 0.8)) * (F.calm ? 0.5 : 1) - 1.45 * ph(t, 0.8, 1.2) : 0.1 + (F.calm ? 0 : 0.4 * Math.abs(Math.sin(5 * (t - 1.2))));
+    hat.put(0, hx, y, z + 1.5 * Math.sin(t * 1.4), F.calm ? 0 : t * 6, 1.9, F.calm ? 1.3 : 1.5 + t * 2);
   }
-  const t = u - 8.5, hx = dir * (-24.6 + 9 * t) - 0;
-  if (u < 8.5) hat.put(0, x, 1.55, z, 0, 1.2); else if (Math.abs(hx) < 70) hat.put(0, dir * (-24.6 + 9 * t), 1.55 + 1.6 * Math.sin(PI * ph(t, 0, 0.8)) * (F.calm ? 0.5 : 1) + (t > 0.8 ? 0.4 * Math.abs(Math.sin(t * 5)) * (F.calm ? 0 : 1) - 1.1 * ph(t, 0.8, 1.2) : 0), z + 1.5 * Math.sin(t * 1.4), F.calm ? 0 : t * 6, 1.3, 1.5 + (F.calm ? 0 : t * 2));
 }
 
 // A dog runs off with a ball, a kid in pursuit; the dog circles her and takes the ball home.
@@ -104,9 +106,9 @@ function dogBall(u, M, cast, F) {
   const dx = u < 11 ? -50 + 6 * u : u < 12.6 ? 16 : 16 + 8 * (u - 12.6), dz = z0 + (u < 11 ? 2 * Math.sin(u * 1.3) : 0);
   let yaw = PI / 2, dpitch = 0, bow = 0;
   if (u >= 11 && u < 12.6) { dpitch = 0.5 * Math.sin(PI * ph(u, 11, 12)); bow = 1; yaw = PI / 2 + 0.8 * Math.sin((u - 11) * 5); }
-  dog.put(0, dx, hop(u, 6, 0.1, F) * (1 - bow), dz + (u > 12.6 ? 2.5 * Math.sin(PI * ph(u, 12.6, 13.6)) : 0), yaw, 1.3, dpitch, wob(u, 3, 0.1, F));
-  if (u < 12.6 || u > 14.6) ball.put(0, dx + 0.4 * Math.sin(yaw), 0.35, dz + 0.4 * Math.cos(yaw) + (u > 12.6 ? 2.5 * Math.sin(PI * ph(u, 12.6, 13.6)) : 0), 0, 1.2);
-  else ball.put(0, 16.3, 0.12, -17, 0, 1.2);
+  dog.put(0, dx, hop(u, 6, 0.15, F) * (1 - bow), dz + (u > 12.6 ? 2.5 * Math.sin(PI * ph(u, 12.6, 13.6)) : 0), yaw, 1.8, dpitch, wob(u, 3, 0.1, F));
+  if (u < 12.6 || u > 14.6) ball.put(0, dx + 0.4 * Math.sin(yaw), 0.35, dz + 0.4 * Math.cos(yaw) + (u > 12.6 ? 2.5 * Math.sin(PI * ph(u, 12.6, 13.6)) : 0), 0, 2);
+  else ball.put(0, 16.3, 0.12, -17, 0, 2);
   if (u < 1.5) return;
   const kx = u < 15.4 ? -50 + 5.7 * (u - 1.5) : 29, kd = Math.abs(kx);
   if (u < 12.8) stride(kid, kx, z0 + 1.5 * Math.sin((u - 1.5) * 1.3), PI / 2, kd, true, F);
@@ -122,11 +124,11 @@ function sprinklerRogue(u, M, cast, F) {
   let sx = cx, sz = cz, sy = 0, yaw = u * (F.calm ? 1.5 : 6), tip = 0;
   if (u > 6) { const r = 7 * ph(u, 6, 8) * (1 - ph(u, 15, 17)); sx = cx + r * Math.cos(a); sz = cz + 0.8 * r * Math.sin(a); sy = hop(u, 2.4, 1.1, F) * ph(u, 6, 7) * (1 - ph(u, 15, 15.6)); tip = F.calm ? 0 : 0.4 * Math.sin(u * 4); yaw = u * (F.calm ? 1.5 : 9); }
   else if (u > 4.5 && !F.calm) sy = 0.05 * Math.abs(Math.sin(u * 30)) * ph(u, 4.5, 5.5);
-  if (u < 18.5) sp.put(0, sx, sy, sz, yaw, 1.3, tip, 0);
+  if (u < 18.5) sp.put(0, sx, sy, sz, yaw, 2.2, tip, 0);
   const live = u < 17.5 ? 1 : 1 - ph(u, 17.5, 18.5);
   if (live > 0) for (let i = 0; i < nd; i++) {
-    const s = (u * 1.4 + i / nd) % 1, th = (u - s / 1.4) * (F.calm ? 1.5 : 7), r = 4.5 * s;
-    dr.put(i, sx + Math.sin(th) * r, sy + 0.6 + 2.2 * 4 * s * (1 - s), sz + Math.cos(th) * r, th, 1.2 * live);
+    const s = (u * 1.4 + i / nd) % 1, th = (u - s / 1.4) * (F.calm ? 1.5 : 7), r = 6 * s;
+    dr.put(i, sx + Math.sin(th) * r, sy + 1 + 3 * 4 * s * (1 - s), sz + Math.cos(th) * r, th, 2.4 * live);
   } else dr.offAll();
   // the groundskeeper: runs in, chases, tackles, sits dripping, walks off
   const kk = u - 6.2;
@@ -135,26 +137,25 @@ function sprinklerRogue(u, M, cast, F) {
   else keeper.pose('shrug').put(sx - 1.2, 0, sz - 0.4, PI / 2, 1, 0);
 }
 
-// A mole pops up along a line of molehills, always one hill ahead of the groundskeeper, then behind him.
+// A mole pops up along a line of molehills, always one hill ahead of the groundskeeper, then behind him. Hills are at
+// s = -14 + 7 j along the line (mirrored by the seed); the keeper stops 1.3 m short of each and whacks a beat late.
+const MOLE_T = [2, 3.7, 5.4, 7.1, 8.8, 10.5, 12.4, 14.3], MOLE_H = [0, 1, 2, 3, 4, 5, 4, 5];
+const KT = [0, 2.6, 3.3, 4.3, 5, 6, 6.7, 7.7, 8.4, 9.4, 10.1, 11.1, 11.8, 12.6], KS = [-22, -15.3, -15.3, -8.3, -8.3, -1.3, -1.3, 5.7, 5.7, 12.7, 12.7, 19.7, 19.7, 19.7];
 function moleLine(u, M, cast, F) {
-  const mound = cast.prop('mound'), mole = cast.prop('mole'), k = cast.who('keeper'), dir = M.seed & 1 ? -1 : 1, X0 = -14 * dir;
-  const hx = j => X0 + dir * 7 * j;
-  for (let j = 0; j < 6; j++) if (u > 1.4 + 1.7 * j) mound.put(j, hx(j), 0, -16, j, Math.min(1.3, 0.2 + 3 * (u - 1.4 - 1.7 * j)));
-  // pops at hill j at 2 + 1.7 j; the keeper whacks the hill 0.9 s later
-  const j = Math.min(5, Math.max(0, Math.floor((u - 2) / 1.7))), pu = u - 2 - 1.7 * j;
-  if (u > 2 && u < 10.9 && pu < 1.1) mole.put(0, hx(j), -0.35 + 0.5 * Math.sin(PI * ph(pu, 0, 1.1)), -16, PI, 1.3);
-  else if (u > 12.5 && u < 17) {
-    const jj = u < 14.5 ? 0 : u < 15.8 ? 3 : 1, q = u < 14.5 ? u - 12.5 : u < 15.8 ? u - 14.5 : u - 15.8;
-    mole.put(0, hx(jj), -0.35 + 0.5 * Math.sin(PI * ph(q, 0, 1.5)) , -16, PI + (F.calm ? 0 : Math.sin(u * 20) * 0.2), 1.3);
+  const mound = cast.prop('mound'), mole = cast.prop('mole'), k = cast.who('keeper'), dir = M.seed & 1 ? -1 : 1, z = -16;
+  for (let j = 0; j < 6; j++) if (u > MOLE_T[j] - 0.6) mound.put(j, dir * (-14 + 7 * j), 0, z, j, Math.min(2, 0.2 + 3 * (u - MOLE_T[j] + 0.6)));
+  for (let n = 0; n < 8; n++) {
+    const pu = u - MOLE_T[n];
+    if (pu >= 0 && pu < 1.1) { mole.put(0, dir * (-14 + 7 * MOLE_H[n]), -0.5 + 0.8 * Math.sin(PI * ph(pu, 0, 1.1)), z, PI + (n > 5 && !F.calm ? Math.sin(u * 20) * 0.2 : 0), 2.2); break; }
   }
-  const w = u - 2.9;
-  if (w < 0) stride(k, hx(0) - 7 + 7 * ph(u, 0, 2.9), -16.8, PI / 2 * dir, u * 4, true, F);
-  else if (w < 8.5) {
-    const jk = Math.min(5, Math.floor(w / 1.7)), r = w - 1.7 * jk, bonk = r > 0.15 && r < 0.5;
-    const from = hx(jk) - dir * 1.3;
-    if (bonk) k.pose('reach').put(from, 0, -16.8, PI / 2 * dir, 1, 0.8); else stride(k, lerp(from, hx(Math.min(5, jk + 1)) - dir * 1.3, ph(r, 0.5, 1.7)) * (jk < 5 ? 1 : 1) + 0 * from, -16.8, PI / 2 * dir, u * 4, true, F);
-  } else if (u < 15.8) { swap(k, u, 3, 'flail', 'shrug', F).put(hx(5) - dir * 1.3 + dir * 0.0, hop(u, 3, 0.15, F), -16.8, PI / 2 * dir + wob(u, 0.7, 1.2, F)); }
-  else stride(k, hx(5) - dir * 1.3 - dir * 2.2 * (u - 15.8), -16.8, -PI / 2 * dir, u * 2.2, false, F);
+  const kx = dir * pw(u, KT, KS);
+  let bonk = false;
+  for (let j = 0; j < 6; j++) if (u > KT[2 * j + 1] + 0.1 && u < KT[2 * j + 1] + 0.45) bonk = true;
+  if (u < 12.6) { if (bonk) k.pose('reach').put(kx, 0, z - 0.8, dir * PI / 2, 1, 0.8); else stride(k, kx, z - 0.8, dir * PI / 2, kx, true, F); }
+  else if (u < 16.8) {
+    const turn = u < 14 ? ease(u, 12.9, 13.4) : 1 - ease(u, 14.2, 14.7), hit = inw(u, 13.5, 13.9) || inw(u, 15, 15.4);
+    k.pose(hit ? 'reach' : u < 15.5 ? 'hips' : 'shrug').put(kx, 0, z - 0.8, dir * PI / 2 - dir * PI * turn, 1, hit ? 0.8 : 0);
+  } else stride(k, kx + dir * 1.8 * (u - 16.8), z - 0.8, dir * PI / 2, 1.8 * (u - 16.8), false, F);
 }
 
 // A golfer runs in zigzags with a cloud of bees on his heels.
@@ -164,7 +165,7 @@ function beesChase(u, M, cast, F) {
   swap(a, u, 6, 'flail', 'cheer', F).put(x, hop(u, 5, 0.12, F), z, yaw);
   for (let i = 0; i < n; i++) {
     const th = u * (F.calm ? 2 : 9) + i * 0.8, r = 0.5 + 0.15 * (i % 3), lag = 0.4 * (i % 4);
-    bee.put(i, x + Math.cos(th) * r - dir * lag, 1.6 + 0.25 * Math.sin(th * 1.7), z + Math.sin(th) * r - lag * 0.2, th, 1.4);
+    bee.put(i, x + Math.cos(th) * r - dir * lag, 1.6 + 0.25 * Math.sin(th * 1.7), z + Math.sin(th) * r - lag * 0.2, th, 2.2);
   }
 }
 
@@ -174,7 +175,7 @@ function droneCrash(u, M, cast, F) {
   let dx = 6 + 10 * Math.cos(u * 0.55), dz = -34 + 6 * Math.sin(u * 0.55), dy = 7 + 2 * Math.sin(u * 1.3), pitch = 0.2, spin = 0, roll = 0;
   if (u > 10) { const w = ph(u, 10, 12.3); dx = lerp(dx, 14, w); dz = lerp(dz, -30, w); dy = lerp(dy, 6, ph(u, 10, 11.5)) * (1 - ph(u, 11.5, 12.6)) + 0.12; pitch = 0.2 + 1.1 * w; spin = F.calm ? 0 : (u - 10) * 6; roll = F.calm ? 0 : 0.4 * Math.sin(u * 14) * (1 - w); }
   if (u > 12.6) { dx = 14; dz = -30; dy = 0.12; pitch = 0.9; spin = 0.5; roll = 0.3; }
-  dr.put(0, dx, dy, dz, spin, 1.6, pitch, roll);
+  dr.put(0, dx, dy, dz, spin, 2.4, pitch, roll);
   if (u > 12.6 && u < 18) for (let i = 0; i < 3; i++) { const p = ph(u, 12.6 + i * 0.4, 15.5 + i * 0.4); sm.put(i, 14 + 0.3 * i, 0.4 + 2.2 * p, -30, i, (0.3 + 0.5 * p) * (1 - ph(p, 0.6, 1)) , 0); sm.paint(i, 0x777777); }
   const sx = -6, sz = -12;
   if (u < 12.6) swap(kid, u, 1.5, 'phone', 'phone', F).put(sx, 0, sz, Math.atan2(dx - sx, dz - sz));
