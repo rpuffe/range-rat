@@ -64,8 +64,8 @@ import { cartCage, cartHopper, cartReel, reelRail, collector, fryStock, hopperLo
 import { crewChassis } from './municart.js';
 import { dressCart } from './cartmodel.js';
 import { roofSensor, tickSensor } from './waymow.js';   // fb4-auto: the WayMow roof sensor
-import { dressGaryFigure, tickGaryFigure } from './garyfig.js';   // design/assets-people.md: the rigged Gary in his cart
-import { loadRigs } from './rigmodel.js';   // design/assets-people.md: Gary still uses the skinned model
+import { dressGaryFigure, tickGaryFigure, regionalRoadster, perform } from './garyfig.js';
+import { loadRigs } from './rigmodel.js';
 import { SQUARE_HINT, createSquareHint } from './squarehint.js';
 import { createGaryMarks } from './garymarks.js';   // build what's missing #4: Gary's mats, named on the mats   // the models pilot, asset 1: the carts
 import { moweBoard, BOSS_LINES, BOSS, bossFighting, atPost as moweAtPost, canBlow as moweCanBlow, stampText as moweStampText, moweRow, mowedLine } from './mowe.js';   // council round 11 #1: the boss; round 13: the aimed whistle
@@ -498,7 +498,7 @@ function setReels(c, width) {
 // Gary from Regional: a white cart flying a Dimples pennant.
 let garyView = null;
 const garyPose = { x: 60, z: 14, yaw: 0 };
-function buildGary() {
+function classicGary() {
   const v = regionalCart();
   v.body.material = lambert(0xffffff);
   v.driver.visible = true; v.torso.material.color.set(0x2b3a67);      // navy blazer
@@ -508,17 +508,22 @@ function buildGary() {
   pennant.position.set(0.9, 2.2, 1.0); v.g.add(pennant);
   const dimples = new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
   dimples.position.set(0.9, 2.2, 1.005); v.g.add(dimples);
-  // Owner playtest 3 §6.1/6.3: his nameplate ("GARY · REGIONAL MANAGER" on his first visit day, "GARY" after) and his
-  // speech bubble (while a Rat chats to him). World sprites: +2 draw calls, only while he's on site.
-  v.plate = textSprite({ w: 512, scale: 2.6, bg: 'rgba(20,16,32,0.7)', fg: '#ffffff' }); v.plate.sprite.position.y = 2.6; v.g.add(v.plate.sprite);
-  v.bubble = textSprite({ w: 512, scale: 2.6, bg: '#fbf6e8', fg: '#2a2418', italic: true }); v.bubble.sprite.position.y = 3.15; v.bubble.sprite.visible = false; v.g.add(v.bubble.sprite);
-  v.bubbleEnd = 0;   // seconds left of "Right, then."
   // Round 6 #5: a hat and a right arm, so he can salute a full huddle (v.salute: 1 → 0 over a second).
   v.hat = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.22, 0.12, 12), lambert(0x1d4d2f));
   v.hat.position.set(0, 2.08, 0.2); v.driver.add(v.hat);
   v.arm = new THREE.Group(); v.arm.position.set(-0.3, 1.6, 0.2); v.driver.add(v.arm);
   const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.42, 3, 8), lambert(0x2b3a67));
   arm.position.y = -0.27; v.arm.add(arm);
+  return v;
+}
+function buildGary() {
+  const v = CLASSIC ? classicGary() : regionalRoadster();
+  if (!CLASSIC) scene.add(v.g);
+  // Owner playtest 3 §6.1/6.3: his nameplate ("GARY · REGIONAL MANAGER" on his first visit day, "GARY" after) and his
+  // speech bubble (while a Rat chats to him). World sprites: +2 draw calls, only while he's on site.
+  v.plate = textSprite({ w: 512, scale: 2.6, bg: 'rgba(20,16,32,0.7)', fg: '#ffffff' }); v.plate.sprite.position.y = CLASSIC ? 2.6 : 2.85; v.g.add(v.plate.sprite);
+  v.bubble = textSprite({ w: 512, scale: 2.6, bg: '#fbf6e8', fg: '#2a2418', italic: true }); v.bubble.sprite.position.y = 3.15; v.bubble.sprite.visible = false; v.g.add(v.bubble.sprite);
+  v.bubbleEnd = 0;   // seconds left of "Right, then."
   v.salute = 0;
   v.notes = 0;     // council round 8 #2: a stall, "taking notes": the same arm up as a clipboard for GARY.STALL s
   return v;
@@ -1171,7 +1176,7 @@ function applySnapshot(s) {
     today: s.phase === 'shift' ? s.today?.chip ?? null : null, stars: s.endless ? s.stars ?? 0 : null,   // round 11 (builder "today"): the Board's TODAY chip, endless stars
     contract: s.endless && s.phase === 'shift' ? contractLineOf(s.contract, goalText, starText) : null, rival: s.endless ? rivalLineOf(s.rival) : null,   // council round 12 (builder 4): 6c, 8
     gary: s.gary?.phase === 'warn' ? `GARY FROM REGIONAL · 0:${String(Math.ceil(s.gary.t)).padStart(2, '0')}` : s.gary?.phase === 'drive' ? gatherBoard(s.gary) ?? garyCountdown(s.gary) ?? 'GARY IS INSPECTING' : moweBoard(s.mower) });   // council round 11 #1: the boss, the tame pet
-  // Owner playtest 3 §6: he's on show through his warning too (parked at the gate, where you can chat to him), and
+  // He is visible through the warning, including the occasional spot check, and
   // on the once-ever drive-by (s.garyIntro).
   // Round 11: on Promotion Day he rides along again once his verdict is in (s.garyIntro.ride).
   const gw = (s.gary && !(s.gary.phase === 'done' && s.garyIntro?.ride) ? s.gary : null) ?? (s.garyIntro ? { ...s.garyIntro, phase: 'intro' } : null);
@@ -1484,7 +1489,7 @@ function openMend() { releaseMouse(); keys.clear(); garageCan = false; garageMac
 function openGarage() { garageMach = null; garageCan = false; releaseMouse(); keys.clear(); const c = garageCart(), j = garageJobs(c); garage.open({ cart: c.i, gas: j.gas, fix: j.fix }); }
 function openKitchen() { releaseMouse(); keys.clear(); kitchen.open({ menu: menuFor(crew.venue ?? 0) }); }
 // MOW-E, the Club's mower: it rakes a lane of balls into a tidy row and flattens Rats.
-loadRigs(['gary']);
+if (CLASSIC) loadRigs(['gary']);
 const mowe = createMower({ scene, confetti, camera });
 const garyMarks = createGaryMarks(scene);   // build what's missing #4: a clipboard by every mat Gary will check (red: it fails)
 mowe.setTargets(id => id === me.id ? me : others.get(id)?.g.position ?? null);
@@ -2852,20 +2857,25 @@ function frameBody(now) {
     garyPose.x += (garyView.to.x - garyPose.x) * kg; garyPose.z += (garyView.to.z - garyPose.z) * kg;
     let dy = garyView.to.yaw - garyPose.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); garyPose.yaw += dy * kg;
     garyView.g.position.set(garyPose.x, 0, garyPose.z); garyView.g.rotation.y = garyPose.yaw;
-    dressGaryFigure(garyView);
+    if (CLASSIC) dressGaryFigure(garyView);
     let kSalute = 0, kNotes = 0;
     if (garyView.salute > 0) {   // round 6 #5: the salute, ~1.2 s: the arm comes up to the brim and the hat lifts
       garyView.salute = Math.max(0, garyView.salute - dt / 1.2);
       const k = Math.sin(Math.PI * (1 - garyView.salute));
-      garyView.arm.rotation.z = -2.6 * k; garyView.arm.rotation.x = -0.5 * k; kSalute = k;
-      garyView.hat.position.y = 2.08 + 0.18 * k; garyView.hat.rotation.x = -0.35 * k;
+      kSalute = k;
+      if (CLASSIC) {
+        garyView.arm.rotation.z = -2.6 * k; garyView.arm.rotation.x = -0.5 * k;
+        garyView.hat.position.y = 2.08 + 0.18 * k; garyView.hat.rotation.x = -0.35 * k;
+      }
       if (garyView.salute <= 0 && garyView.to.phase !== 'drive') garyView.g.visible = false;
     } else if (garyView.notes > 0) {   // round 8 #2: stalled, the arm up in front of him (his clipboard), then down
       garyView.notes = Math.max(0, garyView.notes - dt);
       const k = Math.min(1, garyView.notes * 3, (GARY.STALL - garyView.notes) * 3);
-      garyView.arm.rotation.x = -1.3 * k; garyView.arm.rotation.z = -0.3 * k; kNotes = k;
+      kNotes = k;
+      if (CLASSIC) { garyView.arm.rotation.x = -1.3*k; garyView.arm.rotation.z = -0.3*k; }
     }
-    tickGaryFigure(garyView, dt, kSalute, kNotes);
+    if (CLASSIC) tickGaryFigure(garyView, dt, kSalute, Math.max(kNotes, garyView.to.inspecting ? 1 : 0));
+    else perform(garyView, dt, kSalute, kNotes, SET.get().reduceMotion);
     // §6.3: his side of the chat, a three-word bit every 2 s, then "Right, then." for a second.
     const ch = garyView.to.chat;
     garyView.bubbleEnd = Math.max(0, garyView.bubbleEnd - dt);

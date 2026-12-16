@@ -44,8 +44,7 @@ export function garyMorning(garyDay, day, reveal = false) {
 }
 
 // ---- §6.3 chatting -------------------------------------------------------------------------------------------------
-// Parked: sitting at a stop. (Through the warning he waits at the gate, past the fence where no Rat can reach
-// CHAT_R, so the warning keeps "ping his cart": pings there still count.)
+// Only scheduled stops allow chat. Pings still count during warning spot checks.
 export const garyParked = g => !!g && g.phase === 'drive' && (g.pause ?? 0) > 0;
 // Seconds of stall left this visit (chat and cart pings share GARY.STALL_BUDGET).
 export const stallRoom = g => Math.max(0, GARY.STALL_BUDGET - (g?.stalled ?? 0));

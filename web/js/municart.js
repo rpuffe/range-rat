@@ -91,7 +91,7 @@ function templates() {
   };
 }
 
-export function crewChassis() {
+export function crewChassis(regional = false) {
   const t = templates(), g = new THREE.Group(), model = new THREE.Group();
   const body = new THREE.Mesh(t.body,new THREE.MeshLambertMaterial());
   body.position.y = 0.55;
@@ -106,6 +106,12 @@ export function crewChassis() {
     w.position.set(x,0.3,z);
     wheels.push(w);
     g.add(w);
+  }
+  const chassis = {g,model,body,hood,wheels,ride:{speed:0,travel:0,steer:0}};
+  if (regional) {
+    body.material.color.setHex(0xfff4d6);
+    hood.material.color.setHex(0x07543f);
+    return chassis;
   }
   const marks = new THREE.Mesh(t.targets[1],new THREE.MeshBasicMaterial({color:red,side:THREE.DoubleSide}));
   model.add(new THREE.Mesh(t.targets[0],t.rimMat),marks);
@@ -124,7 +130,7 @@ export function crewChassis() {
   dirt.computeBoundingSphere();
   dirt.count = 0;
   model.add(dirt);
-  return {g,model,body,hood,wheels,marks,dirt,ride:{speed:0,travel:0,steer:0}};
+  return { ...chassis, marks, dirt };
 }
 
 // Use rendered travel for both local and remote carts. Never change the root,

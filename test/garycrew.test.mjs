@@ -127,3 +127,58 @@ test('climbing into the cart puts the wand back', () => {
   assert.ok(m.crew.board(m.p));
   assert.equal(m.p.wand, false);
 });
+
+test('Gary trails one on-foot Rat, passes to the side, takes notes and keeps the inspection schedule', () => {
+  const m = make(), c = m.crew;
+  const other = c.join('Bea'); c.connect(other);
+  c.startShift(); quiet(c);
+  c.shiftT = c.shiftSecs * GARY.AT;
+  Object.assign(m.p, {x:20,z:-21,yaw:0});
+  Object.assign(other, {x:4,z:-18,yaw:0,down:2});
+  c.stepGary(0.05);
+  const g = c.gary;
+  assert.equal(c.snapshot().gary.inspect, m.p.id);
+  let following = 0, notes = 0;
+  for (let i=0;i<449;i++) {
+    if (g.spot?.stage === 'follow') m.p.z -= 0.12;
+    c.stepGary(0.1);
+    if (g.spot?.stage === 'follow' && Math.abs(g.z-m.p.z-2)<0.2) following++;
+    if (g.spot?.stage === 'notes') {
+      assert.equal(c.snapshot().gary.inspecting,true);
+      assert.ok(Math.abs(m.p.z-g.z-4)<0.01);
+      assert.ok(Math.abs(g.x-m.p.x)>2);
+      notes++;
+    }
+  }
+  assert.ok(following>5 && notes>20);
+  assert.equal(g.spot,undefined);
+  assert.equal(g.phase,'warn');
+  assert.equal(g.x,GARY.START.x); assert.equal(g.z,GARY.START.z);
+  assert.equal(g.fails,0); assert.equal(g.stop,0); assert.equal(g.stalls,0);
+  assert.ok(!m.p.down);
+  c.stepGary(0.11);
+  assert.equal(g.phase,'drive');
+});
+
+test('spot checks skip some visits and return early when the Rat leaves, dives or boards', () => {
+  for (const why of ['skip','leaves','dives','boards']) {
+    const {crew:c,p} = make({day:5},why === 'skip' ? 1 : 5);
+    c.startShift(); quiet(c);
+    Object.assign(p,{x:25,z:-21,yaw:0});
+    c.shiftT = c.shiftSecs*GARY.AT;
+    c.stepGary(0.05);
+    const g = c.gary;
+    if (why === 'skip') { assert.equal(g.spot,undefined); continue; }
+    const q = c.join('Chad'); c.connect(q);
+    for (let i=0;i<30;i++) c.stepGary(0.1);
+    assert.ok(g.spot);
+    if (why === 'dives') p.diving = true;
+    if (why === 'leaves') p.online = 0;
+    if (why === 'boards') c.carts = [{driver:p.id}];
+    c.stepGary(0.1);
+    assert.equal(g.spot.stage,'return');
+    for (let i=0;i<80;i++) c.stepGary(0.1);
+    assert.equal(g.spot,undefined);
+    assert.equal(g.x,GARY.START.x);
+  }
+});

@@ -34,11 +34,18 @@ contents parented to the tipping hinge.
 Crew carts use `web/js/municart.js`. Keep ride animation on the visual model
 and wheels so the pickup reel, camera and tipping hinge follow the actual
 cart pose. The four targets share two draws and mud patches use one
-instanced mesh per cart. Only Gary loads the imported `cart.glb`.
+instanced mesh per cart. Gary shares the chassis in
+`web/js/garyfig.js`. The old imported cart is reserved for `?classic`.
+
+Gary can trail a player during the warning. The server picks once per visit
+using an independent seeded draw in `server/garyspot.mjs`. The detour uses
+the existing cart coordinates and finishes at the gate before the timed
+inspection. Only actual inspection stops allow chat. The snapshot's
+`inspecting` flag cues the clipboard for everyone.
 
 The crew and nearby golfers use the Pocket Muni proportions in
 `web/js/people.js`. The seated driver is baked from the same parts on a
-change of driver or outfit. Gary still uses his skinned model. Distant
+change of driver or outfit. Gary uses the same face buffers. Distant
 golfers share one instanced mesh. The projected shadows in
 `web/js/groundshade.js` share a bounded instance buffer. Nearby golf
 balls take the remaining slots after players and landmarks.

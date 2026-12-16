@@ -32,6 +32,7 @@ import { ORBIT, debrisBalls, skyToClear } from '../web/js/orbit.js';
 import { isStray } from '../web/js/county.js';
 import { cachedAreas, spreadPick } from '../web/js/spread.js';   // fb4-auto: the teenagers go where the balls are, one patch each
 import { shortfall, shortfalls, clubDuskJobs, dealJobs, gaugeOk as gaugeHolds, gaugeMiss, RALLY_LINES, RALLY_MARGIN, RALLY_RECHECK, RALLY_PICK, rallyAt, RALLY_AT, UPKEEP_MARGIN } from '../web/js/rally.js';
+import { planSpotCheck, stepSpotCheck } from './garyspot.mjs';
 import { GARY_INTRO, introDue, newIntro, stepIntro, garyNext, garyMorning, stepChat, pingStall, commendFor, bossSlip } from '../web/js/garyvisit.js';   // owner playtest 3 §6
 import { GARY_COUNT, huddleCalls } from '../web/js/huddlerules.js';
 import { GIANT, giantCount, giantDrops, allHome, lostNos, giantPhase } from '../web/js/giantrules.js';   // fb4-finale: one giant ball per Rat
@@ -2142,6 +2143,7 @@ export class Crew {
         const solo = this.onlineCount() === 1;
         this.gary = { phase: 'warn', t: solo ? GARY.SOLO_WARN : GARY.WARN_SECS, x: GARY.START.x, z: GARY.START.z, yaw: Math.PI / 2, stop: 0, pause: 0, fails: 0, checks: [], stalls: 0,
           ...(solo ? { mats: this.muddiestMats(GARY.SOLO_MATS) } : {}) };
+        planSpotCheck(this, this.gary);
         this.events.push({ t: 'gary', phase: 'warn' });
         this.pa('gary', { once: true });
       }
@@ -2152,7 +2154,11 @@ export class Crew {
     for (const e of stepChat(g, this.online().map(p => ({ id: p.id, x: p.x, z: p.z, held: !!p.chatHeld && !this.driving(p) && !p.diving, down: p.down })), dt)) this.events.push(e);
     if (chatWas || g.chat) this.dirty = true;
     if (g.phase === 'warn') {
-      if ((g.t -= dt) <= 0) { g.phase = 'drive'; g.t = 0; this.events.push({ t: 'gary', phase: 'drive' }); }
+      if (g.spot) stepSpotCheck(this, g, dt);
+      if ((g.t -= dt) <= 0) {
+        if (g.spot) { Object.assign(g, GARY.START, { yaw: Math.PI / 2 }); delete g.spot; }
+        g.phase = 'drive'; g.t = 0; this.events.push({ t: 'gary', phase: 'drive' });
+      }
       return;
     }
     if (g.phase !== 'drive') return;
@@ -3124,6 +3130,7 @@ export class Crew {
         to: this.gary.phase === 'drive' ? this.garyStops()[this.gary.stop]?.id ?? null : null, ...this.garyEtaWire(),
         // owner playtest 3 §6.1/6.3: parked or not (pause), the stall budget used, who's chatting, the long nameplate
         pause: +Math.max(0, this.gary.pause ?? 0).toFixed(2), stalled: +(this.gary.stalled ?? 0).toFixed(2),
+        ...(this.gary.spot ? { inspect: this.gary.spot.by, inspecting: this.gary.spot.stage === 'notes' } : {}),
         chat: this.gary.chat?.by ?? null, chatT: +(this.gary.chat?.t ?? 0).toFixed(2), first: this.venue === GARY_INTRO.VENUE && this.day === GARY_INTRO.DAY,
         // build what's missing #4: the mats he'll check (solo: his two; else every mat in play), for the clipboard markers
         gather: this.gary.gather && !this.gary.gather.done ? { n: this.gary.gather.n, nIn: this.gary.gather.nIn, of: this.gary.gather.of } : null,

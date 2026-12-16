@@ -668,3 +668,27 @@ test('wooded hills stay outside every venue and within the old skyline triangle 
     hills.dispose();
   }
 });
+
+test('Gary uses the fleet buffers and keeps his gestures independent of cart travel', async () => {
+  const { regionalRoadster, perform } = await import('../web/js/garyfig.js');
+  const v = regionalRoadster();
+  assert.equal(v.wheels[0].geometry, crewChassis().wheels[0].geometry);
+  assert.equal(v.dirt, undefined);
+  v.to = { inspecting:true };
+  for (let i=0;i<25;i++) perform(v,0.02,0,0,false);
+  assert.ok(v.pad.visible && v.pencil.visible);
+  assert.equal(v.act.notes,1);
+  v.to.inspecting = false;
+  for (let i=0;i<25;i++) perform(v,0.02,1,0,false);
+  assert.ok(!v.pad.visible && v.burst.visible);
+  assert.equal(v.fig.parts.face.geometry.name,'joy');
+  assert.ok(v.hat.position.y > 0.1);
+  perform(v,0.02,1,0,true);
+  assert.ok(!v.burst.visible && v.act.bounce === 0 && v.act.flourish === 0);
+  perform(v,0.02,0,0,false);
+  assert.equal(v.hat.position.y,0);
+  assert.deepEqual(v.g.position.toArray(),[0,0,0]);
+  v.g.updateMatrixWorld(true);
+  v.g.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)));
+  releasePerson(v.fig);
+});

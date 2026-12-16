@@ -502,8 +502,8 @@ function buildPersonNow(opts) {
   const shirt = opts.shirt != null ? hexOf(opts.shirt) : pick(staff ? STAFF_SHIRTS : SHIRTS, rv[2]);
   const pants = opts.pants != null ? hexOf(opts.pants) : pick(PANTS, rv[3]);
   const skin = opts.skin != null ? hexOf(opts.skin) : pick(SKINS, rv[4]);
-  const hairStyle = pick(['short', 'short', 'buzz', 'long', 'bald', 'short'], rv[5]);
-  const hair = pick(HAIRS, rv[6]);
+  const hairStyle = opts.regional ? 'short' : pick(['short', 'short', 'buzz', 'long', 'bald', 'short'], rv[5]);
+  const hair = opts.regional ? 0x63534d : pick(HAIRS, rv[6]);
   let hatStyle = 'none', hatCol = pick(HATS, rv[8]);
   const hv = rv[7], ho = opts.hat;
   if (staff) { hatStyle = 'cap'; hatCol = typeof ho === 'number' ? ho : shirt; }   // round 11: a staff cap may be recoloured (hat: 0xRRGGBB)
@@ -542,7 +542,7 @@ function buildPersonNow(opts) {
   const pelvis = mk(pelvisGeo(pants), rig, 0, D.hipY, 0); pelvis.scale.set(build, 1, 1);
   const torso = new THREE.Group(); torso.position.y = D.hipY; rig.add(torso);
   const vest = opts.vest != null ? hexOf(opts.vest) : VEST;
-  const chest = mk(pocket ? pocketChest(shirt, staff, vest, !staff && rv[15] < 0.45) : torsoGeo(shirt, skin, !!staff, vest), torso); chest.castShadow = true;
+  const chest = mk(pocket ? pocketChest(shirt, staff, vest, !staff && !opts.regional && rv[15] < 0.45) : torsoGeo(shirt, skin, !!staff, vest), torso); chest.castShadow = true;
   const bz = 0.62 * (0.95 + 0.1 * (build - 0.92) / 0.2);
   chest.scale.set(build, 1, bz);
   const head = new THREE.Group(); head.position.set(0, D.sY + 0.06, 0.01); torso.add(head);
@@ -960,8 +960,22 @@ function computePose(p, P, mode, st, A) {
     P.lhx = P.rhx = -1.45; P.lkx = P.rkx = 1.5; P.lhz = 0.06; P.rhz = -0.06; P.tx = 0.05; P.hx = -0.05; P.br = Math.sin(T * 1.4) * 0.5;
     setV(P, 'al', sX + 0.02, sY - 0.3, 0.4); setV(P, 'ar', -(sX + 0.02), sY - 0.3, 0.4);
     setV(P, 'pl', 0.5, -0.3, -1); setV(P, 'pr', -0.6, -0.3, -1);
-    if (k1 > 0) { setV(P, 'ar', lerp(-(sX + 0.02), -0.1, k1), lerp(sY - 0.3, sY + 0.44, k1), lerp(0.4, 0.17, k1)); setV(P, 'pr', -1, 0.1, -0.2); P.hx = -0.05 - 0.1 * k1; }
-    if (k2 > 0) { setV(P, 'ar', lerp(-(sX + 0.02), -0.06, k2), lerp(sY - 0.3, sY - 0.02, k2), lerp(0.4, 0.3, k2)); setV(P, 'pr', -0.8, -0.2, -0.3); P.hx = 0.3 * k2; }
+    if (st?.regional) {
+      const { talk, glance, stroke, flourish, bounce } = st;
+      P.tx += 0.056*k2 - 0.12*k1 + 0.1*talk;
+      P.ty = glance * 0.32;
+      P.tz = 0.12*glance + 0.15*flourish;
+      P.ry += bounce;
+      P.hx = 0.21*k2 - 0.12*k1 - 0.18*talk;
+      P.hy = glance*0.83;
+      P.hz = -0.21*glance + 0.19*flourish + 0.12*talk;
+      const reach = Math.max(k1,k2);
+      setV(P,'al',lerp(0.21,0.34,k2),0.2+0.33*k2,0.48-0.035*k2);
+      setV(P,'ar',-0.21-0.105*k1+(0.31+stroke*0.075)*k2,
+        0.2+0.695*k1+(0.39+0.035*stroke)*k2,0.48-0.21*k1-0.085*k2);
+      setV(P,'pr',-0.65-0.7*reach,-0.3+0.35*k1,-0.6);
+    } else if (k1 > 0) { setV(P, 'ar', lerp(-(sX + 0.02), -0.1, k1), lerp(sY - 0.3, sY + 0.44, k1), lerp(0.4, 0.17, k1)); setV(P, 'pr', -1, 0.1, -0.2); P.hx = -0.05 - 0.1 * k1; }
+    if (!st?.regional && k2 > 0) { setV(P, 'ar', lerp(-(sX + 0.02), -0.06, k2), lerp(sY - 0.3, sY - 0.02, k2), lerp(0.4, 0.3, k2)); setV(P, 'pr', -0.8, -0.2, -0.3); P.hx = 0.3 * k2; }
   } else if (mode === 'facepalm') {
     const u = t % 3.2, sh = smooth(0.6, 0.9, u) * (1 - smooth(2.2, 2.5, u));
     P.br = Math.sin(T * 1.2) * 0.5; P.tx = 0.15; P.hx = 0.3; P.hy = 0.22 * Math.sin(t * 3) * sh; P.roll = 0.03 * Math.sin(T * 0.8);
@@ -1080,7 +1094,7 @@ export function animatePerson(p, dt, state = { mode: 'idle' }) {
     else if (mode === 'address' || mode === 'swing') mood = state?.k > SWING_IMPACT ? 'grin' : 'focus';
     else if (blink) mood = 'blink';
     else if (state?.speed > 3.5) mood = 'laugh';
-    p.parts.face.geometry = faces[mood];
+    p.parts.face.geometry = faces[state?.regional ? state.expression ?? mood : mood];
     if (!state?.reduceMotion && mode === 'idle') {
       const glance = Math.max(0, Math.sin(A.time * 1.25 + p.sd * TAU)) ** 4;
       A.tgt.hy += (p.sd < 0.5 ? -0.33 : 0.33) * glance;

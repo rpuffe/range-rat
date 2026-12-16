@@ -9,7 +9,8 @@
 // Xbox: the figure is people.js's merged-per-limb person (shared material) + the tie + one bubble sprite, only while
 // he's on show. No per-frame allocation.
 import * as THREE from 'three';
-import { buildPerson, animatePerson } from '../people.js';
+import { animatePerson } from '../people.js';
+import { manager } from '../garyfig.js';
 import { clampBubbleY, clampBubbleSize } from '../bubbleclamp.js';
 import { STAR_LINE } from '../landmarks.js';   // council round 14 #5c (builder 3): with the star owned, he says it first   // council round 12 9.5 (builder 4's hand-off): the bubble never covers the HUD
 
@@ -63,10 +64,10 @@ export function createGaryCameo(scene) {
   function build() {
     if (root) return;
     root = new THREE.Group(); root.name = 'gary-cameo'; root.visible = false; scene.add(root);
-    fig = buildPerson({ seed: 'gary-regional', shirt: 0x2b3a67, pants: 0x474a52, skin: 0xe0ac86, hat: false, rig: 'gary' });   // design/assets-people.md: the rigged Gary
+    fig = manager();
     root.add(fig.root);
     // The tie: a red quad hung from the collar, pivoting at the knot so it can flap.
-    tie = new THREE.Group(); tie.position.set(0, 0.47, 0.135);
+    tie = new THREE.Group(); tie.position.set(0, 0.47, 0.223);
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.36), new THREE.MeshLambertMaterial({ color: 0xb3261e, side: THREE.DoubleSide }));
     quad.position.y = -0.18; tie.add(quad);
     fig.parts.torso.add(tie);
