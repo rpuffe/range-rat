@@ -28,6 +28,7 @@ import { sharedConfetti, confettiCount } from './confetti.js';
 import { MUD, SURF, visibleMud, mudField, mudSurface, paintClean, matAt, matUV, cameClean } from './mud.js';
 import { NOZZLE } from './upgradevis.js';   // fb3-vis: the wand nozzle by tier
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
+import { buildDashes } from './targetkit.js';
 
 const TAU = Math.PI * 2;
 
@@ -268,18 +269,8 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
   }
 
   {
-    // Target greens: a white collar ring and a dashed yardage ring, flat on the grass.
-    if (D.rings) {
-      const ringTex = canvasTex(128, 8, (g, w, h) => { g.fillStyle = '#fff'; for (let i = 0; i < 24; i++) g.fillRect(i * w / 24, 0, w / 48, h); }, { srgb: false, repeat: [1, 1] });
-      const rad = [6, 7, 7], solid = [], dash = [];
-      MAP.FLAGS.forEach((f, i) => {
-        const r = rad[i] ?? 6;
-        solid.push([new THREE.RingGeometry(r * 1.22, r * 1.22 + 0.18, 48).rotateX(-Math.PI / 2), mtx(f.x, 0.022, f.z)]);
-        dash.push([new THREE.RingGeometry(r * 1.9, r * 1.9 + 0.22, 64, 1).rotateX(-Math.PI / 2), mtx(f.x, 0.022, f.z)]);
-      });
-      const ringMat = extra => new THREE.MeshBasicMaterial({ color: 0xf4f1e6, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, ...extra });
-      scene.add(new THREE.Mesh(merge(solid), ringMat({ opacity: 0.55 })), new THREE.Mesh(merge(dash), ringMat({ opacity: 0.45, alphaMap: ringTex })));
-    }
+    // Target greens: the dashed ring round each (targetkit.js). One opaque mesh; the bullseyes are terrain.js's.
+    if (D.rings) scene.add(buildDashes());
   }
 
   // Solid cloud banks with baked cool undersides. Fixed headings give
