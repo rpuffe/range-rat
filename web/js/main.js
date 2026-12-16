@@ -25,6 +25,7 @@ import { rowState } from './shoprules.js';               // wave 2 (ui lane): th
 import { createShopView } from './shopview.js';
 import { createHudSet } from './hudset.js';               // wave 2 (ui lane): HUD writes only on change (Xbox Edge's DOM is slow)
 import { createFit } from './fitcard.js';                 // wave 2 (ui lane): the day-end report fits the screen, never scrolls
+import { padKeyButton, createKeyPad } from './padkeys.js';   // the controller as key events (Edge on Xbox, browser mode)
 import { createEmulationKeeper, focusGuard } from './padmode.js';                      // pad lane: no Xbox Edge mouse mode
 import { createPadlog } from './padlog.js';                                            // §7.3: ?padlog
 import { garyParked, garyPlate, chatBit, CHAT_END, CHAT_FEED, SEAL_LINE } from './garyvisit.js';   // owner playtest 3 §6: Gary
@@ -90,7 +91,7 @@ import { applyCurrent } from './creekdive.js';   // council round 10 #5: builder
 import { createViews } from './views/index.js';
 import { joinLine } from './joinline.js';   // loop 11 (C #5)
 import { guardFrame, guardContext } from './glguard.js';   // the perf lane: a frame throw or a lost context never leaves a dead screen
-import { createPerf, wantsAA } from './perf.js';
+import { createPerf, wantsAA, isXbox } from './perf.js';
 import { createPace } from './pace.js'; const pace = createPace({ search: location.search, storage: (() => { try { return sessionStorage; } catch { return null; } })(), clipboard: navigator.clipboard }); pace.bind(document.getElementById('pace-copy'));   // ?pace: the pace log
 import { setHeavyRate } from './venues.js';
 import { createProps } from './props.js';
@@ -1845,6 +1846,7 @@ $('clockout').addEventListener('pointerdown', e => { e.preventDefault(); if (can
 for (const ev of ['pointerup', 'pointerleave']) $('clockout').addEventListener(ev, () => { if (yHold?.kind === 'clockout') { clockOutRelease(); yHold = null; } });
 $('resume').addEventListener('click', () => pause(false));
 $('settings-open').addEventListener('click', () => openSettings(true));
+$('pause-shop').addEventListener('click', () => { pause(false, false); toggleStore(true); });   // the shop without the D-pad: Menu, then Shop
 $('controls-open').addEventListener('click', () => openControls(true));
 $('controls-open-title')?.addEventListener('click', () => openControls(true));
 $('store-close').addEventListener('click', () => toggleStore(false));
@@ -1865,10 +1867,18 @@ $('title-kb').textContent = titleHint('key'); $('title-gp').textContent = titleH
 $('storehint-kb').textContent = storeHint('key'); $('storehint-gp').textContent = storeHint('pad');
 const keys = new Set();
 const typing = () => ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+// Key events that are really the controller (padkeys.js) become pad buttons: pollPad reads them with the real ones.
+// The kitchen, the garage, the chest and the Controls screen read the arrows themselves (held, or to turn a page), so there they stay keys.
+const keyPad = createKeyPad(), ownKeys = () => kitchen.isOpen || garage.isOpen || chestCheck.isOpen || !$('controls').classList.contains('hidden');
+const padKeyOpts = () => ({ xbox: isXbox(navigator.userAgent) && !ownKeys(), typing: typing() && document.activeElement.type !== 'range' });
+let lastKey = '';   // for ?padlog
 addEventListener('keydown', e => {
+  lastKey = `${e.code || '-'}/${e.key}/${e.keyCode}`;
+  const kb = padKeyButton(e, padKeyOpts());
+  if (kb >= 0) { keyPad.press(kb, performance.now()); e.preventDefault(); return; }
   lastInput = 'mouse';   // keyboard and mouse are one device here
   document.body.classList.remove('pad');   // fb2 input: the hints follow the device last used
-  if (typing()) return;
+  if (typing()) { if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && menuArrow(e)) e.preventDefault(); return; }   // up / down leave a name box or a slider (left / right stay its own)
   if (chestCheck.isOpen) { if (chestCheck.handleKey(e)) e.preventDefault(); return; }
   if (kitchen.isOpen) { if (kitchen.handleKey('down', e)) e.preventDefault(); if (!kitchen.isOpen && crew.phase === 'shift') lockMouse(); return; }
   if (garage.isOpen) { if (garage.handleKey('down', e)) e.preventDefault(); if (!garage.isOpen && crew.phase === 'shift') lockMouse(); return; }
@@ -1899,8 +1909,9 @@ addEventListener('keydown', e => {
   if (e.code === 'Tab' && link) { e.preventDefault(); toggleStore(); }
   if (e.code === 'KeyC' && !e.repeat && link && !r2?.cctvOn) r2?.toggleCCTV();   // Corporate CCTV (from the Club)
 });
-addEventListener('keyup', e => { if (chestCheck.isOpen) return; if (kitchen.isOpen) { kitchen.handleKey('up', e); return; } if (garage.isOpen) { garage.handleKey('up', e); return; } keys.delete(e.code); if (e.code === 'KeyE') interactRelease(); if (e.code === 'KeyF') callRelease(); });
-addEventListener('blur', () => keys.clear());
+addEventListener('keyup', e => { const kb = padKeyButton(e, { xbox: isXbox(navigator.userAgent) }); if (kb >= 0 && keyPad.release(kb)) return;   // whatever has focus by now: a key-button that went down comes up
+  if (chestCheck.isOpen) return; if (kitchen.isOpen) { kitchen.handleKey('up', e); return; } if (garage.isOpen) { garage.handleKey('up', e); return; } keys.delete(e.code); if (e.code === 'KeyE') interactRelease(); if (e.code === 'KeyF') callRelease(); });
+addEventListener('blur', () => { keys.clear(); keyPad.clear(); });
 addEventListener('pointerdown', () => SFX.unlock());
 // Pointer lock can be refused (embedded views, no user gesture): swallow that
 // and fall back to the arrow keys for looking.
@@ -2017,13 +2028,13 @@ function pauseGoals() {
   const key = JSON.stringify([title, rows, crew.goals.reward]);
   if (key !== pauseGoalsKey) { pauseGoalsKey = key; el.innerHTML = '<h3>' + esc(title) + '</h3>' + cardHtml(rows, { rewardNow: crew.goals.reward ?? 0, esc }); }
 }
-function pause(on) {
+function pause(on, relock = true) {   // relock false: another card opens next (the shop), so the mouse stays free
   if (!link) return;
   if (!on) { $('settings').classList.add('hidden'); $('controls').classList.add('hidden'); controlsBack = null; }
   paused = on;
-  if (on) pauseGoals();
+  if (on) { pauseGoals(); $('pause-shop').classList.toggle('hidden', crew.phase !== 'shift'); }
   $('pause').classList.toggle('hidden', !on);
-  if (on) { releaseMouse(); focusFirst($('pause')); } else if (crew.phase === 'shift') relockMouse();
+  if (on) { releaseMouse(); focusFirst($('pause')); } else if (relock && crew.phase === 'shift') relockMouse();
 }
 
 // ---------------------------------------------------------------- controller
@@ -2062,7 +2073,7 @@ const padlog = createPadlog(new URLSearchParams(location.search).has('padlog'));
 const padMode = createEmulationKeeper({ nav: navigator, targets: [window, document] });
 function pollPad(dt) {
   padMode.tick(dt);
-  pad = readPad(navigator.getGamepads?.(), pad);
+  pad = readPad(navigator.getGamepads?.(), pad, keyPad.held(performance.now()));
   if (dayBeats.up) {   // wave 4: the day's beats eat the pad: Ⓐ next, Ⓑ to the report
     if (pad?.active) { document.body.classList.add('pad'); lastInput = 'pad'; }
     if (pad?.pressed[BTN.A]) dayBeats.next();
@@ -2074,8 +2085,8 @@ function pollPad(dt) {
   trackMenu(root);
   if (root !== wasRoot) padMode.poke();   // every card change: report, end card, shop, next day
   if (pad && !kitchen.isOpen) focusGuard({ root, active: document.activeElement, doc: document, primary: () => primaryOf(navTargets(root), root.id) })?.focus();   // never leave the pad on a dead control
-  padlog.update({ down: pad?.down, root, active: document.activeElement, fullscreen: document.fullscreenElement, lock: document.pointerLockElement });
-  if (!pad) { rtSpray = false; return [0, 0]; }
+  padlog.update({ key: lastKey, emu: navigator.gamepadInputEmulation, down: pad?.down, root, active: document.activeElement, fullscreen: document.fullscreenElement, lock: document.pointerLockElement });
+  if (!pad) { rtSpray = false; navHeld = 0; return [0, 0]; }   // no pad yet: its first press must still move focus (a pad only appears once a button goes down)
   if (pad.active) { document.body.classList.add('pad'); lastInput = 'pad'; }
   if (chestCheck.isOpen) { rtSpray = false; chestCheck.stepPad(pad); return [0, 0]; }
   if (kitchen.isOpen) { rtSpray = false; kitchen.stepPad(pad, dt); return [0, 0]; }

@@ -1,14 +1,15 @@
 // Owner playtest 3 §7.3: the ?padlog overlay (debug only, bottom-left). On every change it prints the pad
 // buttons held, the menu root, the focused element, and whether the page is in full screen / pointer lock,
-// so whatever kicks a pad player out of full screen shows itself on the console.
+// so whatever kicks a pad player out of full screen shows itself on the console. It also prints the last key event
+// (code/key/keyCode) and Edge's gamepadInputEmulation, which is how to see what an Xbox sends for each button.
 const NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right'];
 
 const describe = el => !el ? '-' : el.id ? `${el.tagName.toLowerCase()}#${el.id}` : el.dataset?.buy ? `buy:${el.dataset.buy}` : el.tagName?.toLowerCase() ?? '?';
 
 // Pure: one line of state.
-export function padlogLine({ down = [], root = null, active = null, fullscreen = null, lock = null }) {
+export function padlogLine({ down = [], root = null, active = null, fullscreen = null, lock = null, key = '', emu }) {
   const held = down.map((d, i) => (d ? NAMES[i] ?? 'b' + i : null)).filter(Boolean).join('+') || '-';
-  return `pad ${held} · menu ${root?.id ?? '-'} · focus ${describe(active)} · fs ${fullscreen ? describe(fullscreen) : 'OFF'} · lock ${lock ? describe(lock) : 'off'}`;
+  return `pad ${held} · menu ${root?.id ?? '-'} · focus ${describe(active)} · fs ${fullscreen ? describe(fullscreen) : 'OFF'} · lock ${lock ? describe(lock) : 'off'}${key ? ` · key ${key}` : ''}${emu !== undefined ? ` · emu ${emu}` : ''}`;
 }
 
 export function createPadlog(on) {
