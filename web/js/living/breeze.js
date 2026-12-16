@@ -38,8 +38,9 @@ export function buildBreeze({ scene, low, ctx }) {
   // The bunting, the Spruce up flowers and the scenery flowers appear when their view builds them: look every 1.5 s,
   // then stop. A material shared with anything that is not a flower is never patched.
   const lookup = F => {
-    if (!bunting) { const m = scene.getObjectByName('spruce-bunting'); if (m?.material) { tagTips(m.geometry); patchSway(m.material, U, 'bunting', BUNTING.decl, BUNTING.body); bunting = m; } }
-    if (!flowers) { const m = scene.getObjectByName('spruce-flowers'); if (m?.material) { patchSway(m.material, U, 'flowerbox', FLOWER_BOX.decl, FLOWER_BOX.body); flowers = m; } }
+    const tier = F.crew?.up?.spruce ?? 0;   // nothing to find before the crew owns it: no walk of the scene
+    if (!bunting && tier >= 2) { const m = scene.getObjectByName('spruce-bunting'); if (m?.material) { tagTips(m.geometry); patchSway(m.material, U, 'bunting', BUNTING.decl, BUNTING.body); bunting = m; } }
+    if (!flowers && tier >= 3) { const m = scene.getObjectByName('spruce-flowers'); if (m?.material) { patchSway(m.material, U, 'flowerbox', FLOWER_BOX.decl, FLOWER_BOX.body); flowers = m; } }
     if (!scenery) scene.traverse(o => { if (!scenery && isSceneryFlower(o)) { patchSway(o.material, U, 'flower', SCENERY_FLOWER.decl, SCENERY_FLOWER.body); scenery = o; } });
   };
 

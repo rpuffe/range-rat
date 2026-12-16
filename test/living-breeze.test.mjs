@@ -148,6 +148,8 @@ test('the bunting and the flowers are patched when their meshes appear, and hold
   const bunting = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true })); bunting.name = 'spruce-bunting'; scene.add(bunting);
   const flowers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), 2); flowers.name = 'spruce-flowers'; scene.add(flowers);
   F.dt = 0.25; for (let i = 0; i < 8; i++) B.place(F);   // the lookup runs every 1.5 s
+  assert.equal(B.stats().bunting, false, 'no walk of the scene before the crew owns Spruce up');
+  F.crew = { phase: 'shift', up: { spruce: 3 } }; for (let i = 0; i < 8; i++) B.place(F);
   assert.equal(B.stats().bunting, true); assert.equal(B.stats().flowers, true);
   assert.deepEqual([...geo.attributes.aTip.array], [0, 0, 1], 'the lowest vertex of each flag is its tip');
   assert.equal(typeof bunting.material.onBeforeCompile, 'function');
