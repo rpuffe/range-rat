@@ -372,6 +372,39 @@ test('actions are rate limited and need you inside', () => {
   assert.equal(crew.flush().ev.filter(e => e.t === 'shack').length, 0, 'only the known switches and sounds');
 });
 
+test('hostile input: unknown kinds get no clock, a Rat named __proto__ pollutes nothing, the book stays small', () => {
+  const { crew, rats: [p, evil], clock, act, st, goIn } = crewWith({ careerByName: Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`R${i}`, { banked: 1, cash: 1, knockdowns: 0, days: i }])) }, { names: ['Pat', '__proto__'] });
+  for (let i = 0; i < 200; i++) { clock.t += 5; crew.input(p, { a: Array.from({ length: 8 }, (_, k) => ({ t: 'shack', k: `junk${i}-${k}-${'x'.repeat(500)}` })) }); }
+  assert.ok(st().clock.size <= 2, `the clock map holds ${st().clock.size} keys after 1,600 junk kinds`);
+  assert.equal(evil.name, '__proto__');
+  goIn(evil);
+  assert.ok(st().in.has(evil.id));
+  act(evil, { k: 'score', g: 'darts', n: 150 });
+  evil.pocket = 9; evil.pocketW = 9; crew.knockDown(evil, null);
+  shackMod.endShift(crew, st());
+  assert.equal(({}).darts, undefined, 'Object.prototype is untouched');
+  assert.equal(({}).lost, undefined);
+  assert.deepEqual(Object.keys(st().rats).sort(), ['Pat'], 'no record is kept under that name');
+  assert.equal(Object.getPrototypeOf(cleanRats(JSON.parse('{"__proto__":{"darts":5},"Ann":{"darts":3}}'))), Object.prototype);
+  crew.phase = 'shift'; p.x = DOOR.OUT.x; p.z = DOOR.OUT.z; crew.flush();
+  act(p, { k: 'book' });
+  const e = crew.flush().ev.find(x => x.t === 'shack' && x.k === 'book');
+  assert.ok(Object.keys(e.book.rats).length <= 12 && JSON.stringify(e).length < 6000, `the book carries ${Object.keys(e.book.rats).length} Rats`);
+  assert.ok(Object.hasOwn(e.book.rats, 'Pat') && Object.hasOwn(e.book.rats, 'R299'), 'whoever is here, then the longest-serving');
+  p.x = 0; p.z = -50; act(p, { k: 'book' });
+  assert.equal(crew.flush().ev.filter(x => x.k === 'book').length, 0, 'not from down the range');
+});
+
+test('a slow line during the fade does not lose the room: the porch is clamped in, however long the gap', () => {
+  const { crew, rats: [p], clock, st } = crewWith({ up: { cabin: 4, shoes: 3 } });
+  p.x = DOOR.OUT.x - 0.9; p.z = DOOR.OUT.z; clock.t += 400;
+  crew.input(p, { a: [{ t: 'shack', k: 'in' }] });
+  assert.ok(st().in.has(p.id));
+  for (const gap of [300, 120, 80, 500]) { clock.t += gap; crew.input(p, { x: DOOR.OUT.x - 0.9, z: DOOR.OUT.z, yaw: 0 }); crew.tick(0.05); }
+  assert.ok(st().in.has(p.id), 'still inside');
+  assert.ok(inBounds(p));
+});
+
 test('seats: one Rat each', () => {
   const { rats: [p, q], act, st, goIn } = crewWith({}, { names: ['Pat', 'Quinn'] });
   goIn(p); goIn(q);
@@ -394,9 +427,9 @@ test('scores: a best only goes up, inside the game\'s range', () => {
   assert.equal(cleanScore('putt', 100), null); assert.equal(cleanScore('putt', 7), 7);
 });
 
-test('the book goes to the Rat who asked, with the crew\'s history and every Rat\'s record', () => {
+test('the book goes to the Rat who asked, with the crew\'s history and the Rats\' records', () => {
   const { crew, rats: [p], act } = crewWith({ careerByName: { Pat: { banked: 600, cash: 12_000, knockdowns: 30, days: 12 }, Old: { banked: 5, cash: 10, knockdowns: 1, days: 1 } }, totals: { deposited: 1500, cash: 20_000, knockdowns: 40 } });
-  crew.flush();
+  p.x = DOOR.OUT.x - 6; p.z = DOOR.OUT.z; crew.flush();   // walking up to the cabin: the room is being fetched
   act(p, { k: 'book' });
   const e = crew.flush().ev.find(x => x.t === 'shack' && x.k === 'book');
   assert.equal(e.to, p.id);

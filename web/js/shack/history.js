@@ -78,7 +78,7 @@ export const freshRat = () => Object.fromEntries(RAT_KEYS.map(k => [k, 0]));
 export function cleanRats(g) {
   const out = {};
   for (const [name, r] of Object.entries(g && typeof g === 'object' && !Array.isArray(g) ? g : {})) {
-    if (typeof name !== 'string' || !name || name.length > 16 || !r || typeof r !== 'object') continue;
+    if (typeof name !== 'string' || !name || name === '__proto__' || name.length > 16 || !r || typeof r !== 'object') continue;
     const c = freshRat();
     for (const k of RAT_KEYS) c[k] = k === 'bestCash' ? Math.max(0, Math.min(1e12, Number(r[k]) || 0)) : Math.min(1e9, n0(r[k]));
     out[name] = c;
@@ -132,9 +132,11 @@ export function shameOf(rats) {
 // { day, facts, hist, rats: { name: career + RAT_KEYS }, trophies: { badgeId: day } }
 export function bookOf({ day, facts, hist, career, rats, trophies }) {
   const all = {};
+  const own = (o, k) => (o && Object.hasOwn(o, k) ? o[k] : null);
   for (const name of new Set([...Object.keys(career ?? {}), ...Object.keys(rats ?? {})])) {
-    const c = career?.[name] ?? {};
-    all[name] = { banked: n0(c.banked), cash: Math.round(Number(c.cash) || 0), knockdowns: n0(c.knockdowns), days: n0(c.days), ...freshRat(), ...(rats?.[name] ?? {}) };
+    if (name === '__proto__') continue;
+    const c = own(career, name) ?? {};
+    all[name] = { banked: n0(c.banked), cash: Math.round(Number(c.cash) || 0), knockdowns: n0(c.knockdowns), days: n0(c.days), ...freshRat(), ...(own(rats, name) ?? {}) };
   }
   return { day: n0(day), facts: cleanFacts(facts), hist: { ...hist }, rats: all, trophies: { ...(trophies ?? {}) } };
 }

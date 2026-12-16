@@ -21,7 +21,15 @@ import { cleanHist, cleanRats, freshRat, addShift, stampHistory, bookOf } from '
 
 const cents = v => Math.round(v * 100) / 100;
 const say = (crew, e) => crew.events.push({ t: 'shack', ...e });
-const ratOf = (st, name) => (st.rats[name] ??= freshRat());
+const KINDS = new Set(['in', 'out', 'buy', 'pick', 'tog', 'pulse', 'sit', 'score']);
+const MAX_RATS = 64, BOOK_NAMES = 12, BOOK_REACH = 24;
+// A Rat's record by name. Names are the players' own text, so only an own key is ever read, `__proto__` is never
+// written, and the table stops growing at MAX_RATS (a name past that gets a record that is not kept).
+function ratOf(st, name) {
+  if (Object.hasOwn(st.rats, name)) return st.rats[name];
+  if (name === '__proto__' || Object.keys(st.rats).length >= MAX_RATS) return freshRat();
+  return (st.rats[name] = freshRat());
+}
 
 // The crew's facts for the milestones. live: the shift is still running, so today's counts are not in the totals yet.
 export function factsOf(crew, live = crew.phase === 'shift') {
@@ -85,7 +93,14 @@ function score(crew, st, p, game, n) {
   r[game] = v; crew.dirty = true;
   say(crew, { k: 'best', by: p.id, g: game, n: v });
 }
-const book = (crew, st) => bookOf({ day: crew.day, facts: factsOf(crew), hist: st.hist, career: crew.careerByName, rats: st.rats, trophies: crew.trophies });
+// The book for a Rat walking in: the crew's history, and the records of whoever is here plus the longest-serving names.
+function book(crew, st) {
+  const here = [...crew.players.values()].filter(p => p.online > 0 && !p.helper).map(p => p.name);
+  const days = n => (Object.hasOwn(crew.careerByName, n) ? crew.careerByName[n].days : 0) || 0;
+  const rest = [...new Set([...Object.keys(crew.careerByName), ...Object.keys(st.rats)])].filter(n => !here.includes(n)).sort((a, b) => days(b) - days(a) || (a < b ? -1 : 1));
+  const names = [...here, ...rest].slice(0, BOOK_NAMES), pickOf = src => Object.fromEntries(names.filter(n => Object.hasOwn(src, n)).map(n => [n, src[n]]));
+  return bookOf({ day: crew.day, facts: factsOf(crew), hist: st.hist, career: pickOf(crew.careerByName), rats: pickOf(st.rats), trophies: crew.trophies });
+}
 
 export default {
   id: 'shack',
@@ -140,16 +155,15 @@ export default {
 
   clamp(crew, st, p) {
     if (!st.in.has(p.id)) return false;
-    if (!inBounds(p, 1.5)) return false;   // tick lets go of them
-    clampWorld(p);
+    clampWorld(p);   // always: a Rat still reporting the porch during the fade is simply held inside
     return true;
   },
 
   input(crew, st, p, a) {
     if (a?.t !== 'shack' || typeof a.k !== 'string') return false;
     const now = crew.now(), inside = st.in.has(p.id);
-    if (a.k === 'book') { if (rate(st, p, now, 'book', RATE.BOOK)) { ensure(crew, st); say(crew, { k: 'book', to: p.id, book: book(crew, st) }); } return true; }
-    if (!rate(st, p, now, a.k)) return true;
+    if (a.k === 'book') { if ((inside || nearDoor(p, BOOK_REACH)) && rate(st, p, now, 'book', RATE.BOOK)) { ensure(crew, st); say(crew, { k: 'book', to: p.id, book: book(crew, st) }); } return true; }
+    if (!KINDS.has(a.k) || !rate(st, p, now, a.k)) return true;   // only the known kinds ever get a clock
     if (a.k === 'in') {
       if (inside || !mayEnter(crew, p)) return true;
       st.in.set(p.id, -1); p.x = DOOR.IN.x; p.z = DOOR.IN.z; p.movedAt = now; crew.dirty = true;

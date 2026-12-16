@@ -57,6 +57,7 @@ export function createStage({ low = false, fov = 70 } = {}) {
 
   function rebuildDoor() {
     for (const m of [doorBody, doorFace]) if (m) { door.remove(m); m.geometry.dispose(); }
+    doorBody?.material.dispose();
     const F = at.fridge; if (!F) return;
     doorBody = new THREE.Mesh(new THREE.BoxGeometry(F.w, F.h, 0.05), new THREE.MeshBasicMaterial({ color: new THREE.Color(F.c).multiplyScalar(0.72) }));
     doorBody.position.set(F.w / 2, F.h / 2, -0.025);

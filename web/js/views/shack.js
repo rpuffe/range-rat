@@ -22,7 +22,7 @@ import { PAD, KEY } from '../bindings.js';
 import { ROOM, DOOR, AT, SEATS, SEAT_DROP, CHOICE, CHOICE_NAME, ITEM_BY_ID, shackOpen, eyesOnDoor, nearDoor, toRoom, toWorld, solidsOf, clampRoom, spotsOf, focusOf,
   lookOf, isOn, nextIn, buyBlock, priceOf, optionsOf, optionId } from '../shack/rules.js';
 import { lockerNames, lockerCard, cabinetOf, photosOf, bookKey, CABINET_SLOTS } from '../shack/history.js';
-import { PROMPT, LINES, ARCADE, TV_CHANNELS, lineAt } from '../shack/words.js';
+import { PROMPT, LINES, ARCADE, lineAt } from '../shack/words.js';
 import { DARTS, dartScore, sway, throwAt, puttPower, puttResult } from '../shack/games.js';
 
 const FADE = 0.26, NEAR = 16, WARM = '#e8c27a', SIT = { mode: 'sit' }, SIT_SINK = 0.06;
@@ -99,11 +99,11 @@ export default {
       act({ k: 'book' });
       if (!told) { told = true; say('first', 0); }
     }
-    // Back in the range. place: put me on the porch (false when the game has already put me somewhere).
-    function depart(place = true) {
+    // Back in the range, on the porch (where the server puts a Rat it lets out or throws out).
+    function depart() {
       if (stage) { stage.inspect(null); stage.exit(); }
       state = 'idle'; seat = -1; insp = null; armed = null; focus = null;
-      if (place) { me.x = DOOR.OUT.x; me.z = DOOR.OUT.z; me.yaw = DOOR.OUT.yaw; me.pitch = 0; }
+      me.x = DOOR.OUT.x; me.z = DOOR.OUT.z; me.yaw = DOOR.OUT.yaw; me.pitch = 0;
     }
 
     // Crewmates inside: out of the range's scene, into the room at the scaled spot (a holder carries the shift, so
@@ -149,7 +149,7 @@ export default {
       if (why === 'cabin') return { text: `${it.name}: Rat Cabin tier ${it.cabin} first` };
       if (why === 'venue') return { text: `${it.name}: a bigger range first` };
       if (why === 'cash') return { text: `${it.name} ${price} (short)` };
-      return why ? null : { id: it.id, ok: true, text: `${it.name} ${price}`, pay: price };
+      return why ? null : { id: it.id, ok: true, text: `buy ${it.name} ${price}`, pay: price };
     }
     function inspect(kind, i, count, mark = false) {
       insp = { kind, i, n: count };
@@ -158,10 +158,10 @@ export default {
     function stopInspect() { insp = null; stage.inspect(null); }
     function sit(k) {
       if (mine?.in) for (const id in mine.in) if (mine.in[id] === k && id !== me.id) return;   // taken
-      seat = k; act({ k: 'sit', n: k }); say('sit');
+      seat = k; healT = 0; act({ k: 'sit', n: k }); say('sit');
       const w = toWorld(SEATS[k].x, SEATS[k].z); me.x = w.x; me.z = w.z;
     }
-    function stand() { seat = -1; act({ k: 'sit', n: -1 }); }
+    function stand() { seat = -1; healT = 0; act({ k: 'sit', n: -1 }); }
     function throwBall() {
       if (game.balls >= DARTS.BALLS || !tickSt.aim) return;
       const D = stage.at.darts, r = Math.hypot(aim.x - D.x, aim.y - D.y) / D.r, pts = dartScore(r);
@@ -225,12 +225,12 @@ export default {
       show(on) { shown = on; if (!on && state !== 'idle') { depart(); setFade(0); } },
       onSnapshot(s, m) {
         snap = s; mine = m ?? null;
-        if (state === 'inside') { if (!amIn()) { depart(!(me.down > 0)); setFade(0); } else refresh(); }
+        if (state === 'inside') { if (!amIn()) { depart(); setFade(0); } else refresh(); }
       },
       onEvent(e) {
         if (e.t !== 'shack') return;
         if (e.k === 'book' && e.to === me.id) { book = e.book; bookV++; if (inside()) refresh(); else if (stage && state === 'idle') (globalThis.requestIdleCallback ?? setTimeout)(() => { if (state === 'idle') refresh(); }); }
-        else if (e.k === 'buy') { const it = ITEM_BY_ID[e.id]; ctx.SFX?.till?.(); if (it) ctx.feed?.(`${e.by === me.id ? 'You' : ctx.nameOf(e.by)} bought the Shack: ${it.name}. ${it.line}`, WARM); if (inside()) act({ k: 'book' }); }
+        else if (e.k === 'buy') { const it = ITEM_BY_ID[e.id]; ctx.SFX?.till?.(); if (it) ctx.feed?.(`${e.by === me.id ? 'You' : ctx.nameOf(e.by)} bought ${it.name} for the Shack. ${it.line}`, WARM); if (inside()) act({ k: 'book' }); }
         else if (e.k === 'out' && e.id === me.id && (e.why === 'boss' || e.why === 'down')) say(e.why === 'boss' ? 'boss' : 'thrown', 0);
         else if (!inside()) return;
         else if (e.k === 'pulse' && e.by !== me.id) { pulse(e.id, false); if (e.id === 'dart') ctx.feed?.(`${ctx.nameOf(e.by)} threw ${e.n} at darts.`, WARM); if (e.id === 'putt') ctx.feed?.(`${ctx.nameOf(e.by)} holed ${e.n} in a row.`, WARM); }
@@ -247,7 +247,9 @@ export default {
         const k = dt / (calm() ? FADE * 0.6 : FADE);
         if (state === 'in') {
           setFade(Math.min(1, fade + k));
-          if (failed || (waitT += dt) > 2.5) { state = 'idle'; return; }   // the server said no (or the room failed to load): the black lifts
+          // The server said no, or the room failed to load: the black lifts. A room still downloading (a first visit on
+          // a slow line) gets longer, as long as the server has let us in.
+          if (failed || (waitT += dt) > (amIn() && !stage ? 15 : 2.5)) { state = 'idle'; return; }
           if (fade >= 1 && stage && amIn()) arrive();
           return;
         }
@@ -263,6 +265,8 @@ export default {
           focus = f;
         }
         if (armed && (armed.t -= dt) <= 0) armed = null;
+        // The server's idea of my chair has drifted from mine (a sit lost to the rate limit): say it again.
+        if ((mine?.in?.[me.id] ?? -1) !== seat) { if ((healT += dt) > 0.4) { healT = 0; act({ k: 'sit', n: seat }); } } else healT = 0;
         // The darts ring follows your eye (plus your hand's sway); the putting needle swings.
         tickSt.on = mine?.on ?? 0; tickSt.aim = null; tickSt.power = null;
         if (focus?.kind === 'darts' && game.balls < DARTS.BALLS) {
@@ -305,7 +309,7 @@ export default {
         if (!inside()) return null;
         const back = ibtn === PAD.X ? PAD.B : KEY.ESC;
         if (insp) return `${insp.n > 1 ? `${btn}: ${PROMPT.next}  ·  ` : ''}${ibtn}: ${PROMPT.back}`;
-        if (seat >= 0) return `${ibtn}: ${PROMPT.stand}${isOn(mine?.on ?? 0, 'tv') ? `  ·  ${TV_CHANNELS[0].name} is on` : ''}`;
+        if (seat >= 0) return `${ibtn}: ${PROMPT.stand}`;
         return (focus && promptAt(focus, btn, ibtn)) || `${back}: ${PROMPT.leave}`;
       },
       // Use (the hand button): the next close-up, or buy what this spot sells (press twice: the second press pays).
