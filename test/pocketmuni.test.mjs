@@ -6,7 +6,8 @@ const url = new URL('../web/lib/three.module.min.js', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(
   `export async function resolve(s, c, next) { return s === 'three' ? { url: ${JSON.stringify(url)}, shortCircuit: true } : next(s, c); }`));
 const THREE = await import('three');
-const { cartReel, hopperLoad, cartHopper, cartCage, pushPicker, clubhouseFront } = await import('../web/js/pocketmuni.js');
+const { crewChassis, ride } = await import('../web/js/municart.js');
+const { cartReel, reelRail, hopperLoad, cartHopper, cartCage, pushPicker, clubhouseFront } = await import('../web/js/pocketmuni.js');
 
 test('Pocket Muni rigid parts are single draws with finite coloured vertices', () => {
   for (const m of [cartCage(), hopperLoad(), cartHopper(), cartReel(4.2), clubhouseFront(), ...pushPicker().children]) {
@@ -25,9 +26,52 @@ test('picker rolls at ground level, shares buffers and keeps separate rotations 
   assert.ok(b.rotation.x === 0);
 });
 
+test('crew chassis share buffers but keep paint, target flashes, mud and motion per cart', () => {
+  const a = crewChassis(), b = crewChassis();
+  for (const key of ['body', 'hood', 'marks', 'dirt']) {
+    assert.equal(a[key].geometry, b[key].geometry);
+    if (key !== 'dirt') assert.notEqual(a[key].material, b[key].material);
+  }
+  a.dirt.count = 8;
+  assert.equal(b.dirt.count, 0);
+  let draws = 0, tris = 0;
+  a.g.traverse(m => {
+    if (!m.isMesh) return;
+    draws++;
+    tris += (m.geometry.index ?? m.geometry.attributes.position).count / 3 * (m.isInstancedMesh ? 16 : 1);
+    for (const attr of Object.values(m.geometry.attributes)) assert.ok(attr.array.every(Number.isFinite));
+  });
+  assert.equal(draws, 10);
+  assert.ok(tris < 12000, 'loaded chassis triangles ' + tris);
+  assert.equal(a.wheels.length, 4);
+  for (const w of a.wheels) {
+    assert.equal(w.geometry, b.wheels[0].geometry);
+    assert.ok(Math.abs(new THREE.Box3().setFromObject(w).min.y) < 0.001);
+  }
+  ride(a, 0, 0.016, 0, false);
+  a.g.rotation.y = 0.04;
+  a.g.position.set(5, 0, 6);
+  a.model.rotation.z = 0.07;
+  ride(a, 0.15, 0.016, 0, false);
+  assert.deepEqual(a.g.position.toArray(), [5, 0, 6]);
+  assert.equal(a.g.rotation.y, 0.04);
+  assert.equal(a.model.rotation.z, 0.07, 'wear lean survives');
+  assert.equal(a.wheels[0].rotation.x, -0.5);
+  assert.ok(a.wheels[0].rotation.y > 0 && a.wheels[2].rotation.y === 0);
+  assert.equal(b.wheels[0].rotation.x, 0);
+  ride(a, -0.15, 0.016, 2, true);
+  assert.ok(a.wheels[0].rotation.x === 0);
+  assert.ok(a.wheels.every(w => !w.visible));
+  assert.equal(a.model.position.y, 0);
+  assert.equal(a.model.rotation.x, 0);
+});
+
 test('the cart reel follows the pickup width and the hopper pivots around its rear edge', () => {
   for (const width of [2.4, 4.2]) {
     const reel = cartReel(width);
+    const rail = reelRail(width);
+    assert.equal(rail.geometry, reelRail(width).geometry);
+    assert.ok(Math.abs(new THREE.Box3().setFromObject(rail).max.x - width / 2) < 0.16);
     assert.equal(reel.geometry, cartReel(width).geometry);
     const bounds = new THREE.Box3().setFromObject(reel);
     assert.ok(Math.abs(bounds.max.x - width / 2) < 0.1);
@@ -40,6 +84,37 @@ test('the cart reel follows the pickup width and the hopper pivots around its re
 const { buildPerson, animatePerson, releasePerson, SWING_IMPACT } = await import('../web/js/people.js');
 const { groundShade } = await import('../web/js/groundshade.js');
 const { treeCrown, distantGolfer } = await import('../web/js/pocketmuni.js');
+
+test('Pocket Muni faces share buffers and recover independently after a hit or payout', () => {
+  const a = buildPerson({ seed: 'A', pocket: true, staff: true, low: true });
+  const b = buildPerson({ seed: 'B', pocket: true });
+  const original = b.parts.face.geometry;
+  function check(p, mode, expected, extra = {}) {
+    animatePerson(p, 0.05, { mode, ...extra });
+    const g = p.parts.face.geometry;
+    assert.equal(g.name, expected);
+    for (const attr of ['position', 'normal', 'color']) assert.ok(g.attributes[attr].array.every(Number.isFinite));
+    return g;
+  }
+  a.joy = 1;
+  const joy = check(a, 'idle', 'joy');
+  assert.equal(b.parts.face.geometry, original);
+  assert.equal(check(b, 'cheer', 'joy'), joy);
+  a.setHardHat(true);
+  check(a, 'knocked', 'bonk', { dizzy: true });
+  check(a, 'idle', 'dizzy', { dizzy: true });
+  for (let i = 0; i < 12; i++) animatePerson(a, 0.1, { mode: 'idle' });
+  assert.equal(a.joy, 0);
+  a.anim.time = 0;
+  check(a, 'idle', a.personality);
+  a.anim.time = 3 + a.sd * 2 - a.sd * 4;
+  check(a, 'idle', 'blink');
+  check(b, 'address', 'focus');
+  check(b, 'swing', 'grin', { k: SWING_IMPACT + 0.1 });
+  check(b, 'sulk', 'sulk');
+  releasePerson(a);
+  releasePerson(b);
+});
 
 test('Pocket Muni figures retain swing targets, interchangeable gear and independent poses', () => {
   const opts = { seed: 'crew', staff: true, low: true };

@@ -182,40 +182,88 @@ const foreGeo = (skin, sleeve) => cached(`fore|${skin}|${sleeve}`, () => {
   return merge([arm, ell(0.05, 1, 1, 1, 0, D.FA / 2, 0, skin, 8, 6)]);
 });
 
-// Pocket Muni keeps the same joints and grip targets. The face, hair and cap
-// share one vertex-coloured draw, including the catchlights and smile.
-function pocketHead(skin, style, hair, hatStyle, hat, expression) {
-  return cached(`muniFace|${expression}|${skin}|${style}|${hair}|${hatStyle}|${hat}`, () => {
+// One extra draw per full Pocket Muni character. Expressions share a fixed
+// set of buffers across every complexion, outfit and hat.
+let faces;
+function makeFaces() {
+  const library = {};
+  const ink = 0x241624, cream = 0xfffbed;
+  for (const mood of ['smile', 'laugh', 'grin', 'blink', 'focus', 'joy', 'sulk', 'bonk', 'dizzy']) {
+    const parts = [];
+    // Draw in the tangent plane, then wrap the entire drawing around the cheeks.
+    const oval = (x,y,w,h,color,angle=0,z=0) => parts.push(paint(new THREE.SphereGeometry(1,10,6)
+      .scale(w,h,0.002).rotateZ(angle).translate(x,y,z), color));
+    const arc = (x,y,r,start,len) => parts.push(paint(new THREE.TorusGeometry(r,0.004,5,10,len)
+      .rotateZ(start).translate(x,y,0), ink));
+    for (const side of [-1,1]) {
+      const x = side * 0.044;
+      if (mood === 'bonk') {
+        for (const d of [-1,1]) oval(x,0.118,0.022,0.006,ink,d*0.8);
+      } else if (mood === 'dizzy') {
+        oval(x,0.118,0.021,0.023,ink);
+        oval(x,0.118,0.016,0.018,cream,0,0.003);
+        oval(x+0.007*side,0.118+0.006*side,0.008,0.009,ink,0,0.006);
+      } else if (mood === 'joy') arc(x,0.11,0.018,0.3,Math.PI-0.6);
+      else if (mood === 'blink' || mood === 'sulk') oval(x,0.115,0.018,0.004,ink,side*0.1);
+      else {
+        oval(x,0.117,0.016,mood === 'focus' ? 0.016 : 0.022,ink);
+        oval(x-0.004,0.124,0.0058,0.006,cream,0,0.004);
+        oval(x+0.005,0.108,0.003,0.003,0xffcf93,0,0.003);
+      }
+      if (mood !== 'bonk' && mood !== 'blink') {
+        const angle = mood === 'focus' ? 0.5 : mood === 'sulk' ? -0.57 : mood === 'grin' ? 0.22 : -0.19;
+        oval(x,mood === 'focus' ? 0.137 : 0.149,0.019,0.005,ink,side*angle,0.002);
+      }
+    }
+    if (mood === 'sulk') arc(0,0.051,0.029,0.68,1.78);
+    else if (mood === 'focus') oval(0.007,0.077,0.018,0.004,ink,0.12);
+    else if (mood === 'bonk' || mood === 'dizzy') oval(0,0.074,0.013,0.015,ink);
+    else if (mood === 'smile' || mood === 'blink') arc(0,0.109,0.036,-2.35,1.7);
+    else {
+      const grin = mood === 'grin';
+      oval(0,0.074,0.033,grin ? 0.015 : 0.023,0x441924);
+      oval(0,0.082,0.026,grin ? 0.009 : 0.006,cream,0,0.003);
+      if (!grin) oval(0,0.061,0.018,0.007,0xff6164,0,0.003);
+    }
+    const geo = merge(parts), pos = geo.attributes.position;
+    for (let i=0; i<pos.count; i++) {
+      const x = pos.getX(i)/0.1144, y = (pos.getY(i)-0.124)/0.11;
+      pos.setZ(i,pos.getZ(i)+0.004+0.11*Math.sqrt(1-x*x-y*y));
+    }
+    geo.computeVertexNormals();
+    geo.name = mood;
+    library[mood] = geo;
+  }
+  return library;
+}
+
+function pocketHead(skin, style, hair, hatStyle, hat) {
+  return cached(`muniFace|${skin}|${style}|${hair}|${hatStyle}|${hat}`, () => {
     const parts = [ell(0.11, 1.04, 1, 1, 0, 0.124, 0, skin, 18, 12)];
-    const ink = 0x22151e;
-    const blush = new THREE.Color(skin).lerp(new THREE.Color(0xff6646), 0.35).getHex();
-    const brow = [0.08, -0.22, 0.26][expression];
+    const blush = new THREE.Color(skin).lerp(new THREE.Color(0xff573c), 0.44).getHex();
     for (const s of [-1, 1]) {
       parts.push(ell(0.024, 0.82, 1, 0.72, s * 0.11, 0.113, 0, skin, 8, 6),
-        ell(0.014, 0.91, 1.42, 0.55, s * 0.043, 0.119, 0.101, ink, 10, 7),
-        ell(0.0046, 1, 1, 0.6, s * 0.043 - 0.003, 0.126, 0.108, 0xfff8ec, 6, 4),
-        ell(0.015, 1, 0.49, 0.36, s * 0.063, 0.096, 0.088, blush, 8, 5),
-        paint(new THREE.SphereGeometry(0.017, 8, 5).scale(1, 0.3, 0.33).rotateZ(s * brow).rotateY(s * 0.38).translate(s * 0.044, 0.15, 0.099), ink));
+        ell(0.012, 0.9, 1, 0.52, s * 0.114, 0.113, 0.012, blush, 7, 5),
+        paint(new THREE.SphereGeometry(0.018, 8, 5).scale(1,0.46,0.32)
+          .rotateY(s*0.62).translate(s*0.064,0.092,0.086), blush));
     }
-    parts.push(ell(0.012, 1, 0.78, 1, 0, 0.099, 0.108, shade(skin, 0.87), 8, 5));
-    if (expression === 0) {
-      parts.push(paint(new THREE.TorusGeometry(0.027, 0.0037, 5, 10, 1.92)
-        .rotateZ(-2.53).translate(0, 0.107, 0.102), ink));
-    } else {
-      const grin = expression === 2;
-      parts.push(ell(0.028, 1, grin ? 0.43 : 0.68, 0.3, 0, 0.079, 0.099, 0x521f23),
-        ell(0.02, 1, grin ? 0.35 : 0.19, 0.22, 0, grin ? 0.081 : 0.085, 0.105, 0xfff9e9, 8, 5));
-      if (!grin) parts.push(ell(0.014, 1, 0.43, 0.25, 0, 0.069, 0.104, 0xfb6259, 8, 5));
-    }
+    parts.push(ell(0.014, 1, 0.78, 1, 0, 0.1, 0.108, shade(skin, 0.87), 8, 5));
     if (style !== 'bald') {
       parts.push(paint(new THREE.SphereGeometry(0.12, 14, 7, 0, Math.PI * 2, 0, 1.65)
         .scale(1, 0.95, 1).rotateX(-0.55).translate(0, 0.129, -0.005), hair));
       for (const s of [-1, 1]) parts.push(ell(0.022, 0.82, 1.5, 1.65, 0.097 * s, 0.148, 0.029, hair, 8, 5));
+      if (style !== 'buzz') for (const side of [-1,1]) {
+        parts.push(ell(0.024,1,1.2,1,side*0.092,0.145,0.067,hair,8,5),
+          ell(0.02,1,1,1,side*0.076,0.158,0.087,hair,8,5),
+          ell(0.018,1,1.2,1,side*0.104,0.133,0.039,hair,7,5));
+      }
       if (style === 'long') parts.push(ell(0.063, 1, 1.13, 1.35, 0, 0.085, -0.135, hair));
     }
     if (hatStyle === 'cap' || hatStyle === 'visor') {
       if (hatStyle === 'cap') parts.push(paint(new THREE.SphereGeometry(0.13, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2)
-        .scale(1, 0.82, 1).translate(0, 0.171, -0.003), hat));
+        .scale(1, 0.82, 1).translate(0, 0.171, -0.003), hat),
+        ell(0.024,1,1,0.44,0,0.214,0.115,0xfff4d2,10,6),
+        ell(0.012,1,0.5,1,0,0.277,-0.003,shade(hat,0.62),8,4));
       parts.push(cyl(0.13, 0.131, 0.018, 16, 0, 0.17, -0.003, hat),
         ell(0.105, 1, 0.087, 0.62, 0, 0.17, 0.091, hat, 14, 5));
     } else if (hatStyle !== 'none') parts.push(hatGeo(hatStyle, hat).clone());
@@ -223,16 +271,25 @@ function pocketHead(skin, style, hair, hatStyle, hat, expression) {
   });
 }
 
-function pocketChest(shirt, staff, vest) {
-  return cached(`muniBody|${shirt}|${staff}|${vest}`, () => {
+function pocketChest(shirt, staff, vest, stripe) {
+  return cached(`muniBody|${shirt}|${staff}|${vest}|${stripe}`, () => {
     const profile = [[0.01,-0.05],[0.18,-0.04],[0.22,0],[0.235,0.16],[0.215,0.39],[0.2,0.49],[0.145,0.555],[0.01,0.58]];
-    const body = lathe(profile, [0.06, 0.13, 0.47], (x,y) => {
+    const body = lathe(profile, staff ? [0.06, 0.13, 0.47] : [0.28, 0.36, 0.47], (x,y) => {
       if (y < 0) return 0x423531;
+      if (!staff && stripe && y > 0.28 && y < 0.36) return 0xfff1ca;
       if (!staff || y > 0.47) return shirt;
       return y > 0.06 && y < 0.13 ? 0xffefb6 : vest;
     }, 16);
-    if (!staff) return body;
     const parts = [body];
+    if (!staff) {
+      for (const s of [-1,1]) parts.push(paint(new THREE.BoxGeometry(0.09,0.094,0.04)
+        .rotateZ(s*0.55).rotateY(s*0.36).translate(s*0.063,0.458,0.184),shade(shirt,0.62)));
+      parts.push(ell(0.013,1,1,1,0,0.393,0.216,0xfff4d0,6,4));
+      return merge(parts);
+    }
+    parts.push(paint(new THREE.BoxGeometry(0.024,0.46,0.026).rotateX(-0.08).translate(0,0.237,0.222),0x603329),
+      paint(new THREE.BoxGeometry(0.11,0.067,0.027).rotateY(-0.42).translate(-0.099,0.334,0.212),0x135453),
+      paint(new THREE.BoxGeometry(0.076,0.02,0.022).rotateY(-0.42).translate(-0.108,0.336,0.23),0xffdb73));
     for (const s of [-1, 1]) for (const z of [-1, 1]) {
       parts.push(paint(new THREE.BoxGeometry(0.047, 0.37, 0.036)
         .rotateX(-z * 0.13).translate(s * 0.102, 0.294, z * 0.191), 0xffefb6));
@@ -250,9 +307,20 @@ const pocketForearm = (skin, staff) => cached(`muniArm|${skin}|${staff}`, () => 
 });
 
 const pocketShin = (pants, shoe) => cached(`muniShin|${pants}|${shoe}`, () => merge([
-  paint(new THREE.CapsuleGeometry(0.098, 0.30, 3, 8), pants),
+  paint(new THREE.CapsuleGeometry(0.098, 0.195, 3, 8).translate(0,0.055,0), pants),
+  cyl(0.103,0.102,0.048,10,0,-0.048,0,shade(pants,0.74)),
+  cyl(0.098,0.1,0.105,10,0,-0.122,0,shoe),
+  paint(new THREE.BoxGeometry(0.102,0.019,0.045).translate(0,-0.097,0.098),0xffcd77),
   ell(0.101, 1, 0.84, 1.52, 0, -0.16, 0.049, shoe),
   ell(0.101, 1.02, 0.35, 1.53, 0, -0.221, 0.049, 0x342a2b),
+]));
+
+// Tinted wellies must cover the wide trouser cuff and the merged shoe.
+const pocketBoot = () => cached('muniWellie', () => merge([
+  cyl(0.111,0.11,0.235,12,0,-0.049,0,0xffffff),
+  cyl(0.115,0.115,0.032,12,0,0.065,0,0xbbbbbb),
+  ell(0.114,1,0.88,1.52,0,-0.152,0.049,0xffffff,12,8),
+  cyl(0.113,0.111,0.04,12,0,-0.235,0,0x342c30).scale(1,1,1.49).translate(0,0,0.049),
 ]));
 
 function headGeo(skin, hairStyle, hair, hatStyle, hat) {
@@ -467,13 +535,14 @@ function buildPersonNow(opts) {
     const shin = mk(pocket ? pocketShin(pants, staff ? 0x95542f : shoe) : shinGeo(pants, skin, shoe, shorts), knee, 0, -D.SL / 2, 0);
     if (pocket) { thigh.scale.set(1.4, 1.09, 1.4); hip.position.x *= 1.14; }
     legs[key] = { hip, knee, thigh, shin };
-    const boot = new THREE.Mesh(bootGeo(), bootMat); boot.position.y = -D.SL / 2 - D.foot; boot.visible = false; shin.add(boot); bootsP.push(boot);
-    if (pocket) boot.scale.set(1.46, 1.3, 1.4);   // fb2-washables: hidden with the shin when the rig takes over
+    const boot = new THREE.Mesh(pocket ? pocketBoot() : bootGeo(), bootMat);
+    if (!pocket) boot.position.y = -D.SL / 2 - D.foot;
+    boot.visible = false; shin.add(boot); bootsP.push(boot);
   }
   const pelvis = mk(pelvisGeo(pants), rig, 0, D.hipY, 0); pelvis.scale.set(build, 1, 1);
   const torso = new THREE.Group(); torso.position.y = D.hipY; rig.add(torso);
   const vest = opts.vest != null ? hexOf(opts.vest) : VEST;
-  const chest = mk(pocket ? pocketChest(shirt, staff, vest) : torsoGeo(shirt, skin, !!staff, vest), torso); chest.castShadow = true;
+  const chest = mk(pocket ? pocketChest(shirt, staff, vest, !staff && rv[15] < 0.45) : torsoGeo(shirt, skin, !!staff, vest), torso); chest.castShadow = true;
   const bz = 0.62 * (0.95 + 0.1 * (build - 0.92) / 0.2);
   chest.scale.set(build, 1, bz);
   const head = new THREE.Group(); head.position.set(0, D.sY + 0.06, 0.01); torso.add(head);
@@ -482,10 +551,13 @@ function buildPersonNow(opts) {
     pelvis.scale.set(build * 1.3, 1.24, 1.34);
   }
   const makeHead = pocket ? pocketHead : headGeo;
-  const headMesh = mk(makeHead(skin, hairStyle, hair, hatStyle, hatCol, Math.floor(rv[14] * 3)), head);
+  const headMesh = mk(makeHead(skin, hairStyle, hair, hatStyle, hatCol), head);
+  const personality = pick(['smile','laugh','grin'],rv[14]);
+  if (pocket) faces ??= makeFaces();
+  const face = pocket ? mk(faces[personality], headMesh) : null;
   const uniform = pocket && staff, low = !!opts.low;
   const capFace = headMesh.geometry;
-  const plainFace = uniform ? pocketHead(skin, hairStyle === 'long' ? 'short' : hairStyle, hair, 'none', 0, Math.floor(rv[14] * 3)) : null;
+  const plainFace = uniform ? pocketHead(skin, hairStyle === 'long' ? 'short' : hairStyle, hair, 'none', 0) : null;
   const hardHat = mk(uniform ? cached('workHat|' + low, () => workwear.hardHat(low)) : hardHatGeo(), head);
   const mattress = mk(uniform ? cached('quilt|' + low, () => workwear.mattress(low)) : mattressGeo(false), torso);
   const suitBody = mk(uniform ? cached('plate|' + shirt + low, () => workwear.breastplate(shirt, low)) : suitGeo(false, low), torso);
@@ -519,8 +591,9 @@ function buildPersonNow(opts) {
   }
   const p = {
     root,
-    parts: { body, rig, torso, head, headMesh, chest, hardHat, mattress, suitBody, helmet, pelvis, legL: legs.L, legR: legs.R, armL, armR, club, bucket, tube, wand, bag, knife, karambit, pack },
+    parts: { body, rig, torso, head, headMesh, face, chest, hardHat, mattress, suitBody, helmet, pelvis, legL: legs.L, legR: legs.R, armL, armR, club, bucket, tube, wand, bag, knife, karambit, pack },
     carry: 'none', slash: -1, club: false, clubKind: iron ? 'iron' : 'driver',
+    personality, joy: 0,
     height, build, pocket, sd: (hashStr(String(seed)) % 1000) / 1000,
     ball: new THREE.Vector3(),         // root-local ground point of the ball in address/swing
     anim: { mode: null, t: 0, time: 0, phase: 0, blend: 1, dur: 0.2, prev: null, from: newPose(), cur: newPose(), tgt: newPose() },
@@ -996,6 +1069,25 @@ export function animatePerson(p, dt, state = { mode: 'idle' }) {
   if (p.slash >= 0) p.slash = p.slash + dt / 0.28 >= 1 ? -1 : p.slash + dt / 0.28;   // fb2-washer: the knife swing (hand.js KNIFE.ANIM)
   if (mode === 'walk' || mode === 'carry') A.phase += dt * (0.35 + 0.45 * Math.max(0, state?.speed ?? 1.4)) * TAU;
   computePose(p, A.tgt, mode, state, A);
+  if (p.parts.face) {
+    p.joy = Math.max(0, p.joy - dt);
+    const blink = A.time > 0.2 && (A.time + p.sd * 4) % (3 + p.sd * 2) < 0.12;
+    let mood = p.personality;
+    if (mode === 'knocked' || p.impact) mood = 'bonk';
+    else if (state?.dizzy) mood = 'dizzy';
+    else if (mode === 'sulk' || mode === 'facepalm') mood = 'sulk';
+    else if (mode === 'cheer' || p.joy > 0) mood = 'joy';
+    else if (mode === 'address' || mode === 'swing') mood = state?.k > SWING_IMPACT ? 'grin' : 'focus';
+    else if (blink) mood = 'blink';
+    else if (state?.speed > 3.5) mood = 'laugh';
+    p.parts.face.geometry = faces[mood];
+    if (!state?.reduceMotion && mode === 'idle') {
+      const glance = Math.max(0, Math.sin(A.time * 1.25 + p.sd * TAU)) ** 4;
+      A.tgt.hy += (p.sd < 0.5 ? -0.33 : 0.33) * glance;
+      A.tgt.hz += (p.personality === 'grin' ? -0.11 : 0.08) * glance;
+      if (mood === 'joy') A.tgt.hx -= 0.21 * Math.sin(p.joy * Math.PI);
+    }
+  }
   A.blend = Math.min(1, A.blend + dt / A.dur);
   const e = A.blend * A.blend * (3 - 2 * A.blend);
   for (const k of KEYS) A.cur[k] = A.from[k] + (A.tgt[k] - A.from[k]) * e;

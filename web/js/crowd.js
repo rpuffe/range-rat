@@ -96,7 +96,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
     });
   }
 
-  function update(dt, camera) {
+  function update(dt, camera, reduceMotion = false) {
     dt = Math.min(dt, 0.1); t += dt; frame++;
     if ((rankT -= dt) <= 0) { rankT = 0.4; if (camera) rank(camera); }
     let nLite = 0;
@@ -139,6 +139,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
           state = f.k >= 0 ? { mode: 'swing', k: Math.min(1, f.k) } : { mode: 'address' };
         } else state = { mode: 'idle' };
         if (f.st !== 'playing') f.k = -1;
+        state.reduceMotion = reduceMotion;
         animatePerson(p, adt, state);
       } else if (f.lite) {
         f.lite.visible = show;

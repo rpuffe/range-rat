@@ -60,7 +60,8 @@ import { createCartWear } from './cartwear.js';   // gas gauge, dents and smoke 
 import { BREAK_AT, BREAK_LINES, atMachine } from './breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
 import { GARAGE, GARAGE_LINES, atPump, cartAtPump, cartToServe, cartToPour, anyDry, fuelOf, wearOf, fuelState, cartSpeedMul, wearTone, tankPrompt } from './garagerules.js';
 import { createMower } from './mower.js';
-import { cartCage, cartHopper, cartReel, collector, fryStock, hopperLoad, kitchenFront, pushPicker } from './pocketmuni.js';
+import { cartCage, cartHopper, cartReel, reelRail, collector, fryStock, hopperLoad, kitchenFront, pushPicker } from './pocketmuni.js';
+import { crewChassis } from './municart.js';
 import { dressCart } from './cartmodel.js';
 import { roofSensor, tickSensor } from './waymow.js';   // fb4-auto: the WayMow roof sensor
 import { dressGaryFigure, tickGaryFigure } from './garyfig.js';   // design/assets-people.md: the rigged Gary in his cart
@@ -430,10 +431,20 @@ const drops = Array.from({ length: SPRAY_N }, () => ({ life: 0, p: new THREE.Vec
 let dropNext = 0;
 
 // ---------------------------------------------------------------- the cart
-// A white utility cart with a wire cage over the seat, gang reels out front,
-// a hopper behind, and four bullseye targets on the cage that light up on a ping.
-// Origin at the cart's middle on the ground, facing -z.
-function buildCart() {
+// Both carts face -Z. Gary and the classic setting use a simple driver.
+function cartDriver(parent, simple) {
+  const driver = new THREE.Group();
+  driver.visible = false;
+  parent.add(driver);
+  if (!simple) return { driver };
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.55, 4, 10), lambert(0xffffff));
+  torso.position.set(0, 1.35, 0.2); driver.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10), lambert(0xf1c9a5));
+  head.position.set(0, 1.9, 0.2); driver.add(head);
+  return { driver, torso };
+}
+
+function regionalCart() {
   const g = new THREE.Group();
   const white = lambert(0xf2efe6), dark = lambert(0x2b2b30), green = lambert(0x2e7d4f);
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 2.4), white);
@@ -447,18 +458,18 @@ function buildCart() {
     const w = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.22, 14), dark);
     w.rotation.z = Math.PI / 2; w.position.set(x, 0.3, z); w.castShadow = true; g.add(w); wheels.push(w);
   }
-  const cage = cartCage(); g.add(cage);
-  // Bullseyes on the cage: left, right, back, and one on the roof.
-  const targets = [];
-  const ring = (r, c) => new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
-  for (const [pos, rot] of [[[-0.79, 1.55, 0.05], [0, -Math.PI / 2, 0]], [[0.79, 1.55, 0.05], [0, Math.PI / 2, 0]], [[0, 1.55, 0.92], [0, 0, 0]], [[0, 2.34, 0.05], [-Math.PI / 2, 0, 0]]]) {
-    const t = new THREE.Group();
-    const outer = ring(0.32, 0xd9382b), mid = ring(0.21, 0xffffff), bull = ring(0.1, 0xd9382b);
-    mid.position.z = 0.005; bull.position.z = 0.01;
-    t.add(outer, mid, bull); t.position.set(...pos); t.rotation.set(...rot);
-    t.userData.mats = [outer.material, bull.material];
-    targets.push(t); g.add(t);
-  }
+  // Whoever's driving.
+  const { driver, torso } = cartDriver(g, true);
+  const v = { g, body, hood, wheels, seat, driver, torso };
+  dressCart(v);
+  scene.add(g);
+  return v;
+}
+
+function buildCart() {
+  const chassis = crewChassis();
+  const { g, model } = chassis;
+  const cage = cartCage(); model.add(cage);
   // Gang reels out front: one bank of discs, rebuilt when the tier changes.
   const reels = new THREE.Group(); reels.position.set(0, 0.28, -CART.REEL_AHEAD); g.add(reels);
   // The hopper behind the seat; its white fill rises with the load.
@@ -469,43 +480,27 @@ function buildCart() {
   fill.position.set(0, 0, -0.3); fill.scale.y = 0.001; tipper.add(fill);
   const loadTop = hopperLoad();
   loadTop.position.z = -0.3; loadTop.visible = false; tipper.add(loadTop);
-  // Whoever's driving.
-  const driver = new THREE.Group();
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.55, 4, 10), lambert(0xffffff));
-  torso.position.set(0, 1.35, 0.2); driver.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10), lambert(0xf1c9a5));
-  head.position.set(0, 1.9, 0.2); driver.add(head);
-  driver.visible = false; g.add(driver);
-  // Mud: splotches that appear as the mud builds up, each at its own threshold.
-  const mudMat = lambert(0x913d18), splotches = [];
-  for (let i = 0; i < 16; i++) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.12 + Math.random() * 0.12, 8, 6), mudMat);
-    const side = i % 4;
-    if (side < 2) m.position.set(side ? 0.71 : -0.71, 0.4 + Math.random() * 0.35, -1.1 + Math.random() * 2.2);
-    else m.position.set(-0.6 + Math.random() * 1.2, 0.35 + Math.random() * 0.3, side === 2 ? -1.21 : 1.21);
-    m.scale.set(side < 2 ? 0.25 : 1, 1, side < 2 ? 1 : 0.25);
-    m.userData.at = (i + 0.5) / 16;
-    m.visible = false; splotches.push(m); g.add(m);
-  }
-  const sensor = roofSensor(); g.add(sensor.g);   // fb4-auto: WayMow's spinning roof sensor (hidden until it's owned)
+  const { driver, torso } = cartDriver(model, CLASSIC);
+  const sensor = roofSensor(); model.add(sensor.g);
   scene.add(g);
-  const v = { g, targets, reels, fill, loadTop, tipper, tipK: 0, driver, torso, body, cage, splotches, reelWidth: 0, flash: 0, wheelSpin: 0, hood, seat, wheels, sensor };   // round 11: the hood wears the cart paint
-  dressCart(v);   // the models pilot: the golf-cart model over these primitives, once it has loaded (cartmodel.js)
-  return v;
+  return { ...chassis, reels, fill, loadTop, tipper, tipK: 0, driver, torso, cage, reelWidth: 0, flash: 0, sensor };
 }
 function setReels(c, width) {
   if (c.reelWidth === width) return;
   c.reels.clear();
   c.reels.add(cartReel(width));
+  if (c.rail) c.g.remove(c.rail);
+  c.rail = reelRail(width);
+  c.rail.position.z = c.reels.position.z;
+  c.g.add(c.rail);
   c.reelWidth = width;
 }
 // Gary from Regional: a white cart flying a Dimples pennant.
 let garyView = null;
 const garyPose = { x: 60, z: 14, yaw: 0 };
 function buildGary() {
-  const v = buildCart();
+  const v = regionalCart();
   v.body.material = lambert(0xffffff);
-  v.cage.visible = false; v.targets.forEach(t => (t.visible = false)); v.reels.visible = false;
   v.driver.visible = true; v.torso.material.color.set(0x2b3a67);      // navy blazer
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.6), lambert(0xcccccc));
   pole.position.set(0.6, 1.6, 1.0); v.g.add(pole);
@@ -778,6 +773,10 @@ function onEvent(e) {
   if (e.t === 'dragon') flyDragon(e);   // fb4 dragon: the daily fly-by, the server's moment
   if (e.t === 'dragonwarn') warnDragon(e);   // fb4 eggs: its growl over the hills, DRAGON.WARN s before
   if (e.t === 'badge') feed(gainNote(e.id, e.by === me.id ? 'You' : nameOf(e.by)), crew.players.find(p => p.id === e.by)?.color);   // wave 4: a badge changed hands (the feed, never the centre)
+  if ((e.t === 'cash' && e.n > 0) || (e.t === 'washed' && e.id != null)) {
+    const earner = others.get(e.by);
+    if (earner) earner.person.joy = 1;
+  }
   feelEvent(e);
   fun.event(e);   // wave 3: the till, the goal's confetti, the haul's coins
   if (e.t === 'deckFall') onDeckFall(e);   // council round 10 #4: the Deck Cam (views/deck.js plays the fall)
@@ -2677,6 +2676,7 @@ function frameBody(now) {
     }
     v.g.position.set(P.x, 0, P.z);
     v.g.rotation.y = P.yaw;
+    v.calm = SET.get().reduceMotion;
     const spin = mine ? P.v : 0;
     for (const r of v.reels.children) r.rotation.x -= spin * dt / 0.26;
     tickSensor(v.sensor, !!my.autopilot, !c.driver && crew.phase === 'shift', dt);   // fb4-auto: WayMow (an undriven cart drives itself all shift)
@@ -2696,12 +2696,13 @@ function frameBody(now) {
     }
     if (!(c.tip > 0)) v.pouring = false;
     const mud = c.mud ?? 0;
-    for (const m of v.splotches) m.visible = mud > m.userData.at;
+    v.dirt.count = Math.max(0, Math.min(16, Math.ceil(mud * 16 - 0.5)));
+    v.dirt.visible = v.dirt.count > 0;
     v.body.material.color.setRGB(0.95 - 0.45 * mud, 0.94 - 0.55 * mud, 0.9 - 0.65 * mud);
     // A ping lights the bullseyes up, then they fade back.
     v.flash = Math.max(0, v.flash - dt * 1.5);
     const glow = v.flash > 0 && (v.flash * 12) % 2 > 1;
-    for (const t of v.targets) for (const m of t.userData.mats) m.color.set(glow ? 0xfff27a : 0xd9382b);
+    v.marks.material.color.setHex(glow ? 0xfff27a : 0xd9382b);
   });
   if (!engine && drivingNow) engine = SFX.cartEngine();
 
@@ -2739,11 +2740,11 @@ function frameBody(now) {
     o.person.setSuit(!!crew.up?.suit && !!crew.up?.mattress && !!crew.up?.hardhat);   // fb2-knight
     o.person.setHardHat(!!crew.up?.hardhat);   // fb-gary: the Hard hats upgrade shows on every Rat
     if (o.drum && mode === 'walk') o.drum.rotation.x -= speed * dt / 0.28;
-    animatePerson(o.person, dt, { mode, speed });
+    animatePerson(o.person, dt, { mode, speed, dizzy: o.dizzy > 0, reduceMotion: SET.get().reduceMotion });
     if (o.dizzy > 0 && !(o.down > 0)) o.dizzy = Math.max(0, o.dizzy - dt);
     if (o.dizzy > 0 || o.stars?.visible) tickDizzy(o, o.dizzy, sceneT);   // fb4-dizzy: the stars round their head
   }
-  crowd.update(dt, camera);
+  crowd.update(dt, camera, SET.get().reduceMotion);
   for (const t of scenery.shadeTrees) {
     if ((me.x - t.x) ** 2 + (me.z - t.z) ** 2 < 65 ** 2) shade.cast(t.x, t.z, 0, 5.2 * t.s, 3.6 * t.s);
   }

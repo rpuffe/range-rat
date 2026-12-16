@@ -31,6 +31,11 @@ clones share geometry and materials, so animate transforms per player.
 Keep the cart reel width tied to `cartReel` in `sim.js` and the hopper
 contents parented to the tipping hinge.
 
+Crew carts use `web/js/municart.js`. Keep ride animation on the visual model
+and wheels so the pickup reel, camera and tipping hinge follow the actual
+cart pose. The four targets share two draws and mud patches use one
+instanced mesh per cart. Only Gary loads the imported `cart.glb`.
+
 The crew and nearby golfers use the Pocket Muni proportions in
 `web/js/people.js`. The seated driver is baked from the same parts on a
 change of driver or outfit. Gary still uses his skinned model. Distant
@@ -88,6 +93,12 @@ Keep the fairway's `macro` low in `main.js`: blotchy grass reads as dirt. Use th
 crown only beside the yard. The return landmarks project into the same
 bounded ground shadow buffer as the players. The first lobby frames have
 no crew upgrades yet, so field returns default to tier zero.
+
+Full Pocket Muni characters in `web/js/people.js` share nine expression
+buffers. The face is one child mesh of the procedural head, so headgear
+swaps keep the expression and seated drivers still bake to one draw.
+Distant golfers use the existing simplified model. Only named yard washes
+trigger a smile, since hopper wash batches also emit `washed`.
 
 Pocket Muni crew gear uses the cached, vertex-coloured meshes in
 `web/js/workwear.js`. Keep the seated driver merged and refresh it on

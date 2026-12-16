@@ -19,6 +19,7 @@ import { BASKET } from './layout.js';
 import { LINE_Z, WALK_Z } from './bays.js';
 import { siloFill } from './basket.js';   // round 11: the dispenser window reads the silo supply
 import { MAP, cartAfloat } from './map.js';
+import { ride } from './municart.js';
 import { createAmphKit } from './cartamph.js';   // carts lane: the ATV / duck kit
 import { WASHER_POS } from './washer.js';
 import { cloudBank } from './park.js';
@@ -924,34 +925,19 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
   });
   function decorateCart(v) {
     if (v.props) return;
-    const P = { lastX: v.pose?.x ?? v.g.position.x, lastZ: v.pose?.z ?? v.g.position.z, wheels: [], mudMat: null, reelW: -1, shroud: null, wet: null };
+    const P = { lastX: v.pose?.x ?? v.g.position.x, lastZ: v.pose?.z ?? v.g.position.z, mudMat: null, wet: null };
     v.props = P;
-    v.g.traverse(o => { const p = o.geometry?.parameters; if (o.isMesh && o.geometry.type === 'CylinderGeometry' && p.radiusTop === 0.3 && p.height === 0.22) P.wheels.push(o); });
-    for (const w of P.wheels) {
-      add(w, merge([[new THREE.CylinderGeometry(0.15, 0.15, 0.23, 10), null], [new THREE.BoxGeometry(0.26, 0.232, 0.04), null]]), M(0xd8d4c8, 0.5, 0.4), 0, 0, 0);
-    }
     P.mudMat = new THREE.MeshLambertMaterial({ map: mudTex, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const band = merge([
       [new THREE.PlaneGeometry(2.4, 0.42), mtx(0.705, 0.52, 0, 0, Math.PI / 2)], [new THREE.PlaneGeometry(2.4, 0.42), mtx(-0.705, 0.52, 0, 0, -Math.PI / 2)],
       [new THREE.PlaneGeometry(1.4, 0.42), mtx(0, 0.52, -1.205, 0, Math.PI)], [new THREE.PlaneGeometry(1.4, 0.42), mtx(0, 0.52, 1.205)],
     ]);
-    const bm = new THREE.Mesh(band, P.mudMat); bm.renderOrder = 2; v.g.add(bm);
+    const bm = new THREE.Mesh(band, P.mudMat); bm.renderOrder = 2; v.model.add(bm);
     P.mudMesh = bm;
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 3.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softDot, color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
     blob.position.y = 0.015; blob.renderOrder = 1; v.g.add(blob);
     P.wet = makeWettable(v.body);
   }
-  function decorateReels(v) {
-    const P = v.props;
-    if (P.reelW === v.reelWidth) return;
-    P.reelW = v.reelWidth;
-    if (!P.shroud) {
-      P.shroud = add(v.g, new THREE.CylinderGeometry(0.048, 0.048, 1, 8), M(0xff831b, 0.55, 0.3), 0, 0.62, v.reels.position.z, { rz: Math.PI / 2 });   // the reel frame's top rail
-    }
-    P.shroud.scale.y = Math.max(0.5, v.reelWidth + 0.1);
-    P.shroud.visible = v.reels.visible;
-  }
-
   // ---------------------------------------------------------------- MOW-E
   const mow = { root: scene.getObjectByName('mower'), deck: scene.getObjectByName('mower-shell'), last: new THREE.Vector3() };
 
@@ -1157,13 +1143,12 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
     for (const v of cartViews) {
       if (!v) continue;
       decorateCart(v);
-      decorateReels(v);
       const P = v.props, x = v.g.position.x, z = v.g.position.z;
       const dx = x - P.lastX, dz = z - P.lastZ; P.lastX = x; P.lastZ = z;
       const fwd = -(dx * Math.sin(v.g.rotation.y) + dz * Math.cos(v.g.rotation.y));   // + going forward (-z local)
       const d = Math.abs(dx) + Math.abs(dz) > 5 ? 0 : fwd;                               // ignore teleports
       if (amph > 0 || v.amph) amphKit.update(v, amph, cartAfloat(x, z, { amph }), performance.now() / 1000, d);   // carts lane: ATV tyres / duck floats
-      for (const w of P.wheels) w.rotation.x -= rollAngle(d, 0.3);
+      ride(v, d, dt, amph, v.calm);
       if (!v.pose || v.pose.v === 0) for (const r of v.reels.children) r.rotation.x -= rollAngle(d, 0.26);   // the ones main.js doesn't spin
       const mud = Math.min(1, crew()?.carts?.[cartViews.indexOf(v)]?.mud ?? crew()?.cart?.mud ?? 0);
       P.mudMat.opacity = Math.min(1, Math.sqrt(mud) * 1.25);

@@ -14,7 +14,7 @@ The in-game credit is one line, on the join screen's Credits button and as the l
 no titles, files or venues there, so nothing is spoiled). Keep each author in bold after "by", and each licence as a
 creativecommons.org link.
 
-## cart.glb: the crew carts and Gary's cart (web/js/cartmodel.js)
+## cart.glb: Gary's regional cart (web/js/cartmodel.js)
 
 - **"Golf cart"** by **Eric Wilson**, licensed under
   [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The owner approved this CC-BY model (no CC0 golf cart
@@ -22,8 +22,8 @@ creativecommons.org link.
 - Source: <https://poly.pizza/m/cHsYy--qKC0> (the original Google Poly upload, 2017).
 - 1,750 triangles, flat colours (no texture), 100 KB.
 - Changes: the file itself is unmodified. At load, the game turns it to face the carts' way, fits it to the old cart
-  body's footprint (1.4 × 2.45 m, 1.9 m tall), and flat-shades it. The cage, bullseyes, gang reels, hopper, crew paint
-  panel, driver and Gary's pennant on it are the game's own.
+  body's footprint (1.4 × 2.45 m, 1.9 m tall), and flat-shades it. The game adds the green hood panel,
+  Gary and his pennant. The crew drives a separate procedural model.
 
 ## rat.glb and gary.glb: the Rats and Gary (web/js/rigmodel.js, web/js/people.js)
 

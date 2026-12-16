@@ -115,10 +115,10 @@ test('fitTo: the cart lands on the old body\'s footprint (1.4 × 2.45 m, 1.9 m t
   assert.equal(u.sy, (0.5 + 0.25) / 2, 'no y: the mean of the other two');
 });
 
-test('the carts fall back cleanly: dressed only once the model has loaded, the primitives otherwise', () => {
+test('Gary’s regional cart falls back cleanly: dressed only once the model has loaded, the primitives otherwise', () => {
   const src = readFileSync(new URL('../web/js/cartmodel.js', import.meta.url), 'utf8');
   assert.match(src, /if \(!scene\) return;/, 'a failed load dresses nothing');
   assert.match(src, /if \(!swapIn\(/, 'the shell hides only when the model went in');
   const main = readFileSync(new URL('../web/js/main.js', import.meta.url), 'utf8');
-  assert.match(main, /dressCart\(v\);/, 'every cart view (crew and Gary) is offered the model');
+  assert.match(main, /dressCart\(v\);/, 'Gary is offered the imported model');
 });

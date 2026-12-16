@@ -48,20 +48,29 @@ export function clubhouseWindows() {
   return panes;
 }
 
+let canopy;
 export function cartCage() {
+  if (canopy) return canopy.clone();
   const parts = [
-    { color: orange, g: softBox(1.72, 0.16, 1.94, 0.04, 0.03), y: 2.25, z: 0.05 },
+    { color: orange, g: softBox(1.74, 1.98, 0.15, 0.2, 0.043), rx:half, y:2.25, z:0.05 },
+    { color: cream, g: softBox(1.69, 1.93, 0.044, 0.18, 0.012), rx:half, y:2.17, z:0.05 },
     box(ink, 0, 2.15, 0.05, 1.55, 0.05, 1.76),
     rod(ink, 0, 2.36, -0.59, 0.15, 0.07),
     rod(gold, 0, 2.44, -0.59, 0.115, 0.13), orb(gold, 0, 2.5, -0.59, 0.115)
   ];
   for (const s of [-1, 1]) {
-    for (const z of [-0.8, 0.9]) parts.push(rod(cream, s * 0.72, 1.46, z, 0.054, 1.45));
+    for (const z of [-0.8, 0.9]) parts.push(rod(orange, s * 0.72, 1.46, z, 0.061, 1.45),
+      rod(ink,s*0.72,2.055,z,0.073,0.12),rod(gold,s*0.72,0.873,z,0.073,0.138));
+    parts.push(rod(orange,s*0.72,1.014,0.05,0.049,1.72,half),
+      rod(cream,s*0.45,1.715,0.9,0.026,0.86),
+      box(cream,s*0.475,2.252,1.041,0.25,0.05,0.014));
     for (let i = -2; i <= 2; i++) parts.push(rod(cream, s * 0.72, 1.48, i * 0.28 + 0.05, 0.023, 1.42));
     for (let i = 0; i < 4; i++) parts.push(rod(cream, s * 0.72, 1.04 + i * 0.29, 0.05, 0.023, 1.7, half));
     parts.push(rod(orange, s * 0.49, 0.54, -1.5, 0.06, 0.86, half));
   }
-  return batch(parts);
+  for (const y of [1.355,1.8,2.04]) parts.push(rod(cream,0,y,0.9,0.022,1.44,0,half));
+  canopy = batch(parts);
+  return canopy.clone();
 }
 
 // A single scalloped surface rides the load rather than drawing hundreds of balls.
@@ -83,10 +92,31 @@ export function cartHopper() {
   for (const s of [-1, 1]) {
     parts.push(box(blue, s * 0.656, 0.25, -0.3, 0.05, 0.5, 0.64),
       rod(gold, s * 0.69, 0.08, -0.06, 0.092, 0.055, 0, half));
+    parts.push(rod(0x124574,0,0.508,-0.3+s*0.31,0.031,1.4,0,half),
+      box(cream,s*0.505,0.455,0.04,0.215,0.046,0.018),
+      box(orange,s*0.689,0.35,-0.265,0.022,0.075,0.425));
     for (const y of [0.09, 0.46]) parts.push(box(blue, 0, y, -0.3 + s * 0.31, 1.39, 0.095, 0.055));
     for (let i = -3; i <= 3; i++) parts.push(box(blue, i * 0.17, 0.25, -0.3 + s * 0.305, 0.036, 0.43, 0.044));
   }
   return batch(parts);
+}
+
+// Stationary frame spans the actual reel tier. Only the drum spins.
+const rails = new Map();
+export function reelRail(width) {
+  if (!rails.has(width)) {
+    const parts = [rod(orange,0,0.62,0,0.059,width+0.19,0,half,12)];
+    for (const s of [-1,1]) {
+      const x = s*(width/2+0.092);
+      parts.push(rod(orange,x,0.45,0,0.055,0.35),
+        rod(ink,x,0.28,0,0.086,0.095,0,half),
+        rod(gold,x+s*0.052,0.28,0,0.048,0.025,0,half),
+        rod(ink,s*0.49,0.62,0,0.069,0.14,0,half),
+        rod(cream,x*0.8,0.62,0,0.062,0.23,0,half));
+    }
+    rails.set(width,batch(parts));
+  }
+  return rails.get(width).clone();
 }
 
 const reels = new Map();
@@ -96,7 +126,7 @@ export function cartReel(width) {
     const n = Math.round(width / 0.14);
     for (let i = 0; i <= n; i++) {
       const end = i === 0 || i === n;
-      parts.push(rod(end ? orange : steel, width * (i / n - 0.5), 0, 0, 0.26, end ? 0.085 : 0.048, 0, half, 14));
+      parts.push(rod(end ? orange : i % 5 === 0 ? gold : 0x566574, width * (i / n - 0.5), 0, 0, 0.26, end ? 0.085 : 0.048, 0, half, 14));
     }
     for (const s of [-1, 1]) parts.push(rod(gold, s * (width / 2 + 0.05), 0, 0, 0.12, 0.064, 0, half));
     reels.set(width, batch(parts));
