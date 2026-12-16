@@ -16,6 +16,7 @@ import { MAP, creekPoint, creekLength, inPondArea } from './map.js';
 import { CREEK_DIVE } from './dive.js';
 import { crossingMarkers, MARKER, MOWER_SHED_BOX, caveMarkers } from './wayfinding.js';   // map review R2, R3, R11: baked into the bridges, the props and the wet rails
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
+import { buildCreekDressing } from './creekkit.js';
 
 const TAU = Math.PI * 2;
 const seeded = seed => () => {
@@ -113,6 +114,7 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   const bank = new THREE.Mesh(ribbon(HW + 1.1, 0.02, (s, k) => tint(0xffffff, 0.92 + 0.08 * ((k * 7) % 3) / 2)), bankMat);
   bank.name = 'creek-bank'; bank.frustumCulled = false;
   root.add(bank);
+  root.add(buildCreekDressing(low));   // stones on the banks, reeds, the foot plank's boards: one mesh (creekkit.js)
 
   // the dry bed: gravel, mottled along its length
   const gravel = new THREE.Mesh(ribbon(HW, 0.03, (s, k) => tint(0xaea288, 0.86 + 0.14 * (((k * 5) % 4) / 3))), TEX.mat('stones', 0xffffff, { world: 0.9, mode: 'top', bump: 1, vertexColors: true, ...decal(3) }));
