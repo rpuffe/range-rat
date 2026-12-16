@@ -52,6 +52,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
     bag.rotation.set(-0.18,Math.PI,-0.37);
     p.setCarry(f.carry ? 'bucket' : 'none');
     p.root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    p.root.rotation.order = 'YXZ';   // a bit's lean tips the figure about its own axis, whichever way it has turned
     p.root.visible = false; root.add(p.root); return p;
   }
   function upsert(cust, mat, st, t0, look, hold) {
@@ -87,6 +88,9 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
       else { f.st = 'leave'; f.t0 = t; }                 // vanished from the wire mid-play: walk out
     }
   }
+
+  // A provider that throws is dropped: the customers carry on as before.
+  function askBit(f) { try { return bitsFn(f, t); } catch (e) { console.warn('[crowd] bits', e); bitsFn = null; return null; } }
 
   function onMatShot(i) {
     for (const f of figs.values()) if (f.mat === i && f.st === 'playing') { f.k = SWING_IMPACT * 0.8; f.shot = t; }   // a real swing always cancels a bit
@@ -128,7 +132,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
 
       const dCam = camera ? Math.hypot(f.x - camera.position.x, f.z - camera.position.z) : 0;
       const show = dCam < farM;
-      const bit = bitsFn && (c.act === 'play' || c.act === 'set') && !(f.person ? f.k >= 0 : t - f.shot < SWING_SECS) ? bitsFn(f, t) : null;
+      const bit = bitsFn && (c.act === 'play' || c.act === 'set') && !(f.person ? f.k >= 0 : t - f.shot < SWING_SECS) ? askBit(f) : null;
       if (show && dCam < 65) shade?.person(f.x, f.z, f.y + 0.04, 1);
       if (f.person) {
         const p = f.person;

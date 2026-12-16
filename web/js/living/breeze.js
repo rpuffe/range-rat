@@ -78,7 +78,7 @@ export function buildBreeze({ scene, low, ctx }) {
 
     // traffic: nothing on the road costs nothing
     const v = vehicleAt(F.t, day, veh);
-    if (!v) { if (cars.some(c => c.live)) { for (const c of cars) { c.offAll(); c.done(); } } }
+    if (!v) { for (let i = 0; i < cars.length; i++) if (cars[i].live) { cars[i].offAll(); cars[i].done(); } }
     else if (due('cars', dt, dist(cam, v.x, 1, v.z), F.low) || !cars[v.kind].live) {
       for (let i = 0; i < cars.length; i++) {
         if (i !== v.kind) { cars[i].offAll(); cars[i].done(); continue; }

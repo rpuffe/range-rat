@@ -119,11 +119,13 @@ export function buildRegulars({ scene, low, ctx }) {
   }
 
   // ---- the hook the crowd calls for a customer who is playing and not mid-swing ----
+  const WALK = { calm: false }, PREV = { spruce: 0 };
+  let rosterDay = NaN, roster = [];   // walk()'s options, reused
   const REC = { mode: null, k: 0, yaw: 0, lean: 0, roll: 0, hop: 0, speed: 0, phone: 0, flash: 0, ball: -1, bx: 0 };
   const BO = { id: '', u: 0, dur: 0, k: 0, dir: 0, tx: 0, tz: 0, kind: 0 };
   const ENV = { left: Infinity, up: null, venue: 0, x: 0, nbL: 0, nbR: 0 };
   function provide(f, t) {
-    if (!S.on || t - S.seen > 0.6 || f.d > (S.low ? 40 : 90)) return null;
+    if (!S.on || Math.abs(t - S.seen) > 0.6 || f.d > (S.low ? 40 : 90)) return null;
     refresh(t);
     const nb = nbOf.get(f.cust);
     ENV.left = S.left; ENV.up = S.up; ENV.venue = S.venue; ENV.x = f.x; ENV.nbL = nb ? nb.l : 0; ENV.nbR = nb ? nb.r : 0;
@@ -152,7 +154,7 @@ export function buildRegulars({ scene, low, ctx }) {
     else if (id === 'deb') R.a.push(mk(LOOK.deb, 'deb'));
     else if (id === 'hank') { R.a.push(mk(LOOK.hank, 'hank')); R.prop = mkProp(detectorGeo(low), 'hank-detector'); }
     else if (id === 'twins') R.a.push(mk(LOOK.twin, 'twin-a'), mk(LOOK.twin, 'twin-b'));
-    else { R.a.push(mk(LOOK.influencer, 'influencer')); R.prop = mkProp(stickGeo(low), 'influencer-stick'); R.x = -18; R.z = 14; R.sp = 0; R.goal = 0; R.until = 0; }
+    else { R.a.push(mk(LOOK.influencer, 'influencer')); R.prop = mkProp(stickGeo(low), 'influencer-stick'); R.x = -18; R.z = 14; R.sp = -1; R.goal = 0; R.until = 0; }
     return R;
   }
   const hideReg = R => { for (const a of R.a) a.hide(); if (R.prop) R.prop.visible = false; R.shown = false; };
@@ -172,7 +174,7 @@ export function buildRegulars({ scene, low, ctx }) {
       a.pose('sit').put(-24.4, 0.22, 8.7, PI, 1, 0, F.calm ? 0 : 0.03 * Math.sin(F.t * 0.9));
       p.position.set(-22.7, yap && !F.calm ? 0.1 * Math.abs(Math.sin(F.t * 14)) : 0, 7.9); p.rotation.set(0, yap ? PI - 0.5 : PI + 0.9, 0); p.visible = true;
     },
-    deb(R, F) { const d = walked(F.t, 2.1, 1e9, 0); pingpong(R_DEB, d, _a); R.a[0].walk(_a.x, 0, _a.z, _a.yaw, d * 1.3, { calm: F.calm }); },
+    deb(R, F) { const d = walked(F.t, 2.1, 1e9, 0); pingpong(R_DEB, d, _a); R.a[0].walk(_a.x, 0, _a.z, _a.yaw, d * 1.3, WALK); },
     twins(R, F) {
       const stop = F.t % 28 >= 22, d = walked(F.t, 1.5, 28, 6);
       pingpong(R_TWIN, d, _a);
@@ -180,26 +182,29 @@ export function buildRegulars({ scene, low, ctx }) {
       for (let i = 0; i < 2; i++) {
         const o = i ? 1 : -1;
         if (stop) R.a[i].pose('wave').put(_a.x + sx * o, 0, _a.z + sz * o, PI);
-        else R.a[i].walk(_a.x + sx * o, 0, _a.z + sz * o, _a.yaw, d, { calm: F.calm });
+        else R.a[i].walk(_a.x + sx * o, 0, _a.z + sz * o, _a.yaw, d, WALK);
       }
     },
     hank(R, F) {
       const d = walked(F.t, 0.7, 40, 6), u = F.t % 40 - 34, a = R.a[0];   // the last 6 s of 40 he stands and digs
       pingpong(R_HANK, d, _a);
       const dig = u >= 0, sweep = dig ? 0 : (F.calm ? 0 : 0.5 * Math.sin(F.t * 1.6));
-      if (!dig) a.walk(_a.x, 0, _a.z, _a.yaw, d * 1.6, { calm: F.calm }); else a.pose(u < 3 ? 'reach' : 'wave').put(_a.x, 0, _a.z, _a.yaw);
+      if (!dig) a.walk(_a.x, 0, _a.z, _a.yaw, d * 1.6, WALK); else a.pose(u < 3 ? 'reach' : 'wave').put(_a.x, 0, _a.z, _a.yaw);
       R.prop.visible = !dig || u < 3; R.prop.position.set(_a.x, 0, _a.z); R.prop.rotation.set(0, _a.yaw + sweep, 0);
       if (dig && u >= 3) bp.put(12, _a.x + Math.sin(_a.yaw) * 0.1, 2.0, _a.z + Math.cos(_a.yaw) * 0.1, 0, 0.14);   // the find, held up
     },
     influencer(R, F) {
-      const a = R.a[0], up = F.crew?.up, tier = selfieFor({ spruce: R.sp }, up);
+      const a = R.a[0], up = F.crew?.up;
+      if (R.sp < 0) R.sp = up?.spruce ?? 0;   // what the crew already owned when she arrived is not news
+      PREV.spruce = R.sp;
+      const tier = selfieFor(PREV, up);
       R.sp = up?.spruce ?? 0;
       if (tier) { R.goal = tier; R.until = F.t + 45; } else if (R.goal && F.t > R.until) R.goal = 0;
       const S0 = SELFIE[R.goal], tx = S0 ? S0.x : -18, tz = S0 ? S0.z : 14, dx = tx - R.x, dz = tz - R.z, dist = Math.hypot(dx, dz);
       const step = Math.min(dist, 2.3 * Math.min(F.dt, 0.1)); R.walked = (R.walked || 0) + step;
       if (dist > 1e-3) { R.x += dx / dist * step; R.z += dz / dist * step; }
       const there = dist < 0.05, yaw = there ? (S0 ? Math.atan2(R.x - S0.ax, R.z - S0.az) : 0) : Math.atan2(dx, dz);
-      if (there) a.pose('phone').put(R.x, 0, R.z, yaw); else a.walk(R.x, 0, R.z, yaw, R.walked, { calm: F.calm });
+      if (there) a.pose('phone').put(R.x, 0, R.z, yaw); else a.walk(R.x, 0, R.z, yaw, R.walked, WALK);
       R.prop.visible = there; R.prop.position.set(R.x, 0, R.z); R.prop.rotation.set(0, yaw, 0);
       if (there && !F.calm && F.t % 7 < 0.2) {
         const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -212,6 +217,7 @@ export function buildRegulars({ scene, low, ctx }) {
     group,
     place(F) {
       const crew = F.crew;
+      WALK.calm = F.calm;
       S.on = crew?.phase === 'shift'; S.calm = F.calm; S.low = F.low; S.day = F.day; S.up = crew?.up; S.venue = F.venue;
       S.left = S.on && crew.shiftSecs ? crew.shiftSecs - (crew.shiftT ?? 0) : Infinity;
       S.seen = crowd ? crowd.time : 0;
@@ -220,16 +226,17 @@ export function buildRegulars({ scene, low, ctx }) {
       for (const p of crew?.players ?? []) if (nPl < 8 && Number.isFinite(p.x) && Number.isFinite(p.z)) { PX[nPl] = p.x; PZ[nPl++] = p.z; }
 
       // the regulars: who is in today, at this venue (a forced one for scripts)
-      const today = regularsOn(F.day), cam = F.cam, lim = F.low ? 40 : 60;
+      if (rosterDay !== F.day) { rosterDay = F.day; roster = regularsOn(F.day); }
+      const today = roster, cam = F.cam, lim = F.low ? 40 : 60, forced = F.force ? F.force.id : null;
       for (const r of REGULARS) {
         let R = regs[r.id];
-        const want = (today.includes(r) && regularAt(r, F.venue)) || F.force?.id === 'regular:' + r.id;
+        const want = (today.includes(r) && regularAt(r, F.venue)) || (forced !== null && forced === 'regular:' + r.id);
         if (!want) { if (R?.shown) hideReg(R); continue; }
         R ??= regs[r.id] = build(r.id);
         const p0 = r.pts[0], d = Math.hypot(p0[0] - cam.x, p0[1] - cam.z);
         if (d > 160) { if (R.shown) hideReg(R); continue; }
         R.shown = true;
-        if (d > lim && R.n++ & 3) continue;                              // far: a quarter of the rate
+        if (d > lim && !r.hops && R.n++ & 3) continue;                              // far: a quarter of the rate
         run[r.id](R, F);
       }
 

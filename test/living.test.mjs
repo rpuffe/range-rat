@@ -105,3 +105,17 @@ test('the view runs every system on the shared clock and hides them off shift', 
   inst.show(false); inst.tick(0.016, 3);
   assert.ok(groups.every(g => !g.visible));
 });
+
+// Review fixes: the per-frame questions answer from what they already worked out, and a walk builds no pose name.
+test('asking the same thing every frame builds nothing new', async () => {
+  const { rareToday } = await import('../web/js/living/wildrules.js');
+  const { regularsOn } = await import('../web/js/living/regroster.js');
+  let day = 1; while (!rareToday(day, 1, 420)) day++;
+  assert.equal(rareToday(day, 1, 420), rareToday(day, 1, 420), 'the same visitor object, not a new one');
+  assert.notEqual(rareToday(day, 1, 420)?.start, rareToday(day, 1, 300)?.start, 'a different shift length is a different answer');
+  assert.ok(Array.isArray(regularsOn(3)));
+  const a = makeActor(LOOKS.kid, true);
+  for (const [d, run, pose] of [[0.1, false, 'walkA'], [0.5, false, 'walkB'], [0.1, true, 'runA'], [0.8, true, 'runB']]) {
+    a.walk(0, 0, 0, 0, d, { run }); assert.equal(a.mesh.geometry, folkGeo(LOOKS.kid, pose, true), pose);
+  }
+});

@@ -34,7 +34,7 @@ export default {
     }
     const F = { t: -1, day: 1, venue: 0, dt: 0, sceneT: 0, calm: false, low, cam: ctx.camera.position, me: ctx.me, crew: null, wind: { x: 0, z: 1, k: 0.3 }, force: null };
     let shown = true, hooked = false, muted = false;
-    const setVisible = on => { for (const s of Object.values(systems)) if (s?.group) s.group.visible = on; };
+    const setVisible = on => { for (const id in systems) { const s = systems[id]; if (s?.group) s.group.visible = on; } };
     const api = {
       mute(on = true) { muted = !!on; },   // scripts: the same page with and without the living world (perf A/B)
       force(id = null, u = 0) { F.force = id ? { id, u } : null; },   // scripts: hold moment `id` at u seconds in
@@ -53,7 +53,12 @@ export default {
         F.day = crew?.day ?? 1; F.venue = venueOf(crew); F.dt = dt; F.sceneT = sceneT; F.crew = crew;
         F.calm = !!SET.get().reduceMotion;
         windAt(F.t, F.day, F.wind);
-        for (const s of Object.values(systems)) s?.place?.(F);
+        // A system that throws is switched off for good (and says so once): the rest of the world carries on.
+        for (const id in systems) {
+          const s = systems[id];
+          if (!s?.place) continue;
+          try { s.place(F); } catch (e) { console.warn('[living] ' + id + ' stopped', e); if (s.group) { s.group.visible = false; ctx.scene.remove(s.group); } systems[id] = null; }
+        }
       },
     };
   },

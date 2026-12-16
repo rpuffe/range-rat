@@ -25,10 +25,11 @@ export const CAR_PAINT = [0xc2412d, 0x2f6fb0, 0xe3b53c, 0x3d8f5f, 0xf2eee4, 0x5b
 export const VEH_SLOT = { FIRST: 6, EVERY: 34, JITTER: 12, SALT: 5101 };   // gaps of 22..46 s; a crossing is under 22 s, so never two at once
 const _slot = {};
 // The vehicle on the road at t, or null. out: { k, kind (index in VEHICLES), dir (+1 left to right), x, z, yaw, paint }.
+const VEH_W = VEHICLES.reduce((a, v) => a + v.w, 0);
 export function vehicleAt(t, day, out = {}) {
   const s = slotAt(t, day, VEH_SLOT, _slot);
   if (!s || s.u < 0) return null;
-  let r = hash3(day, s.k, 5102) * VEHICLES.reduce((a, v) => a + v.w, 0), kind = 0;
+  let r = hash3(day, s.k, 5102) * VEH_W, kind = 0;
   while (kind < VEHICLES.length - 1 && r >= VEHICLES[kind].w) r -= VEHICLES[kind++].w;
   const V = VEHICLES[kind], dir = hash3(day, s.k, 5103) < 0.5 ? -1 : 1;
   const span = ROAD.x1 - ROAD.x0 + 2 * V.len, d = s.u * V.speed;

@@ -30,7 +30,7 @@ for (const x of BEDS) SPOTS.push({ need: 'spruce', tier: 3, x, z: 8.4 });
 for (const l of LAMPS) SPOTS.push({ need: 'spruce', tier: 4, x: l.x, z: l.z });
 SPOTS.push({ need: 'spruce', tier: 5, x: FOUNTAIN.x, z: FOUNTAIN.z }, { need: 'landmark', tier: 1, x: BELL.POST.x, z: BELL.POST.z });
 const owns = (up, s) => (up?.[s.need] ?? 0) >= s.tier;
-export const hasPhotoSpot = up => SPOTS.some(s => owns(up, s));
+export function hasPhotoSpot(up) { for (let i = 0; i < SPOTS.length; i++) if (owns(up, SPOTS[i])) return true; return false; }
 // The nearest owned showy thing to (x, z): { x, z } written into out, or null.
 export function photoSpot(up, x, z, out = {}) {
   let best = null, bd = Infinity;

@@ -97,7 +97,7 @@ export function makeActor(look, low = false, { shadow = false, name = 'living-fo
     // Walking (or run: true) d metres into a path: the stride flips every 0.45 m and the body bobs. calm: it glides.
     walk(x, y, z, yaw, d, { run = false, calm = false, size = 1 } = {}) {
       const step = Math.floor(d / (run ? 0.7 : 0.45)) & 1, ph = (d / (run ? 0.7 : 0.45)) % 1;
-      api.pose(calm ? 'stand' : (run ? 'run' : 'walk') + (step ? 'B' : 'A'));
+      api.pose(calm ? 'stand' : run ? (step ? 'runB' : 'runA') : step ? 'walkB' : 'walkA');
       return api.put(x, y + (calm ? 0 : Math.sin(ph * Math.PI) * (run ? 0.09 : 0.04)), z, yaw, size, run && !calm ? 0.12 : 0);
     },
     hide() { mesh.visible = false; return api; },

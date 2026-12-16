@@ -178,10 +178,10 @@ export const PERCHES = Object.freeze([
 ].map(p => Object.freeze(p)));
 export const BIRDS = 6;
 const SCATTER = { FIRST: 55, EVERY: 95, JITTER: 30, SALT: 77 };
-const _fl = {}, _sc = {};
+const _fl = {}, _sc = {}, _flSlots = [];
 // out: { x, y, z, yaw, pitch, hop (metres), fly (0 perched, 1 mid-flutter), vis }. calm: no hops, flutters or scatters.
 export function birdAt(i, t, day, calm, out) {
-  const A = PERCHES[i * 2], B = PERCHES[i * 2 + 1], FL = { FIRST: 5 + i * 3, EVERY: 14 + 2 * (i % 3), JITTER: 6, SALT: 100 + i };
+  const A = PERCHES[i * 2], B = PERCHES[i * 2 + 1], FL = _flSlots[i] ??= { FIRST: 5 + i * 3, EVERY: 14 + 2 * (i % 3), JITTER: 6, SALT: 100 + i };
   const sl = slotAt(t, day, FL, _fl), done = sl ? (sl.u >= 0 ? sl.k + 1 : sl.k) : 0;
   const from = (done & 1) ? A : B, to = (done & 1) ? B : A, FD = 0.9;
   out.vis = 1; out.fly = 0; out.hop = 0; out.pitch = 0;
@@ -240,7 +240,13 @@ export function frogHop(i, t, day, calm, out) {
 
 // ---- the rare visitor --------------------------------------------------------------------------------------------
 // Roughly one day in three has one: { id, start, secs } or null. The same on every seat.
+const _rare = { day: NaN, venue: NaN, secs: NaN, v: null };   // the last answer: the visitor is asked for every frame
 export function rareToday(day, venue, shiftSecs = SHIFT_SECS) {
+  if (_rare.day === day && _rare.venue === venue && _rare.secs === shiftSecs) return _rare.v;
+  _rare.day = day; _rare.venue = venue; _rare.secs = shiftSecs;
+  return _rare.v = rareFor(day, venue, shiftSecs);
+}
+function rareFor(day, venue, shiftSecs) {
   if (hash(day, 577) >= 0.34) return null;
   const ok = RARE.filter(r => venue >= r.venues[0] && venue <= r.venues[1]);
   if (!ok.length) return null;

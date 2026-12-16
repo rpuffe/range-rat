@@ -44,16 +44,16 @@ export function buildWildlife({ scene, low, ctx }) {
   for (let i = 0; i < nFrog; i++) frogPos.push([0, 0]);
   const goose = Array.from({ length: nGoose }, () => ({ lvl: 0, yaw: 0, d: 99, tx: 0, tz: 0, init: false }));
   const frogGone = new Float32Array(nFrog);
-  let acc = 0, tick = false, accBird = 0, geeseKey = -1, frogKey = '', sqKey = -1, bugKey = -1, rareId = '', bugAt = 0;
+  let acc = 0, tick = false, accBird = 0, geeseKey = -1, frogKey = -1, sqKey = -1, bugKey = -1, rareId = '', bugAt = 0;
   const bugPatchXZ = [];
 
   const far = (F, x, z) => { const c = F.cam ?? ORIGIN; return Math.hypot(c.x - x, c.z - z) > (F.low ? 40 : 60); };
 
   // Everyone a goose or frog might mind: the local player and the crew's players that report a spot.
   const people = { n: 0, x: [], z: [] };
+  const add = (x, z) => { if (Number.isFinite(x) && Number.isFinite(z)) { people.x[people.n] = x; people.z[people.n] = z; people.n++; } };
   function gather(F) {
     people.n = 0;
-    const add = (x, z) => { if (Number.isFinite(x) && Number.isFinite(z)) { people.x[people.n] = x; people.z[people.n] = z; people.n++; } };
     if (F.me) add(F.me.x, F.me.z);
     const pl = F.crew?.players;
     if (pl) for (const k in pl) { const p = pl[k]; if (p && p !== F.me) add(p.x, p.z); }
@@ -107,6 +107,7 @@ export function buildWildlife({ scene, low, ctx }) {
       if (!tr) { P.squirrel.off(i); P.ball.off(i); continue; }
       if (far(F, tr.x, tr.z) && !tick) continue;
       R.squirrelAt(i, tr, F.t, F.day, o);
+      if (F.calm && Math.abs(o.pitch) < 1) { o.y = 0; o.pitch = 0; }   // Reduce Motion: it runs along the ground, no hops (the climb stays)
       if (!o.on) { P.squirrel.off(i); P.ball.off(i); continue; }
       P.squirrel.put(i, o.x, o.y, o.z, o.yaw, 1, o.pitch);
       if (o.ball === 1) P.ball.put(i, o.bx, o.by, o.bz);
@@ -126,7 +127,7 @@ export function buildWildlife({ scene, low, ctx }) {
   }
 
   function frogs(F) {
-    const key = F.day + ':' + F.venue;
+    const key = F.day * 8 + F.venue;
     if (frogKey !== key) { frogKey = key; for (let i = 0; i < nFrog; i++) { R.frogSpot(i, F.day, F.venue, frogPos[i]); frogGone[i] = 0; } }
     gather(F);
     const dt = Math.min(F.dt || 0.016, 0.1);
@@ -173,7 +174,7 @@ export function buildWildlife({ scene, low, ctx }) {
       const g = rareGeo[rareId] ??= K.rare[rareId](low);
       P.rare.mesh.geometry = g; tris.rare = trisOf(g);
     }
-    P.rare.put(0, rareO.x, rareO.y, rareO.z, rareO.yaw, 1, F.calm ? 0 : rareO.pitch, F.calm ? 0 : rareO.roll);
+    P.rare.put(0, rareO.x, F.calm && rareId === 'deer' ? 0 : rareO.y, rareO.z, rareO.yaw, 1, F.calm ? 0 : rareO.pitch, F.calm ? 0 : rareO.roll);
   }
 
   return {
