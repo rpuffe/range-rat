@@ -155,7 +155,7 @@ test('regulars + bit props: draws and triangles stay in budget, 0 when nobody is
 test('the crowd hook: nothing set changes nothing; a provider poses, never moves, and a swing wins', () => {
   const calls = [], made = [];
   const people = {
-    buildPerson: () => { const p = { root: new THREE.Group(), ball: { x: 0.6 }, carry: 'none', setClub() {}, setCarry(c) { p.carry = c; } }; made.push(p); return p; },
+    buildPerson: () => { const p = { root: new THREE.Group(), ball: { x: 0.6 }, carry: 'none', club: false, parts: { bag: new THREE.Mesh() }, setClub(on) { p.club = !!on; }, setCarry(c) { p.carry = c; } }; made.push(p); return p; },
     animatePerson: (p, dt, st) => calls.push(st.mode + ':' + (st.k ?? '')),
     SWING_IMPACT: 0.55, SWING_SECS: 1.6,
   };
