@@ -156,7 +156,10 @@ written once. Their bob, wave and raised arms run in the vertex shader from
 `crowdBob`. Do not add a per-frame matrix loop. Both meshes keep real
 bounds so a stand that is off screen is not drawn. Xbox Auto builds the low
 fan (48 triangles, no arms). The budgets are pinned in
-`test/stands.test.mjs`. Seat colours follow the souvenir rail's sections.
+`test/stands.test.mjs`. Seat colours follow the three actual request zones per side in
+`stadium.js`. The gaps are neutral. When a request changes, read the
+static seat transforms in `souvreq.js`. High uses the fans' own arms via
+`aRequest` and Xbox uses the pooled request arms.
 
 ## The Orbital's Lift
 

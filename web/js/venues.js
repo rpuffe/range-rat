@@ -175,14 +175,14 @@ export function createVenues(scene, { low = () => false } = {}) {
       const g = grp('stadium');
       // Pocket Muni stands (stands.js): one merged mesh a stand, one InstancedMesh of fans a stand. The fans are
       // written once; their bob is in the shader (live.fans: uT, uBob), so tick() only sets two numbers.
-      const standGeo = standGeometry(), standMat = lambert(0xffffff, { vertexColors: true, emissive: 0x2a2319 });
+      const standMat = lambert(0xffffff, { vertexColors: true, emissive: 0x2a2319 });
       const fanMat = fanMaterial(); live.fans = fanMat.userData.fans;
       for (const side of [-1, 1]) {
         // Each stand is its own group (parts.stands.left / .right): the County hides the right one ("relocated to
         // the County Fair") because the Yards are where it stood.
         const sg = new THREE.Group(); sg.name = side < 0 ? 'stand_left' : 'stand_right'; g.add(sg);
         live.stands[side < 0 ? 'left' : 'right'] = sg;
-        const st = new THREE.Mesh(standGeo, standMat); st.scale.x = side; st.name = 'stand'; sg.add(st);
+        const st = new THREE.Mesh(standGeometry(side), standMat); st.scale.x = side; st.name = 'stand'; sg.add(st);
         const im = buildFans(side, low(), fanMat); sg.add(im);
         live.crowd.push({ im, side: side < 0 ? 'left' : 'right', stand: sg });
       }

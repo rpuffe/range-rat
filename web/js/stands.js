@@ -5,6 +5,7 @@
 //   - both have real bounds, so a stand that is off screen is not drawn.
 // Budgets are pinned in test/stands.test.mjs. venues.js places them; views/stadium.js drives the mood (crowdBob).
 import * as THREE from 'three';
+import { SECTIONS, SOUV } from './stadium.js';
 import { mergeParts } from './boxmerge.js';
 
 // The stand in its own frame, the right-hand one: x grows away from the field. The left stand is this mesh mirrored.
@@ -12,7 +13,7 @@ export const STAND = Object.freeze({
   X0: 75, X1: 84, Z0: -120, Z1: -20,          // the footprint (venues.js: the old three concrete steps)
   TIERS: 3, STEP: 2.6, RISE: 2.2,             // each tier is STEP deep and RISE higher than the one in front
   SEAT_Y: 0.46,                               // a bench top above its tier
-  SEC_Z0: -118, SEC_LEN: 16, SECS: 6,         // the souvenir rail's sections A..F (stadium.js SOUV / REQ)
+  ROOF_SPANS: 6,
   PER: 140,                                   // fans in a stand
 });
 
@@ -21,18 +22,27 @@ const CREAM = 0xfbf1dc, STEP_COL = 0xdccfb6, WALL = 0x1d7f6b, BACK = 0x1e6a4a, R
 export const SECTION_COLS = Object.freeze([0xe04e37, 0xf3b63a, 0x2a9d8f, 0x3d7fd6, 0xef7fa7, 0x8bc34a]);
 
 // One stand: 1 draw call, about 1.4k triangles.
-export function standGeometry() {
+export function standGeometry(side = 1) {
+  const sections = SECTIONS.filter(sc => sc.side === side).sort((a,b) => a.z0-b.z0);
   const P = [], S = STAND, len = S.Z1 - S.Z0, zc = (S.Z0 + S.Z1) / 2;
   const box = (w, h, d, color, x, y, z, rz = 0) => P.push({ w, h, d, color, x, y, z, rz });
   const top = S.TIERS * S.RISE;
   for (let t = 0; t < S.TIERS; t++) {
     const x0 = S.X0 + t * S.STEP, h = (t + 1) * S.RISE;
     box(S.X1 - x0, h, len, STEP_COL, (x0 + S.X1) / 2, h / 2, zc);
-    for (let i = 0; i < S.SECS; i++) {
-      const z = S.SEC_Z0 + i * S.SEC_LEN + S.SEC_LEN / 2, bl = S.SEC_LEN - 0.5;
-      box(1.5, 0.12, bl, SECTION_COLS[i], x0 + 2.0, h + S.SEAT_Y - 0.06, z);          // the bench
-      box(0.12, 0.62, bl, SECTION_COLS[i], x0 + 2.5, h + S.SEAT_Y + 0.3, z);          // its back
+    const bench = (from, to, color) => {
+      const z = (from + to) / 2, length = to - from - .5;
+      if (length <= 0) return;
+      box(1.5, .12, length, color, x0 + 2, h + S.SEAT_Y - .06, z);
+      box(.12, .62, length, color, x0 + 2.5, h + S.SEAT_Y + .3, z);
+    };
+    let start = SOUV.RAIL_Z0;
+    for (const sc of sections) {
+      bench(start, sc.z0, CREAM);
+      bench(sc.z0, sc.z1, SECTION_COLS[sc.i]);
+      start = sc.z1;
     }
+    bench(start, SOUV.RAIL_Z1, CREAM);
   }
   // The field wall: a painted band with a cream cap, and a rail along the front row.
   box(0.1, S.RISE - 0.5, len, WALL, S.X0 - 0.05, (S.RISE - 0.5) / 2 + 0.25, zc);
@@ -46,11 +56,12 @@ export function standGeometry() {
   for (let i = 0; i < n; i++) box(roofW, 0.16, pw, i % 2 ? CREAM : RED, S.X1 + 0.3 - roofW / 2, roofY, S.Z0 + (i + 0.5) * pw, tilt);
   const edgeX = S.X1 + 0.3 - roofW, edgeY = roofY + Math.sin(-tilt) * roofW / 2;
   box(0.14, 0.5, len, CREAM, edgeX + 0.05, edgeY - 0.2, zc);                          // the valance
-  for (let i = 0; i <= S.SECS; i++) {
-    const z = S.SEC_Z0 + i * S.SEC_LEN;
+  for (let i = 0; i <= S.ROOF_SPANS; i++) {
+    const z = SOUV.RAIL_Z0 + i * (SOUV.RAIL_Z1 - SOUV.RAIL_Z0) / S.ROOF_SPANS;
+    const section = sections.find(sc => z >= sc.z0 && z <= sc.z1);
     box(0.22, edgeY - top - 0.4, 0.22, CREAM, edgeX + 0.6, top + (edgeY - top - 0.4) / 2, z);   // a strut
     box(0.08, 1.7, 0.08, RAIL, edgeX + 0.1, edgeY + 0.85, z);                         // a pole
-    box(0.05, 0.5, 0.95, SECTION_COLS[i % S.SECS], edgeX + 0.1, edgeY + 1.42, z + 0.5);   // its pennant
+    box(0.05, 0.5, 0.95, section ? SECTION_COLS[section.i] : CREAM, edgeX + 0.1, edgeY + 1.42, z + 0.5);   // its pennant
   }
   const g = mergeParts(P);
   g.computeBoundingSphere(); g.computeBoundingBox();
@@ -93,7 +104,7 @@ export function fanSpots(side) {
     const t = i % 3, row = (i / 3) | 0;
     out.push({
       x: side * (S.X0 + t * S.STEP + 1.7 + (row % 2) * 0.55), y: (t + 1) * S.RISE + S.SEAT_Y,
-      z: S.SEC_Z0 + (row % 47) * 2.0 + (i % 2) * 0.7,
+      z: SOUV.RAIL_Z0 + (row % 47) * 2.0 + (i % 2) * 0.7,
       yaw: -side * Math.PI / 2 + (r() - 0.5) * 0.5, s: 1.3 + r() * 0.35,
       shirt: SHIRTS[(r() * SHIRTS.length) | 0], skin: SKINS[(r() * SKINS.length) | 0],
     });
@@ -108,7 +119,7 @@ export function fanMaterial() {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aTint; attribute vec3 aUp; attribute vec3 aSkin; uniform float uT; uniform float uBob;')
+      .replace('#include <common>', '#include <common>\nattribute float aTint; attribute vec3 aUp; attribute vec3 aSkin; attribute float aRequest; uniform float uT; uniform float uBob;')
       .replace('#include <color_vertex>', `#include <color_vertex>
 #ifdef USE_INSTANCING_COLOR
   vColor.xyz = color.xyz * (aTint > 0.5 ? instanceColor.xyz : (aTint < -0.5 ? aSkin : vec3(1.0)));
@@ -117,7 +128,7 @@ export function fanMaterial() {
 #ifdef USE_INSTANCING
   { float rrUp = max(0.0, sin(uT * 3.0 + instanceMatrix[3].z * 2.3 + instanceMatrix[3].x * 1.1));
     transformed.y += rrUp * uBob / max(0.001, length(instanceMatrix[1].xyz));
-    transformed += aUp * rrUp * smoothstep(0.12, 0.3, uBob); }
+    transformed += aUp * mix(rrUp * smoothstep(0.12, 0.3, uBob), 0.8 + 0.2 * rrUp, aRequest); }
 #endif`);
   };
   m.customProgramCacheKey = () => 'rr-stand-fans';
@@ -136,6 +147,9 @@ export function buildFans(side, low, mat) {
     im.setColorAt(i, C.set(f.shirt));
     C.set(f.skin).toArray(skin, i * 3);
   });
+  // Full-detail fans can wave their own arms. Only update the mask when the lit sections change.
+  geo.setAttribute('aRequest', new THREE.InstancedBufferAttribute(new Float32Array(spots.length), 1));
+  im.userData.hasArms = !low;
   geo.setAttribute('aSkin', new THREE.InstancedBufferAttribute(skin, 3));
   im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
   im.name = side < 0 ? 'fans_left' : 'fans_right';

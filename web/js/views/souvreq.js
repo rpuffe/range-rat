@@ -68,18 +68,33 @@ export function createSouvReq(ctx, parent) {
     nFans = 0;
     const crowd = ctx.venues?.crowd ?? [];
     const per = Math.floor(ARMS / 2 / Math.max(1, lit.length));
-    for (const sc of lit) {
-      const side = sc.side < 0 ? 'left' : 'right';
-      let k = 0;
-      for (const c of crowd) {
-        if (c.side !== side) continue;
-        for (const b of c.base) {
-          if (b[2] < sc.z0 || b[2] > sc.z1 || k >= per || nFans >= ARMS / 2) continue;
-          fanPos[nFans * 4] = b[0]; fanPos[nFans * 4 + 1] = b[1]; fanPos[nFans * 4 + 2] = b[2]; fanPos[nFans * 4 + 3] = b[3];
+    for (const { im, side } of crowd) {
+      const mask = im.geometry.attributes.aRequest;
+      if (im.userData.hasArms) {
+        mask.array.fill(0);
+        mask.needsUpdate = true;
+      }
+      for (const sc of lit) {
+        if (side !== (sc.side < 0 ? 'left' : 'right')) continue;
+        // Read static seat transforms only when a request changes. The low
+        // fans share a small pool of waving arms, using their shader's phase.
+        let k = 0;
+        for (let i = 0; i < im.count; i++) {
+          im.getMatrixAt(i, m4);
+          p.setFromMatrixPosition(m4);
+          if (p.z < sc.z0 || p.z > sc.z1) continue;
+          if (im.userData.hasArms) { mask.setX(i, 1); continue; }
+          if (k >= per || nFans >= ARMS / 2) break;
+          const j = nFans * 4;
+          fanPos[j] = p.x;
+          fanPos[j + 1] = p.y + m4.elements[5] * .55;
+          fanPos[j + 2] = p.z;
+          fanPos[j + 3] = p.z * 2.3 + p.x * 1.1;
           nFans++; k++;
         }
       }
     }
+    arms.visible = nFans > 0;
   }
   const ringAt = (j, sc, sy) => { p.set(sc.side * (SOUV.RAIL_X - 0.5), 2.2, sc.zc); sv.set(REQ.LEN / 2 + 0.5, sy, 1); rings.setMatrixAt(j, m4.compose(p, qRing, sv)); };
 
@@ -92,7 +107,8 @@ export function createSouvReq(ctx, parent) {
       key = k; lit.length = 0;
       for (const i of ids) if (SECTIONS[i] && lit.length < MAXLIT) lit.push(SECTIONS[i]);
       const on = lit.length > 0;
-      rings.visible = beams.visible = arms.visible = on;
+      rings.visible = beams.visible = on;
+      pickFans();
       rings.count = beams.count = lit.length;
       banner.visible = on && !stretch;
       if (!on) return;
@@ -108,7 +124,6 @@ export function createSouvReq(ctx, parent) {
         banner.rotation.y = sc.side < 0 ? Math.PI / 2 : -Math.PI / 2;   // facing the field
         drawBanner(sc.name);
       }
-      pickFans();
     },
     // A souvenir answered section i: confetti over it.
     puff(i) {
@@ -130,10 +145,11 @@ export function createSouvReq(ctx, parent) {
         let n = 0;
         for (let f = 0; f < nFans && n + 1 < ARMS; f++) {
           const x = fanPos[f * 4], y = fanPos[f * 4 + 1], z = fanPos[f * 4 + 2], ph = fanPos[f * 4 + 3];
+          const bob = Math.max(0, Math.sin(t * 3 + ph)) * (ctx.venues?.crowdBob ?? .35);
           for (let j = 0; j < 2; j++) { const dz = DZ[j];
             const sw = Math.sin(t * 7 + ph + dz * 3) * 0.6;
             e.set(sw * Math.sign(dz), 0, 0); q.setFromEuler(e);
-            p.set(x, y + 0.75, z + dz);
+            p.set(x, y + bob, z + dz);
             arms.setMatrixAt(n++, m4.compose(p, q, s1));
           }
         }
