@@ -49,7 +49,7 @@ export function setupRound2(ctx) {
   const pa = createPA({ root: document.body, audio: () => SFX.audioHandle?.() ?? null,
     enqueue: it => ctx.say('PA', it.caption, { secs: it.secs, data: { show: it.show, hide: it.hide } }) });
   const washer = createWasher(scene, { onTick: () => SFX.scoop(), classic: new URLSearchParams(globalThis.location?.search ?? '').has('classic') });   // ?classic: the old washer
-  const venues = createVenues(scene);
+  const venues = createVenues(scene, { low: () => !!ctx.perfLow?.() });
   const ending = createEnding({ scene, camera });   // its overlays mount on document.body; `root` would be a 3D parent
   // fb4-finale: the giants (one per Rat) and the cinematic. `giantsHome` remembers the last snapshot's home list, so the
   // giants stay on the return through the bank and the cinematic (the server's lastBucket is just { phase: 'done' } then).

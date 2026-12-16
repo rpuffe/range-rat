@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { MAP } from './map.js';
 import { SIGN_BY_ID, yawOf, tagSign, JUMBO } from './signs.js';
 import { LINE_Z } from './bays.js';   // the mat line's z (the Club's awning and dividers follow it)
+import { standGeometry, fanMaterial, buildFans } from './stands.js';
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
 
 export const SIGN_TEXT = [
@@ -65,11 +66,11 @@ function boxes(list, mat, shadow) {
 }
 const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(BOX, mat); m.scale.set(w, h, d); m.position.set(x, y, z); return m; };
 
-// Venue animation rate for the heavy loops (neon colours, stadium crowd bob). 0 = every frame. perf.js sets it.
+// Venue animation rate for the heavy loops (the neon colours; the stadium crowd's bob moved into its shader). 0 = every frame. perf.js sets it.
 let heavyHz = 0;
 export function setHeavyRate(hz) { heavyHz = Number.isFinite(hz) && hz > 0 ? hz : 0; }
 
-export function createVenues(scene) {
+export function createVenues(scene, { low = () => false } = {}) {
   const built = {};
   const groups = {};
   // parts: what the venue views may drive. crowdBob is the stand crowd's bob height (the Stadium view sets it from
@@ -176,29 +177,18 @@ export function createVenues(scene) {
     },
     stadium() {
       const g = grp('stadium');
-      const conc = TEX.mat('concrete', 0x7b7f88, { world: 2.5, bump: 1 }), seat = TEX.mat('paint', 0x37425a, { world: 1.5 });
-      const crowdGeo = new THREE.SphereGeometry(0.4, 6, 5);
-      const per = 140;
+      // Pocket Muni stands (stands.js): one merged mesh a stand, one InstancedMesh of fans a stand. The fans are
+      // written once; their bob is in the shader (live.fans: uT, uBob), so tick() only sets two numbers.
+      const standGeo = standGeometry(), standMat = lambert(0xffffff, { vertexColors: true, emissive: 0x2a2319 });
+      const fanMat = fanMaterial(); live.fans = fanMat.userData.fans;
       for (const side of [-1, 1]) {
         // Each stand is its own group (parts.stands.left / .right): the County hides the right one ("relocated to
         // the County Fair") because the Yards are where it stood.
         const sg = new THREE.Group(); sg.name = side < 0 ? 'stand_left' : 'stand_right'; g.add(sg);
         live.stands[side < 0 ? 'left' : 'right'] = sg;
-        // 3 stepped tiers; fronts face the field
-        for (let t = 0; t < 3; t++) {
-          const w = 9 - t * 2.6, x = side * (75 + w / 2 + t * 2.6);
-          sg.add(box(w, 2.2 + t * 2.2, 100, t % 2 ? seat : conc, x, (2.2 + t * 2.2) / 2, -70));
-        }
-        const im = new THREE.InstancedMesh(crowdGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), per);
-        const base = [];
-        for (let i = 0; i < per; i++) {
-          const t = i % 3, row = (i / 3) | 0, zz = -118 + (row % 47) * 2.0 + (i % 2) * 0.7;
-          const x = side * (75.8 + t * 2.6 + 0.9 + (row % 2) * 0.6), y = 2.2 + t * 2.2 + 0.55;
-          base.push([x, y, zz, Math.random() * 6.28]);
-          im.setColorAt(i, new THREE.Color().setHSL(Math.random(), 0.6, 0.55));
-        }
-        im.frustumCulled = false; sg.add(im);
-        live.crowd.push({ im, base, side: side < 0 ? 'left' : 'right', stand: sg, m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(1, 1.2, 1), p: new THREE.Vector3() });
+        const st = new THREE.Mesh(standGeo, standMat); st.scale.x = side; st.name = 'stand'; sg.add(st);
+        const im = buildFans(side, low(), fanMat); sg.add(im);
+        live.crowd.push({ im, side: side < 0 ? 'left' : 'right', stand: sg });
       }
       // jumbotron frame behind the bank (sim.js BANK 26,6; board at z 7.2)
       const fr = TEX.mat('metal', 0x7d838e, { world: 1.5, emissive: 0x1c1f24 }), j = new THREE.Group();   // council round 12, 4a: was 0x2a2d33 (A's black bar through the reveal shot)
@@ -284,7 +274,7 @@ export function createVenues(scene) {
     if (venue >= 1 && live.flags.length) for (const f of live.flags) {
       f.m.rotation.y = (f.yaw ?? 0) + Math.sin(t * 4 + f.ph) * 0.35; f.m.scale.x = 0.9 + 0.1 * Math.sin(t * 7 + f.ph);
     }
-    // The neon colours and the stadium crowd's bob (hundreds of matrix writes) run at heavyHz on Xbox / Low.
+    // The neon colours run at heavyHz on Xbox / Low.
     let heavy = true;
     if (heavyHz > 0) { heavyAcc += dt; if (heavyAcc < 1 / heavyHz) heavy = false; else heavyAcc %= 1 / heavyHz; }
     if (heavy && venue >= 2 && live.neon) {
@@ -292,15 +282,7 @@ export function createVenues(scene) {
       for (let i = 0; i < n; i++) { col.setHSL((t * 0.15 + i * 0.09) % 1, 1, 0.55); live.neon.setColorAt(i, col); }
       live.neon.instanceColor.needsUpdate = true;
     }
-    if (heavy && venue >= 3) for (const c of live.crowd) {
-      if (!c.stand.visible) continue;              // a hidden stand (the County's right one) costs nothing
-      for (let i = 0; i < c.base.length; i++) {
-        const b = c.base[i];
-        c.p.set(b[0], b[1] + Math.max(0, Math.sin(t * 3 + b[3])) * live.crowdBob, b[2]);
-        c.im.setMatrixAt(i, c.m.compose(c.p, c.q, c.s));
-      }
-      c.im.instanceMatrix.needsUpdate = true;
-    }
+    if (venue >= 3 && live.fans) { live.fans.uT.value = t; live.fans.uBob.value = live.crowdBob; }
     if (venue >= 5) {
       if (live.car) live.car.position.y = live.carY;
       if (blinkMat) blinkMat.color.setHex(Math.sin(t * 5) > 0 ? 0xff2200 : 0x330800);
