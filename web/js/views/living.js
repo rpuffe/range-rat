@@ -33,9 +33,10 @@ export default {
       catch (e) { console.warn('[living] ' + id, e); }
     }
     const F = { t: -1, day: 1, venue: 0, dt: 0, sceneT: 0, calm: false, low, cam: ctx.camera.position, me: ctx.me, crew: null, wind: { x: 0, z: 1, k: 0.3 }, force: null };
-    let shown = true, hooked = false;
+    let shown = true, hooked = false, muted = false;
     const setVisible = on => { for (const s of Object.values(systems)) if (s?.group) s.group.visible = on; };
     const api = {
+      mute(on = true) { muted = !!on; },   // scripts: the same page with and without the living world (perf A/B)
       force(id = null, u = 0) { F.force = id ? { id, u } : null; },   // scripts: hold moment `id` at u seconds in
       stats() { const out = {}; for (const [id, s] of Object.entries(systems)) out[id] = s?.stats?.() ?? null; return out; },
       systems, frame: F,
@@ -46,7 +47,7 @@ export default {
         if (!hooked && globalThis.rr) { globalThis.rr.living = api; hooked = true; }   // ?debug: scripts/living-check.mjs
         const crew = ctx.crew?.();
         F.t = livingClock(crew, sceneT);
-        const on = shown && F.t >= 0;
+        const on = shown && !muted && F.t >= 0;
         setVisible(on);
         if (!on) return;
         F.day = crew?.day ?? 1; F.venue = venueOf(crew); F.dt = dt; F.sceneT = sceneT; F.crew = crew;
