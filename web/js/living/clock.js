@@ -50,7 +50,7 @@ export const smooth = v => (v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v));
 export const window4 = (u, a, b, c, d) => smooth((u - a) / Math.max(1e-6, b - a)) * (1 - smooth((u - c) / Math.max(1e-6, d - c)));
 
 // A point d metres along a polyline. R: { pts: [[x, z], ...], cum: [...], len } (from route()). Writes { x, z, yaw }
-// (yaw 0 faces +z, the same as the mice in ratsq/errand.js).
+// (yaw 0 faces +z).
 export function route(pts) {
   const cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
