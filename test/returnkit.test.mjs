@@ -71,3 +71,63 @@ test('the washer\'s new hopper never sits inside the old cone, so the dirty heap
     assert.ok(r >= old - 1e-9, `at ${t}: ${r.toFixed(3)} ≥ ${old.toFixed(3)}`);
   }
 });
+
+test('utility assemblies are bounded, single-material meshes with open pipe collars', async () => {
+  const u = await import('../web/js/utilitykit.js');
+  for (const g of [u.dispenserShell(), u.siloJacket(), u.siloFloat(), u.washerTrim(),
+    u.fillerShell(1), u.fillerShell(2), u.industrialHood(), u.crankGrip(), u.speedNeedle()]) {
+    assert.ok(g.index.count / 3 < 5000, 'triangles: '+g.index.count/3);
+    for (const key of ['position','normal','color']) assert.ok(g.attributes[key].array.every(Number.isFinite));
+    assert.equal(g.groups.length,0);
+  }
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(),new THREE.Vector3(0,0,1),new THREE.Vector3(0,0,2)]);
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve,24,0.11,10,false));
+  const trim = u.fitPipe(tube,false);
+  assert.equal(trim.parent,tube);
+  const pos = trim.geometry.attributes.position;
+  for (let i=0;i<pos.count;i++) assert.ok(Math.hypot(pos.getX(i),pos.getY(i))>0.09);
+});
+
+test('utility routes carry their fittings through upgrades and the filler follows the bucket', async () => {
+  const {createBallReturn} = await import('../web/js/ballreturn.js');
+  const scene = new THREE.Scene();
+  const r = createBallReturn(scene,{pool:8});
+  const {direct,washer,feed} = r.pipes;
+  for (const tube of [direct,washer,feed]) {
+    assert.equal(tube.children.length,1);
+    assert.equal(tube.children[0].name,'pipe-collars');
+    assert.ok(tube.children[0].geometry.attributes.position.array.every(Number.isFinite));
+  }
+  assert.ok(direct.visible && !washer.visible);
+  r.update(true);
+  assert.ok(!direct.visible && washer.visible && feed.visible);
+  const filler = scene.getObjectByName('basket.filler');
+  const rotor = filler.getObjectByName('filler-progress');
+  assert.ok(!filler.visible);
+  r.machine(1,0.5); r.basket(0,2); r.banked(4); r.tick(0.2);
+  assert.ok(filler.visible);
+  assert.equal(rotor.rotation.z,Math.PI);
+  const first = filler.geometry;
+  r.machine(2,0.9); r.tick(0.1);
+  assert.notEqual(first,filler.geometry);
+  assert.ok(rotor.rotation.z>Math.PI);
+  r.update(false); r.machine(0,null); r.tick(0.1);
+  assert.ok(direct.visible && !washer.visible && !filler.visible);
+});
+
+test('all 80 washer balls fit inside the hopper without breaking through the walls', async () => {
+  const {hopperHeap} = await import('../web/js/utilitykit.js');
+  const heap = hopperHeap(), m = new THREE.Matrix4(), positions = [];
+  const r = heap.geometry.parameters.radius;
+  assert.equal(heap.count,0);
+  assert.equal(heap.instanceMatrix.count,80);
+  for (let i=0;i<heap.instanceMatrix.count;i++) {
+    heap.getMatrixAt(i,m);
+    const p = new THREE.Vector3().setFromMatrixPosition(m);
+    for (const prev of positions) assert.ok(p.distanceTo(prev) >= r*2-1e-6);
+    const wall = 0.12 + 0.3 * (p.y - 1.49)/0.42;
+    assert.ok(Math.hypot(p.x,p.z)+r*Math.hypot(1,0.3/0.42)<wall);
+    assert.ok(p.y+r<2.11);
+    positions.push(p);
+  }
+});

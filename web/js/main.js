@@ -269,7 +269,7 @@ scene.getObjectByName('scenery')?.traverse(o => { if (!rightNet && o.isMesh && !
 const confetti = sharedConfetti(scene);
 const fun = createFun({ scene, camera, confetti, SFX, meId: () => me.id, crew: () => crew, low: () => perf.low, reduceMotion: () => SET.get().reduceMotion });
 const funSt = { x: 0, z: 0, foot: false, sprinting: false, driving: false, turbo: false, block: false, moving: false };   // fun.tick's frame state, reused
-const board = createBoard(scene, { x: BANK.x, z: BANK.z + 1.2, onCross: d => { if (d === 'up') SFX.cash(1); }, minGap: perf.low ? 0.5 : 0 });   // the perf lane: Low redraws the Board at most 2 a second   // round 6 #3: the target ding
+const board = createBoard(scene, { low: perf.low, x: BANK.x, z: BANK.z + 1.2, onCross: d => { if (d === 'up') SFX.cash(1); }, minGap: perf.low ? 0.5 : 0 });   // the perf lane: Low redraws the Board at most 2 a second   // round 6 #3: the target ding
 // The pipe from the return to the silo (through the washer once it's bought), and the customers' basket.
 const ballReturn = createBallReturn(scene, { pool: detailFor(perf.profile).pipeBalls });
 const fieldReturns = createFieldReturns(scene, { classic: CLASSIC });   // council round 10 §C: the red boxes out in the field (+1 draw call)

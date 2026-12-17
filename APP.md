@@ -82,6 +82,13 @@ mesh labels the turf and both sides of each sign. The tray and tee are
 visual indicators of the customer's remaining balls. The bucket itself
 comes from the shared pool in `ballreturn.js`.
 
+The utility meshes in `web/js/utilitykit.js` attach pipe collars and
+highlights to the existing glass tubes. Keep the tube path and radius
+available for the dirt overlay, and parent the clean ball instances to the
+washer outlet so station visibility hides them too. The silo float uses
+`siloLevelY`, shared with both delivery chutes. Low and Xbox use 56
+triangles per silo ball instead of 140, with the same capacity and fill.
+
 The kitchen and garage each batch the fixed building into one mesh
 (`kitchenFront` in `pocketmuni.js` and `shedParts` in `garageview.js`).
 The kitchen tray uses one instanced mesh. Its visible count follows

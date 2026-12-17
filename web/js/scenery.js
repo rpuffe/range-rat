@@ -2,6 +2,8 @@
 // parking lot and entrance arch, a clubhouse backdrop, and small props.
 // Everything happens inside createScenery(); this module has no side effects.
 import * as THREE from 'three';
+import { dispenserShell } from './utilitykit.js';
+import { DISPENSER } from './layout.js';
 import { clubhouseFront, clubhouseWindows, treeCrown, waterTower } from './pocketmuni.js';
 import { SIGN_BY_ID, yawOf, tagSign } from './signs.js';
 import { MAP, creekProject } from './map.js';
@@ -367,10 +369,10 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     inst(new THREE.CylinderGeometry(0.3, 0.25, 0.8, 8), TEX.mat('paint', 0x3b5a3a, { world: 0.6 }), cans.map(([x, z]) => ({ p: [x, 0.4, z] })));
     inst(new THREE.CylinderGeometry(0.33, 0.33, 0.06, 8), TEX.mat('metal', 0x6e747a, { world: 0.8 }), cans.map(([x, z]) => ({ p: [x, 0.83, z] })));
 
-    // ball dispenser machine
-    mesh(new THREE.BoxGeometry(0.9, 1.5, 0.7), lambert(0xd9382b), 23.5, 0.75, 8.5);
-    mesh(new THREE.SphereGeometry(0.42, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), lambert(0xe6f2f2, { transparent: true, opacity: 0.8 }), 23.5, 1.5, 8.5);
-    mesh(new THREE.BoxGeometry(0.6, 0.35, 0.05), lambert(0x222428), 23.5, 1.0, 8.14);
+    // The dispensing cabinet and both player spouts share one mesh.
+    mesh(dispenserShell(), lambert(0xffffff,{vertexColors:true}), DISPENSER.x,0,DISPENSER.z,true).name = 'bucket-dispenser';
+    mesh(new THREE.SphereGeometry(0.42,16,8,0,Math.PI*2,0,Math.PI/2),
+      lambert(0xacf2ed,{transparent:true,opacity:0.42,depthWrite:false}),DISPENSER.x,1.5,DISPENSER.z);
 
     // windsock
     mesh(new THREE.CylinderGeometry(0.05, 0.08, 6, 6), lambert(0xe8e8e8), 60, 3, -10);
