@@ -2957,6 +2957,7 @@ views = createViews({
   dusking: () => !!dusk.state?.cam,   // playthrough 4 C5: the end-of-day overhead camera is up (the Orbital view hides the Lift tower)
   deckCam,                   // council round 10 #4: views/deck.js slows the drop while deckCam.on and calls deckCam.bonk() on the BONK
   mate: id => others.get(id) ?? null,   // fb4-orbit: a crewmate's avatar { g, body } (the Orbital view lifts riders to the car and gives them the vacuum)
+  crowd, scenery,   // the Living World (views/living.js): where the customers and the near trees are
 });
 perf.attach({ sun: sky.sun, crowd, scuba, ballMesh, venueRate: setHeavyRate, toast: m => toast(m, 3) });
 // Station details and the cheap graphics pass (props.js), scaled by the perf profile.
