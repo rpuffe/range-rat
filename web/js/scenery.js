@@ -9,6 +9,8 @@ import { SIGN_BY_ID, yawOf, tagSign } from './signs.js';
 import { MAP, creekProject } from './map.js';
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
 import { WALK_Z } from './bays.js';
+import { mergeParts } from './boxmerge.js';
+import { YARD_BOARD, boardFrameParts, paintBoard } from './targetkit.js';
 import { FENCE, FENCE_RUNS, fenceXs } from './spruce.js';
 import { evergreen, leafyCrown, parkHills } from './park.js';
 import { treeSpots } from './treespots.js';   // fb4-polish: where the trees stand   // map review R9: the fence's gaps and stretches, one copy
@@ -390,22 +392,19 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     root.add(pivot);
     sock.pivot = pivot; sock.mesh = sockMesh;
 
-    // yardage signs on the left net (100/150/200 yd)
+    // Yardage boards on the left net (targetkit.js): 100, 150, 200. One merged mesh of posts and frames, a face each.
     const ys = [[100, -91.4], [150, -137.2], [200, -182.9]];
-    inst(new THREE.BoxGeometry(0.12, 2.6, 0.12), woodDark, ys.map(([, z]) => ({ p: [-63.6, 1.3, z] })));
-    const sgeo = new THREE.PlaneGeometry(2.2, 1.1);
+    const sgeo = new THREE.PlaneGeometry(YARD_BOARD.W, YARD_BOARD.H), frames = [];
     for (const [yd, z] of ys) {
-      const tex = canvasTex(256, 128, (g, w, h) => {
-        g.fillStyle = '#23472c'; g.fillRect(0, 0, w, h);
-        g.strokeStyle = '#f3ecd2'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
-        g.fillStyle = '#f3ecd2'; g.font = 'bold 64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(yd + ' YD', w / 2, h / 2 + 4);
-        TEX.signFinish(g, w, h);
-      });
+      const tex = canvasTex(256, 128, (g, w, h) => paintBoard(g, w, h, yd));
       const m = mesh(sgeo, new THREE.MeshBasicMaterial({ map: tex }), -63.5, 2.3, z);
       m.rotation.y = yawOf(SIGN_BY_ID['yardage.' + yd].normal);   // turned to the mat line (straight across, +x, was edge-on)
       tagSign(m, 'yardage.' + yd);
+      const c = Math.cos(m.rotation.y), sn = Math.sin(m.rotation.y);
+      for (const p of boardFrameParts()) frames.push({ ...p, x: -63.5 + p.x * c + p.z * sn, y: 2.3 + p.y, z: z - p.x * sn + p.z * c, ry: m.rotation.y });
     }
+    const fm = new THREE.Mesh(mergeParts(frames), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2319 }));
+    fm.name = 'yardage-frames'; root.add(fm);
   }
 
   // ---------- 8. Path edging and lamp posts ----------
