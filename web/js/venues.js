@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { MAP } from './map.js';
 import { SIGN_BY_ID, yawOf, tagSign, JUMBO } from './signs.js';
+import { buildJumbo } from './jumbokit.js';
 import { LINE_Z } from './bays.js';   // the mat line's z (the Club's awning and dividers follow it)
 import { standGeometry, fanMaterial, buildFans } from './stands.js';
 import { buildLift, lightYs, mastR } from './lift.js';
@@ -186,15 +187,10 @@ export function createVenues(scene, { low = () => false } = {}) {
         const im = buildFans(side, low(), fanMat); sg.add(im);
         live.crowd.push({ im, side: side < 0 ? 'left' : 'right', stand: sg });
       }
-      // jumbotron frame behind the bank (sim.js BANK 26,6; board at z 7.2)
-      const fr = TEX.mat('metal', 0x7d838e, { world: 1.5, emissive: 0x1c1f24 }), j = new THREE.Group();   // council round 12, 4a: was 0x2a2d33 (A's black bar through the reveal shot)
-      for (const dx of [-5.4, 5.4]) j.add(box(0.4, 16, 0.4, fr, dx, 8, 0));
-      j.add(box(11.2, 0.4, 0.6, fr, 0, 16, 0)); j.add(box(11.2, 0.4, 0.6, fr, 0, 9.6, 0));
-      j.add(box(0.3, 6.4, 0.5, fr, 0, 12.8, 0));
-      // The screen faces the field (-z) and sits in front of the frame (signs.js 'jumbo'), so views/stadium.js
-      // draws on it unmirrored.
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 6), new THREE.MeshBasicMaterial({ color: 0x0a0c12 }));
-      back.position.set(0, 12.8, -0.31); back.rotation.y = yawOf(SIGN_BY_ID.jumbo.normal); j.add(tagSign(back, 'jumbo'));
+      // The jumbotron, behind the bank (jumbokit.js): one merged frame and the screen. The screen faces the field
+      // (-z, signs.js 'jumbo'), so views/stadium.js draws on it unmirrored.
+      const jb = buildJumbo(lambert(0xffffff, { vertexColors: true, emissive: 0x2a2319 })), j = jb.group;
+      jb.screen.rotation.y = yawOf(SIGN_BY_ID.jumbo.normal); tagSign(jb.screen, 'jumbo');
       j.position.set(JUMBO.x, 0, JUMBO.z); g.add(j);   // map review R4: behind the repair shed (signs.js JUMBO)
       live.jumbo = j;
     },
