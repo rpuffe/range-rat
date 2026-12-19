@@ -2,6 +2,7 @@
 // parking lot and entrance arch, a clubhouse backdrop, and small props.
 // Everything happens inside createScenery(); this module has no side effects.
 import * as THREE from 'three';
+import { venueMotion, gateGeometry, houseGeometry, liveries, replaceShape } from './venueart.js';
 import { dispenserShell } from './utilitykit.js';
 import { DISPENSER } from './layout.js';
 import { clubhouseFront, clubhouseWindows, treeCrown, waterTower } from './pocketmuni.js';
@@ -224,7 +225,8 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     hills.name = 'park-hills';
   }
 
-  let setArch = () => {};   // playthrough 4 B9: section 4 fills it in (the arch sign)
+  let motion;
+  let setArch = () => {}, paintHouse = () => {};   // playthrough 4 B9: section 4 fills it in (the arch sign)
   // ---------- 4. Parking lot and entrance ----------
   {
     mesh(new THREE.PlaneGeometry(36, 22).rotateX(-Math.PI / 2), TEX.mat('asphalt', 0x3a3d42, { world: 3, mode: 'top', ...decalOpts(2) }), -10, 0.01, 31);
@@ -284,37 +286,54 @@ export function createScenery(scene, { lowDetail = false } = {}) {
 
     // entrance arch (gap x -8..2, centre -3, fence line z 9.5)
     const gx = ENTRANCE.gate.x, gz = ENTRANCE.gate.z;
-    const archMat = TEX.mat('metal', 0x2f5d3a, { world: 1.5 });   // painted steel
-    inst(new THREE.BoxGeometry(0.6, 5.2, 0.6), archMat, [{ p: [gx - 4.4, 2.6, gz] }, { p: [gx + 4.4, 2.6, gz] }], { shadow: true });
-    mesh(new THREE.BoxGeometry(9.8, 1.5, 0.3), archMat, gx, 5.45, gz, true);
-    // Playthrough 4 B9: the arch reads the current venue (setArch redraws it on a promotion); long names shrink to fit.
-    const archPaint = (g, w, h, name) => {
-      g.fillStyle = '#23472c'; g.fillRect(0, 0, w, h);
-      g.strokeStyle = '#e8dfc2'; g.lineWidth = 8; g.strokeRect(14, 14, w - 28, h - 28);
-      const text = 'FAIRWAY HOLDINGS · ' + String(name).toUpperCase(), font = px => `bold ${px}px Georgia, "Times New Roman", serif`;
-      g.font = font(118);
-      const room = w - 90, tw = g.measureText(text).width;
-      if (tw > room) g.font = font(Math.floor(118 * room / tw));
-      g.fillStyle = '#f3ecd2'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(text, w / 2, h / 2 + 6);
-      TEX.signFinish(g, w, h, { screws: false });
+    const gate = mesh(gateGeometry(0),lambert(0xffffff,{vertexColors:true}),gx,0,gz,true);
+    gate.name = 'entrance';
+    motion = venueMotion(gate);
+    const archPaint = (g,w,h,name,id) => {
+      const colors = liveries[id];
+      g.fillStyle = '#' + colors.trim.toString(16).padStart(6,'0');
+      g.fillRect(0,0,w,h);
+      g.strokeStyle = '#ffe6b0'; g.lineWidth = 7; g.strokeRect(10,10,w-20,h-20);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '800 44px system-ui, sans-serif';
+      g.fillStyle = '#' + colors.accent.toString(16).padStart(6,'0');
+      g.fillText(id===6 ? 'UNDER NEW MANAGEMENT' : 'FAIRWAY HOLDINGS',w/2,51);
+      g.font = '900 144px system-ui, sans-serif';
+      g.fillStyle = '#fff6dc';
+      g.fillText(name.toUpperCase(),w/2,147,w-168);
+      for (const x of [53,w-53]) {
+        g.beginPath(); g.arc(x,h/2,19,0,Math.PI*2); g.fill();
+      }
+      TEX.signFinish(g,w,h,{screws:false});
     };
-    let archName = 'Muni Range';
-    const signTex = canvasTex(2048, 256, (g, w, h) => archPaint(g, w, h, archName));
-    setArch = name => {
-      if (!name || name === archName) return;
-      archName = name;
-      const c = signTex.image; archPaint(c.getContext('2d'), c.width, c.height, name); signTex.needsUpdate = true;
-    };
+    let archName = 'Muni Range', current = 0;
+    const signTex = canvasTex(2048,256,(g,w,h)=>archPaint(g,w,h,archName,current));
+    // Share the entrance canvas so the field-facing sign changes on the
+    // same reveal frame, including the handover to the crew.
     const signMat = new THREE.MeshBasicMaterial({ map: signTex });
+    const pos = SIGN_BY_ID['deck.marquee'].pos;
+    const marquee = tagSign(mesh(new THREE.PlaneGeometry(12.7,1.42),signMat,pos.x,pos.y,pos.z),'deck.marquee');
+    marquee.name = 'deck-marquee';
+    marquee.rotation.y = Math.PI;
+    marquee.visible = false;
+    setArch = (name,id=0) => {
+      marquee.visible = id>=2;
+      if (!name || (name===archName && current===id)) return;
+      if (id!==current) {
+        replaceShape(gate,gateGeometry(id));
+        paintHouse(id);
+        motion.select(id);
+        current = id;
+      }
+      archName = name;
+      const c = signTex.image;
+      archPaint(c.getContext('2d'),c.width,c.height,name,id);
+      signTex.needsUpdate = true;
+    };
     const signGeo = new THREE.PlaneGeometry(9.4, 1.18);
     tagSign(mesh(signGeo, signMat, gx, 5.45, gz + 0.16), 'arch.out');
     const back = tagSign(mesh(signGeo, signMat, gx, 5.45, gz - 0.16), 'arch.in');
     back.rotation.y = Math.PI;
-    // Dimples on top: a golf ball in a necktie
-    const ball = mesh(new THREE.SphereGeometry(0.55, 14, 10), lambert(0xfafafa), gx, 6.7, gz, true);
-    ball.scale.set(1, 1, 1);
-    mesh(new THREE.BoxGeometry(0.22, 0.6, 0.08), lambert(0xd9382b), gx, 6.45, gz + 0.54);
   }
 
   root.add(waterTower());
@@ -323,30 +342,44 @@ export function createScenery(scene, { lowDetail = false } = {}) {
   const windows = clubhouseWindows(), litGlass = new THREE.Color(0xffee99), sunGlass = new THREE.Color(0xe9a74a);
   {
     const cx = 52, cz = 22;
-    const body = mesh(new THREE.BoxGeometry(14, 4.5, 8), TEX.mat('siding', 0xffe1a4, { world: 2, bump: 0.8 }), cx, 2.25, cz, true);
+    const body = mesh(new THREE.BoxGeometry(14, 4.5, 8), TEX.mat('siding', liveries[0].wall, { world: 2, bump: 0.8 }), cx, 2.25, cz, true);
     body.receiveShadow = true;
     // gable roof (ridge along x)
     const roofGeo = new THREE.CylinderGeometry(1, 1, 1, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
-    const roof = mesh(roofGeo, TEX.mat('shingles', 0xe34124, { world: 2.5, bump: 1 }), cx, 4.5 + 0.5 * (2.4 / 1.5), cz, true);
+    const roof = mesh(roofGeo, TEX.mat('shingles', liveries[0].roof, { world: 2.5, bump: 1 }), cx, 4.5 + 0.5 * (2.4 / 1.5), cz, true);
     roof.scale.set(14.8, 2.4 / 1.5, 9.4 / 1.732);
     // porch
     mesh(new THREE.BoxGeometry(14, 0.3, 2.4), TEX.mat('wood', 0x9a7b52, { world: 1.5 }), cx, 0.15, cz - 5.2);
-    const front = clubhouseFront();
+    const tower = mesh(houseGeometry(0),lambert(0xffffff,{vertexColors:true}),cx,0,cz,true);
+    tower.name = 'clubhouse-tower';
+    motion.attachHouse(tower);
+    const front = clubhouseFront(liveries[0]);
     front.position.set(cx, 0, cz); root.add(front);
     windows.position.copy(front.position); root.add(windows);
     // flagpole and flag
     mesh(new THREE.CylinderGeometry(0.07, 0.1, 9.5, 6), lambert(0xe8e8e8), cx + 8.8, 4.75, cz - 3);
     mesh(new THREE.SphereGeometry(0.16, 8, 6), lambert(0xe0b43a), cx + 8.8, 9.6, cz - 3);
-    const ftex = canvasTex(128, 80, (g, w, h) => {
-      g.fillStyle = '#2f6b3a'; g.fillRect(0, 0, w, h);
+    const paintFlag = (g, w, h, colors = liveries[0]) => {
+      g.fillStyle = '#' + colors.trim.toString(16).padStart(6,'0'); g.fillRect(0, 0, w, h);
       g.fillStyle = '#fafafa'; g.beginPath(); g.arc(w / 2, h / 2, 24, 0, 6.3); g.fill();
-      g.fillStyle = '#d9382b'; g.fillRect(w / 2 - 4, h / 2 + 14, 8, 16);
-    });
+      g.fillStyle = '#' + colors.accent.toString(16).padStart(6,'0');
+      g.fillRect(w / 2 - 4, h / 2 + 14, 8, 16);
+    };
+    const ftex = canvasTex(128, 80, paintFlag);
     const fg = new THREE.PlaneGeometry(2.2, 1.35, 8, 4).translate(1.1, 0, 0);
     const flag = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: ftex, side: THREE.DoubleSide }));
     flag.position.set(cx + 8.8, 8.7, cz - 3);
     flag.userData.notSign = 'a waving flag with a symmetric emblem: either side reads';   // ?signs skips it
     root.add(flag);
+    paintHouse = id => {
+      const colors = liveries[id];
+      replaceShape(tower,houseGeometry(id));
+      replaceShape(front,clubhouseFront(colors).geometry);
+      roof.material.color.setHex(colors.roof).multiplyScalar(roof.material.userData.rrLift ?? 1);
+      body.material.color.setHex(colors.wall).multiplyScalar(body.material.userData.rrLift ?? 1);
+      paintFlag(ftex.image.getContext('2d'), ftex.image.width, ftex.image.height, colors);
+      ftex.needsUpdate = true;
+    };
     clubFlag.geo = fg;
     clubFlag.base = Float32Array.from(fg.attributes.position.array);
   }
@@ -547,11 +580,12 @@ export function createScenery(scene, { lowDetail = false } = {}) {
   const flagPos = clubFlag.geo.attributes.position;
   const hazeCol = new THREE.Color(), hazeA = new THREE.Color(0xf3dcb8), hazeB = new THREE.Color(0xff9e6a);
   return {
-    setArch: name => setArch(name),   // playthrough 4 B9: the entrance arch names the current venue
+    setArch: (name,id) => setArch(name,id),   // playthrough 4 B9: the entrance arch names the current venue
     shadeTrees,
     rightPoles,   // the right side net's poles (the County moves them with the net)
     // dt seconds, t running seconds, timeOfDay01 optional (0 morning .. 1 sunset)
-    tick(dt, t, timeOfDay01 = 0) {
+    tick(dt, t, timeOfDay01 = 0, calm = false) {
+      motion.tick(dt, calm);
       // birds circle and flap
       for (let i = 0; i < birds.items.length; i++) {
         const b = birds.items[i];

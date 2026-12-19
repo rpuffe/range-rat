@@ -772,3 +772,82 @@ test('a nearby customer shoulders their own bag between turns and switches to th
   assert.ok(bag.visible && !club.visible);
   c.clear();
 });
+
+const { gateGeometry, houseGeometry, deckCrown, valance, replaceShape, liveries } = await import('../web/js/venueart.js');
+const { DECK_ART } = await import('../web/js/deckkit.js');
+
+test('All seven venue fronts keep the entrance open and decorations above the deck', () => {
+  assert.equal(liveries.length, 7);
+  for (const id of liveries.keys()) {
+    const gate = gateGeometry(id), parts = [gate, houseGeometry(id)];
+    const pos = gate.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      assert.ok(pos.getY(i) >= 4 || Math.abs(pos.getX(i)) > 3, 'clear central path');
+    }
+    if (id >= 2) {
+      const crown = deckCrown(id);
+      crown.computeBoundingBox();
+      assert.ok(crown.boundingBox.min.y >= DECK_ART.WALL_TOP - 0.06);
+      parts.push(crown);
+    }
+    if (id >= 1) for (const width of [18, 47]) {
+      const cloth = valance(id, width);
+      cloth.computeBoundingBox();
+      assert.ok(Math.abs(cloth.boundingBox.min.x + width / 2) < 0.001);
+      assert.ok(Math.abs(cloth.boundingBox.max.x - width / 2) < 0.001);
+      parts.push(cloth);
+    }
+    for (const part of parts) {
+      assert.equal(part.groups.length, 0);
+      assert.equal(part.attributes.color.count, part.attributes.position.count);
+      assert.ok(part.index.count / 3 < 5000, 'venue ' + id + ' triangle budget');
+      for (const a of Object.values(part.attributes)) assert.ok(a.array.every(Number.isFinite));
+      part.dispose();
+    }
+  }
+});
+
+test('Changing venue releases the old geometry and keeps the mesh and material', () => {
+  const mesh = new THREE.Mesh(gateGeometry(0)), material = mesh.material;
+  const next = gateGeometry(1);
+  let disposed = 0;
+  mesh.geometry.addEventListener('dispose', () => disposed++);
+  replaceShape(mesh, next);
+  assert.equal(disposed, 1);
+  assert.equal(mesh.geometry, next);
+  assert.equal(mesh.material, material);
+});
+
+test('Venue motion shares buffers, follows promotions and pauses with Reduce Motion', async () => {
+  const { venueMotion } = await import('../web/js/venueart.js');
+  const gate = new THREE.Mesh(), tower = new THREE.Mesh();
+  gate.position.set(-3,0,9.5);
+  const motion = venueMotion(gate);
+  motion.attachHouse(tower);
+  const sails = gate.getObjectByName('windmill-sails');
+  const ring = gate.getObjectByName('planet-ring');
+  const gull = gate.getObjectByName('snack-thief');
+  for (const part of [sails,ring]) {
+    assert.equal(part.geometry,tower.getObjectByName(part.name).geometry);
+    assert.equal(part.visible,false);
+  }
+  for (const part of [sails,ring,gull]) {
+    assert.ok(part.geometry.index.count/3 < 1000);
+    for (const a of Object.values(part.geometry.attributes)) assert.ok(a.array.every(Number.isFinite));
+  }
+  motion.select(4);
+  motion.tick(0.2,false);
+  assert.ok(sails.visible && !ring.visible && sails.rotation.z < 0);
+  assert.equal(sails.rotation.z,tower.getObjectByName(sails.name).rotation.z);
+  assert.ok(gull.position.y > 1.2);
+  const pose = () => [sails.rotation.z,ring.rotation.y,gull.rotation.y,gull.position.y];
+  const frozen = pose();
+  motion.tick(1,true);
+  assert.deepEqual(pose(),frozen);
+  motion.select(5);
+  motion.tick(1,false);
+  assert.ok(!sails.visible && ring.visible && ring.rotation.y > 0);
+  assert.equal(gull.position.y,1.2);
+  motion.select(0);
+  assert.ok(!sails.visible && !ring.visible);
+});

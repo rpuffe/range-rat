@@ -58,6 +58,7 @@ export const SIGNS = [
     viewers: ['reveal', 'lotPath'] },
   // The entrance arch: FAIRWAY HOLDINGS · MUNI RANGE both ways.
   { id: 'arch.out', file: 'scenery.js', pos: { x: GATE.x, y: 5.45, z: GATE.z + 0.16 }, normal: NORTH, viewers: ['lotPath'] },
+  { id: 'deck.marquee', file: 'scenery.js', from: 2, pos: { x: 0, y: 7.17, z: 5.78 }, normal: SOUTH, viewers: ['fieldMid', 'fieldBack'] },
   { id: 'arch.in', file: 'scenery.js', pos: { x: GATE.x, y: 5.45, z: GATE.z - 0.16 }, normal: SOUTH, viewers: ['walkway', 'teeCentre'] },
   // The Board over the stand (DAYS WITHOUT AN INCIDENT and the slogans ride its banner).
   // Turned 35° toward the gate (playtest: it was edge-on to anyone walking the path from the lot); it

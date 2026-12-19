@@ -140,7 +140,7 @@ export function setupRound2(ctx) {
     const shots = finaleShots({ up: c.up ?? {}, w: { venue: c.venue ?? 5, endless: true, nMats: c.nMats ?? 10, pondOpen: !!c.pond?.unlocked },
       helpers: c.helpers ?? [] });
     return finale.play(shots, { onShot: s => {
-      if (s.id === 'deed') { ctx.arch?.(VENUE_RULES[5]?.name); setTimeout(() => { repaintSign(6); SFX.cash?.(10); }, 1800); }   // the arch flips to Range Rats LLC
+      if (s.id === 'deed') { ctx.arch?.(VENUE_RULES[5]?.name,5); setTimeout(() => { repaintSign(6); SFX.cash?.(10); }, 1800); }   // the arch flips to Range Rats LLC
       if (s.id === 'rats' || s.id === 'gold') { ending.crack(null); oneOpen = false; }   // Ball No. 1 whole again, home on the return
       if (s.id === 'gold') SFX.bell?.(523.25);
     } });
@@ -170,7 +170,7 @@ export function setupRound2(ctx) {
 
   // ---- the road sign, per venue ---------------------------------------------------
   function repaintSign(v) {
-    ctx.arch?.(v === 6 ? 'Range Rats LLC' : VENUE_RULES[v]?.name);   // playthrough 4 B9: the entrance arch follows the venue
+    ctx.arch?.(v === 6 ? 'Range Rats LLC' : VENUE_RULES[v]?.name,v);   // playthrough 4 B9: the entrance arch follows the venue
     const s = ctx.sign;
     if (!s) return;
     paintSign(s.ctx, s.canvas.width, s.canvas.height, v);
