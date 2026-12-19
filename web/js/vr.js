@@ -17,7 +17,6 @@
 // trigger clicks it, through the real page element, so the game's own handlers run. The stick and A work as on a pad.
 import * as THREE from 'three';
 import { VR, ARM, wrap, snapTurn, xrPad, otherHand, vignetteFor, groundPoint, armStrike } from './vrrules.js';
-import { BTN } from './pad.js';
 import { createDomMirror, createTextPanel } from './vrpanel.js';
 
 const OFF = { on: false, presenting: false, begin() {}, place() {}, pads: p => p, aim: () => null, point: () => null, buzz: () => false };
@@ -26,7 +25,7 @@ const CLICKABLE = 'button, input, select, textarea, a[href], label, [tabindex]:n
 // eye). This puts that grip in the palm.
 const GRIP = [-0.34, 0.25, 0.68];
 
-export function createVR({ renderer, camera, scene, me, fpGear = null, menu = () => null, settings = () => ({}), seat = () => null, cine = () => false, swing = null, search = '', nav = globalThis.navigator, doc = globalThis.document, onEnd = () => {} }) {
+export function createVR({ renderer, camera, scene, me, fpGear = null, menu = () => null, settings = () => ({}), seat = () => null, cine = () => false, swing = null, knife = () => false, search = '', nav = globalThis.navigator, doc = globalThis.document, onEnd = () => {} }) {
   if (!new URLSearchParams(search).has('vr')) return OFF;
   const xr = renderer.xr, rig = new THREE.Group(), hands = new THREE.Group(), holder = new THREE.Group();
   const e = new THREE.Euler(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), o3 = new THREE.Vector3(), d3 = new THREE.Vector3();
@@ -36,7 +35,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   let aimed = false, shownRoot = null, hover = null, trigWas = false, hudAt = 0, buzzAt = 0, lastT = 0, closeIn = 0, wasDown = false, frameDt = 0.016;
   const stoodAt = new THREE.Vector3(), handAt = new THREE.Vector3(), handVel = new THREE.Vector3(), peakVel = new THREE.Vector3();
   const near0 = camera.near;
-  let cardYaw = 0, hadHand = false, armed = false, spent = false, peak = 0, slash = 0, slashAt = 0, seated = false, seatYaw = 0, skipTurn = false, facedYaw = 0, swingHint = '', screenOf = null, screenN = 0;
+  let cardYaw = 0, hadHand = false, armed = false, spent = false, peak = 0, hitch = false, slashAt = 0, seated = false, seatYaw = 0, skipTurn = false, facedYaw = 0, swingHint = '', screenOf = null, screenN = 0;
   const main = () => settings().vrHand === 'left' ? 'left' : 'right';   // the hand that holds the tool
   rig.name = 'vr-rig'; hands.name = 'vr-hands'; scene.add(rig, hands); rig.add(camera);
   holder.position.fromArray(GRIP);
@@ -102,7 +101,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   xr.addEventListener('sessionend', () => {
     session = null; aimed = false; stow(); card.show(null, 0);
     for (const mesh of [card.mesh, board.mesh, beam, dot, reticle, shade, screen, club]) mesh.visible = false;
-    seated = armed = false; slash = 0;
+    seated = armed = false;
     if (camera.near !== near0) { camera.near = near0; camera.updateProjectionMatrix(); }
     rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.fov = flatFov; camera.zoom = 1; btn.style.display = ''; idle(true); onEnd();
   });
@@ -130,7 +129,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   }
   // My tool hand's own motion: a swing at a bay, a slash with the knife.
   function motion(t, tool, busy) {
-    if (tool) { if (hadHand) handVel.lerp(v.copy(tool.position).sub(handAt).divideScalar(frameDt), 0.5); else handVel.set(0, 0, 0); handAt.copy(tool.position); }
+    if (tool) { if (hadHand && !hitch) handVel.lerp(v.copy(tool.position).sub(handAt).divideScalar(frameDt), 0.5); else handVel.set(0, 0, 0); handAt.copy(tool.position); }   // after a hitch the hand's jump is not a speed
     hadHand = !!tool;
     // over the ground, in the world: the hands group is turned as the rig was
     const c = Math.cos(hands.rotation.y), s = Math.sin(hands.rotation.y), vx = handVel.x * c + handVel.z * s, vz = -handVel.x * s + handVel.z * c;
@@ -146,7 +145,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
         else if (peak > ARM.MIN && fwd < peak * 0.5) hit();   // through the ball
       }
     }
-    if (!swinging && tool && !busy && me.hand === 'hands' && handVel.length() > ARM.KNIFE && t - slashAt > 500) { slashAt = t; slash = 2; }
+    if (!swinging && tool && !busy && handVel.length() > ARM.KNIFE && t - slashAt > 500) { slashAt = t; api.slashes++; knife(); }   // the game's own rule says whether the knife is out and may cut
   }
   function hit() {
     const s = armStrike(peak, peakVel.x, peakVel.z, me.yaw);
@@ -206,12 +205,12 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   }
 
   const api = {
-    on: true, rig, hands, holder, card, board, watch, shade, club, screen,
+    on: true, slashes: 0, rig, hands, holder, card, board, watch, shade, club, screen,
     get presenting() { return xr.isPresenting; },
     begin() {
       rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0);
       if (!xr.isPresenting) return;
-      const t = now(), dt = Math.min(0.1, (t - lastT) / 1000); lastT = t; frameDt = Math.max(0.004, dt);
+      const t = now(), dt = Math.min(0.1, (t - lastT) / 1000); hitch = t - lastT > 100; lastT = t; frameDt = Math.max(0.004, dt);
       const s = snapTurn(pending, wrap(me.yaw - lastYaw));
       if (seated) { base = seatYaw; pending = 0; }   // in the cart my body faces the way it drives
       else if (skipTurn) { skipTurn = false; pending = 0; }   // the step out of it set me.yaw: that is not a turn of the stick
@@ -240,11 +239,11 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       // camera (the cart's chase view, a flyover, the end-of-day overhead) is the game's: the rig faces its way.
       const film = cine(), mine = !film && Math.abs(wrap(e.y - me.yaw)) < VR.MINE;   // a flyover is never mine, even as it sweeps past the way I face
       // From up in a flyover the mowing stripes sit 5 mm over the grass, hundreds of metres off: too fine for the
-      // depth buffer with the near plane at my nose, so they flash. Nothing is near me up there: push it out.
+      // depth buffer with the near plane at my nose, so they flash. Push it out, but keep the vignette (0.5 m) in.
       const near = film ? VR.FILM_NEAR : near0;
       if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
       const carry = film && card.mesh.visible;   // the briefing card rides along with me
-      if (carry) { rig.updateMatrixWorld(); rig.worldToLocal(v.copy(card.mesh.position)); cardYaw = card.mesh.rotation.y - rig.rotation.y; }
+      if (carry) { hands.updateMatrixWorld(); hands.worldToLocal(v.copy(card.mesh.position)); cardYaw = card.mesh.rotation.y - hands.rotation.y; }   // hands still holds the rig's last pose: begin() reset the rig itself
       rig.position.copy(camera.position); rig.rotation.set(0, mine ? base : e.y, 0);
       if (carry) { rig.updateMatrixWorld(); card.mesh.position.copy(rig.localToWorld(v)); card.mesh.rotation.y = rig.rotation.y + cardYaw; }
       // Driving, I sit in the cart and look out over the wheel. The game's chase camera swings round behind it, and a
@@ -263,7 +262,6 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     },
     pads(real) {
       const p = xr.isPresenting ? xrPad(session?.inputSources, main() === 'left') : null;
-      if (p && slash > 0) { slash--; p.buttons[BTN.RT] = { pressed: true, value: 1 }; }   // a slash of the arm is the knife's button
       return p ? [p] : real;
     },
     // The ray the hand tool works along: { pos, dir } while my right hand is tracked in play, else null (use the gaze).

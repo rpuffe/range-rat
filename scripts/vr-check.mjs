@@ -151,8 +151,7 @@ try {
 
   // At a bay the club is in my hand. Hold the trigger and swing the arm the way I look: a strike goes to the server.
   await b.ev(`(async () => { const { BAYS } = await import('/js/sim.js'); window.__acts = []; const act = rr.link.act; rr.link.act = m => { __acts.push(m); return act.call(rr.link, m); };
-    const pads = rr.vr.pads; window.__rt = 0; rr.vr.pads = r => { const q = pads.call(rr.vr, r); if (q?.[0]?.buttons?.[7]?.pressed && !__xr.hands.${MAIN}.trigger) __rt++; return q; };
-    rr.me.x = BAYS[0].x; rr.me.z = BAYS[0].z; __xr.head.yaw = 0; __xr.head.pitch = 0.3; })()`); await sleep(500);
+    rr.me.x = BAYS[0].x; rr.me.z = BAYS[0].z; __xr.head.yaw = 0; __xr.head.pitch = -0.6; })()`); await sleep(500);
   const atBay = await b.ev(`({ club: rr.vr.club.visible, parent: rr.vr.club.parent?.userData.hand })`);
   check(atBay.club && atBay.parent === MAIN, 'at a bay the club is in my tool hand', atBay);
   // the hand goes forward 0.7 m in 0.2 s (3.5 m/s), along the way I face
@@ -162,16 +161,15 @@ try {
   await b.ev(`(__xr.hands.${MAIN}.trigger = true)`); await sleep(150);
   await b.ev(SWEEP(0.2, 0.7)); await b.ev(`(__xr.hands.${MAIN}.trigger = false)`); await sleep(300);
   const swung = await b.ev(`__acts.filter(m => m.t === 'swing')`);
-  check(swung.length === 1 && swung[0].power > 0.4 && swung[0].power < 1.16 && Math.abs(swung[0].curve) < 0.3, 'a swing of the arm strikes once, with the power of the hand', swung);
+  check(swung.length === 1 && swung[0].power > 0.4 && swung[0].power < 1.16 && swung[0].pitch === 0.3 && Math.abs(swung[0].curve) < 0.3, 'a swing of the arm strikes once, with the power of the hand', swung);
   await b.ev(SWEEP(0.2, 0.7)); await sleep(200);
   check((await b.ev(`__acts.filter(m => m.t === 'swing').length`)) === 1, 'no strike without the trigger held');
 
   // Away from the bay with the knife out, a slash of the arm is the knife's button.
-  await b.ev(`(rr.me.x -= 8, rr.me.z += 6, __rt = 0, window.__hand = rr.me.hand, Object.defineProperty(rr.me, 'hand', { configurable: true, get: () => 'hands', set() {} }))`); await sleep(300);   // the server owns the hand: hold it for the check
+  await b.ev(`(rr.me.x -= 8, rr.me.z += 6, __xr.head.pitch = 0, rr.vr.slashes = 0, true)`); await sleep(300);
   await b.ev(SWEEP(0.15, 0.6)); await sleep(200);
-  const slashes = await b.ev(`__rt`);
-  check(slashes >= 1 && slashes <= 2, 'a slash of the arm presses the knife once', slashes);
-  await b.ev(`(delete rr.me.hand, rr.me.hand = __hand)`);
+  const slashes = await b.ev(`rr.vr.slashes`);
+  check(slashes === 1, 'a fast move of the hand asks for one slash', slashes);
 
   // In a cart I sit in the seat: the view rides with the cart and faces the way it drives, not the chase camera.
   const cart = await b.ev(`(() => { const P = rr.cartViews[0]?.pose; if (!P) return null; rr.me.x = P.x + 1; rr.me.z = P.z; return { x: P.x, z: P.z }; })()`);
@@ -199,11 +197,12 @@ try {
   await b.ev(`(rr.me.x += 6, true)`); await sleep(300);
   const near0 = await b.ev(`rr.camera.near`);
   await b.ev(story('card')); await sleep(1500);
+  const cardGap = await b.ev(`(() => { const m = rr.vr.card.mesh; return m.visible ? Math.hypot(m.position.x - rr.vr.rig.position.x, m.position.z - rr.vr.rig.position.z) : -1; })()`);
   const up1 = await b.ev(`({ near: rr.camera.near, y: rr.vr.rig.position.y, x: rr.vr.rig.position.x, z: rr.vr.rig.position.z, meX: rr.me.x, meZ: rr.me.z })`);
   await b.ev(story('end')); await sleep(4000);
   const down = await b.ev(`({ near: rr.camera.near, off: Math.hypot(rr.vr.rig.position.x - rr.me.x, rr.vr.rig.position.z - rr.me.z) })`);
   if (up1.near === near0 && Math.hypot(up1.x - up1.meX, up1.z - up1.meZ) < 0.5) console.log('     (the flyover did not start here: not checked)', JSON.stringify(up1));
-  else check(up1.near === 1 && Math.hypot(up1.x - up1.meX, up1.z - up1.meZ) > 1 && down.near === near0 && down.off < 0.3, 'in a flyover the near plane is pushed out, and comes back with me', { up1, down });
+  else check(up1.near === 0.4 && (cardGap < 0 || cardGap < 3) && Math.hypot(up1.x - up1.meX, up1.z - up1.meZ) > 1 && down.near === near0 && down.off < 0.3, 'in a flyover the near plane is pushed out, and comes back with me', { up1, down, cardGap });
 
   // No hop in the headset: Space (the pad's A) must not lift the view.
   const y0 = (await b.ev(VIEW)).y;

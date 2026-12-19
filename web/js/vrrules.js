@@ -1,7 +1,7 @@
 // The pure parts of the ?vr spike (vr.js), kept apart from three.js so Node can test them (test/vr.test.mjs).
 import { BTN } from './pad.js';
 
-export const VR = { SNAP: Math.PI / 6, MINE: 0.35, SEAT_EYE: 1.75, FILM_NEAR: 1 };
+export const VR = { SNAP: Math.PI / 6, MINE: 0.35, SEAT_EYE: 1.75, FILM_NEAR: 0.4 };
 
 // The comfort vignette: how far the edges of the view close in (0..1) for a walking speed in m/s. Nothing below a
 // stroll, about a third at a walk, full at a sprint.

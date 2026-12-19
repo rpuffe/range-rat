@@ -740,7 +740,7 @@ function removeMate(id) {
 
 // ---------------------------------------------------------------- me
 const me = { id: null, x: SIM.SPAWN.x, z: SIM.SPAWN.z, yaw: Math.PI / 2, pitch: -0.2, pocket: 0, down: 0, placed: false };
-const vr = createVR({ renderer, camera, scene, me, fpGear, menu: () => menuRoot() ?? document.querySelector('#story-card.on, #pa-card.on, #daybeats:not(.hidden)'), settings: SET.get, cine: () => !!r2?.revealing, seat: () => driving() ? myPose() : null, swing: { on: () => swing.enabled, strike: s => swing.strikeBy(s) }, search: location.search, onEnd: () => resize() });   // ?vr: the headset (vr.js)
+const vr = createVR({ renderer, camera, scene, me, fpGear, menu: () => menuRoot() ?? document.querySelector('#story-card.on, #pa-card.on, #daybeats:not(.hidden)'), settings: SET.get, cine: () => !!r2?.revealing, seat: () => driving() ? myPose() : null, swing: { on: () => swing.enabled, strike: s => { armLoft = 0.3; swing.strikeBy(s); armLoft = null; } }, knife: () => ACTS.slash.can() && ACTS.slash.press() /* the use table's own knife entry, and nothing else on it */, search: location.search, onEnd: () => resize() });   // ?vr: the headset (vr.js)
 let crew = { phase: 'lobby', day: 1, shiftT: 0, shiftSecs: SIM.SHIFT_SECS, cash: 0, players: [] };
 let link = null, seat = null, report = null, paused = false;
 const nameOf = id => crew.players.find(p => p.id === id)?.name ?? 'Someone';
@@ -1444,10 +1444,11 @@ function aimInput() {
 }
 // A real golf swing at the crew bays (swing.js): drag down and flick up, or
 // pull the right stick back and push it through. Tempo and drift matter.
+let armLoft = null;
 const swing = createSwing({ canvas, onStrike(strike) {
   if (!canSwing()) return;
   aimPower = Math.max(0.05, strike.power ?? aimPower);   // round 6 #4: the landing ring uses your last swing's power
-  const l = strikeToLaunch(strike, me.yaw, me.pitch);
+  const l = strikeToLaunch(strike, me.yaw, armLoft ?? me.pitch);   // ?vr: my head looks down at the ball, so an arm swing brings its own loft
   link.act({ t: 'swing', yaw: +l.yaw.toFixed(3), pitch: +l.pitch.toFixed(3), power: +l.power.toFixed(3), curve: +(strike.drift ?? 0).toFixed(3) });
   SFX.swing(Math.min(1, l.power));
 } });

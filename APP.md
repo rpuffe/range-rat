@@ -262,13 +262,13 @@ pulse the tool hand, and a knock-down pulses both.
 At a bay the tool hand holds a club. Hold the trigger and swing: the
 hand's best speed the way you aim is the power (`armStrike`, 5 m/s is
 full), and the strike goes through `swing.strikeBy` like a mouse or
-stick swing. With the knife out, a fast move of the hand presses its
-button. Driving, `place()` sits the rig in the cart's seat facing the
+stick swing, with a fixed loft because the head looks down at the ball.
+A fast move of the hand calls `knifeSlash`, whose own rule decides. Driving, `place()` sits the rig in the cart's seat facing the
 way it drives (`seat` in `createVR`), not on the chase camera. Jump is
 off while presenting. Floating up in water is separate and stays.
 
 During a flyover (`cine`) the rig always follows the game's camera, the
-briefing card rides with the rig, and the near plane goes out to 1 m.
+briefing card rides with the rig, and the near plane goes out to 0.4 m (the vignette sits at 0.5).
 The mowing stripes sit 5 mm over the grass and flash from that height
 with the near plane at 5 cm.
 
