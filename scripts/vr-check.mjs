@@ -66,6 +66,7 @@ try {
   const shot = async name => { if (!shots) return; mkdirSync(shots, { recursive: true });
     const { data } = await b.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 70 }); writeFileSync(join(shots, name + '.jpg'), Buffer.from(data, 'base64')); };
   // Where the head is and which way it looks, in the world, as the last frame drew it.
+  const __side = h => h === 'left' ? -1 : 1;
   const VIEW = `(() => { const c = rr.renderer.xr.getCamera(), m = c.matrixWorld.elements, me = rr.me; return { x: m[12], y: m[13], z: m[14], yaw: Math.atan2(m[8], m[10]), meX: me.x, meZ: me.z, meYaw: me.yaw, mePitch: me.pitch, frames: __xr.frames, presenting: rr.renderer.xr.isPresenting }; })()`;
 
   await clearCards(b);
@@ -217,6 +218,24 @@ try {
   check(pauseUp && pauseGone, 'the off hand Y opens the pause card and B closes it', { pauseUp, pauseGone });
   const eye = await b.ev(`(() => { const c = new rr.camera.constructor(); c.position.set(3, 0.4, -2); c.lookAt(3, 0.2, -9); const e = rr.vr.stageCam(c); e.updateMatrixWorld(true); const m = e.matrixWorld.elements; return { x: m[12], y: m[13], z: m[14] }; })()`);
   check(Math.abs(eye.x - 3) < 0.6 && Math.abs(eye.z + 2) < 0.6 && eye.y > 0.3, "a view with its own camera (the mouse hole) puts my head at that camera", eye);
+
+  // Body touches: the tool hand on the watch opens the shop, and a reach over the shoulder swaps what I hold.
+  const put = (side, at) => b.ev(`(window.__was = { ...__xr.hands.${side} }, Object.assign(__xr.hands.${side}, ${JSON.stringify(at)}), true)`);
+  const back = side => b.ev(`(Object.assign(__xr.hands.${side}, __was), true)`);
+  const wAt = await b.ev(`(() => { const o = __xr.hands.${OFFH}; return { x: o.x, y: o.y + 0.038, z: o.z + 0.12 }; })()`);
+  await b.ev(`(rr.vr.taps = 0, rr.vr.holsters = 0, true)`);
+  await put(MAIN, wAt); await sleep(400); await back(MAIN); await sleep(300);
+  const tapped = await b.ev(`({ taps: rr.vr.taps, shop: !document.getElementById('store').classList.contains('hidden') })`);
+  const REACH = { x: __side(MAIN) * 0.15, y: -0.05, z: 0.18 };
+  await put(MAIN, REACH); await sleep(400); await back(MAIN); await sleep(300);
+  const shut = await b.ev(`rr.vr.holsters`);
+  await tap(MAIN, 5);
+  check(shut === 0, 'a reach over the shoulder does nothing while a card is up', shut);
+  check(tapped.taps === 1 && tapped.shop, 'a tap on the watch opens the shop', tapped);
+  const hand0 = await b.ev(`rr.me.hand`);
+  await sleep(400); await put(MAIN, REACH); await sleep(400); await back(MAIN); await sleep(400);
+  const holst = await b.ev(`({ n: rr.vr.holsters, hand: rr.me.hand })`);
+  check(holst.n === 1, 'a reach over the shoulder asks for one swap (the crew here may own one tool)', { ...holst, was: hand0 });
 
   // No hop in the headset: Space (the pad's A) must not lift the view.
   const y0 = (await b.ev(VIEW)).y;

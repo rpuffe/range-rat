@@ -284,6 +284,12 @@ drawn through `vr.stageCam`, an eye parked at that view's camera: its
 camera has no parent, so the headset would otherwise sit at the scene's
 origin.
 
+`touches()` in `vr.js` adds body gestures that repeat what a button
+does, so nothing depends on them: the tool hand on the watch opens the
+shop, and the tool hand behind the head swaps what you hold. The cart's
+engine hums in both hands while it moves. All three exist only while
+presenting.
+
 Settings shows three more rows with `?vr`: turning (snap or smooth),
 the comfort vignette, and the tool hand. Left swaps the two controllers
 whole in `xrPad`, and `dress()` moves the tool and the arm with the

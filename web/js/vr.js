@@ -25,7 +25,7 @@ const CLICKABLE = 'button, input, select, textarea, a[href], label, [tabindex]:n
 // eye). This puts that grip in the palm.
 const GRIP = [-0.34, 0.25, 0.68];
 
-export function createVR({ renderer, camera, scene, me, fpGear = null, menu = () => null, settings = () => ({}), seat = () => null, cine = () => false, swing = null, knife = () => false, search = '', nav = globalThis.navigator, doc = globalThis.document, onEnd = () => {} }) {
+export function createVR({ renderer, camera, scene, me, fpGear = null, menu = () => null, settings = () => ({}), seat = () => null, cine = () => false, swing = null, knife = () => false, shop = () => {}, swap = () => {}, search = '', nav = globalThis.navigator, doc = globalThis.document, onEnd = () => {} }) {
   if (!new URLSearchParams(search).has('vr')) return OFF;
   const xr = renderer.xr, rig = new THREE.Group(), hands = new THREE.Group(), holder = new THREE.Group();
   const e = new THREE.Euler(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), o3 = new THREE.Vector3(), d3 = new THREE.Vector3();
@@ -36,6 +36,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   const stoodAt = new THREE.Vector3(), handAt = new THREE.Vector3(), handVel = new THREE.Vector3(), peakVel = new THREE.Vector3();
   const stageRig = new THREE.Group(), stageEye = new THREE.PerspectiveCamera();
   stageRig.add(stageEye);
+  let atWatch = false, atBack = false, touchAt = 0, rumbleAt = 0;
   let cardUp = false, cardMode = false, rootUp = false, cardYaw = 0, hadHand = false, armed = false, spent = false, peak = 0, hitch = false, slashAt = 0, seated = false, seatYaw = 0, skipTurn = false, facedYaw = 0, swingHint = '', screenOf = null, screenN = 0;
   const main = () => settings().vrHand === 'left' ? 'left' : 'right';   // the hand that holds the tool
   rig.name = 'vr-rig'; hands.name = 'vr-hands'; scene.add(rig, hands); rig.add(camera);
@@ -160,6 +161,21 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     armed = false; spent = true;   // one swing a squeeze
     swing.strike(s); api.buzz(0.35 + 0.55 * Math.min(1, s.power), 110, true);
   }
+  // Things done with the body, as in any shop-sim: tap the watch to open the shop, and reach over the
+  // shoulder to swap what I hold. Each is one more way to do what a button already does, so nothing depends on them.
+  function touches(t, tool, busy) {
+    if (!tool || busy) return;   // the latches stay set: a hand lost behind the head must not swap again as it flickers back
+    // the watch: both hands hang off the same group, so their own positions compare
+    const near = watch.mesh.visible && arm.parent?.visible && arm.parent !== tool && v.copy(watch.mesh.position).applyQuaternion(arm.parent.quaternion).add(arm.parent.position).distanceTo(tool.position) < VR.TAP;
+    if (near && !atWatch && t - touchAt > 700) { touchAt = t; api.taps++; api.buzz(0.6, 50, true); shop(); }
+    atWatch = near;
+    // the holster: the hand behind my head, about shoulder high (not at a bay: a backswing goes there too)
+    v.copy(tool.position).sub(headLocal);
+    const back = v.x * Math.sin(headYaw) + v.z * Math.cos(headYaw), side = Math.abs(v.x * Math.cos(headYaw) - v.z * Math.sin(headYaw));
+    const reach = !swing?.on() && !seated && back > VR.BACK && v.y > -0.2 && side < 0.3;
+    if (reach && !atBack && t - touchAt > 700) { touchAt = t; api.holsters++; api.buzz(0.8, 70, true); swap(); }
+    atBack = reach;
+  }
   // The card that is up, floating ahead of me, and the laser that works it.
   function menus(t) {
     const up0 = menu(), root = up0?.getClientRects().length ? up0 : null;   // a card that is in the page but not laid out is not up
@@ -214,7 +230,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   }
 
   const api = {
-    on: true, slashes: 0, rig, hands, holder, card, board, watch, shade, club, screen,
+    on: true, slashes: 0, taps: 0, holsters: 0, rumbles: 0, rig, hands, holder, card, board, watch, shade, club, screen,
     get presenting() { return xr.isPresenting; },
     begin() {
       rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0);
@@ -238,6 +254,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       cardUp = menuUp || rootUp;
       aimed = !!right && !menuUp;
       motion(t, right, menuUp || seated);
+      touches(t, right, cardUp || cine());
       if (me.down > 0 && !wasDown && !settings().reduceMotion) api.buzz(1, 220, true, true);   // knocked flat: both hands feel it
       wasDown = me.down > 0;
       hud(t, dt, menuUp);
@@ -261,6 +278,8 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       const dt = frameDt, step = Math.hypot(rig.position.x - stoodAt.x, rig.position.z - stoodAt.z);
       stoodAt.copy(rig.position);
       const spin = Math.abs(wrap(rig.rotation.y - facedYaw)) / dt; facedYaw = rig.rotation.y;   // the cart turning me (a snap turn is one frame: let it pass)
+      // The cart's engine in both hands: a low hum that rises with the speed.
+      if (seated && !settings().reduceMotion && step / dt > 0.4 && lastT - rumbleAt > 110) { rumbleAt = lastT; api.rumbles++; api.buzz(0.06 + 0.22 * Math.min(1, step / dt / 9), 60, true, true); }
       const want = settings().vrVignette !== false && step < 2 ? Math.max(vignetteFor(step / dt), spin < 6 ? Math.min(1, spin / 2.5) : 0) : 0;
       closeIn += (want - closeIn) * Math.min(1, dt * (want > closeIn ? 8 : 3));
       shade.visible = closeIn > 0.01; shade.material.uniforms.k.value = closeIn;
