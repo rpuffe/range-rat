@@ -739,7 +739,7 @@ function removeMate(id) {
 
 // ---------------------------------------------------------------- me
 const me = { id: null, x: SIM.SPAWN.x, z: SIM.SPAWN.z, yaw: Math.PI / 2, pitch: -0.2, pocket: 0, down: 0, placed: false };
-const vr = createVR({ renderer, camera, scene, me, search: location.search, onEnd: () => resize() });   // ?vr: the headset spike (vr.js)
+const vr = createVR({ renderer, camera, scene, me, fpGear, menu: () => menuRoot() ?? document.querySelector('#story-card.on, #pa-card.on, #daybeats:not(.hidden)'), search: location.search, onEnd: () => resize() });   // ?vr: the headset (vr.js)
 let crew = { phase: 'lobby', day: 1, shiftT: 0, shiftSecs: SIM.SHIFT_SECS, cash: 0, players: [] };
 let link = null, seat = null, report = null, paused = false;
 const nameOf = id => crew.players.find(p => p.id === id)?.name ?? 'Someone';
@@ -2466,13 +2466,14 @@ function updateSpray(dt, now) {
   sprayHit = null;
   if (sprayHiss) sprayHiss.set(on ? 1 : 0);
   if (on) {
-    camera.getWorldDirection(sprayDir);
+    const hand = vr.aim(), eye = hand?.pos ?? camera.position;   // ?vr: the washer sprays where my hand points it
+    if (hand) { sprayDir.copy(hand.dir); vr.buzz(0.25); } else camera.getWorldDirection(sprayDir);
     // Owner notes: the droplets leave the nozzle tip (washerTool's 'nozzleTip') and fly to where the crosshair lands.
     const tipObj = fpGear.getObjectByName('nozzleTip');
     if (tipObj) tipObj.getWorldPosition(sprayFrom); else sprayFrom.set(0.34, -0.19, -1.47).applyQuaternion(camera.quaternion).add(camera.position);
     const R = my.washReach ?? WASH.RANGE, foam = !!my.foam;   // owner playtest 3 §5.1: 7 m, 9 m with the turbo nozzle; the foam cannon
-    const reach = sprayDir.y < -0.02 ? Math.min(R + 2, (camera.position.y - 0.04) / -sprayDir.y) : R;
-    sprayAim.copy(camera.position).addScaledVector(sprayDir, reach);
+    const reach = sprayDir.y < -0.02 ? Math.min(R + 2, (eye.y - 0.04) / -sprayDir.y) : R;
+    sprayAim.copy(eye).addScaledVector(sprayDir, reach);
     sprayV.copy(sprayAim).sub(sprayFrom);
     const flight = sprayV.length() / 16;
     sprayV.normalize().multiplyScalar(16); sprayV.y += 4.9 * flight;   // lob it a touch so gravity brings it onto the aim point
@@ -2485,11 +2486,11 @@ function updateSpray(dt, now) {
       d.v.copy(sprayV).multiplyScalar(foam ? 0.85 : 1).add(sprayJit.set((Math.random() - 0.5) * jit, (Math.random() - 0.5) * jit * 0.6, (Math.random() - 0.5) * jit));
     }
     // On target? The nearest of the cart (a ~1.5 m sphere) and the fixtures along the spray, within reach.
-    sprayRay.set(camera.position, sprayDir);
+    sprayRay.set(eye, sprayDir);
     let best = null, bestD = Infinity;
     const consider = (id, x, y, z, r) => {
       cartCentre.set(x, y, z);
-      const along = cartRel.copy(cartCentre).sub(camera.position).dot(sprayDir);
+      const along = cartRel.copy(cartCentre).sub(eye).dot(sprayDir);
       if (along < 0 || along > R + r) return;
       if (sprayRay.ray.distanceToPoint(cartCentre) < r && along < bestD) { bestD = along; best = id; }
     };

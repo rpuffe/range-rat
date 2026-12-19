@@ -240,7 +240,7 @@ dividers are one InstancedMesh of a small merged panel, and
 the low rail and the beam. The budgets are pinned in
 `test/deckkit.test.mjs`.
 
-## Headset (`?vr`, a spike)
+## Headset (`?vr`)
 
 `?vr` adds an Enter VR button and lets three.js drive the frame loop.
 Without it nothing changes. `web/js/vr.js` parents the camera to a rig.
@@ -251,10 +251,23 @@ head on top. Pitch and roll from the game are dropped on purpose. The
 right stick turns in 30 degree snaps. The pure rules are in
 `web/js/vrrules.js`.
 
-The HUD and menus are HTML, so they do not show in a headset yet. Start
-the shift on the flat page, then press Enter VR.
+The controllers hang off `hands`, a group that keeps the rig's last pose
+and is never reset, so the game can ask where a hand is mid-frame. The
+right hand carries `fpGear`. `vr.aim()` is that hand's ray, and the
+washer sprays along it. Other tools still aim by gaze.
+
+A headset cannot show HTML. `web/js/vrpanel.js` paints the open card
+(`menuRoot()`, a story card, the day's beats) into a texture through an
+SVG `foreignObject` with the page's own stylesheets, so a new card needs
+nothing extra. The laser maps a hit back to the page and focuses or
+clicks the real element. The kitchen, garage and chest overlays are not
+shown yet. The prompt board and the watch read the HUD's text by element
+id five times a second.
 
 `node scripts/vr-check.mjs --shots <dir>` drives the mode with a fake
 headset (run it through a symlink from a worktree, as for
 `ratsq-check.mjs`). It proves the wiring only. Frame rate and comfort
 need a real headset.
+
+Graphics Auto gives a Quest's browser the Xbox tier (`isQuest` in
+`web/js/perf.js`). Add `--quest` to the check to build that tier.

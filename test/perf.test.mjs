@@ -20,6 +20,9 @@ test('Auto means the Xbox tier on Xbox and High elsewhere; the setting overrides
   assert.ok(isXbox(xbox));
   assert.equal(baseTier('auto', xbox), 'xbox');
   assert.equal(baseTier('auto', 'Mozilla/5.0 Chrome/130'), 'high');
+  const quest = 'Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/36.0.0 Chrome/130.0.0.0 VR Safari/537.36';
+  assert.equal(baseTier('auto', quest), 'xbox', 'a standalone headset gets the console tier');
+  assert.equal(baseTier('high', quest), 'high');
   assert.equal(baseTier('high', xbox), 'high');
   assert.equal(baseTier('low', 'Chrome'), 'low');
 });
