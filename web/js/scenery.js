@@ -2,7 +2,7 @@
 // parking lot and entrance arch, a clubhouse backdrop, and small props.
 // Everything happens inside createScenery(); this module has no side effects.
 import * as THREE from 'three';
-import { gateGeometry, houseGeometry, liveries, replaceShape } from './venueart.js';
+import { venueMotion, gateGeometry, houseGeometry, liveries, replaceShape } from './venueart.js';
 import { dispenserShell } from './utilitykit.js';
 import { DISPENSER } from './layout.js';
 import { clubhouseFront, clubhouseWindows, treeCrown, waterTower } from './pocketmuni.js';
@@ -225,6 +225,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     hills.name = 'park-hills';
   }
 
+  let motion;
   let setArch = () => {}, paintHouse = () => {};   // playthrough 4 B9: section 4 fills it in (the arch sign)
   // ---------- 4. Parking lot and entrance ----------
   {
@@ -287,6 +288,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     const gx = ENTRANCE.gate.x, gz = ENTRANCE.gate.z;
     const gate = mesh(gateGeometry(0),lambert(0xffffff,{vertexColors:true}),gx,0,gz,true);
     gate.name = 'entrance';
+    motion = venueMotion(gate);
     const archPaint = (g,w,h,name,id) => {
       const colors = liveries[id];
       g.fillStyle = '#' + colors.trim.toString(16).padStart(6,'0');
@@ -320,6 +322,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
       if (id!==current) {
         replaceShape(gate,gateGeometry(id));
         paintHouse(id);
+        motion.select(id);
         current = id;
       }
       archName = name;
@@ -349,6 +352,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     mesh(new THREE.BoxGeometry(14, 0.3, 2.4), TEX.mat('wood', 0x9a7b52, { world: 1.5 }), cx, 0.15, cz - 5.2);
     const tower = mesh(houseGeometry(0),lambert(0xffffff,{vertexColors:true}),cx,0,cz,true);
     tower.name = 'clubhouse-tower';
+    motion.attachHouse(tower);
     const front = clubhouseFront(liveries[0]);
     front.position.set(cx, 0, cz); root.add(front);
     windows.position.copy(front.position); root.add(windows);
@@ -580,7 +584,8 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     shadeTrees,
     rightPoles,   // the right side net's poles (the County moves them with the net)
     // dt seconds, t running seconds, timeOfDay01 optional (0 morning .. 1 sunset)
-    tick(dt, t, timeOfDay01 = 0) {
+    tick(dt, t, timeOfDay01 = 0, calm = false) {
+      motion.tick(dt, calm);
       // birds circle and flap
       for (let i = 0; i < birds.items.length; i++) {
         const b = birds.items[i];

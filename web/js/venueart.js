@@ -54,16 +54,9 @@ function crest(p,id,x,y,z,k) {
   } else if (id===4) {
     parts.push({color:cream,y:1.1,g:new THREE.CylinderGeometry(0.59,0.9,2.2,8)},
       {color:roof,y:2.54,g:new THREE.ConeGeometry(0.86,0.86,8)});
-    for (let j=0;j<4;j++) {
-      const a = j*Math.PI/2+0.55;
-      parts.push(box(trim,-Math.sin(a)*1.15,2.05+Math.cos(a)*1.15,0,0.48,1.88,1.58,a),
-        box(accent,-Math.sin(a)*1.36,2.05+Math.cos(a)*1.36,0,0.32,1.24,1.62,a));
-    }
-    parts.push(disc(red,0,2.05,0,0.34,1.78),disc(gold,0,2.05,0,0.19,1.86));
   } else if (id===5) {
     parts.push(tube(trim,0,0.36,0,1.35,0.72),tube(accent,0,0.7,0,1.42,0.16),
-      ball(white,0,1.51,0,1.16),ring(accent,0,1.53,0,1.9,0.106,1.22,0.45),
-      ball(0xff7625,1.62,2.25,-0.59,0.32),tube(gold,0,2.96,0,0.062,0.89),ball(red,0,3.45,0,0.19));
+      ball(white,0,1.51,0,1.16),tube(gold,0,2.96,0,0.062,0.89),ball(red,0,3.45,0,0.19));
   } else {
     parts.push(tube(trim,0,0.21,0,1.1,0.42),
       {color:gold,y:1.12,g:new THREE.CylinderGeometry(1.18,0.81,1.55,16)},
@@ -215,4 +208,89 @@ export function valance(id,width) {
 export function replaceShape(mesh,geometry) {
   mesh.geometry.dispose();
   mesh.geometry = geometry;
+}
+
+// Both landmarks share one moving part per theme. Keep the pivots in
+// crest coordinates so the small gate and the clubhouse turn together.
+function mill() {
+  const {trim,accent} = liveries[4];
+  const parts = [disc(red,0,0,0,0.34,1.88),disc(gold,0,0,0,0.19,1.96)];
+  for (let i=0;i<4;i++) {
+    const a = i*Math.PI/2+0.55, x = -Math.sin(a), y = Math.cos(a);
+    for (const side of [-1,1]) {
+      parts.push(box(trim,x*1.13,y*1.13,side*0.82,0.43,1.86,0.12,a),
+        box(accent,x*1.36,y*1.36,side*0.89,0.29,1.22,0.045,a));
+    }
+  }
+  return mergeParts(parts);
+}
+
+function orbit() {
+  const tilt = 0.36;
+  return mergeParts([ring(liveries[5].accent,0,0,0,1.9,0.106,Math.PI/2-tilt),
+    ball(0xff7625,0,1.9*Math.sin(tilt),1.9*Math.cos(tilt),0.32)]);
+}
+
+// The snack thief wears a club visor and keeps one eye on the counter.
+function gull() {
+  const orange = 0xff801b, blue = 0x12655e;
+  const parts = [
+    {color:white,x:0,y:0.26,z:0,g:new THREE.SphereGeometry(0.22,10,7).scale(1,0.91,1.43)},
+    ball(white,0,0.491,-0.145,0.19),
+    box(dark,0,0.31,0.308,0.26,0.052,0.22),
+    tube(blue,0,0.596,-0.145,0.18,0.06),
+    box(blue,0,0.58,-0.31,0.37,0.035,0.21),
+    box(orange,0,0.454,-0.369,0.132,0.072,0.17),
+    box(gold,0.05,0.428,-0.449,0.42,0.044,0.045,0.19)
+  ];
+  for (const s of [-1,1]) parts.push(
+    box(orange,s*0.049,0.022,-0.016,0.048,0.042,0.119),
+    tube(orange,s*0.049,0.071,0,0.019,0.095,6),
+    ball(dark,s*0.101,0.508,-0.3,0.032),
+    {color:0x9cb7c6,x:s*0.179,y:0.254,z:0.062,g:new THREE.SphereGeometry(0.1,8,5).scale(0.76,1.23,2.37)}
+  );
+  return mergeParts(parts);
+}
+
+export function venueMotion(gate) {
+  const bird = new THREE.Mesh(gull(),gate.material);
+  bird.name = 'snack-thief';
+  // Fence post immediately to the right of the gate.
+  bird.position.set(2.5-gate.position.x,1.2,0);
+  gate.add(bird);
+  const rotors = new THREE.Mesh(mill(),gate.material);
+  const planet = new THREE.Mesh(orbit(),gate.material);
+  rotors.name = 'windmill-sails';
+  planet.name = 'planet-ring';
+  const houseMill = rotors.clone(), housePlanet = planet.clone();
+  function mount(parent,blades,ring,y,z,k) {
+    blades.position.set(0,y+2.05*k,z);
+    ring.position.set(0,y+1.53*k,z);
+    blades.scale.setScalar(k);
+    ring.scale.setScalar(k);
+    parent.add(blades,ring);
+  }
+  mount(gate,rotors,planet,6.4,0,0.74);
+  function select(id) {
+    rotors.visible = houseMill.visible = id===4;
+    planet.visible = housePlanet.visible = id===5;
+  }
+  select(0);
+  let time = 0;
+  return {
+    attachHouse(house) { mount(house,houseMill,housePlanet,7.24,-0.2,1.06); },
+    select,
+    tick(dt,calm) {
+      if (calm) return;
+      time += dt;
+      if (rotors.visible) rotors.rotation.z = houseMill.rotation.z = -0.63*time+0.12*Math.sin(time*0.81);
+      if (planet.visible) planet.rotation.y = housePlanet.rotation.y = time*0.48;
+      // Two quick hops, a suspicious look, then a long pause.
+      const phase = time%11;
+      const hop = phase<0.55 ? Math.min(1,phase/0.38) : Math.min(1,(phase-0.55)/0.31);
+      bird.position.y = 1.2+0.48*hop*(1-hop);
+      bird.rotation.y = 0.2+0.85*Math.tanh(5*Math.sin((phase-0.22)*Math.PI*2/11));
+      bird.rotation.x = 0.25*Math.max(0,1-Math.abs(phase-2.4)*3);
+    }
+  };
 }

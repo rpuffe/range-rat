@@ -817,3 +817,37 @@ test('Changing venue releases the old geometry and keeps the mesh and material',
   assert.equal(mesh.geometry, next);
   assert.equal(mesh.material, material);
 });
+
+test('Venue motion shares buffers, follows promotions and pauses with Reduce Motion', async () => {
+  const { venueMotion } = await import('../web/js/venueart.js');
+  const gate = new THREE.Mesh(), tower = new THREE.Mesh();
+  gate.position.set(-3,0,9.5);
+  const motion = venueMotion(gate);
+  motion.attachHouse(tower);
+  const sails = gate.getObjectByName('windmill-sails');
+  const ring = gate.getObjectByName('planet-ring');
+  const gull = gate.getObjectByName('snack-thief');
+  for (const part of [sails,ring]) {
+    assert.equal(part.geometry,tower.getObjectByName(part.name).geometry);
+    assert.equal(part.visible,false);
+  }
+  for (const part of [sails,ring,gull]) {
+    assert.ok(part.geometry.index.count/3 < 1000);
+    for (const a of Object.values(part.geometry.attributes)) assert.ok(a.array.every(Number.isFinite));
+  }
+  motion.select(4);
+  motion.tick(0.2,false);
+  assert.ok(sails.visible && !ring.visible && sails.rotation.z < 0);
+  assert.equal(sails.rotation.z,tower.getObjectByName(sails.name).rotation.z);
+  assert.ok(gull.position.y > 1.2);
+  const pose = () => [sails.rotation.z,ring.rotation.y,gull.rotation.y,gull.position.y];
+  const frozen = pose();
+  motion.tick(1,true);
+  assert.deepEqual(pose(),frozen);
+  motion.select(5);
+  motion.tick(1,false);
+  assert.ok(!sails.visible && ring.visible && ring.rotation.y > 0);
+  assert.equal(gull.position.y,1.2);
+  motion.select(0);
+  assert.ok(!sails.visible && !ring.visible);
+});

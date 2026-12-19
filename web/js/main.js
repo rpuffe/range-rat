@@ -2870,7 +2870,7 @@ function frameBody(now) {
   garageView.show(crew.garage?.open && crew.phase !== 'lobby');
   garageView.smoke(crew.phase === 'shift' ? crew.broken?.machine ?? null : null, sceneT);
   fuelWatch();
-  scenery.tick(dt, sceneT += dt, crew.phase === 'shift' ? crew.shiftT / crew.shiftSecs : crew.phase === 'report' ? 1 : 0);
+  scenery.tick(dt, sceneT += dt, crew.phase === 'shift' ? crew.shiftT / crew.shiftSecs : crew.phase === 'report' ? 1 : 0, SET.get().reduceMotion);
   // Ambience: birds by morning, crickets at dusk, distant thwacks, the floodlight hum, muffled underwater.
   if (!ambOn) { const h = SFX.audioHandle(); if (h) { AMB.attach(h.ctx, h.master, h.isMuted); AMB.startAmbience(); ambOn = true; } }
   if (ambOn && (ambT -= dt) <= 0) {
