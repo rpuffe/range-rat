@@ -199,13 +199,21 @@ try {
   const story = (phase) => `(dispatchEvent(new CustomEvent('rr-story', { detail: { id: 'arrive:1', phase: '${phase}', i: 0, n: 1 } })), true)`;
   await b.ev(`(rr.me.x += 6, true)`); await sleep(300);
   const near0 = await b.ev(`rr.camera.near`);
-  await b.ev(story('card')); await sleep(1500);
+  await b.ev(`(window.__trk = [], window.__trkN = setInterval(() => __trk.push([rr.vr.rig.position.x, rr.vr.rig.position.y, rr.vr.rig.position.z, rr.vr.dark]), 16), true)`);
+  await b.ev(story('card')); await sleep(4500);
   const cardGap = await b.ev(`(() => { const m = rr.vr.card.mesh; return m.visible ? Math.hypot(m.position.x - rr.vr.rig.position.x, m.position.z - rr.vr.rig.position.z) : -1; })()`);
   const up1 = await b.ev(`({ near: rr.camera.near, y: rr.vr.rig.position.y, x: rr.vr.rig.position.x, z: rr.vr.rig.position.z, meX: rr.me.x, meZ: rr.me.z })`);
+  const stillUp = await b.ev(`rr.vr.still`);
   await b.ev(story('end')); await sleep(4000);
+  const lit = await b.ev(`(clearInterval(__trkN), (() => { let n = 0, cuts = 0; for (let i = 1; i < __trk.length; i++) { const a = __trk[i - 1], c = __trk[i], d = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]); if (d > 0.3) { cuts++; if (Math.max(a[3], c[3]) < 0.8) n++; } } return { moves: n, cuts, still: rr.vr.still, dark: rr.vr.dark }; })())`);
   const down = await b.ev(`({ near: rr.camera.near, off: Math.hypot(rr.vr.rig.position.x - rr.me.x, rr.vr.rig.position.z - rr.me.z) })`);
   if (up1.near === near0 && Math.hypot(up1.x - up1.meX, up1.z - up1.meZ) < 0.5) console.log('     (the flyover did not start here: not checked)', JSON.stringify(up1));
-  else check((cardGap < 0 || cardGap < 3) && Math.hypot(up1.x - up1.meX, up1.z - up1.meZ) > 1 && down.off < 0.3, 'in a flyover the view goes with the camera, and comes back to me', { up1, down, cardGap });
+  else check((cardGap < 0 || cardGap < 3) && Math.hypot(up1.x - up1.meX, up1.z - up1.meZ) > 1 && down.off < 0.3 && stillUp && lit.moves === 0 && lit.cuts >= 2 && !lit.still && lit.dark < 0.05, 'a flyover is shown as still views with a cut to black between, and comes back to me', { up1, down, cardGap, lit });
+  // Sit down (the head drops half a metre and stays): the eyes come back up to the game's eye height.
+  const eye0 = (await b.ev(VIEW)).y;
+  await b.ev(`(__xr.head.y = -0.5, true)`); await sleep(600); const eyeDip = (await b.ev(VIEW)).y; await sleep(5200);
+  const eye1 = (await b.ev(VIEW)).y; await b.ev(`(__xr.head.y = 0, true)`); await sleep(5200); const eye2 = (await b.ev(VIEW)).y;
+  check(eye0 - eyeDip > 0.4 && Math.abs(eye1 - eye0) < 0.08 && Math.abs(eye2 - eye0) < 0.08, 'a head that settles lower or higher is brought back to eye height, a quick duck is not', { eye0, eyeDip, eye1, eye2 });
 
   // The off hand's X opens the shop and its Y the pause card; B closes them. The right hand's A is Interact.
   const tap = async (side, i) => { await b.ev(`(__xr.hands.${side}.btn = ${i}, true)`); await sleep(160); await b.ev(`(__xr.hands.${side}.btn = -1, true)`); await sleep(350); };
