@@ -15,6 +15,7 @@ import { groundShade, shadeTexture } from './groundshade.js';
 import { createSky } from './sky.js';
 import { readPad, BTN, navTargets, navPick } from './pad.js';
 import { createVR } from './vr.js';
+import { walkTo, walkAt } from './walkers.js';   // steady walking between the server's ten snapshots a second
 import { btn as bind, pageStep, titleHint, storeHint, driveHint, storyKeys } from './bindings.js';                                 // fb2 input: the one button map (every hint is generated from it)
 import { newJump, stepJump } from './jump.js';                                         // fb2 input: the hop
 import { inputHooks } from './inputhooks.js';                                          // fb2 input: hooks for the washer and dive lanes
@@ -201,6 +202,9 @@ TEX.preload({ renderer, onProgress: p => loadBar(0.7 * p) });
 
 const lambert = color => new THREE.MeshLambertMaterial({ color });
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), TEX.mat('grass', 0x5f8f3a, { world: 2.4, mode: 'top', macro: 0.35 }));
+// The fairway lies 5 mm over this. From a height that is finer than the depth buffer can tell apart, and the two
+// flickered (thousands of pixels a frame from 60 m up). Pushed back, the ground loses to whatever lies on it.
+Object.assign(ground.material, { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 });
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.name = 'ground';
 scene.add(ground);
 
@@ -740,7 +744,7 @@ function removeMate(id) {
 
 // ---------------------------------------------------------------- me
 const me = { id: null, x: SIM.SPAWN.x, z: SIM.SPAWN.z, yaw: Math.PI / 2, pitch: -0.2, pocket: 0, down: 0, placed: false };
-const vr = createVR({ renderer, camera, scene, me, fpGear, menu: () => menuRoot() ?? document.querySelector('#story-card.on, #pa-card.on, #daybeats:not(.hidden)'), settings: SET.get, cine: () => !!r2?.revealing, seat: () => driving() ? myPose() : null, swing: { on: () => swing.enabled, strike: s => { armLoft = 0.3; swing.strikeBy(s); armLoft = null; } }, knife: () => ACTS.slash.can() && ACTS.slash.press() /* the use table's own knife entry, and nothing else on it */, search: location.search, onEnd: () => resize() });   // ?vr: the headset (vr.js)
+const vr = createVR({ renderer, camera, scene, me, fpGear, menu: () => menuRoot() ?? document.querySelector('#story-card.on, #daybeats:not(.hidden)'), settings: SET.get, cine: () => !!r2?.revealing, seat: () => driving() ? myPose() : null, swing: { on: () => swing.enabled, strike: s => { armLoft = 0.3; swing.strikeBy(s); armLoft = null; } }, knife: () => ACTS.slash.can() && ACTS.slash.press() /* the use table's own knife entry, and nothing else on it */, search: location.search, onEnd: () => resize() });   // ?vr: the headset (vr.js)
 let crew = { phase: 'lobby', day: 1, shiftT: 0, shiftSecs: SIM.SHIFT_SECS, cash: 0, players: [] };
 let link = null, seat = null, report = null, paused = false;
 const nameOf = id => crew.players.find(p => p.id === id)?.name ?? 'Someone';
@@ -1206,7 +1210,7 @@ function applySnapshot(s) {
     if (others.has(p.id) && others.get(p.id).lookKey !== lookKeyOf(p)) removeMate(p.id);   // round 11: they changed hats overnight
     if (!others.has(p.id)) addMate(p);
     const o = others.get(p.id);
-    o.to = { x: p.x, z: p.z, yaw: p.yaw, jy: p.jy ?? 0 }; o.flight = p.launch ? Math.max(o.launch ? o.flight : 0, p.launch.left - p.down) : 0;
+    walkTo(o, p.x, p.z, performance.now()); o.to.yaw = p.yaw; o.to.jy = p.jy ?? 0; o.flight = p.launch ? Math.max(o.launch ? o.flight : 0, p.launch.left - p.down) : 0;
     o.launch = p.launch; o.down = p.down; o.dizzy = p.dizzy ?? 0;
     o.g.visible = (p.online || p.down > 0) && !p.diving && !(s.carts ?? [s.cart]).some(c => c?.driver === p.id);   // drivers are drawn in their cart; divers are the boil
     setMateGear(o, p.helper ? 1 : heldOf(p.hand, p.gear, my.knife));   // fb4-tools: a mate shows their slot (the knife too, fb3-rev)
@@ -1240,7 +1244,7 @@ function applyCarts(list) {
     if (!v.wear) v.wear = createCartWear(v);
     setReels(v, my.cartReel);
     const d = c.driver && crew.players.find(p => p.id === c.driver);
-    v.driver.visible = !!d;
+    v.driver.visible = !!d && !(vr.presenting && d.id === me.id);   // ?vr: I sit where my own driver's head is
     if (d && CLASSIC) v.torso.material.color.set(d.color);
     if (d && !CLASSIC) {
       const { hat, mattress, suit } = my.armour;
@@ -2751,14 +2755,13 @@ function frameBody(now) {
   }
   const k = 1 - Math.exp(-dt * 12);
   for (const o of others.values()) {
-    o.g.position.x += (o.to.x - o.g.position.x) * k;
-    o.g.position.z += (o.to.z - o.g.position.z) * k;
+    walkAt(o, performance.now(), o.g.position);
     o.g.position.y += ((o.to.jy ?? 0) - o.g.position.y) * k;   // fb2 input: their hop (snapshot jy)
     if (o.launch && o.flight < BOSS.FLIGHT) {
       const u = Math.min(1,(o.flight += dt)/BOSS.FLIGHT);
       o.g.position.set(o.launch.x+(o.to.x-o.launch.x)*u, 6*u*(1-u), o.launch.z+(o.to.z-o.launch.z)*u);
     }
-    o.body.rotation.y = o.to.yaw;
+    o.body.rotation.y += Math.atan2(Math.sin(o.to.yaw - o.body.rotation.y), Math.cos(o.to.yaw - o.body.rotation.y)) * k;   // turn, do not snap
     if (o.g.visible) shade.person(o.g.position.x, o.g.position.z, 0, o.helper ? 0.88 : 1, o.down > 0);
     const speed = Math.hypot(o.g.position.x - o.last.x, o.g.position.z - o.last.z) / Math.max(dt, 1e-3);
     o.last.x = o.g.position.x; o.last.z = o.g.position.z;
@@ -2939,7 +2942,7 @@ function frameBody(now) {
   window.rr?.shotCam?.(camera);   // ?debug only: overview shots place the camera here (nothing sets it in play)
   vr.place();
   const stage = views?.stage();   // Range Rat²: a view may show its own scene instead of the range (views/ratsq.js)
-  if (!chestCheck.isOpen || vr.presenting) renderer.render(stage?.scene ?? scene, stage?.camera ?? camera);   // fb4 chest: the check's overlay covers the whole screen; skip the 3D frame under it
+  if (!chestCheck.isOpen || vr.presenting) renderer.render(stage?.scene ?? scene, stage ? vr.stageCam(stage.camera) ?? stage.camera : camera);   // fb4 chest: the check's overlay covers the whole screen; skip the 3D frame under it
 }
 // The perf lane (glguard.js): the next frame is asked for first, so one throw can never freeze the picture for good.
 const frame = guardFrame(frameBody, { render: () => renderer.render(scene, camera), raf: vr.on ? () => {} : undefined });   // ?vr: three.js drives the loop, so a headset's frames reach it
@@ -2958,6 +2961,7 @@ r2 = setupRound2({
 // Round 4: the venue views (views/index.js). Everything a view may touch comes in through this ctx.
 views = createViews({
   scene, camera, renderer, me, board, SFX, keys, terrain, sky, rightNet, rightPoles, cartPose, cartViews, world, nameOf, toast, say, feed, showMemo,
+  headset: () => vr.presenting,   // ?vr: a view with its own stage takes its look from the head
   perf,                      // round 6: views read perf.low (the Tiered flags drop to 32 px, the ring re-aims at 5 Hz)
   chevron: (x, z, secs) => edgeChev.show(x, z, secs),   // council round 13 #7a (builder 2): the screen-edge chevron toward the inspector
   venues: r2.venueParts,     // venues.js parts: the deck, both stands and crowds (crowdBob), the jumbotron, the Lift car (carY)

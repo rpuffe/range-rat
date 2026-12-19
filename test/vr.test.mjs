@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VR, snapTurn, xrPad, wrap, vignetteFor, groundPoint, armStrike, ARM } from '../web/js/vrrules.js';
+import { VR, snapTurn, xrPad, vrWords, wrap, vignetteFor, groundPoint, armStrike, ARM } from '../web/js/vrrules.js';
 import { readPad, BTN } from '../web/js/pad.js';
 
 test('a held stick turns in whole snaps and keeps the remainder', () => {
@@ -32,7 +32,7 @@ test('two VR controllers read as one standard pad', () => {
   assert.ok(pad.ly < -0.9, 'the left stick walks');
   assert.ok(pad.rx > 0.8, 'the right stick turns');
   assert.ok(pad.down[BTN.RT] && pad.down[BTN.A], 'right trigger and A');
-  assert.ok(!pad.down[BTN.LT] && !pad.down[BTN.X]);
+  assert.ok(!pad.down[BTN.LT] && !pad.down[BTN.B]);
 });
 
 test('no controller gamepads means the real pad is used', () => {
@@ -40,10 +40,23 @@ test('no controller gamepads means the real pad is used', () => {
   assert.equal(xrPad(undefined), null);
 });
 
-test('the tool hand squeezes to interact, and the left X still does', () => {
-  assert.ok(readPad([xrPad([hand('left', 0, 0), hand('right', 0, 0, [1])])], null).down[BTN.X], 'right grip');
-  assert.ok(readPad([xrPad([hand('left', 0, 0, [4]), hand('right', 0, 0)])], null).down[BTN.X], 'left X');
-  assert.ok(!readPad([xrPad([hand('left', 0, 0), hand('right', 0, 0)])], null)?.down[BTN.X]);
+const down = (left, right, lefty = false, card = false) => readPad([xrPad([hand('left', 0, 0, left), hand('right', 0, 0, right)], lefty, card)], null).down;
+test('the right hand does things, the left hand is the extras', () => {
+  assert.ok(down([], [4])[BTN.X] && down([], [4])[BTN.A], 'A is Interact, and the pad A that floats me up in water');
+  assert.ok(down([], [5])[BTN.B], 'B backs out');
+  assert.ok(down([], [1])[BTN.Y] && !down([], [1])[BTN.X], 'the right grip swaps what I hold');
+  assert.ok(down([], [3])[BTN.RS], 'the right stick click is the knife');
+  assert.ok(down([4], [])[BTN.UP] && !down([4], [])[BTN.X], 'left X opens the shop');
+  assert.ok(down([5], [])[BTN.MENU], 'left Y opens the pause card');
+  assert.ok(down([0], [])[BTN.LT] && down([1], [])[BTN.LB], 'left trigger brakes, left grip calls');
+  assert.ok(!down([], [])[BTN.X]);
+});
+test('with a card up A is only OK, the grips page, and X does not move the focus', () => {
+  const a = down([], [4], false, true);
+  assert.ok(a[BTN.A] && !a[BTN.X]);
+  assert.ok(down([], [1], false, true)[BTN.RB] && down([1], [], false, true)[BTN.LB]);
+  assert.ok(!down([4], [], false, true)[BTN.UP]);
+  assert.ok(down([5], [], false, true)[BTN.MENU] && down([], [5], false, true)[BTN.B]);
 });
 
 test('left-handed swaps the two hands whole', () => {
@@ -79,4 +92,11 @@ test('a swing of the arm: speed is power, a hand across the line bends the ball'
   assert.ok(armStrike(3, -3, -3, 0).drift < -0.5);             // left of it: a hook
   assert.equal(armStrike(3, 0.3, -3, 0).drift, 0);             // a little off is still straight
   assert.ok(armStrike(3, -3, -3, Math.PI / 2).drift > 0.5);    // aiming down -X, the same hand is right of the line
+});
+
+test('prompts name the Touch buttons, not the pad', () => {
+  assert.equal(vrWords('RT/LT drive · stick steer · Ⓧ get out'), 'Triggers drive · stick steer · A get out');
+  assert.equal(vrWords('D-pad ↑ store · L-click sprint'), 'X store · Stick click sprint');
+  assert.equal(vrWords('Ⓧ get out · ☰ pause', true), 'X get out · B pause');
+  assert.equal(vrWords('Ⓨ swap · Ⓑ back · RT spray'), 'Grip swap · B back · Trigger spray');
 });

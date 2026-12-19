@@ -104,8 +104,9 @@ export default {
         input.panX = (pad?.lx ?? 0) + (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
         input.panZ = (pad?.ly ?? 0) + (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0);
         const ax = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), ay = (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0);
-        input.yaw = -(me.yaw - baseYaw) * 0.7 + ax * 1.2 * dt; input.pitch = -me.pitch * 0.7 - ay * 0.9 * dt;
-        me.yaw = baseYaw; me.pitch = 0;
+        // In a headset my head does the looking: me.yaw is where it points every frame, not a nudge to add up.
+        if (ctx.headset?.()) { input.yaw = ax * 1.2 * dt; input.pitch = -ay * 0.9 * dt; }
+        else { input.yaw = -(me.yaw - baseYaw) * 0.7 + ax * 1.2 * dt; input.pitch = -me.pitch * 0.7 - ay * 0.9 * dt; me.yaw = baseYaw; me.pitch = 0; }
         stage.tick(dt, t, input, ctx.camera.aspect);
         // Out at once if a ball floored you, the day moved on, a menu opened, or the game took the camera somewhere
         // else (CCTV, the Deck Cam, a reveal): on foot the eye is always over my own feet.

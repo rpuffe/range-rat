@@ -28,7 +28,7 @@ const FAKE_XR = `(() => {
   const proj = (() => { const f = 1 / Math.tan(50 * Math.PI / 180), a = (W / 2) / H, n = 0.05, far = 3000;
     return new Float32Array([f / a, 0, 0, 0,  0, f, 0, 0,  0, 0, (far + n) / (n - far), -1,  0, 0, 2 * far * n / (n - far), 0]); })();
   const hand = (handedness, stick) => ({ handedness, targetRayMode: 'tracked-pointer', profiles: [], targetRaySpace: { hand: handedness }, gripSpace: {},
-    get gamepad() { const t = S.hands[handedness].trigger; return { mapping: 'xr-standard', axes: [0, 0, stick.x, stick.y], buttons: Array.from({ length: 6 }, (_, i) => { const on = (i === 0 && t) || (i === 3 && S.hands[handedness].stick); return { pressed: on, touched: false, value: on ? 1 : 0 }; }) }; } });
+    get gamepad() { const t = S.hands[handedness].trigger; return { mapping: 'xr-standard', axes: [0, 0, stick.x, stick.y], buttons: Array.from({ length: 6 }, (_, i) => { const on = (i === 0 && t) || (i === 3 && S.hands[handedness].stick) || S.hands[handedness].btn === i; return { pressed: on, touched: false, value: on ? 1 : 0 }; }) }; } });
   class Layer { constructor() { this.framebuffer = null; this.framebufferWidth = W; this.framebufferHeight = H; }
     getViewport(v) { return { x: v.eye === 'left' ? 0 : W / 2, y: 0, width: W / 2, height: H }; } }
   class Session extends EventTarget {
@@ -100,7 +100,7 @@ try {
 
   // In play the card is gone, the gear is in my right hand and the HUD is on its panels.
   const play = await b.ev(`(() => { const a = rr.vr.aim(), g = rr.vr.holder; let top = g; while (top.parent) top = top.parent;
-    return { card: rr.vr.card.mesh.visible, gear: g.children.length, inScene: top.isScene, parent: g.parent?.userData.hand, board: rr.vr.board.mesh.visible, watch: rr.vr.watch.mesh.parent?.userData.hand, aim: a && { y: +a.pos.y.toFixed(2), dz: +a.dir.z.toFixed(2), dx: +a.dir.x.toFixed(2) } }; })()`);
+    return { card: rr.vr.card.mesh.visible, gear: g.children.length, inScene: top.isScene, parent: g.parent?.userData.hand, board: rr.vr.board.mesh.visible, watch: rr.vr.watch.mesh.parent?.parent?.userData.hand, aim: a && { y: +a.pos.y.toFixed(2), dz: +a.dir.z.toFixed(2), dx: +a.dir.x.toFixed(2) } }; })()`);
   check(!play.card && play.gear === 1 && play.inScene && play.parent === MAIN, `the tool is in my ${MAIN} hand`, play);
   check(play.board && play.watch === OFFH, `the prompts are on the board and the watch is on my ${OFFH} hand`);
   check(play.aim && play.aim.y > 1 && play.aim.y < 1.6, 'the tool aims along my hand', play.aim);
@@ -131,6 +131,7 @@ try {
   await b.ev(`(__xr.head.yaw = Math.PI / 2)`); await sleep(300);
   check(run > 0.15 && still < 0.03, 'the vignette closes in at a sprint and opens when I stop', { run: +run.toFixed(2), still: +still.toFixed(2) });
   await shot('3-walked');
+  if (shots) { const was = await b.ev(`JSON.stringify([__xr.hands.${OFFH}, __xr.head.pitch])`); await b.ev(`(Object.assign(__xr.hands.${OFFH}, { x: 0, y: 0, z: -0.5 }), __xr.head.pitch = -0.5, true)`); await sleep(500); await shot('3b-watch'); await b.ev(`(Object.assign(__xr.hands.${OFFH}, ${was}[0]), __xr.head.pitch = ${was}[1], true)`); await sleep(200); }
 
   // Hold the right stick: the view turns right in 30 degree snaps, never in between.
   const seen = new Set();
@@ -182,6 +183,7 @@ try {
       await sleep(600);
       const sit = await b.ev(`(() => { const P = rr.cartViews[rr.crew.carts.findIndex(k => k.driver === rr.me.id)].pose, r = rr.vr.rig; return { off: Math.hypot(r.position.x - P.x, r.position.z - P.z), y: r.position.y, dyaw: Math.atan2(Math.sin(r.rotation.y - P.yaw), Math.cos(r.rotation.y - P.yaw)), cartYaw: P.yaw, gaze: rr.me.yaw, headYaw: __xr.head.yaw }; })()`);
       check(Math.abs(wrap(sit.gaze - sit.cartYaw - sit.headYaw)) < 0.05, 'my gaze is the cart heading plus my head', { gaze: deg(sit.gaze), cart: deg(sit.cartYaw), head: deg(sit.headYaw) });
+      check(await b.ev(`rr.cartViews[rr.crew.carts.findIndex(k => k.driver === rr.me.id)].driver.visible`) === false, 'my own driver is not drawn in my face');
       check(sit.off < 0.2 && sit.y > 1.4 && sit.y < 2.2 && Math.abs(sit.dyaw) < 0.01, 'driving, I sit in the cart and face the way it drives', sit);
       await shot('5-cart-seat');
       await b.ev(`rr.link.act({ t: 'leave' }), true`);
@@ -191,8 +193,7 @@ try {
     }
   }
 
-  // The arrival flyover: the view goes with the game's camera, the near plane is pushed out so the far ground does
-  // not flash, and both come back when it lets go.
+  // The arrival flyover: the view goes with the game's camera, and comes back to my feet when it lets go.
   const story = (phase) => `(dispatchEvent(new CustomEvent('rr-story', { detail: { id: 'arrive:1', phase: '${phase}', i: 0, n: 1 } })), true)`;
   await b.ev(`(rr.me.x += 6, true)`); await sleep(300);
   const near0 = await b.ev(`rr.camera.near`);
@@ -202,7 +203,20 @@ try {
   await b.ev(story('end')); await sleep(4000);
   const down = await b.ev(`({ near: rr.camera.near, off: Math.hypot(rr.vr.rig.position.x - rr.me.x, rr.vr.rig.position.z - rr.me.z) })`);
   if (up1.near === near0 && Math.hypot(up1.x - up1.meX, up1.z - up1.meZ) < 0.5) console.log('     (the flyover did not start here: not checked)', JSON.stringify(up1));
-  else check(up1.near === 0.4 && (cardGap < 0 || cardGap < 3) && Math.hypot(up1.x - up1.meX, up1.z - up1.meZ) > 1 && down.near === near0 && down.off < 0.3, 'in a flyover the near plane is pushed out, and comes back with me', { up1, down, cardGap });
+  else check((cardGap < 0 || cardGap < 3) && Math.hypot(up1.x - up1.meX, up1.z - up1.meZ) > 1 && down.off < 0.3, 'in a flyover the view goes with the camera, and comes back to me', { up1, down, cardGap });
+
+  // The off hand's X opens the shop and its Y the pause card; B closes them. The right hand's A is Interact.
+  const tap = async (side, i) => { await b.ev(`(__xr.hands.${side}.btn = ${i}, true)`); await sleep(160); await b.ev(`(__xr.hands.${side}.btn = -1, true)`); await sleep(350); };
+  const open = id => b.ev(`!document.getElementById('${id}').classList.contains('hidden')`);
+  await tap(OFFH, 4); const shopUp = await open('store');
+  if (!shopUp) console.log('     dbg', JSON.stringify(await b.ev(`({ phase: rr.crew.phase, cards: [...document.querySelectorAll('.card:not(.hidden)')].map(e => e.id), story: !!document.querySelector('#story-card.on'), btn: __xr.hands.${OFFH}.btn })`)));
+  await tap(MAIN, 5); const shopGone = !await open('store');
+  check(shopUp && shopGone, 'the off hand X opens the shop and B closes it', { shopUp, shopGone });
+  await tap(OFFH, 5); const pauseUp = await open('pause');
+  await tap(MAIN, 5); const pauseGone = !await open('pause');
+  check(pauseUp && pauseGone, 'the off hand Y opens the pause card and B closes it', { pauseUp, pauseGone });
+  const eye = await b.ev(`(() => { const c = new rr.camera.constructor(); c.position.set(3, 0.4, -2); c.lookAt(3, 0.2, -9); const e = rr.vr.stageCam(c); e.updateMatrixWorld(true); const m = e.matrixWorld.elements; return { x: m[12], y: m[13], z: m[14] }; })()`);
+  check(Math.abs(eye.x - 3) < 0.6 && Math.abs(eye.z + 2) < 0.6 && eye.y > 0.3, "a view with its own camera (the mouse hole) puts my head at that camera", eye);
 
   // No hop in the headset: Space (the pad's A) must not lift the view.
   const y0 = (await b.ev(VIEW)).y;

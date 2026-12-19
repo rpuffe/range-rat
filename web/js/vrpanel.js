@@ -78,7 +78,7 @@ export function createDomMirror({ doc = globalThis.document, win = globalThis, g
 }
 
 // lines: [{ text, size, color }]; a line with no text takes no room. Repainted only when the text changes.
-export function createTextPanel({ doc = globalThis.document, w = 1024, h = 256 } = {}) {
+export function createTextPanel({ doc = globalThis.document, w = 1024, h = 256, face = null } = {}) {
   const canvas = doc.createElement('canvas'), ctx = canvas.getContext('2d'), { tex, mesh } = panelMesh(canvas);
   canvas.width = w; canvas.height = h;
   let was = null;
@@ -88,6 +88,7 @@ export function createTextPanel({ doc = globalThis.document, w = 1024, h = 256 }
       const live = lines.filter(l => l.text), key = live.map(l => l.text).join('\n');
       if (key === was) return;
       was = key; ctx.clearRect(0, 0, w, h);
+      if (face) { ctx.fillStyle = face; ctx.beginPath(); ctx.roundRect(0, 0, w, h, h * 0.14); ctx.fill(); }   // a watch's dark glass
       if (live.length) {
         const total = live.reduce((s, l) => s + l.size * 1.3, 0);
         let y = (h - total) / 2;
