@@ -133,14 +133,16 @@ function build() {
   wind.start(0, Math.random());
   nodes.push(wf, windGain);
 
-  // Crickets: a 4.6 kHz tone chopped by a ~28 Hz pulse, itself gated by a slow
-  // ~3 Hz chirp envelope; second detuned voice for width.
+  // Crickets: a soft 2.9 kHz tone chopped by a ~28 Hz pulse, itself gated by a slow
+  // ~3 Hz chirp envelope; second detuned voice for width. It was 4.6 kHz sines, which
+  // squealed in a headset's speakers: lower, rounder (triangle) and through a low-pass.
   const crickGain = c.createGain();
   crickGain.gain.value = 0;
-  crickGain.connect(bus);
+  const crickSoft = c.createBiquadFilter(); crickSoft.type = 'lowpass'; crickSoft.frequency.value = 3800; crickSoft.Q.value = 0.3;
+  crickGain.connect(crickSoft).connect(bus); nodes.push(crickSoft);
   nodes.push(crickGain);
-  [4600, 5100].forEach((f, i) => {
-    const o = c.createOscillator();
+  [2900, 3250].forEach((f, i) => {
+    const o = c.createOscillator(); o.type = 'triangle';
     o.frequency.value = f;
     const chop = c.createGain();
     chop.gain.value = 0.5;
@@ -210,7 +212,7 @@ function apply(instant) {
     const crick = Math.min(1, Math.max(0, (s.tod - 0.75) / 0.2));
     const wind = (0.05 + 0.02 * s.nearField) * (s.lastCall ? 1.35 : 1);
     beds.windGain.gain.setTargetAtTime(wind, t, tau);
-    beds.crickGain.gain.setTargetAtTime(0.012 * crick * (s.underwater ? 0.5 : 1), t, tau);
+    beds.crickGain.gain.setTargetAtTime(0.007 * crick * (s.underwater ? 0.5 : 1), t, tau);
     beds.humGain.gain.setTargetAtTime(s.lastCall ? 0.014 : 0, t, tau * 2);
     beds.rumbleGain.gain.setTargetAtTime(s.underwater ? 0.09 : 0, t, tau);
     lp.frequency.setTargetAtTime(s.underwater ? 400 : 20000, t, instant ? 0.01 : 0.15);

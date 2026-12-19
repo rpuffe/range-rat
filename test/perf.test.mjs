@@ -10,7 +10,7 @@ import { baseTier, profileFor, pixelRatioFor, percentile, summarize, createAuto,
 
 test('Graphics sanitises to auto / high / low and defaults to auto', () => {
   assert.equal(DEFAULTS.graphics, 'auto');
-  assert.deepEqual(GRAPHICS, ['auto', 'high', 'low']);
+  assert.deepEqual(GRAPHICS, ['auto', 'high', 'low', 'headset']);
   for (const g of GRAPHICS) assert.equal(sanitize({ graphics: g }).graphics, g);
   for (const junk of ['ultra', 3, null, undefined, {}, 'LOW']) assert.equal(sanitize({ graphics: junk }).graphics, 'auto');
 });
@@ -165,4 +165,12 @@ test('wave 2: dynamic resolution steps down on sustained long frames and back up
   assert.equal(d.scale, 1); assert.ok(ups >= 8);
   assert.equal(d.update(NaN), null);
   d.update(30); d.update(30); d.reset(); assert.equal(d.scale, 1);
+});
+
+test('the Headset tier is the console tier with the golfers given back', () => {
+  const h = profileFor(baseTier('headset', '')), x = profileFor('xbox');
+  assert.equal(h.tier, 'headset');
+  assert.ok(h.xbox && h.low && !h.shadows && !h.antialias);
+  assert.ok(h.maxFull > x.maxFull && h.nearM > x.nearM);
+  for (const k of ['maxH', 'dynRes', 'shadowEvery', 'venueHz', 'scubaLow', 'pixelRatioCap']) assert.equal(h[k], x[k], k);
 });

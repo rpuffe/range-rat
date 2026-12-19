@@ -19,7 +19,7 @@ import { walkTo, walkAt } from './walkers.js';   // steady walking between the s
 import { btn as bind, pageStep, titleHint, storeHint, driveHint, storyKeys } from './bindings.js';                                 // fb2 input: the one button map (every hint is generated from it)
 import { newJump, stepJump } from './jump.js';                                         // fb2 input: the hop
 import { inputHooks } from './inputhooks.js';                                          // fb2 input: hooks for the washer and dive lanes
-import { createControls } from './controlsui.js';                                      // fb2 input: the Controls screen
+import { createControls, ensureStyle } from './controlsui.js'; import { vrControlsHtml } from './vrrules.js';                                      // fb2 input: the Controls screen
 import { padBindings } from './padbind.js';                                            // owner playtest 3 §7.1-7.2: RT sprays, L3 sprints
 import { primaryOf, menuA } from './menufocus.js';            // §7.3: every card works on a pad
 import { goalShopIds, shopSort } from './promopanel.js';   // playthrough 5: the shop's order and ✦ GOAL tags
@@ -744,7 +744,7 @@ function removeMate(id) {
 
 // ---------------------------------------------------------------- me
 const me = { id: null, x: SIM.SPAWN.x, z: SIM.SPAWN.z, yaw: Math.PI / 2, pitch: -0.2, pocket: 0, down: 0, placed: false };
-const vr = createVR({ renderer, camera, scene, me, fpGear, menu: () => menuRoot() ?? document.querySelector('#story-card.on, #daybeats:not(.hidden)'), settings: SET.get, cine: () => !!r2?.revealing, seat: () => driving() ? myPose() : null, swing: { on: () => swing.enabled, strike: s => { armLoft = 0.3; swing.strikeBy(s); armLoft = null; } }, shop: () => toggleStore(true), swap: () => { if (playing() && !r2?.cctvOn) cycleHand(); }, knife: () => ACTS.slash.can() && ACTS.slash.press() /* the use table's own knife entry, and nothing else on it */, search: location.search, onEnd: () => resize() });   // ?vr: the headset (vr.js)
+const vr = createVR({ renderer, camera, scene, me, fpGear, menu: () => menuRoot() ?? document.querySelector('#story-card.on, #daybeats:not(.hidden)'), settings: SET.get, cine: () => !!r2?.revealing, seat: () => driving() ? myPose() : null, swing: { on: () => swing.enabled, strike: s => { armLoft = 0.3; swing.strikeBy(s); armLoft = null; } }, shop: () => toggleStore(true), pour: () => { const id = ['deposit', 'tube', 'fieldret'].find(canDo); if (id) ACTS[id].press(); return !!id; }, swap: () => { if (playing() && !r2?.cctvOn) cycleHand(); }, knife: () => ACTS.slash.can() && ACTS.slash.press() /* the use table's own knife entry, and nothing else on it */, search: location.search, onEnd: () => resize() });   // ?vr: the headset (vr.js)
 let crew = { phase: 'lobby', day: 1, shiftT: 0, shiftSecs: SIM.SHIFT_SECS, cash: 0, players: [] };
 let link = null, seat = null, report = null, paused = false;
 const nameOf = id => crew.players.find(p => p.id === id)?.name ?? 'Someone';
@@ -2014,7 +2014,12 @@ function openControls(on) {
   if (from === 'play') pause(true);
   controlsBack = from === 'play' ? 'play' : from;
   $('pause').classList.add('hidden'); $('title').classList.add('hidden');
-  controlsUI = createControls(el, { onBack: () => openControls(false), startDev: document.body.classList.contains('pad') ? 'pad' : 'key' });
+  if (vr.presenting) {   // in a headset the card shows the two hands, and offers the walkthrough again
+    controlsUI = null; ensureStyle(document); el.onkeydown = null;
+    el.innerHTML = vrControlsHtml(SET.get().vrHand === 'left');
+    el.querySelector('#controls-back').addEventListener('click', () => openControls(false));
+    el.querySelector('#controls-coach').addEventListener('click', () => { vr.coach.again(); openControls(false); if (paused) pause(false); });
+  } else controlsUI = createControls(el, { onBack: () => openControls(false), startDev: document.body.classList.contains('pad') ? 'pad' : 'key' });
   el.classList.remove('hidden');
   focusFirst(el);
 }
