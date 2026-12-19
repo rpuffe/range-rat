@@ -11,7 +11,7 @@ export const TEXT_SIZES = [100, 125, 150];   // percent; scales the whole UI (ev
 export const LIMITS = Object.freeze({ master: [0, 1], sfx: [0, 1], ambience: [0, 1], pa: [0, 1], look: [0.25, 3] });
 export const PA_MODES = ['voice', 'captions'];
 const AA_MODES = ['auto', 'on', 'off'];
-export const GRAPHICS = ['auto', 'high', 'low'];   // auto: low on Xbox, high elsewhere (perf.js)
+export const GRAPHICS = ['auto', 'high', 'low', 'headset'];   // headset: the console cuts, with better golfers. Offered in a headset only   // auto: low on Xbox, high elsewhere (perf.js)
 
 const num = (v, lo, hi, d) => {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
@@ -256,7 +256,7 @@ export function render(root, { onBack, aaStatus, vr = false } = {}) {
     const status = aaStatus?.(c);
     aa.textContent = status ? mode + ' · ' + status : mode;
     aa.setAttribute('aria-label', 'Anti-aliasing ' + aa.textContent);
-    root.querySelector('[data-toggle="graphics"]').textContent = { auto: 'Auto', high: 'High', low: 'Low (smoother)' }[c.graphics];
+    root.querySelector('[data-toggle="graphics"]').textContent = { auto: 'Auto', high: 'High', low: 'Low (smoother)', headset: 'Headset (better golfers)' }[c.graphics];
     root.querySelector('[data-toggle="textSize"]').textContent = c.textSize + '%';
     root.querySelector('[data-toggle="reduceMotion"]').textContent = c.reduceMotion ? 'On' : 'Off';
     root.querySelector('[data-toggle="deckReplays"]').textContent = c.deckReplays ? 'On' : 'Off';
@@ -273,7 +273,7 @@ export function render(root, { onBack, aaStatus, vr = false } = {}) {
     set({ antialias: AA_MODES[(AA_MODES.indexOf(get().antialias) + 1) % AA_MODES.length] });
     paint();
   });
-  root.querySelector('[data-toggle="graphics"]').addEventListener('click', () => { set({ graphics: GRAPHICS[(GRAPHICS.indexOf(get().graphics) + 1) % GRAPHICS.length] }); paint(); });
+  root.querySelector('[data-toggle="graphics"]').addEventListener('click', () => { const list = GRAPHICS.filter(g => vr || g !== 'headset'); set({ graphics: list[(list.indexOf(get().graphics) + 1) % list.length] }); paint(); });
   root.querySelector('[data-toggle="textSize"]').addEventListener('click', () => { set({ textSize: TEXT_SIZES[(TEXT_SIZES.indexOf(get().textSize) + 1) % TEXT_SIZES.length] }); paint(); });
   root.querySelector('[data-toggle="reduceMotion"]').addEventListener('click', () => { set({ reduceMotion: !get().reduceMotion }); paint(); });
   root.querySelector('[data-toggle="deckReplays"]').addEventListener('click', () => { set({ deckReplays: !get().deckReplays }); paint(); });

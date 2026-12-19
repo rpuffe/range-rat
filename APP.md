@@ -314,6 +314,28 @@ the two hands (`vrControlsHtml`) and a button that starts the
 walkthrough again. Keep its words clear of button glyphs and key names:
 `test/buttonlint.test.mjs` reads them.
 
+Tipping the tool hand over (`tipped` in `vrrules.js`) pours what I carry
+into the bucket, a tube or a field return, through the same actions the
+Interact button runs. Looking at a hand shows a tag naming its buttons
+(`handTags`, `looksAt`).
+
+Comfort rules, all in `place()` and `begin()` in `vr.js`:
+
+- A view that is not from my own eyes (`cine()`, or the game's camera
+  more than `VR.AWAY` from me while I am not driving) is shown as still
+  views with a fade to black between. The rig never rides a moving
+  camera. Do not go back to following it.
+- `eyeFix` holds my eyes at the game's eye height wherever the headset
+  put its origin, and follows a change that lasts (sitting down). The
+  fake headset starts at zero, so only a real one shows a wrong origin.
+- Cards open along `gaze()`, where the head really faces, and come back
+  in front if left behind. Card and mini-game screens are at most 1.25 m
+  tall.
+
+Settings > Graphics has a fourth choice in a headset, `headset`: the
+Xbox tier with more full golfers from further away (`profileFor`).
+Auto on a Quest is still the Xbox tier.
+
 `node scripts/vr-check.mjs --shots <dir>` drives the mode with a fake
 headset (run it through a symlink from a worktree, as for
 `ratsq-check.mjs`). `--lefty` runs it left-handed. It proves the wiring only. Frame rate and comfort
