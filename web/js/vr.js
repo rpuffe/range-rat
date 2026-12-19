@@ -15,8 +15,8 @@ const OFF = { on: false, presenting: false, begin() {}, place() {}, pads: p => p
 
 export function createVR({ renderer, camera, scene, me, search = '', nav = globalThis.navigator, doc = globalThis.document, onEnd = () => {} }) {
   if (!new URLSearchParams(search).has('vr')) return OFF;
-  const xr = renderer.xr, rig = new THREE.Group(), e = new THREE.Euler();
-  let base = 0, lastYaw = 0, pending = 0, session = null;
+  const xr = renderer.xr, rig = new THREE.Group(), e = new THREE.Euler(), q = new THREE.Quaternion();
+  let base = 0, lastYaw = 0, pending = 0, session = null, flatFov = camera.fov, headYaw = 0, headPitch = 0;
   rig.name = 'vr-rig'; scene.add(rig); rig.add(camera);
   xr.enabled = true; xr.setReferenceSpaceType('local');
 
@@ -31,8 +31,9 @@ export function createVR({ renderer, camera, scene, me, search = '', nav = globa
     try { session = await nav.xr.requestSession('immersive-vr'); await xr.setSession(session); }
     catch (err) { session = null; btn.textContent = 'VR did not start'; console.error('[vr]', err); }
   });
-  xr.addEventListener('sessionstart', () => { base = lastYaw = me.yaw; pending = 0; btn.textContent = 'Exit VR'; });
-  xr.addEventListener('sessionend', () => { session = null; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); idle(true); onEnd(); });
+  xr.addEventListener('sessionstart', () => { base = lastYaw = me.yaw; pending = 0; headYaw = headPitch = 0; flatFov = camera.fov; btn.textContent = 'Exit VR'; });
+  // three.js writes the headset's field of view into the camera while a session runs: put the flat one back.
+  xr.addEventListener('sessionend', () => { session = null; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.fov = flatFov; camera.zoom = 1; idle(true); onEnd(); });
 
   return {
     on: true, rig,
@@ -42,8 +43,10 @@ export function createVR({ renderer, camera, scene, me, search = '', nav = globa
       if (!xr.isPresenting) return;
       const s = snapTurn(pending, wrap(me.yaw - lastYaw));
       pending = s.pending; base += s.turn;
-      e.setFromQuaternion(xr.getCamera().quaternion, 'YXZ');
-      me.yaw = lastYaw = base + e.y; me.pitch = e.x;
+      // The head, straight from the headset. With tracking lost there is no pose: keep the last one.
+      const o = xr.getFrame()?.getViewerPose(xr.getReferenceSpace())?.transform.orientation;
+      if (o) { e.setFromQuaternion(q.set(o.x, o.y, o.z, o.w), 'YXZ'); headYaw = e.y; headPitch = e.x; }
+      me.yaw = lastYaw = base + headYaw; me.pitch = headPitch;
     },
     place() {
       if (!xr.isPresenting) return;

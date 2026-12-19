@@ -15,10 +15,11 @@ const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : arg
 
 const FAKE_XR = `(() => {
   const W = 1920, H = 1080, EYE = 0.032;
-  const S = window.__xr = { head: { yaw: 0, pitch: 0, x: 0, y: 0, z: 0 }, left: { x: 0, y: 0 }, right: { x: 0, y: 0 }, frames: 0, session: null };
+  const S = window.__xr = { lost: false, head: { yaw: 0, pitch: 0, x: 0, y: 0, z: 0 }, left: { x: 0, y: 0 }, right: { x: 0, y: 0 }, frames: 0, session: null };
   const pose = dx => { const { yaw, pitch, x, y, z } = S.head, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     // R = Ry(yaw) * Rx(pitch), column-major, then the eye's sideways offset along the head's own right
     return new Float32Array([cy, 0, -sy, 0,  sy * sp, cp, cy * sp, 0,  sy * cp, -sp, cy * cp, 0,  x + cy * dx, y, z - sy * dx, 1]); };
+  const quat = () => { const a = S.head.yaw / 2, p = S.head.pitch / 2; return { x: Math.cos(a) * Math.sin(p), y: Math.sin(a) * Math.cos(p), z: -Math.sin(a) * Math.sin(p), w: Math.cos(a) * Math.cos(p) }; };
   const proj = (() => { const f = 1 / Math.tan(50 * Math.PI / 180), a = (W / 2) / H, n = 0.05, far = 3000;
     return new Float32Array([f / a, 0, 0, 0,  0, f, 0, 0,  0, 0, (far + n) / (n - far), -1,  0, 0, 2 * far * n / (n - far), 0]); })();
   const hand = (handedness, stick) => ({ handedness, targetRayMode: 'tracked-pointer', profiles: [], targetRaySpace: {}, gripSpace: {},
@@ -31,7 +32,7 @@ const FAKE_XR = `(() => {
     updateRenderState(s) { Object.assign(this.renderState, s); }
     async requestReferenceSpace(type) { return { type }; }
     requestAnimationFrame(cb) { return requestAnimationFrame(t => { if (!this.live) return; S.frames++;
-      cb(t, { session: this, getViewerPose: () => ({ transform: { matrix: pose(0) }, views: [-EYE, EYE].map((dx, i) => ({ eye: i ? 'right' : 'left', projectionMatrix: proj, transform: { matrix: pose(dx) } })) }), getPose: () => null }); }); }
+      cb(t, { session: this, getViewerPose: () => S.lost ? null : ({ transform: { matrix: pose(0), orientation: quat() }, views: [-EYE, EYE].map((dx, i) => ({ eye: i ? 'right' : 'left', projectionMatrix: proj, transform: { matrix: pose(dx) } })) }), getPose: () => null }); }); }
     cancelAnimationFrame(id) { cancelAnimationFrame(id); }
     async end() { this.live = false; S.session = null; this.dispatchEvent(new Event('end')); }
   }
@@ -61,7 +62,7 @@ try {
   for (let i = 0; i < 30; i++) { await b.ev('rr.startShift(), true'); if (await b.waitFor("rr.crew.phase === 'shift'", 2)) break; }   // walking needs a shift
   await clearCards(b);
   check(await b.waitFor(`document.getElementById('vr-enter')?.textContent === 'Enter VR'`, 10), 'the Enter VR button is offered');
-  const flat = await b.ev(`({ yaw: rr.me.yaw, w: rr.renderer.domElement.width, h: rr.renderer.domElement.height })`);
+  const flat = await b.ev(`({ yaw: rr.me.yaw, fov: rr.camera.fov, w: rr.renderer.domElement.width, h: rr.renderer.domElement.height })`);
   await b.ev(`document.getElementById('vr-enter').click()`);
   check(await b.waitFor(`rr.renderer.xr.isPresenting && __xr.frames > 10`, 10), 'the session starts and frames arrive');
   await sleep(500);
@@ -93,12 +94,17 @@ try {
   const steps = [...seen].map(a => ((-a % 360) + 360) % 360);
   check(seen.size > 1 && steps.every(a => a % 30 === 0), 'the right stick turns in 30 degree snaps', steps);
 
+  // Tracking drops out for a moment (the headset comes off): my heading holds.
+  const h0 = await b.ev(VIEW); await b.ev(`(__xr.lost = true)`); await sleep(400);
+  const h1 = await b.ev(VIEW); await b.ev(`(__xr.lost = false)`); await sleep(200);
+  check(Math.abs(wrap(h1.meYaw - h0.meYaw)) < 0.01, 'lost tracking keeps my heading', deg(wrap(h1.meYaw - h0.meYaw)));
+
   // Out again: the flat game is back at its own size, with no rig left behind.
   await b.ev(`document.getElementById('vr-enter').click()`);
   check(await b.waitFor(`!rr.renderer.xr.isPresenting`, 5), 'Exit VR ends the session');
   await sleep(500);
-  const out = await b.ev(`({ w: rr.renderer.domElement.width, h: rr.renderer.domElement.height, rig: rr.vr.rig.position.length() + Math.abs(rr.vr.rig.rotation.y), camX: rr.camera.position.x - rr.me.x })`);
-  check(out.w === flat.w && out.h === flat.h && out.rig === 0 && Math.abs(out.camX) < 0.01, 'the flat view is restored', out);
+  const out = await b.ev(`({ fov: rr.camera.fov, w: rr.renderer.domElement.width, h: rr.renderer.domElement.height, rig: rr.vr.rig.position.length() + Math.abs(rr.vr.rig.rotation.y), camX: rr.camera.position.x - rr.me.x })`);
+  check(out.w === flat.w && out.h === flat.h && Math.abs(out.fov - flat.fov) < 0.01 && out.rig === 0 && Math.abs(out.camX) < 0.01, 'the flat view is restored', out);
   await shot('4-flat-again');
 
   const errs = [...b.ev0, ...(await b.ev(`__sw.errors`))];
