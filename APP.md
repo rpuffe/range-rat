@@ -322,11 +322,13 @@ Interact button runs. Looking at a hand shows a tag naming its buttons
 Comfort rules, all in `place()` and `begin()` in `vr.js`:
 
 - A view that is not from my own eyes (`cine()`, or the game's camera
-  more than `VR.AWAY` from me while I am not driving) is shown as still
+  more than `VR.AWAY` from me and not looking my way, while I am not
+  driving) is shown as still
   views with a fade to black between. The rig never rides a moving
   camera. Do not go back to following it.
 - `eyeFix` holds my eyes at the game's eye height wherever the headset
-  put its origin, and follows a change that lasts (sitting down). The
+  put its origin. A change that lasts (sitting down) is put right behind
+  a blink to black, never slid. The
   fake headset starts at zero, so only a real one shows a wrong origin.
 - Cards open along `gaze()`, where the head really faces, and come back
   in front if left behind. Card and mini-game screens are at most 1.25 m

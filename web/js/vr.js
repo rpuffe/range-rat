@@ -92,14 +92,14 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   // A cut to black and back, for any view that is not from my own eyes: a camera that flies with me in it turns the stomach.
   const blink = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
   blink.position.z = -0.3; blink.renderOrder = 1000; blink.frustumCulled = false; blink.visible = false; camera.add(blink);
-  const stillAt = new THREE.Vector3(); let still = false, stillYaw = 0, stillT = 0, dark = 0, cutting = false, eyeFix = 0, eyeOff = 0, firstPose = true;
+  const stillAt = new THREE.Vector3(); let still = false, stillYaw = 0, stillT = 0, dark = 0, cutting = false, eyeFix = 0, eyeOff = 0, eyeCut = false, firstPose = true;
   shade.position.z = -0.5; shade.renderOrder = 999; shade.frustumCulled = false; shade.visible = false; camera.add(shade);
 
   const ctrl = [0, 1].map(i => {
     const c = xr.getController(i);
     const g = glove(); c.add(g);
     const tag = createTextPanel({ doc, w: 512, h: 400, face: 'rgba(12,21,18,0.88)' });   // what this hand's buttons do, when I look at it
-    tag.mesh.scale.set(0.15, 0.117, 1); tag.mesh.position.set(0, 0.11, -0.02); tag.mesh.visible = false; c.add(tag.mesh); c.userData.tag = tag;
+    tag.mesh.scale.set(0.15, 0.117, 1); tag.mesh.position.set(0, 0.1, -0.1);   /* ahead of the hand, clear of the watch on the wrist */ tag.mesh.visible = false; c.add(tag.mesh); c.userData.tag = tag;
     c.addEventListener('connected', ev => { c.userData.hand = ev.data?.handedness; g.scale.x = c.userData.hand === 'left' ? -1 : 1; });
     c.addEventListener('disconnected', () => { c.userData.hand = null; });
     c.userData.glove = g; hands.add(c); return c;
@@ -127,7 +127,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     try { session = await nav.xr.requestSession('immersive-vr'); await xr.setSession(session); }
     catch (err) { session = null; btn.textContent = 'VR did not start'; console.error('[vr]', err); }
   });
-  xr.addEventListener('sessionstart', () => { firstPose = true; still = cutting = false; dark = 0; base = lastYaw = me.yaw; pending = 0; headYaw = headPitch = 0; flatFov = camera.fov; shownRoot = null; btn.textContent = 'Exit VR'; btn.style.display = 'none'; });
+  xr.addEventListener('sessionstart', () => { firstPose = true; eyeOff = 0; eyeCut = false; still = cutting = false; dark = 0; base = lastYaw = me.yaw; pending = 0; headYaw = headPitch = 0; flatFov = camera.fov; shownRoot = null; btn.textContent = 'Exit VR'; btn.style.display = 'none'; });
   // three.js writes the headset's field of view into the camera while a session runs: put the flat one back.
   xr.addEventListener('sessionend', () => {
     session = null; aimed = false; stow(); card.show(null, 0);
@@ -188,7 +188,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   // shoulder to swap what I hold. Each is one more way to do what a button already does, so nothing depends on them.
   // The walkthrough: one control at a time on the board, each ticked off by doing it. Seen once, kept in storage.
   const kept = { get: () => { try { return globalThis.localStorage?.getItem('rr-vr-coach'); } catch { return null; } }, set: on => { try { on ? globalThis.localStorage?.setItem('rr-vr-coach', '1') : globalThis.localStorage?.removeItem('rr-vr-coach'); } catch { /* private mode */ } } };
-  let coachI = kept.get() ? COACH.length : 0, sig = coachSignals(), coachBase = null, coachEnd = 0;
+  let coachI = kept.get() ? COACH.length : 0, sig = coachSignals(), free = {}, coachBase = null, coachSat = false, coachEnd = 0;
   const coachAt = new THREE.Vector3();
   function coach(t, dt, tool, live) {
     if (coachI >= COACH.length) return;
@@ -197,15 +197,15 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     if (live) {
       sig.age += dt;
       const step = Math.hypot(head.x - coachAt.x, head.z - coachAt.z);
-      if (!seated && step < 0.5) sig.walked += step;
-      if (coachBase !== null && !seated && Math.abs(wrap(base - coachBase)) > 0.01) sig.turned = true;
+      if (!seated && step < 0.5 && step > dt * 0.8) sig.walked += step;   // the stick, not a sway of the head
+      if (coachBase !== null && !seated && !coachSat && Math.abs(wrap(base - coachBase)) > 0.01) sig.turned = true;   // nor the step out of the cart
       const off = arm.parent;
       if (off?.visible && off !== tool && v.copy(headLocal).sub(off.position).length() < 0.6 && o3.set(0, 1, 0).applyQuaternion(off.quaternion).dot(v.normalize()) > 0.5) sig.watched += dt;
-      if (tool) { sig.use ||= pressed(main(), 0); sig.act ||= pressed(main(), 4); sig.swap ||= pressed(main(), 1); }
+      if (tool) for (const [k, i] of [['use', 0], ['act', 4], ['swap', 1]]) { const on = pressed(main(), i); if (!on) free[k] = true; else if (free[k]) sig[k] = true; }   // a button held from before is not a press
     }
-    coachAt.copy(head); coachBase = base;
+    coachAt.copy(head); coachBase = base; coachSat = seated;
     if (!coachDone(coachI, sig)) return;
-    coachI++; sig = coachSignals(); api.buzz(0.4, 40, true);
+    coachI++; sig = coachSignals(); free = {}; api.buzz(0.4, 40, true);
     if (coachI >= COACH.length) { kept.set(true); coachEnd = t + 7000; }
   }
   const coachLines = t => coachSay(coachI, lefty()) ?? (t < coachEnd ? ['', 'That is everything', `${lefty() ? 'B' : 'Y'}, then Controls, shows it again`] : null);
@@ -218,7 +218,9 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     }
   }
   function touches(t, tool, busy) {
-    if (!tool || busy) return;   // the latches stay set: a hand lost behind the head must not swap again as it flickers back
+    if (!tool) return;   // the latches stay set: a hand lost behind the head must not swap again as it flickers back
+    const tip = tipped(o3.set(1, 0, 0).applyQuaternion(tool.quaternion).y, v.set(0, 1, 0).applyQuaternion(tool.quaternion).y, atTip);
+    if (busy) { atTip = tip; return; }   // a hand tipped while a card is up has not poured when it closes
     // the watch: both hands hang off the same group, so their own positions compare
     const near = watch.mesh.visible && arm.parent?.visible && arm.parent !== tool && v.copy(watch.mesh.position).applyQuaternion(arm.parent.quaternion).add(arm.parent.position).distanceTo(tool.position) < VR.TAP;
     if (near && !atWatch && t - touchAt > 700) { touchAt = t; api.taps++; api.buzz(0.6, 50, true); shop(); }
@@ -230,7 +232,6 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     if (reach && !atBack && t - touchAt > 700) { touchAt = t; api.holsters++; sig.swap = true; api.buzz(0.8, 70, true); swap(); }
     atBack = reach;
     // the pour: tip the hand over, and what I carry goes in whatever takes it here (the bucket, a tube). Away from one, nothing.
-    const tip = tipped(o3.set(1, 0, 0).applyQuaternion(tool.quaternion).y, v.set(0, 1, 0).applyQuaternion(tool.quaternion).y, atTip);
     if (tip && !atTip && !swing?.on() && !seated) { api.tips++; if (pour()) api.buzz(0.7, 90, true); }
     atTip = tip;
   }
@@ -293,7 +294,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   }
 
   const api = {
-    coach: { get step() { return coachI; }, again() { coachI = 0; sig = coachSignals(); kept.set(false); } },
+    coach: { get step() { return coachI; }, again() { coachI = 0; sig = coachSignals(); free = {}; kept.set(false); } },
     on: true, slashes: 0, taps: 0, tips: 0, holsters: 0, rumbles: 0, get eyeFix() { return eyeFix; }, get dark() { return dark; }, get still() { return still; },
     rig, hands, holder, card, board, sign, watch, shade, club, screen,
     get presenting() { return xr.isPresenting; },
@@ -312,10 +313,8 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
         // half a metre low puts every card through the grass. A lasting change (I sat down) is followed, a bob is not.
         const want = -headLocal.y;
         if (firstPose) { firstPose = false; eyeFix = want; }
-        const gap = Math.abs(want - eyeFix);
-        if (eyeOff <= VR.EYE_WAIT) eyeOff = gap > VR.EYE_SLACK ? eyeOff + dt : 0;   // waiting to see if it lasts
-        else if (gap < 0.005) eyeOff = 0;   // there
-        else eyeFix += Math.sign(want - eyeFix) * Math.min(gap, dt * 0.6); }
+        eyeOff = Math.abs(want - eyeFix) > VR.EYE_SLACK ? eyeOff + dt : 0;
+        if (eyeOff > VR.EYE_WAIT) eyeCut = true; }
       me.yaw = lastYaw = base + headYaw; me.pitch = headPitch;
       // Where things are in the world this frame: the head, and the ray I point with (my right hand, else my gaze).
       hands.updateMatrixWorld(true);
@@ -340,7 +339,9 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       // First person, the game's camera yaw is mine (the head's is already in it): the rig faces my body. Any other
       // camera (the cart's chase view, a flyover, the end-of-day overhead) is the game's: the rig faces its way.
       const P = seat();
-      const film = cine() || (!P && Math.hypot(camera.position.x - me.x, camera.position.z - me.z) > VR.AWAY), mine = !film && Math.abs(wrap(e.y - me.yaw)) < VR.MINE;   // a flyover is never mine, even as it sweeps past the way I face
+      // A camera that stands off from me but still looks my way (the lobby's step back, the arc of a knock-down) is mine.
+      const myWay = Math.abs(wrap(e.y - me.yaw)) < VR.MINE;
+      const film = !P && (cine() || (!myWay && Math.hypot(camera.position.x - me.x, camera.position.z - me.z) > VR.AWAY)), mine = !film && myWay;   // a flyover is never mine, even as it sweeps past the way I face
       const carry = (film || still) && card.mesh.visible;   // the briefing card rides along with me
       if (carry) { hands.updateMatrixWorld(); hands.worldToLocal(v.copy(card.mesh.position)); cardYaw = card.mesh.rotation.y - hands.rotation.y; }   // hands still holds the rig's last pose: begin() reset the rig itself
       rig.position.copy(camera.position); rig.rotation.set(0, mine ? base : e.y, 0);
@@ -348,14 +349,15 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       // gone far. I am never carried along. The way back to my own eyes is a cut too.
       if (film || still) {
         const t = lastT, far = rig.position.distanceTo(stillAt) > VR.CUT_FAR || Math.abs(wrap(rig.rotation.y - stillYaw)) > 0.9;
-        if (!still) { still = true; cutting = true; stillAt.copy(hands.position); stillYaw = hands.rotation.y; }   // start from where I stand
+        if (!still) { still = true; cutting = true; stillAt.copy(hands.position).y -= eyeFix; stillYaw = hands.rotation.y; }   // start from where I stand
         else if (!film || (far && t - stillT > VR.CUT_MS)) cutting = true;
         if (cutting && dark > 0.97) { cutting = false; stillT = t; if (film) { stillAt.copy(rig.position); stillYaw = rig.rotation.y; } else still = false; }
         if (still) { rig.position.copy(stillAt); rig.rotation.set(0, stillYaw, 0); }
       }
-      dark += ((cutting ? 1 : 0) - dark) * Math.min(1, frameDt * 9);
+      if (eyeCut && dark > 0.97) { eyeCut = false; eyeOff = 0; eyeFix = -headLocal.y; }   // my height is put right in the dark, not slid
+      dark += ((cutting || eyeCut ? 1 : 0) - dark) * Math.min(1, frameDt * 9);
       blink.visible = dark > 0.01; blink.material.opacity = dark;
-      if (!still) rig.position.y += eyeFix;
+      rig.position.y += eyeFix;
       if (carry) { rig.updateMatrixWorld(); card.mesh.position.copy(rig.localToWorld(v)); card.mesh.rotation.y = rig.rotation.y + cardYaw; }
       // Driving, I sit in the cart and look out over the wheel. The game's chase camera swings round behind it, and a
       // view that moves without me is the surest way to feel ill.
@@ -389,7 +391,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     stageCam(cam) {
       if (!xr.isPresenting || !cam) return null;
       e.setFromQuaternion(cam.quaternion, 'YXZ');
-      stageRig.position.copy(cam.position); stageRig.rotation.set(0, e.y, 0); stageRig.updateMatrixWorld(true);
+      stageRig.position.copy(cam.position).y += eyeFix; stageRig.rotation.set(0, e.y, 0); stageRig.updateMatrixWorld(true);
       stageEye.near = cam.near; stageEye.far = cam.far;
       return stageEye;
     },
