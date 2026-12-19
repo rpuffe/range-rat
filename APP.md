@@ -421,3 +421,15 @@ Other players and the hired help are drawn by `web/js/walkers.js`, one
 snapshot behind and at a steady pace between the server's ten snapshots
 a second. Easing toward the newest spot made them lunge and slow.
 
+## The jumbotron and the Owner's statue
+
+`web/js/jumbokit.js` merges the Stadium jumbotron's frame into one mesh.
+The screen stays a separate plane, because `views/stadium.js` finds it by
+its plane geometry and draws on it. Keep the legs at `JUMBO.LEG` and inside
+`JUMBO.D` (the repair shed stands behind one), and keep the space under the
+cabinet open: the promotion reveal looks through it.
+
+`web/js/statuekit.js` builds the Owner's statue as one indexed mesh. Xbox
+Auto gets the low build. The name plate hangs at `PLINTH.PLATE_Y` on the
+plinth's flat front face. The budgets for both are pinned in
+`test/jumbokit.test.mjs`.
