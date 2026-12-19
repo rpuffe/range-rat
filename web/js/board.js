@@ -21,6 +21,8 @@
 //   council round 12 (builder 4): state.contract ({ text, state: live|met|lost }, bvtext contractLineOf) and
 //     state.rival ('SITE 13 $41.8M (est.)', bvtext rivalLineOf) on the endless panel; b.shout(text, secs); b.flash(up)
 import * as THREE from 'three';
+import { siloJacket, siloFloat } from './utilitykit.js';
+import { siloLevelY } from './layout.js';
 import { BOARD_YAW } from './signs.js';
 import { BELL, crossing, gaugeRed, gaugePass, stampFor } from './closingbell.js';
 import { sharedConfetti, confettiCount } from './confetti.js';
@@ -77,7 +79,7 @@ const boardMoney = v => (v >= 10_000 ? '$' + (Math.round(v / 10) * 10).toLocaleS
 // minGap (s): the perf lane. The Board is a 1024x512 canvas; every redraw re-uploads it (and its mipmaps). A busy day's BV
 // moves on most 10 Hz snapshots, so on Low / the Xbox tier a value change redraws at most once per minGap (the change
 // is kept and drawn when the gap is up). Flips, the flash and the stamp keep their own timing.
-export function createBoard(scene, { x, z, onCross = null, minGap = 0 }) {
+export function createBoard(scene, { x, z, onCross = null, minGap = 0, low = false }) {
   const root = new THREE.Group();
   scene.add(root);
   const disposables = [];
@@ -397,14 +399,12 @@ export function createBoard(scene, { x, z, onCross = null, minGap = 0 }) {
     new THREE.CylinderGeometry(SILO_R, SILO_R, SILO_H, 40, 1, true),
     new THREE.MeshStandardMaterial({ color: 0xcfe8f5, transparent: true, opacity: 0.25, roughness: 0.1, metalness: 0, side: THREE.DoubleSide, depthWrite: false }));
   tube.position.y = SILO_H / 2; tube.renderOrder = 2;
-  const metal = new THREE.MeshLambertMaterial({ color: 0x3a4250 });
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(SILO_R + 0.06, SILO_R + 0.08, 0.1, 40), metal);
-  base.position.y = 0.05;
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(SILO_R + 0.05, SILO_R + 0.05, 0.1, 40), metal);
-  cap.position.y = SILO_H + 0.05;
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 10), new THREE.MeshLambertMaterial({ color: 0xe8b04a }));
-  knob.position.y = SILO_H + 0.14;
-  silo.add(tube, base, cap, knob);
+  const paint = new THREE.MeshLambertMaterial({vertexColors:true});
+  const jacket = new THREE.Mesh(siloJacket(), paint);
+  const float = new THREE.Mesh(siloFloat(), paint);
+  float.name = 'silo-level';
+  float.position.y = siloLevelY(0);
+  silo.add(tube, jacket, float);
 
   // Deterministic packing: concentric rings per layer, ring-offset per layer, seeded jitter.
   const rand = mulberry32(0xBA11);
@@ -425,7 +425,7 @@ export function createBoard(scene, { x, z, onCross = null, minGap = 0 }) {
       }
     }
   }
-  const ballGeo = new THREE.SphereGeometry(BALL_R, 10, 8);
+  const ballGeo = new THREE.SphereGeometry(BALL_R, low ? 7 : 10, low ? 5 : 8);
   const ballMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const balls = new THREE.InstancedMesh(ballGeo, ballMat, SILO_MAX);
   const m4 = new THREE.Matrix4();
@@ -434,7 +434,7 @@ export function createBoard(scene, { x, z, onCross = null, minGap = 0 }) {
   balls.count = 0; balls.frustumCulled = false;
   silo.add(balls);
   root.add(silo);
-  disposables.push(ballGeo, ballMat, tube.geometry, tube.material, base.geometry, cap.geometry, metal, knob.geometry, knob.material);
+  disposables.push(ballGeo, ballMat, tube.geometry, tube.material, jacket.geometry, float.geometry, paint);
 
   // ---------- Floating text ----------
   const floats = [];
@@ -462,7 +462,7 @@ export function createBoard(scene, { x, z, onCross = null, minGap = 0 }) {
   function update(state) {
     // silo
     const n = Math.min(SILO_MAX, Math.max(0, Math.floor(state.silo || 0)));
-    if (balls.count !== n) balls.count = n;
+    if (balls.count !== n) { balls.count = n; float.position.y = siloLevelY(n); }
 
     // round 6 #3: BV crossing the target flashes the bar (at most once every 3 s); 'up' also rings onCross
     const endlessPace = state.quota == null && state.pace ? state.pace : null;   // round 7 #9: endless races the record's pace

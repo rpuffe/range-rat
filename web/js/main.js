@@ -14,6 +14,7 @@ import { KIT } from './returnkit.js';
 import { groundShade, shadeTexture } from './groundshade.js';
 import { createSky } from './sky.js';
 import { readPad, BTN, navTargets, navPick } from './pad.js';
+import { createVR } from './vr.js';
 import { btn as bind, pageStep, titleHint, storeHint, driveHint, storyKeys } from './bindings.js';                                 // fb2 input: the one button map (every hint is generated from it)
 import { newJump, stepJump } from './jump.js';                                         // fb2 input: the hop
 import { inputHooks } from './inputhooks.js';                                          // fb2 input: hooks for the washer and dive lanes
@@ -25,6 +26,7 @@ import { rowState } from './shoprules.js';               // wave 2 (ui lane): th
 import { createShopView } from './shopview.js';
 import { createHudSet } from './hudset.js';               // wave 2 (ui lane): HUD writes only on change (Xbox Edge's DOM is slow)
 import { createFit } from './fitcard.js';                 // wave 2 (ui lane): the day-end report fits the screen, never scrolls
+import { padKeyButton, createKeyPad } from './padkeys.js';   // the controller as key events (Edge on Xbox, browser mode)
 import { createEmulationKeeper, focusGuard } from './padmode.js';                      // pad lane: no Xbox Edge mouse mode
 import { createPadlog } from './padlog.js';                                            // §7.3: ?padlog
 import { garyParked, garyPlate, chatBit, CHAT_END, CHAT_FEED, SEAL_LINE } from './garyvisit.js';   // owner playtest 3 §6: Gary
@@ -90,7 +92,7 @@ import { applyCurrent } from './creekdive.js';   // council round 10 #5: builder
 import { createViews } from './views/index.js';
 import { joinLine } from './joinline.js';   // loop 11 (C #5)
 import { guardFrame, guardContext } from './glguard.js';   // the perf lane: a frame throw or a lost context never leaves a dead screen
-import { createPerf, wantsAA } from './perf.js';
+import { createPerf, wantsAA, isXbox } from './perf.js';
 import { createPace } from './pace.js'; const pace = createPace({ search: location.search, storage: (() => { try { return sessionStorage; } catch { return null; } })(), clipboard: navigator.clipboard }); pace.bind(document.getElementById('pace-copy'));   // ?pace: the pace log
 import { setHeavyRate } from './venues.js';
 import { createProps } from './props.js';
@@ -268,7 +270,7 @@ scene.getObjectByName('scenery')?.traverse(o => { if (!rightNet && o.isMesh && !
 const confetti = sharedConfetti(scene);
 const fun = createFun({ scene, camera, confetti, SFX, meId: () => me.id, crew: () => crew, low: () => perf.low, reduceMotion: () => SET.get().reduceMotion });
 const funSt = { x: 0, z: 0, foot: false, sprinting: false, driving: false, turbo: false, block: false, moving: false };   // fun.tick's frame state, reused
-const board = createBoard(scene, { x: BANK.x, z: BANK.z + 1.2, onCross: d => { if (d === 'up') SFX.cash(1); }, minGap: perf.low ? 0.5 : 0 });   // the perf lane: Low redraws the Board at most 2 a second   // round 6 #3: the target ding
+const board = createBoard(scene, { low: perf.low, x: BANK.x, z: BANK.z + 1.2, onCross: d => { if (d === 'up') SFX.cash(1); }, minGap: perf.low ? 0.5 : 0 });   // the perf lane: Low redraws the Board at most 2 a second   // round 6 #3: the target ding
 // The pipe from the return to the silo (through the washer once it's bought), and the customers' basket.
 const ballReturn = createBallReturn(scene, { pool: detailFor(perf.profile).pipeBalls });
 const fieldReturns = createFieldReturns(scene, { classic: CLASSIC });   // council round 10 §C: the red boxes out in the field (+1 draw call)
@@ -737,6 +739,7 @@ function removeMate(id) {
 
 // ---------------------------------------------------------------- me
 const me = { id: null, x: SIM.SPAWN.x, z: SIM.SPAWN.z, yaw: Math.PI / 2, pitch: -0.2, pocket: 0, down: 0, placed: false };
+const vr = createVR({ renderer, camera, scene, me, search: location.search, onEnd: () => resize() });   // ?vr: the headset spike (vr.js)
 let crew = { phase: 'lobby', day: 1, shiftT: 0, shiftSecs: SIM.SHIFT_SECS, cash: 0, players: [] };
 let link = null, seat = null, report = null, paused = false;
 const nameOf = id => crew.players.find(p => p.id === id)?.name ?? 'Someone';
@@ -1845,6 +1848,7 @@ $('clockout').addEventListener('pointerdown', e => { e.preventDefault(); if (can
 for (const ev of ['pointerup', 'pointerleave']) $('clockout').addEventListener(ev, () => { if (yHold?.kind === 'clockout') { clockOutRelease(); yHold = null; } });
 $('resume').addEventListener('click', () => pause(false));
 $('settings-open').addEventListener('click', () => openSettings(true));
+$('pause-shop').addEventListener('click', () => { pause(false, false); toggleStore(true); });   // the shop without the D-pad: Menu, then Shop
 $('controls-open').addEventListener('click', () => openControls(true));
 $('controls-open-title')?.addEventListener('click', () => openControls(true));
 $('store-close').addEventListener('click', () => toggleStore(false));
@@ -1865,10 +1869,18 @@ $('title-kb').textContent = titleHint('key'); $('title-gp').textContent = titleH
 $('storehint-kb').textContent = storeHint('key'); $('storehint-gp').textContent = storeHint('pad');
 const keys = new Set();
 const typing = () => ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+// Key events that are really the controller (padkeys.js) become pad buttons: pollPad reads them with the real ones.
+// The kitchen, the garage, the chest and the Controls screen read the arrows themselves (held, or to turn a page), so there they stay keys.
+const keyPad = createKeyPad(), ownKeys = () => kitchen.isOpen || garage.isOpen || chestCheck.isOpen || !$('controls').classList.contains('hidden');
+const padKeyOpts = () => ({ xbox: isXbox(navigator.userAgent) && !ownKeys(), typing: typing() && document.activeElement.type !== 'range' });
+let lastKey = '';   // for ?padlog
 addEventListener('keydown', e => {
+  lastKey = `${e.code || '-'}/${e.key}/${e.keyCode}`;
+  const kb = padKeyButton(e, padKeyOpts());
+  if (kb >= 0) { keyPad.press(kb, performance.now()); e.preventDefault(); return; }
   lastInput = 'mouse';   // keyboard and mouse are one device here
   document.body.classList.remove('pad');   // fb2 input: the hints follow the device last used
-  if (typing()) return;
+  if (typing()) { if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && menuArrow(e)) e.preventDefault(); return; }   // up / down leave a name box or a slider (left / right stay its own)
   if (chestCheck.isOpen) { if (chestCheck.handleKey(e)) e.preventDefault(); return; }
   if (kitchen.isOpen) { if (kitchen.handleKey('down', e)) e.preventDefault(); if (!kitchen.isOpen && crew.phase === 'shift') lockMouse(); return; }
   if (garage.isOpen) { if (garage.handleKey('down', e)) e.preventDefault(); if (!garage.isOpen && crew.phase === 'shift') lockMouse(); return; }
@@ -1899,8 +1911,9 @@ addEventListener('keydown', e => {
   if (e.code === 'Tab' && link) { e.preventDefault(); toggleStore(); }
   if (e.code === 'KeyC' && !e.repeat && link && !r2?.cctvOn) r2?.toggleCCTV();   // Corporate CCTV (from the Club)
 });
-addEventListener('keyup', e => { if (chestCheck.isOpen) return; if (kitchen.isOpen) { kitchen.handleKey('up', e); return; } if (garage.isOpen) { garage.handleKey('up', e); return; } keys.delete(e.code); if (e.code === 'KeyE') interactRelease(); if (e.code === 'KeyF') callRelease(); });
-addEventListener('blur', () => keys.clear());
+addEventListener('keyup', e => { const kb = padKeyButton(e, { xbox: isXbox(navigator.userAgent) }); if (kb >= 0 && keyPad.release(kb)) return;   // whatever has focus by now: a key-button that went down comes up
+  if (chestCheck.isOpen) return; if (kitchen.isOpen) { kitchen.handleKey('up', e); return; } if (garage.isOpen) { garage.handleKey('up', e); return; } keys.delete(e.code); if (e.code === 'KeyE') interactRelease(); if (e.code === 'KeyF') callRelease(); });
+addEventListener('blur', () => { keys.clear(); keyPad.clear(); });
 addEventListener('pointerdown', () => SFX.unlock());
 // Pointer lock can be refused (embedded views, no user gesture): swallow that
 // and fall back to the arrow keys for looking.
@@ -2017,13 +2030,13 @@ function pauseGoals() {
   const key = JSON.stringify([title, rows, crew.goals.reward]);
   if (key !== pauseGoalsKey) { pauseGoalsKey = key; el.innerHTML = '<h3>' + esc(title) + '</h3>' + cardHtml(rows, { rewardNow: crew.goals.reward ?? 0, esc }); }
 }
-function pause(on) {
+function pause(on, relock = true) {   // relock false: another card opens next (the shop), so the mouse stays free
   if (!link) return;
   if (!on) { $('settings').classList.add('hidden'); $('controls').classList.add('hidden'); controlsBack = null; }
   paused = on;
-  if (on) pauseGoals();
+  if (on) { pauseGoals(); $('pause-shop').classList.toggle('hidden', crew.phase !== 'shift'); }
   $('pause').classList.toggle('hidden', !on);
-  if (on) { releaseMouse(); focusFirst($('pause')); } else if (crew.phase === 'shift') relockMouse();
+  if (on) { releaseMouse(); focusFirst($('pause')); } else if (relock && crew.phase === 'shift') relockMouse();
 }
 
 // ---------------------------------------------------------------- controller
@@ -2062,7 +2075,7 @@ const padlog = createPadlog(new URLSearchParams(location.search).has('padlog'));
 const padMode = createEmulationKeeper({ nav: navigator, targets: [window, document] });
 function pollPad(dt) {
   padMode.tick(dt);
-  pad = readPad(navigator.getGamepads?.(), pad);
+  pad = readPad(vr.pads(navigator.getGamepads?.()), pad, keyPad.held(performance.now()));
   if (dayBeats.up) {   // wave 4: the day's beats eat the pad: Ⓐ next, Ⓑ to the report
     if (pad?.active) { document.body.classList.add('pad'); lastInput = 'pad'; }
     if (pad?.pressed[BTN.A]) dayBeats.next();
@@ -2074,8 +2087,8 @@ function pollPad(dt) {
   trackMenu(root);
   if (root !== wasRoot) padMode.poke();   // every card change: report, end card, shop, next day
   if (pad && !kitchen.isOpen) focusGuard({ root, active: document.activeElement, doc: document, primary: () => primaryOf(navTargets(root), root.id) })?.focus();   // never leave the pad on a dead control
-  padlog.update({ down: pad?.down, root, active: document.activeElement, fullscreen: document.fullscreenElement, lock: document.pointerLockElement });
-  if (!pad) { rtSpray = false; return [0, 0]; }
+  padlog.update({ key: lastKey, emu: navigator.gamepadInputEmulation, down: pad?.down, root, active: document.activeElement, fullscreen: document.fullscreenElement, lock: document.pointerLockElement });
+  if (!pad) { rtSpray = false; navHeld = 0; return [0, 0]; }   // no pad yet: its first press must still move focus (a pad only appears once a button goes down)
   if (pad.active) { document.body.classList.add('pad'); lastInput = 'pad'; }
   if (chestCheck.isOpen) { rtSpray = false; chestCheck.stepPad(pad); return [0, 0]; }
   if (kitchen.isOpen) { rtSpray = false; kitchen.stepPad(pad, dt); return [0, 0]; }
@@ -2589,6 +2602,7 @@ function deckCamPad(p) {
 
 function frameBody(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  vr.begin();
   sweep.update(now / 1000, dt);   // round 11: the ×N fades after the sweep
   const [px, py] = pollPad(dt);
 
@@ -2917,11 +2931,12 @@ function frameBody(now) {
   props.tick(dt, sceneT, crew.phase === 'shift' ? crew.shiftT / crew.shiftSecs : crew.phase === 'report' ? 1 : 0);   // station details (props.js)
   perf.tick(now);
   window.rr?.shotCam?.(camera);   // ?debug only: overview shots place the camera here (nothing sets it in play)
+  vr.place();
   const stage = views?.stage();   // Range Rat²: a view may show its own scene instead of the range (views/ratsq.js)
   if (!chestCheck.isOpen) renderer.render(stage?.scene ?? scene, stage?.camera ?? camera);   // fb4 chest: the check's overlay covers the whole screen; skip the 3D frame under it
 }
 // The perf lane (glguard.js): the next frame is asked for first, so one throw can never freeze the picture for good.
-const frame = guardFrame(frameBody, { render: () => renderer.render(scene, camera) });
+const frame = guardFrame(frameBody, { render: () => renderer.render(scene, camera), raf: vr.on ? () => {} : undefined });   // ?vr: three.js drives the loop, so a headset's frames reach it
 // A lost WebGL context: a note while it's out, Low graphics once it's back, a reload (the seat rejoins) if it stays lost.
 guardContext({ canvas, onLost: () => toast('Graphics reset. One moment...', 4), onRestored: () => { perf.setGraphics('low'); toast('Back. Graphics set to Low.', 3); } });
 // Round-2 features (round2.js) get the things main.js owns.
@@ -2954,7 +2969,7 @@ const props = createProps({ scene, camera, renderer, perf, sky, me, cartViews, f
 const dusk = createDusk({ scene, camera, me, others, balls, crew: () => crew, buildPerson, animatePerson, perf, settings: SET.get, fpGear, myGear,
   quiet: () => sayer.busy('STAMP', 'MEMO') || sayer.visible?.key === 'rally' });   // playthrough 5 B3: the pill steps aside
 SET.set({});   // re-apply saved settings now the PA exists
-requestAnimationFrame(frame);
+if (vr.on) renderer.setAnimationLoop(frame); else requestAnimationFrame(frame);
 // Textures and preloading: once the textures are in, build every venue's group (hidden) and compile every shader
 // behind the title card, so the first shift and a venue's reveal don't hitch. Never blocks a join. ?noprewarm: A/B.
 if (!/[?&]noprewarm/.test(location.search)) TEX.ready.then(() => prewarm({ renderer, scene, camera, sun: sky.sun, build: [r2.venueParts.prebuild], onProgress: k => loadBar(0.7 + 0.3 * k) }))
@@ -2963,7 +2978,7 @@ if (!/[?&]noprewarm/.test(location.search)) TEX.ready.then(() => prewarm({ rende
 else TEX.ready.then(() => loadBar(1));
 
 // Dev hook: /?debug exposes live state for poking at from the console.
-if (new URLSearchParams(location.search).has('debug')) window.rr = { geoCacheStats /* recs #8 */, interactPress, interactRelease /* fb4 lead: smoke holds Interact */, chestCheck /* fb4 chest */, garage /* fb4 games: garage.debug for scripts/flows.mjs */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, get report() { return report; }, dayBeats, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
+if (new URLSearchParams(location.search).has('debug')) window.rr = { vr, geoCacheStats /* recs #8 */, interactPress, interactRelease /* fb4 lead: smoke holds Interact */, chestCheck /* fb4 chest */, garage /* fb4 games: garage.debug for scripts/flows.mjs */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, get report() { return report; }, dayBeats, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
   scene, mowe, renderer, perf, knifeView, SFX /* fb4-finale: scripts/finale-video.mjs records the music */, flyDragon, get dragon() { return dragon; } /* fb4 dragon */, eggs /* fb4 eggs */ };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
 // ?signs: draw each sign's facing and log any mesh whose world normal disagrees with signs.js (loaded only then).
 if (new URLSearchParams(location.search).has('signs')) import('./signsdebug.js').then(m => m.installSignDebug({ scene, venue: () => crew ? (crew.endless ? 6 : crew.venue ?? 0) : 0 }));

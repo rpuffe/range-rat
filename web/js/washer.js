@@ -4,6 +4,7 @@
 // plus a pure-logic crank input helper.
 // No top-level side effects: everything happens inside createWasher().
 import * as THREE from 'three';
+import { fitPipe, washerTrim, speedNeedle, hopperHeap } from './utilitykit.js';
 import { WASHER_YAW, SIGN_BY_ID, yawOf, tagSign } from './signs.js';
 import { WASHER, SILO } from './sim.js';
 import { washerBoard } from './hoppertext.js';   // round 11: the board in plain words
@@ -20,7 +21,6 @@ export const HANDLES = { L: { x: WASHER_POS.x - 1.4, z: WASHER_POS.z }, R: { x: 
 // Washed balls leave by the back (world +z, the bank side) and run into the silo's side, low down.
 const SILO_IN = (() => { const dx = SILO.x - WASHER.x, dz = SILO.z - (WASHER.z + 0.45), d = Math.hypot(dx, dz);
   return { x: SILO.x - dx / d * (SILO.R + 0.02), y: 0.85, z: SILO.z - dz / d * (SILO.R + 0.02) }; })();
-const HEAP_MAX = 80;
 const CHUTE_POOL = 10;
 const SUDS_POOL = 8;
 const TAU = Math.PI * 2;
@@ -131,44 +131,9 @@ export function createWasher(scene, opts = {}) {
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.025, 6, 20), steel);
   rim.rotation.x = Math.PI / 2; rim.position.y = 1.91; g.add(rim);
 
-  // The heap of dirty balls: up to 80 instances, mounded inside the funnel.
-  const ballR = 0.062;
-  const heap = new THREE.InstancedMesh(new THREE.SphereGeometry(ballR, 8, 6), lambert(0x6b4a2b), HEAP_MAX);
-  heap.frustumCulled = false;
-  heap.count = 0;
+  const heap = hopperHeap();
   g.add(heap);
-  // Precompute a mound: ring layers from the funnel floor up, wide at the bottom, narrow at the top.
-  const slots = [];
-  {
-    let layer = 0;
-    while (slots.length < HEAP_MAX && layer < 12) {
-      const ringR = Math.max(0, 0.33 - layer * 0.032);
-      const count = layer === 0 ? 9 : Math.max(1, Math.round((TAU * ringR) / (ballR * 2.1)));
-      const rr = ringR;
-      for (let i = 0; i < count && slots.length < HEAP_MAX; i++) {
-        const a = (i / count) * TAU + layer * 0.7;
-        slots.push({ x: Math.cos(a) * rr * (layer === 0 ? 0.8 : 1), y: layer, z: Math.sin(a) * rr * (layer === 0 ? 0.8 : 1) });
-      }
-      layer++;
-    }
-    while (slots.length < HEAP_MAX) slots.push({ x: 0, y: layer, z: 0 });
-  }
-  const _m = new THREE.Matrix4();
-  function layoutHeap(n) {
-    const visible = Math.min(HEAP_MAX, Math.max(0, Math.round(n)));
-    heap.count = visible;
-    // Height grows with n: the mound is compressed when n is small and rises as it fills.
-    const hs = 0.55 + 0.45 * Math.min(1, n / 200);
-    for (let i = 0; i < visible; i++) {
-      const s = slots[i];
-      _m.makeTranslation(s.x, 1.55 + ballR + s.y * ballR * 1.45 * hs + 0.03, s.z);
-      heap.setMatrixAt(i, _m);
-    }
-    heap.instanceMatrix.needsUpdate = true;
-  }
-  layoutHeap(0);
 
-  // Crank handles, one each side: an axle through the box side, an arm, and a knob.
   const handleRigs = {};
   for (const [side, wx] of [['L', -1], ['R', 1]]) {   // L on the world's -x side (sim.js WASHER_HANDLES)
     const sx = wx * out;
@@ -231,6 +196,7 @@ export function createWasher(scene, opts = {}) {
   // Build what's missing #2 (design/models-pilot.md): the shaped washer, unless opts.classic (?classic). The old body
   // parts stay in the group, hidden: props.js finds the drum and the knobs by their geometry, its decals sit on the
   // post's and the head's fronts (same sizes here), and the group keeps its child count.
+  let needle;
   if (!opts.classic) restyle();
   function restyle() {
     for (const o of [base, post, boxTop, frame, window_, funnel, rim]) o.visible = false;
@@ -255,17 +221,12 @@ export function createWasher(scene, opts = {}) {
     const prof = [];
     for (let i = 0; i <= 8; i++) { const t = i / 8; prof.push(new THREE.Vector2(0.12 + 0.32 * t + 0.04 * Math.sin(Math.PI * t), 1.49 + 0.44 * t)); }
     const hop = new THREE.Mesh(new THREE.LatheGeometry(prof, 20), funnel.material); g.add(hop);
-    // the steel trim, one mesh: the porthole's chrome ring and the hopper's rolled rim
-    const trim = new THREE.Mesh(mergeKit([
-      ...Array.from({ length: 8 }, (_, i) => {
-        const a = i * TAU / 8;
-        return [new THREE.CylinderGeometry(0.018, 0.018, 0.02, 6).rotateX(Math.PI / 2), 0x3f5461,
-          M4(0.226 * Math.cos(a), 1.2 + 0.226 * Math.sin(a), 0.43)];
-      }),
-      [new THREE.TorusGeometry(0.22, 0.05, 8, 24), 0xffca2e, M4(0, 1.2, 0.375), 'uv'],
-      [new THREE.TorusGeometry(0.44, 0.04, 8, 24).rotateX(Math.PI / 2), 0x8bffdc, M4(0, 1.93, 0), 'uv'],
-    ]), new THREE.MeshLambertMaterial({ vertexColors: true }));
-    g.add(trim);
+    const enamel = new THREE.MeshLambertMaterial({vertexColors:true});
+    g.add(new THREE.Mesh(washerTrim(),enamel));
+    needle = new THREE.Mesh(speedNeedle(),enamel);
+    needle.name = 'washer-speed';
+    needle.position.set(-0.347,1.305,0.436);
+    g.add(needle);
     // chunkier cranks (the knobs keep their geometry: props.js grips them)
     for (const side of ['L', 'R']) handleRigs[side].arm.parent.scale.setScalar(1.35);
     // the crank pads: where a Rat stands to crank, yellow-and-black, "CRANK" and a turn arrow (one mesh, both pads)
@@ -294,15 +255,16 @@ export function createWasher(scene, opts = {}) {
   const curve = new THREE.CatmullRomCurve3([chuteStart, new THREE.Vector3().lerpVectors(chuteStart, chuteEnd, 0.2).add(new THREE.Vector3(0, -0.12, 0)), mid,
     new THREE.Vector3().lerpVectors(chuteStart, chuteEnd, 0.8).add(new THREE.Vector3(0, -0.02, 0)), chuteEnd]);
   const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.095, 8, false),
-    new THREE.MeshLambertMaterial({ color: 0xcfeaf5, transparent: true, opacity: 0.28, side: THREE.DoubleSide }));
+    new THREE.MeshLambertMaterial({ color: 0xcfeaf5, transparent: true, opacity: 0.28, depthWrite:false, side: THREE.DoubleSide }));
+  if (!opts.classic) fitPipe(tube,true);
   scene.add(tube);
-  const chuteBalls = [];
-  const cbGeo = new THREE.SphereGeometry(0.06, 10, 8), cbMat = lambert(0xffffff);
-  for (let i = 0; i < CHUTE_POOL; i++) {
-    const m = new THREE.Mesh(cbGeo, cbMat);
-    m.visible = false; scene.add(m);
-    chuteBalls.push({ mesh: m, t: 0, delay: 0, on: false, fall: 0 });
-  }
+  const chuteBalls = Array.from({length:CHUTE_POOL},()=>({t:0,delay:0,on:false,fall:0}));
+  const clean = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06,10,8),lambert(0xffffff),CHUTE_POOL);
+  const ballMatrix = new THREE.Matrix4();
+  clean.name = 'washer-output';
+  clean.frustumCulled = false;
+  clean.visible = false; clean.count = 0;
+  tube.add(clean);
   const _p = new THREE.Vector3();
 
   // Suds: a few white puffs rising from the drum window.
@@ -341,7 +303,7 @@ export function createWasher(scene, opts = {}) {
       if (!state) return;
       st.n = state.n ?? 0; st.credit = state.credit ?? 0; st.auto = !!state.auto;
       st.L = !!state.L; st.R = !!state.R; st.rateL = state.rateL || 0; st.rateR = state.rateR || 0;
-      if (st.n !== lastN) layoutHeap(st.n);
+      heap.count = Math.min(heap.instanceMatrix.count,Math.max(0,Math.round(st.n)));
       if (st.n !== lastN || Math.round(st.credit) !== lastCredit) {
         drawBoard(Math.max(0, Math.round(st.n)), st.credit);
         lastN = st.n; lastCredit = Math.round(st.credit);
@@ -354,14 +316,18 @@ export function createWasher(scene, opts = {}) {
       for (const b of chuteBalls) {
         if (launched >= want) break;
         if (b.on) continue;
-        b.on = true; b.t = 0; b.fall = 0; b.delay = launched * 0.09; b.mesh.visible = false;
+        b.on = true; b.t = 0; b.fall = 0; b.delay = launched * 0.09;
         launched++;
       }
       puff(Math.min(3, 1 + (k > 2 ? 1 : 0) + (k > 6 ? 1 : 0)));
     },
     tick(dt) {
       // Drum: spins with the cranking, and steadily when automated.
-      const rate = st.rateL + st.rateR + (st.auto ? 1.2 : 0);
+      const rate = st.rateL + st.rateR + (st.auto && st.n > 0 ? 1.2 : 0);
+      if (needle) {
+        const target = 1.266 - 2.532 * Math.min(1,rate / WASHER.CRANK_MAX);
+        needle.rotation.z += (target-needle.rotation.z)*(1-Math.exp(-dt*10));
+      }
       drumAng += (0.6 + rate * 2.5) * TAU * dt * (rate > 0 ? 1 : 0.15);
       drum.rotation.x = drumAng;
       // Handles spin at their rate (turns/s), idle ones sit still.
@@ -374,21 +340,23 @@ export function createWasher(scene, opts = {}) {
         CRANK_ANG[side] = h.arm.rotation.x;
       }
       // Chute balls ride the curve, then (round 11) drop inside the clear silo down to its fill.
+      clean.count = 0;
       for (const b of chuteBalls) {
         if (!b.on) continue;
         if (b.delay > 0) { b.delay -= dt; if (b.delay > 0) continue; }
-        b.mesh.visible = true;
         if (b.t < 1) {
           b.t = Math.min(1, b.t + dt / CHUTE_SECS);
           curve.getPoint(b.t * b.t * 0.4 + b.t * 0.6, _p);
-          b.mesh.position.copy(_p);
+          clean.setMatrixAt(clean.count++,ballMatrix.setPosition(_p));
           continue;
         }
         b.fall += dt;
         const k = Math.min(1, b.fall * 3) * 0.6, y = chuteEnd.y - 4.9 * b.fall * b.fall;
-        if (y <= siloY || b.fall > 0.8) { b.on = false; b.mesh.visible = false; continue; }
-        b.mesh.position.set(chuteEnd.x + (SILO.x - chuteEnd.x) * k, y, chuteEnd.z + (SILO.z - chuteEnd.z) * k);
+        if (y <= siloY || b.fall > 0.8) { b.on = false; continue; }
+        clean.setMatrixAt(clean.count++,ballMatrix.makeTranslation(chuteEnd.x + (SILO.x - chuteEnd.x) * k, y, chuteEnd.z + (SILO.z - chuteEnd.z) * k));
       }
+      clean.visible = clean.count > 0;
+      if (clean.visible) clean.instanceMatrix.needsUpdate = true;
       // Suds.
       for (const s of suds) {
         if (s.life <= 0) continue;

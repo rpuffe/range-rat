@@ -22,6 +22,31 @@ how to run and verify it locally, gotchas, and decisions.
   actual browser context and flags pending changes.
 - With Node 26, use `node --test test/*.test.mjs` to expand the test files.
 
+## Controller menus
+
+Every card works with the controller alone: the D-pad or left stick moves
+focus, A confirms, B backs out, LB / RB page. `pollPad` in `web/js/main.js`
+does this for every card through `navTargets` and `navPick` in
+`web/js/pad.js`, so a new card needs focusable buttons and nothing else.
+Give its main button `data-primary`.
+
+Edge on Xbox has two modes. In "game controls" the page gets the Gamepad
+API. In the default browser mode the sticks drive a cursor and the D-pad
+arrives as key events. `web/js/padkeys.js` turns those key events (the
+arrows and Enter on an Xbox, Windows' gamepad keys anywhere) back into pad
+buttons, and `readPad` merges them with the real pad, so both modes run the
+same code. On a PC the arrows and Enter stay keyboard keys.
+
+The shop opens three ways: D-pad up in a shift, the Shop button on the
+report and the lobby, and Shop on the pause card.
+
+`node scripts/padnav-check.mjs` drives every card on the real game three
+times: a gamepad, key events only, and a PC keyboard and mouse. It also
+fails if any control on a card cannot be reached or traps focus. Run it
+through a symlink from a worktree, as for `ratsq-check.mjs` below. Add
+`--trace` to print each press. On a console, load the game with `?padlog`:
+the overlay prints the buttons, the last key event and the focused control.
+
 ## Pocket Muni
 
 The selected visual reference is `design/concepts/muni/b-pocket-muni.png`.
@@ -56,6 +81,13 @@ as direct scene children for the wash shader in `props.js`. A single number
 mesh labels the turf and both sides of each sign. The tray and tee are
 visual indicators of the customer's remaining balls. The bucket itself
 comes from the shared pool in `ballreturn.js`.
+
+The utility meshes in `web/js/utilitykit.js` attach pipe collars and
+highlights to the existing glass tubes. Keep the tube path and radius
+available for the dirt overlay, and parent the clean ball instances to the
+washer outlet so station visibility hides them too. The silo float uses
+`siloLevelY`, shared with both delivery chutes. Low and Xbox use 56
+triangles per silo ball instead of 140, with the same capacity and fill.
 
 The kitchen and garage each batch the fixed building into one mesh
 (`kitchenFront` in `pocketmuni.js` and `shedParts` in `garageview.js`).
@@ -216,3 +248,22 @@ the foam cannon with its bottle. Each is one small cached mesh, and
 `props.js` swaps the geometry when the tier changes. The colours still come
 from `NOZZLE` in `upgradevis.js`. The dive gear has no model of its own:
 mates see a mask whose frame colour follows the tier (`people.js`).
+
+## Headset (`?vr`, a spike)
+
+`?vr` adds an Enter VR button and lets three.js drive the frame loop.
+Without it nothing changes. `web/js/vr.js` parents the camera to a rig.
+Each frame `begin()` resets the rig, so the game's camera code runs as on
+a screen, and writes the head's yaw and pitch into `me`. `place()` then
+gives the rig the game camera's position and yaw, and three.js puts the
+head on top. Pitch and roll from the game are dropped on purpose. The
+right stick turns in 30 degree snaps. The pure rules are in
+`web/js/vrrules.js`.
+
+The HUD and menus are HTML, so they do not show in a headset yet. Start
+the shift on the flat page, then press Enter VR.
+
+`node scripts/vr-check.mjs --shots <dir>` drives the mode with a fake
+headset (run it through a symlink from a worktree, as for
+`ratsq-check.mjs`). It proves the wiring only. Frame rate and comfort
+need a real headset.

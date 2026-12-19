@@ -11,6 +11,7 @@
 // Draw calls: one pipe (the other is hidden), the feed pipe, one InstancedMesh of rolling balls (hidden when none
 // roll; pool = the detail.js tier's pipeBalls + the feed's), one merged basket + rack, buckets, heaps, the filler.
 import * as THREE from 'three';
+import { fitPipe, fillerShell, fillerRotor } from './utilitykit.js';
 import { PIPE_DIRECT, PIPE_WASHER, PIPE_FEED, PIPE_SECS, BASKET, BASKET_SLOTS, BUCKET, RACK, DISPENSER, CHUTE_BUCKETS,
   FILLER, FILLER_BUCKET, FIELD_RETURNS, FIELD_RETURN, RETURN_TUBE, TUBE_TRUNK, TUBE_BRANCH, fieldReturns, tubeRoute, siloLevelY, TUBE_POSTS } from './layout.js';
 import { SILO, LINE, BUCKETS } from './sim.js';
@@ -64,13 +65,14 @@ function heapGeometry() {
 }
 
 export function createBallReturn(scene, { pool = 24 } = {}) {
-  const glass = new THREE.MeshLambertMaterial({ color: 0x9fd3e8, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+  const glass = new THREE.MeshLambertMaterial({ color: 0x9fd3e8, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
   const curves = { direct: new THREE.CatmullRomCurve3(PIPE_DIRECT.map(v3)), washer: new THREE.CatmullRomCurve3(PIPE_WASHER.map(v3)),
     feed: new THREE.CatmullRomCurve3(PIPE_FEED.map(v3), false, 'centripetal') };
   const pipes = {};
   for (const k of ['direct', 'washer', 'feed']) {
     const m = new THREE.Mesh(new THREE.TubeGeometry(curves[k], k === 'feed' ? 40 : 28, k === 'feed' ? 0.085 : 0.11, 10, false), glass);
     m.renderOrder = 2; m.name = 'pipe.' + k; scene.add(m);
+    fitPipe(m,k === 'feed');
     pipes[k] = m;
   }
   pipes.washer.visible = false;
@@ -105,6 +107,11 @@ export function createBallReturn(scene, { pool = 24 } = {}) {
     for (const dz of [-0.36, 0, 0.36]) put(new THREE.BoxGeometry(RACK.W, RACK.H * 0.6, 0.1), 0x7a5a3a, RACK.x, RACK.H * 0.3, RACK.z + dz);
     for (let i = 0; i < 7; i++) put(new THREE.BoxGeometry(RACK.W / 7 - 0.04, 0.03, RACK.D), 0xb08a58, RACK.x - RACK.W / 2 + (i + 0.5) * RACK.W / 7, RACK.H - 0.015, RACK.z);
     for (const sl of BASKET_SLOTS) parts.push([new THREE.RingGeometry(BUCKET.R0 + 0.01, BUCKET.R0 + 0.035, 16), 0xf2efe6, T(sl.x, RACK.H + 0.002, sl.z, -Math.PI / 2)]);
+    // Painted skids and slot stops beneath the visible supply.
+    for (const s of [-1,1]) {
+      put(new THREE.BoxGeometry(RACK.W+0.04,0.068,0.048),0x11695c,RACK.x,0.073,RACK.z+s*RACK.D/2);
+      put(new THREE.BoxGeometry(0.055,0.103,RACK.D),0xffb320,RACK.x+s*RACK.W/2,0.056,RACK.z);
+    }
     const basket = new THREE.Mesh(mergeParts(parts), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     basket.castShadow = true; basket.name = 'basket';
     scene.add(basket);
@@ -114,21 +121,11 @@ export function createBallReturn(scene, { pool = 24 } = {}) {
   // drum, a ball spout and a gauge lamp. Tier 1 is grey and battered, tier 2 safety yellow. Hidden until bought.
   const fillerMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
   fillerMesh.name = 'basket.filler'; fillerMesh.castShadow = true; fillerMesh.visible = false; scene.add(fillerMesh);
+  const rotor = fillerRotor(); fillerMesh.add(rotor);
   const fillerAt = new THREE.Vector3(FILLER.x, 0, FILLER.z);
   function buildFiller(tier) {
-    const body = tier >= 2 ? 0xf2c230 : 0x8d949b, dark = tier >= 2 ? 0x3a3a3a : 0x5d6369;
-    const { W, D, H, SPOUT_Y } = FILLER, fz = -D / 2;   // local: +x east, the spout on the front (-z) face
     fillerMesh.geometry.dispose();
-    fillerMesh.geometry = mergeParts([
-      [new THREE.BoxGeometry(W, H, D), body, T(0, H / 2, 0)],
-      [new THREE.BoxGeometry(W + 0.04, 0.06, D + 0.04), dark, T(0, H + 0.03, 0)],
-      [new THREE.CylinderGeometry(0.13, 0.13, W * 0.8, 12), dark, T(0, H - 0.25, fz - 0.06, 0, 0, Math.PI / 2)],      // the motor drum
-      [new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8), 0x9aa3a8, T(0.12, H + 0.15, 0)],                                  // the feed stub from the dome
-      [new THREE.BoxGeometry(0.14, 0.12, 0.2), dark, T(0, SPOUT_Y, fz - 0.1)],                                         // the spout
-      [new THREE.CylinderGeometry(0.06, 0.04, 0.12, 10), 0x22262a, T(0, SPOUT_Y - 0.1, fz - 0.16)],
-      [new THREE.BoxGeometry(0.3, 0.12, 0.01), 0xfff6dc, T(0, H - 0.52, fz - 0.005)],                                  // the plate
-      [new THREE.SphereGeometry(0.045, 8, 6), 0x46d16a, T(-W / 2 + 0.08, H - 0.1, fz - 0.01)],                          // the lamp
-    ]);
+    fillerMesh.geometry = fillerShell(tier);
     fillerMesh.position.copy(fillerAt);
   }
 
@@ -155,7 +152,7 @@ export function createBallReturn(scene, { pool = 24 } = {}) {
   let mach = null, machShown = 0, fillerTier = 0, fillerT = 0;
   const tween = { t: 1, from: { x: 0, y: 0, z: 0 } };   // the newest bucket hopping into its slot
   let bays = null, bayVenue = 0;
-  const CHUTE = { x: DISPENSER.x + 0.5, y: 1.05, z: CHUTE_BUCKETS[0].z };   // the dispenser's east-side chute mouth
+  const CHUTE = { x: DISPENSER.x + 0.537, y: 1.05, z: CHUTE_BUCKETS[0].z };   // the dispenser's east-side chute mouth
   // Playthrough 5 A5: the empty-basket lamp, an orange beacon on the dispenser's head (main.js lights it when the basket
   // runs dry mid-day). +1 draw call, only while lit.
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff8a1a, transparent: true }));
@@ -211,6 +208,7 @@ export function createBallReturn(scene, { pool = 24 } = {}) {
       const machBusy = mach != null && shownN < basketMaxN;
       if (fillerMesh.visible) {   // it wheezes (tier 1) or hums (tier 2) while it works
         fillerT += dt;
+        rotor.rotation.z = machShown * Math.PI * 2;
         fillerMesh.position.x = fillerAt.x + (machBusy ? Math.sin(fillerT * (fillerTier >= 2 ? 60 : 23)) * 0.006 : 0);
       }
       for (let j = 0; j < chutes; j++) chuteF[j] = (chuteF[j] + dt / BUCKETS.FILL_SECS) % 1;
@@ -335,7 +333,7 @@ export function createFieldReturns(scene, { classic = false } = {}) {
   mesh.name = 'fieldReturns'; mesh.castShadow = true; mesh.visible = false;
   scene.add(mesh);
   // The tube: clear and glossy, so the batches show.
-  const tubeMat = new THREE.MeshPhongMaterial({ color: 0xe6f7ff, emissive: 0x1a2a33, specular: 0xffffff, shininess: 140, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+  const tubeMat = new THREE.MeshPhongMaterial({ color: 0xe6f7ff, emissive: 0x1a2a33, specular: 0xffffff, shininess: 140, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
   const tubeMesh = new THREE.Mesh(new THREE.BufferGeometry(), tubeMat);
   tubeMesh.name = 'fieldReturns.tube'; tubeMesh.renderOrder = 2; tubeMesh.visible = false; scene.add(tubeMesh);
   const curves = Object.fromEntries(FIELD_RETURNS.map(r => [r.id, new THREE.CatmullRomCurve3(tubeRoute(r.id).map(v3), false, 'centripetal')]));

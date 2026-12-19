@@ -13,6 +13,7 @@
 // it can't find is skipped. Station props attach to the station's own group, in its local
 // frame, so a later rotation of a group carries them along.
 import * as THREE from 'three';
+import { crankGrip, industrialHood } from './utilitykit.js';
 import { WASH_TARGETS } from './washtargets.js';
 import { SIM, WASH, FRIES, LINE, BAYS, BANK } from './sim.js';   // round 11: LINE, the whole line (bays.js)
 import { BASKET } from './layout.js';
@@ -475,21 +476,19 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
       const p = o.geometry?.parameters;
       if (o.isMesh && p && p.radiusTop === 0.04 && p.height === 0.14 && !o.userData.grip) {
         o.userData.grip = true;
-        o.add(new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.1, 10), rubber));
-        for (const y of [-0.03, 0, 0.03]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.047, 0.005, 4, 12), rubber); r.rotation.x = Math.PI / 2; r.position.y = y; o.add(r); }
+        o.add(new THREE.Mesh(crankGrip(),new THREE.MeshLambertMaterial({vertexColors:true})));
       }
       if (o.isMesh && p && p.radiusTop === 0.13 && p.height === 0.5) bw.drum = o;
     });
-    // Wet balls glint in the chute: the chute's ball material goes glossy.
-    if (D.wetSheen) {
-      const glossy = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0xffffff, shininess: 140 });
-      for (const o of scene.children) if (o.isMesh && o.geometry?.type === 'SphereGeometry' && o.geometry.parameters.radius === 0.06 && o.geometry.parameters.widthSegments === 10) o.material = glossy;
-    }
+    const output = scene.getObjectByName('washer-output');
+    if (D.wetSheen && output) output.material = new THREE.MeshPhongMaterial({color:0xffffff,specular:0xffffff,shininess:140});
     bake(g, orig);
   }
   function washerTier(t) {
     if (!bw.g || t === bw.tier) return;
     bw.tier = t;
+    if (bw.motor) bw.motor.visible = t >= 2;
+    if (bw.brent) bw.brent.visible = t >= 3;
     if (t >= 2 && !bw.motor) {   // Electric: a motor on the back, a conduit to the ground, a status lamp.
       const m = new THREE.Group(); bw.g.add(m); bw.motor = m;
       add(m, new THREE.CylinderGeometry(0.13, 0.13, 0.3, 16), M(0x4a5560, 0.45, 0.5), 0, 1.2, -0.5, { rx: Math.PI / 2, shadow: true });
@@ -502,14 +501,19 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
     }
     if (t >= 3 && !bw.brent) {   // Industrial: Brent. A stainless hood with roller brushes, a beacon, a name.
       const b = new THREE.Group(); bw.g.add(b); bw.brent = b;
-      const ss = M(0xc8cdd3, 0.28, 0.85);
-      add(b, new THREE.BoxGeometry(1.1, 0.95, 0.5), ss, 0, 0.475, -0.85, { shadow: true });
-      add(b, new THREE.BoxGeometry(1.16, 0.06, 0.56), darkSteel, 0, 0.97, -0.85);
-      const brush = canvasTex(32, 64, (x, w, h) => { for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#2f6fbf' : '#f2c94c'; x.fillRect(0, i * h / 16, w, h / 16); } });
+      const hood = add(b,industrialHood(),new THREE.MeshLambertMaterial({vertexColors:true}),0,0,0,{shadow:true});
+      // Helical stripes show rotation even from the side.
+      const brush = canvasTex(64,128,(x,w,h) => {
+        x.fillStyle = '#136a9e'; x.fillRect(0,0,w,h);
+        for (let i=-2;i<9;i++) {
+          x.fillStyle = i%2 ? '#ffbf20' : '#fff0c9';
+          x.beginPath(); x.moveTo(0,16*i); x.lineTo(w,16*i+32);
+          x.lineTo(w,16*i+40); x.lineTo(0,16*i+8); x.fill();
+        }
+      });
       for (const sx of [-1, 1]) {
         const r = add(b, new THREE.CylinderGeometry(0.13, 0.13, 0.85, 12), new THREE.MeshLambertMaterial({ map: brush }), sx * 0.7, 0.5, -0.85);
         bw.brushes.push(r);
-        add(b, new THREE.CylinderGeometry(0.02, 0.02, 1.0, 6), steel, sx * 0.7, 0.5, -0.85);
       }
       decal(b, 1.0, 0.3, canvasTex(256, 76, (x, w, h) => {
         x.fillStyle = '#1b1d20'; x.fillRect(0, 0, w, h); x.strokeStyle = '#f2a516'; x.lineWidth = 5; x.strokeRect(4, 4, w - 8, h - 8);
@@ -517,7 +521,7 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
       }), 0, 0.62, -1.103, { glow: true, ry: Math.PI });
       bw.beacon = add(b, new THREE.CylinderGeometry(0.07, 0.08, 0.14, 12), new THREE.MeshBasicMaterial({ color: 0xffa21a, transparent: true, opacity: 0.9 }), 0.4, 1.07, -0.85);
       decal(b, 0.5, 0.2, canvasTex(160, 64, (x, w, h) => { x.fillStyle = '#e8e2d0'; x.fillRect(0, 0, w, h); x.fillStyle = '#222'; x.font = '15px system-ui'; x.textAlign = 'center'; x.fillText('Hi. I am Brent.', w / 2, 26); x.fillText('I wash 5 balls a second.', w / 2, 48); }), -0.05, 0.3, -1.103, { ry: Math.PI });
-      bake(b, [...bw.brushes, bw.beacon]);
+      bake(b, [hood, ...bw.brushes, bw.beacon]);
     }
   }
 
@@ -554,18 +558,14 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
     bake(s, orig);
   }
   {
-    // The dispenser (scenery.js: a red box at (23.5, 0.75, 8.5) facing -z, a glass dome, a dark panel).
-    let box = null;
-    scene.getObjectByName('scenery')?.traverse(o => { const p = o.geometry?.parameters; if (o.isMesh && p && p.width === 0.9 && p.height === 1.5 && p.depth === 0.7) box = o; });
+    const box = scene.getObjectByName('bucket-dispenser');
     if (box) {
       const g = new THREE.Group(); g.position.set(box.position.x, 0, box.position.z); g.rotation.y = Math.PI; scene.add(g);   // local +z faces the yard (-z world)
-      box.material = M(0xc8322a, 0.45, 0.25);
       // The lit header.
       const head = canvasTex(256, 64, (x, w, h) => {
         const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#fff5d8'); gr.addColorStop(1, '#ffd98a'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
         x.fillStyle = '#b3261e'; x.font = 'bold 44px Impact, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('BUCKETS', w / 2, h / 2 + 2);
       });
-      add(g, new THREE.BoxGeometry(0.96, 0.28, 0.24), darkSteel, 0, 1.68, 0.44);
       decal(g, 0.9, 0.23, head, 0, 1.68, 0.562, { glow: true });
       // The coin slot plate.
       const plate = new THREE.Group(); plate.position.set(0.3, 1.25, 0.352); g.add(plate);
@@ -575,16 +575,11 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
       decal(plate, 0.18, 0.05, canvasTex(128, 36, (x, w, h) => { x.fillStyle = '#222'; x.fillRect(0, 0, w, h); x.fillStyle = '#f2c94c'; x.font = 'bold 18px system-ui'; x.textAlign = 'center'; x.fillText('TOKENS ONLY', w / 2, 25); }), 0, -0.11, 0.012, { basic: true });
       bolts(plate, [[-0.085, 0.115, 0.012, Math.PI / 2], [0.085, 0.115, 0.012, Math.PI / 2], [-0.085, -0.115, 0.012, Math.PI / 2], [0.085, -0.115, 0.012, Math.PI / 2]]);
       // The ball-count window over the old panel: balls behind glass, and a counter.
-      const c = document.createElement('canvas'); c.width = 128; c.height = 96;
+      const c = document.createElement('canvas'); c.width = 256; c.height = 192;
       disp.ctx = c.getContext('2d'); disp.tex = new THREE.CanvasTexture(c); disp.tex.colorSpace = THREE.SRGBColorSpace;
       disp.win = decal(g, 0.56, 0.4, disp.tex, -0.08, 0.98, 0.392, { basic: true });
       const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.4), shiny(0xcfe8f5, 0.18));
       glass.position.set(-0.08, 0.98, 0.397); g.add(glass);
-      // The tray and a bucket under the chute.
-      add(g, new THREE.BoxGeometry(0.5, 0.05, 0.3), darkSteel, 0, 0.32, 0.45);
-      add(g, new THREE.CylinderGeometry(0.06, 0.06, 0.2, 10), darkSteel, 0, 0.5, 0.4);
-      add(g, new THREE.CylinderGeometry(0.2, 0.15, 0.3, 14, 1, true), new THREE.MeshLambertMaterial({ color: 0x2f6fbf, side: THREE.DoubleSide }), 0, 0.5, 0.45);
-      bolts(g, [[-0.42, 1.45, 0.352, Math.PI / 2], [0.42, 1.45, 0.352, Math.PI / 2], [-0.42, 0.06, 0.352, Math.PI / 2], [0.42, 0.06, 0.352, Math.PI / 2]]);
       bake(g, [disp.win]);
     }
   }
@@ -592,16 +587,17 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
   // balls the dispenser draws on; the number is that supply.
   function drawWindow(level, n = Math.round(level * 2000)) {
     const x = disp.ctx; if (!x) return;
+    x.setTransform(2,0,0,2,0,0);
     const w = 128, h = 96;
-    x.fillStyle = '#1a1d22'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#123e39'; x.fillRect(0, 0, w, h);
     const r = rng(77), top = h - 8 - level * (h - 26);
     for (let y = h - 10; y > top; y -= 7) for (let i = 0; i < 18; i++) {
       const bx = 6 + i * 6.6 + (((y / 7) | 0) % 2) * 3.3 + r() * 1.2;
       x.fillStyle = r() < 0.12 ? '#d8d2c0' : '#f6f4ee'; x.beginPath(); x.arc(bx, y, 3.4, 0, TAU); x.fill();
     }
-    x.fillStyle = '#0d0f12'; x.fillRect(0, 0, w, 16);
-    x.fillStyle = '#ff5a3a'; x.font = 'bold 13px ui-monospace, Consolas, monospace'; x.textAlign = 'center';
-    x.fillText(`SILO ${String(n).padStart(4, '0')} BALLS`, w / 2, 12);
+    x.fillStyle = '#0e272b'; x.fillRect(0, 0, w, 22);
+    x.fillStyle = n ? '#ffe6a1' : '#ff7b55'; x.font = '900 15px system-ui, sans-serif'; x.textAlign = 'center';
+    x.fillText(`SILO ${String(n).padStart(4, '0')} BALLS`, w / 2, 16, 119);
     disp.tex.needsUpdate = true;
   }
 
@@ -1107,7 +1103,7 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
     bw.active = ease(bw.active, busy > 0 ? 1 : 0, 3, dt);
     if (bw.lamp) bw.lamp.material.color.set(w.auto ? ((t * 2) % 1 < 0.7 ? 0x4cff6a : 0x1f6a2a) : 0x2a3a2a);
     if (bw.beacon) { bw.beacon.visible = busy > 0 || (w.n ?? 0) > 0; bw.beacon.rotation.y = t * 6; bw.beacon.material.opacity = 0.6 + 0.4 * Math.max(0, Math.sin(t * 9)); }
-    for (const b of bw.brushes) b.rotation.y += dt * (busy > 0 ? 14 : 0.6);
+    for (const b of bw.brushes) b.rotation.y += dt * (busy > 0 ? 8 : 0.6) * Math.sign(b.position.x);
     if (bw.active > 0.05) {
       const e = emit(bubbles.cap * 0.6 * bw.active, dt, bubCarry); bubCarry = e.carry;
       for (let i = 0; i < e.n; i++) {

@@ -3,7 +3,7 @@
 // Zero dependencies (the WebSocket client is the one scripts/smoke.mjs and scripts/xbox-stress.mjs carry):
 //   startServer({ env })        an RR_DEV=1 game server on a free port -> { base, proc, kill() }
 //   startBrowser({ headful })   headless Edge (or Chrome) with a debugging port -> { port, kill() }
-//   openPage(port, base, { preset | save | seat, tier, xbox, size })   a seat's page on /?debug&perf, with the error
+//   openPage(port, base, { preset | save | seat, tier, xbox, size, query, inject })   a seat's page on /?debug&perf, with the error
 //       instrumentation in before any game script -> b: { ev, waitFor, st, close, page, seat, ev0 (CDP-side errors), step }
 //   down / up / tap / holdKeys / mouse   REAL input: CDP Input events into the page, the listeners a keyboard reaches
 //   STATE (b.st())              what a player would see: phase, place, hand, menus up, focus
@@ -167,7 +167,7 @@ export async function joinSeat(base, code, name, old = {}) {
   if (r.status !== 200) throw new Error('join ' + r.status + ' ' + JSON.stringify(r.json));
   return { code, p: r.json.p, k: r.json.k };
 }
-export async function openPage(cdpPort, base, { preset = null, save = null, seat = null, tier = 'auto', xbox = true, name = 'Sweep' } = {}) {
+export async function openPage(cdpPort, base, { preset = null, save = null, seat = null, tier = 'auto', xbox = true, name = 'Sweep', query = '', inject = [] } = {}) {
   seat ??= await devCrew(base, save ?? presetSave(preset), { name });
   const bv = await http('GET', `http://127.0.0.1:${cdpPort}/json/version`), bws = await cdp(bv.json.webSocketDebuggerUrl);
   const { targetId } = await bws.send('Target.createTarget', { url: 'about:blank', newWindow: true, background: false });
@@ -186,8 +186,9 @@ export async function openPage(cdpPort, base, { preset = null, save = null, seat
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: INSTRUMENT });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { sessionStorage.setItem('range-rat.seat', ${JSON.stringify(JSON.stringify(seat))}); } catch {}` });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('rangerat.settings.v1', ${JSON.stringify(JSON.stringify({ graphics: tier }))}); } catch {}` });
+  for (const source of inject) await page.send('Page.addScriptToEvaluateOnNewDocument', { source });   // scripts/vr-check.mjs: its fake headset
   await page.send('Page.bringToFront'); await page.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
-  await page.send('Page.navigate', { url: `${base}/?debug&perf` });
+  await page.send('Page.navigate', { url: `${base}/?debug&perf${query}` });
   b.ev = async (expr, timeout = 30000) => {
     const r = await Promise.race([page.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true, timeout }),
       sleep(timeout + 5000).then(() => { throw new Error(`page: no answer to ${expr.slice(0, 60)}`); })]);

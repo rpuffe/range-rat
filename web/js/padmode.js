@@ -5,6 +5,8 @@
 // no synthesised mouse or keyboard events, and the pad only speaks the Gamepad API (which is all we read).
 // https://learn.microsoft.com/en-us/windows/uwp/xbox-apps/how-to-disable-mouse-mode
 // Pure helpers so test/padmode.test.mjs runs them on stubs; main.js wires them.
+// Microsoft documents the property for UWP web apps. Nobody has confirmed it on the console's current Edge, so the
+// game does not depend on it: padkeys.js reads the controller when it arrives as key events instead.
 
 export const EMULATION = 'gamepad';
 
