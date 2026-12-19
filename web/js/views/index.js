@@ -64,6 +64,7 @@ import upgrades from './upgrades.js';   // fb3-vis: the upgrades that act on the
 import spraymarks from './spraymarks.js';   // fb4-spray: a drop over everything that needs spraying, and the HUD's "3 TO SPRAY"
 import secrets from './secrets.js';   // fb4 secrets: the hidden props for three finds (story.js FIND_SPOTS)
 import ratsq from './ratsq.js';   // Range Rat²: the mouse hole under the Rat Cabin (ratsq/layout.js)
+import shack from './shack.js';   // the Rat Shack: the inside of the Rat Cabin (shack/rules.js)
 
 export const VIEWS = [
   tiered,
@@ -90,6 +91,7 @@ export const VIEWS = [
   //
   happyhour,
   spruce,
+  shack,   // ahead of the hole and the toys: inside, its buttons are the only ones
   ratsq,   // ahead of the cabin: at the hole, its Interact beats the hat stand's
   cabin,
   washables,

@@ -211,6 +211,54 @@ worktree under `.claude/` run it through a symlink:
 `ln -s "$PWD" /tmp/rr`, then
 `NODE_OPTIONS="--preserve-symlinks --preserve-symlinks-main" node /tmp/rr/scripts/ratsq-check.mjs ...`.
 
+## The Rat Shack (inside the Rat Cabin)
+
+Interact at the cabin's front door (cabin tier 1 on) steps inside a crew clubhouse. Only the door prompt names it.
+
+A Rat inside really stands in the cabin's footprint: the room is that footprint drawn `ROOM.S` (2.4) times bigger about
+its centre (`web/js/shack/rules.js`), walked at 1/S speed. So the server's ordinary x and z still say where everyone
+is, balls, carts and MOW-E still reach them, and no position protocol was added. `toRoom` and `toWorld` convert.
+
+`web/js/views/shack.js` owns the door, the fade, the prompts and the server calls. The room (`web/js/shack/stage.js`
+and what it imports) is fetched with a dynamic import when a Rat first comes within 16 m of the door, and built once.
+While you are inside, `main.js` draws `views.stage()` instead of the range, so only one scene is drawn. `main.js` does
+not know the Shack exists (`test/shack-set.test.mjs` pins that).
+
+The room is two static draws: one merged mesh with the lighting baked into its vertex colours (`bake` in `set.js`,
+drawn unlit) and one mesh of painted faces on a single 2048 canvas atlas (`atlas.js`, `signs.js`). The two lights in
+the stage exist only for visiting crewmates' avatars. What moves (fridge door, TV picture, bell, dart and putt balls,
+aim ring, power needle, cabinet pointer, fish) is one small mesh each in `stage.js`. Budgets are pinned in
+`test/shack-set.test.mjs` (20k triangles High, 10k Low; Xbox Auto builds Low). Add a wall or floor by adding a row to
+`ITEMS` and a colour function to `FLOORS` or `WALLS` in `set.js`.
+
+Crewmates inside are re-parented into a holder group in the room's scene and shifted to the scaled spot, so `main.js`
+keeps moving them in range coordinates. From outside they are not drawn. A seated crewmate is re-posed just before the
+draw (`stage()` in the view), because `main.js` poses every mate standing.
+
+The server side is one venue module, `server/venues/shack.mjs`; `crew.mjs` is untouched. It decides who is inside,
+validates and charges every purchase, relays the shared switches (TV, fridge door), seats and one-off sounds, and keeps
+the Shack's memory. Actions are `{ t: 'shack', k }` with `k` one of `in`, `out`, `buy`, `pick`, `tog`, `pulse`, `sit`,
+`score`, `book`. Each kind has its own rate limit. The per-tick snapshot is small (`s.mods.shack`: ownership bits,
+the two picks, the switch bits, who is inside). Lockers and trophies come in one `book` event, sent on request.
+
+Purchases (`ITEMS` in `rules.js`) are cosmetic only: no perk, pay or upgrade tier may ever hang off one
+(`test/shack.test.mjs` asserts the item keys). An item's index is its bit on the wire, so only append to `ITEMS`.
+
+The no-exploit rules live at the top of `server/venues/shack.mjs`: nothing pauses or pays inside, a knockdown lands
+as usual and throws you out the door, the Shack shuts for MOW-E's fight and at the bell, you get in only at the door on
+foot mid-shift, and the server holds a Rat inside to the footprint.
+
+Save: everything is under `save.mods.shack` (`own`, `pick`, `hist`, `rats`). Nothing else in the save changed and the
+save version did not move. A save without the key loads as an empty Shack. The milestones it had already passed are
+stamped day 0 and read "Before the Shack kept records". `hist` is the day each milestone was reached. `rats` holds the
+per-Rat counters `careerByName` never kept (`RAT_KEYS` in `history.js`), counted from the first shift on this build.
+Almost everything shown is read from existing save fields (`totals`, `careerByName`, `trophies`, `lostFound`, `mowe`).
+
+`node scripts/shack-check.mjs --shots <dir>` takes the pictures on the real game (`--look bare|mid|full`), `--perf`
+measures frames, draw calls and leaks in and out, and `--mp` runs two seats through the room together. From a worktree
+under `.claude/`, run it through a symlink as for Range Rat² above. After a script moves a Rat by setting `rr.me`, the
+server needs a moment to believe the walk before the door will open (`serverAt` in the script).
+
 ## Stadium stands
 
 `web/js/stands.js` builds each stand as one merged mesh and its 140 fans as
