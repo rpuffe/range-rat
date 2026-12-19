@@ -718,7 +718,7 @@ function addMate(p) {
   if (p.helper) { body.scale.setScalar(0.88); tag.position.y -= 0.2; }
   const badges = p.helper ? null : createBadgeRow();   // wave 4: the leader badges, over the name
   if (badges) { badges.group.position.y = tag.position.y + 0.38; g.add(badges.group); }
-  g.position.set(p.x, 0, p.z);
+  g.position.set(p.x, 0, p.z); body.rotation.y = p.yaw ?? 0;   // facing their way from the first frame: the turn is eased now
   scene.add(g);
   others.set(p.id, { g, body, person, tag, badges, gear: null, gearLevel: -1, helper: !!p.helper, lookKey: lookKeyOf(p), to: { x: p.x, z: p.z, yaw: p.yaw }, down: 0, last: { x: p.x, z: p.z } });
 }

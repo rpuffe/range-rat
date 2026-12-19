@@ -36,7 +36,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   const stoodAt = new THREE.Vector3(), handAt = new THREE.Vector3(), handVel = new THREE.Vector3(), peakVel = new THREE.Vector3();
   const stageRig = new THREE.Group(), stageEye = new THREE.PerspectiveCamera();
   stageRig.add(stageEye);
-  let cardUp = false, cardMode = false, cardYaw = 0, hadHand = false, armed = false, spent = false, peak = 0, hitch = false, slashAt = 0, seated = false, seatYaw = 0, skipTurn = false, facedYaw = 0, swingHint = '', screenOf = null, screenN = 0;
+  let cardUp = false, cardMode = false, rootUp = false, cardYaw = 0, hadHand = false, armed = false, spent = false, peak = 0, hitch = false, slashAt = 0, seated = false, seatYaw = 0, skipTurn = false, facedYaw = 0, swingHint = '', screenOf = null, screenN = 0;
   const main = () => settings().vrHand === 'left' ? 'left' : 'right';   // the hand that holds the tool
   rig.name = 'vr-rig'; hands.name = 'vr-hands'; scene.add(rig, hands); rig.add(camera);
   holder.position.fromArray(GRIP);
@@ -52,7 +52,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.012, 0.08).translate(0, 0.03, 0.12), strap));
   arm.add(watch.mesh);
   watch.mesh.scale.set(0.092, 0.069, 1); watch.mesh.position.set(0, 0.038, 0.12); watch.mesh.rotation.x = -Math.PI / 2;
-  watch.mesh.material.depthTest = true; watch.mesh.renderOrder = 0;   // it is on my arm, not over the world
+  Object.assign(watch.mesh.material, { depthTest: true, depthWrite: true, transparent: false, alphaTest: 0.5 }); watch.mesh.renderOrder = 0;   // on my arm, not over the world, and solid: a shadow behind it must not paint over it
   scene.add(card.mesh, board.mesh);
   const flat = (geo, color) => { const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, fog: false, toneMapped: false, transparent: true, opacity: 0.9 })); mesh.renderOrder = 1001; mesh.frustumCulled = false; mesh.visible = false; return mesh; };
   const beam = flat(new THREE.CylinderGeometry(0.0025, 0.0025, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), 0xffd23f);   // 1 m down -Z, stretched to the hit
@@ -90,7 +90,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   function dress() {
     const tool = hand(main()), off = hand(otherHand(main()));
     if (tool) { if (holder.parent !== tool) tool.add(holder, club); if (fpGear && fpGear.parent !== holder) holder.add(fpGear); } else stow();
-    if (off && arm.parent !== off) off.add(arm);
+    if (off ? arm.parent !== off : arm.parent === tool && !!tool) { if (off) off.add(arm); else arm.removeFromParent(); }   // never on the tool hand
     return tool;
   }
 
@@ -163,7 +163,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   // The card that is up, floating ahead of me, and the laser that works it.
   function menus(t) {
     const up0 = menu(), root = up0?.getClientRects().length ? up0 : null;   // a card that is in the page but not laid out is not up
-    card.show(root, t);
+    card.show(root, t); rootUp = !!root;   // up for the buttons from the first frame, before its picture is painted
     if (root !== shownRoot && (!root || card.rect)) {   // a new card: set it down ahead of where I look now
       shownRoot = root;
       if (root) ahead(card.mesh, 1.7);
@@ -235,7 +235,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       if (right) { aimPos.setFromMatrixPosition(right.matrixWorld); aimDir.set(0, 0, -1).transformDirection(right.matrixWorld); }
       else { aimPos.copy(head); aimDir.set(-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch)); }
       const gameUp = games(), menuUp = menus(t) || gameUp;
-      cardUp = menuUp;
+      cardUp = menuUp || rootUp;
       aimed = !!right && !menuUp;
       motion(t, right, menuUp || seated);
       if (me.down > 0 && !wasDown && !settings().reduceMotion) api.buzz(1, 220, true, true);   // knocked flat: both hands feel it
