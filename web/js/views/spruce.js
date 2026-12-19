@@ -88,7 +88,7 @@ export default {
           }
           live.needsUpdate = true;
         };
-        const flags = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); flags.frustumCulled = false; g.add(flags);
+        const flags = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); flags.frustumCulled = false; flags.name = 'spruce-bunting'; g.add(flags);
         const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.09, Y0 + 0.4, 6), lam(0x5a4636), poleXs.length);
         const m = new THREE.Matrix4(); poleXs.forEach((x, i) => { m.makeTranslation(x, (Y0 + 0.4) / 2, FENCE.z - 0.1); poles.setMatrixAt(i, m); });
         poles.frustumCulled = false; g.add(poles);
@@ -109,6 +109,7 @@ export default {
           });
           box.instanceMatrix.needsUpdate = true;
         };
+        box.name = 'spruce-flowers';
         g.add(box);
         return g;
       },
