@@ -4,7 +4,7 @@
 //
 //   ?perf       shows the overlay (frame ms avg / p95 / worst over 5 s, draw calls, triangles,
 //               heap where available) and logs a [perf] line every 10 s. P toggles it.
-//   Graphics    Settings > Graphics: Auto (the Xbox tier on an Xbox, High elsewhere, and Auto steps down by
+//   Graphics    Settings > Graphics: Auto (the Xbox tier on an Xbox or a Quest, High elsewhere, and Auto steps down by
 //               itself if frames run long), High, or Low.
 //   Xbox tier   (wave 2 perf lane, design/fb2-perf.md) Low and then some: a 720-row internal render, no shadows, 4 full
 //               customers, slower venue animation, and dynamic resolution that drops the render scale while frames run long.
@@ -16,9 +16,11 @@ export const AUTO_SETTLE_S = 6;       // ignore the first seconds (shader compil
 export const AUTO_MAX_STEPS = 3;
 export const AUTO_GAP_S = 60;         // round 14 6.11 (A): at most one step a minute ("Lowered graphics" came every ~14 s)
 export const isXbox = ua => /Xbox/i.test(ua || '');
+// A standalone headset (the Quest's browser): a phone-class GPU drawing every frame twice, so Auto gives it the Xbox tier.
+export const isQuest = ua => /OculusBrowser|Quest/i.test(ua || '');
 
 // Which base tier a setting means on this device.
-export const baseTier = (graphics, ua) => graphics === 'high' ? 'high' : graphics === 'low' ? 'low' : isXbox(ua) ? 'xbox' : 'high';
+export const baseTier = (graphics, ua) => graphics === 'high' ? 'high' : graphics === 'low' ? 'low' : isXbox(ua) || isQuest(ua) ? 'xbox' : 'high';
 
 // The whole quality profile for a tier plus Auto's steps (0..3):
 //   1: render scale 0.85, 2: shadows off, 3: customers down to 6.

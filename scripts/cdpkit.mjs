@@ -3,7 +3,7 @@
 // Zero dependencies (the WebSocket client is the one scripts/smoke.mjs and scripts/xbox-stress.mjs carry):
 //   startServer({ env })        an RR_DEV=1 game server on a free port -> { base, proc, kill() }
 //   startBrowser({ headful })   headless Edge (or Chrome) with a debugging port -> { port, kill() }
-//   openPage(port, base, { preset | save | seat, tier, xbox, size, query, inject })   a seat's page on /?debug&perf, with the error
+//   openPage(port, base, { preset | save | seat, tier, xbox, ua, size, query, inject })   a seat's page on /?debug&perf, with the error
 //       instrumentation in before any game script -> b: { ev, waitFor, st, close, page, seat, ev0 (CDP-side errors), step }
 //   down / up / tap / holdKeys / mouse   REAL input: CDP Input events into the page, the listeners a keyboard reaches
 //   STATE (b.st())              what a player would see: phase, place, hand, menus up, focus
@@ -167,7 +167,7 @@ export async function joinSeat(base, code, name, old = {}) {
   if (r.status !== 200) throw new Error('join ' + r.status + ' ' + JSON.stringify(r.json));
   return { code, p: r.json.p, k: r.json.k };
 }
-export async function openPage(cdpPort, base, { preset = null, save = null, seat = null, tier = 'auto', xbox = true, name = 'Sweep', query = '', inject = [] } = {}) {
+export async function openPage(cdpPort, base, { preset = null, save = null, seat = null, tier = 'auto', xbox = true, name = 'Sweep', query = '', inject = [], ua = null } = {}) {
   seat ??= await devCrew(base, save ?? presetSave(preset), { name });
   const bv = await http('GET', `http://127.0.0.1:${cdpPort}/json/version`), bws = await cdp(bv.json.webSocketDebuggerUrl);
   const { targetId } = await bws.send('Target.createTarget', { url: 'about:blank', newWindow: true, background: false });
@@ -182,7 +182,7 @@ export async function openPage(cdpPort, base, { preset = null, save = null, seat
   });
   await page.send('Page.enable'); await page.send('Runtime.enable'); await page.send('Inspector.enable').catch(() => {});
   await page.send('Emulation.setDeviceMetricsOverride', { width: VW, height: VH, deviceScaleFactor: 1, mobile: false });
-  if (xbox) await page.send('Emulation.setUserAgentOverride', { userAgent: XBOX_UA });
+  if (ua || xbox) await page.send('Emulation.setUserAgentOverride', { userAgent: ua ?? XBOX_UA });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: INSTRUMENT });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { sessionStorage.setItem('range-rat.seat', ${JSON.stringify(JSON.stringify(seat))}); } catch {}` });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('rangerat.settings.v1', ${JSON.stringify(JSON.stringify({ graphics: tier }))}); } catch {}` });
