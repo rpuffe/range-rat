@@ -6,7 +6,7 @@
 export const KEY = 'rangerat.settings.v1';
 export const HINTS_KEY = 'rangerat.hints.v1';
 
-export const DEFAULTS = Object.freeze({ master: 1, sfx: 1, ambience: 1, pa: 1, paMode: 'voice', look: 1, invertY: false, graphics: 'auto', antialias: 'auto', textSize: 100, reduceMotion: false, deckReplays: true });   // deckReplays: council round 10 #4, the Deck Cam
+export const DEFAULTS = Object.freeze({ master: 1, sfx: 1, ambience: 1, pa: 1, paMode: 'voice', look: 1, invertY: false, graphics: 'auto', antialias: 'auto', textSize: 100, reduceMotion: false, deckReplays: true, vrTurn: 'snap', vrVignette: true, vrHand: 'right' });   // deckReplays: council round 10 #4, the Deck Cam
 export const TEXT_SIZES = [100, 125, 150];   // percent; scales the whole UI (everything is in em)
 export const LIMITS = Object.freeze({ master: [0, 1], sfx: [0, 1], ambience: [0, 1], pa: [0, 1], look: [0.25, 3] });
 export const PA_MODES = ['voice', 'captions'];
@@ -31,6 +31,9 @@ export function sanitize(raw) {
   out.textSize = Number.isFinite(ts) ? TEXT_SIZES.reduce((a, b) => (Math.abs(b - ts) < Math.abs(a - ts) ? b : a)) : DEFAULTS.textSize;
   out.reduceMotion = r.reduceMotion === true;
   out.deckReplays = r.deckReplays !== false;
+  out.vrTurn = r.vrTurn === 'smooth' ? 'smooth' : 'snap';   // the headset's comfort choices (vr.js); shown only with ?vr
+  out.vrVignette = r.vrVignette !== false;
+  out.vrHand = r.vrHand === 'left' ? 'left' : 'right';
   return out;
 }
 
@@ -220,8 +223,12 @@ export function padAdjust(el, dx) {
 // The models' credit (CC BY asks for one where the work is used) is the join screen's line: authors and licences only,
 // from GET /api/credits (web/js/credits.js). Settings opens before play, so it spoils nothing either (owner rule).
 
+// The headset's rows: [key, label, { value: what the button says }].
+const VR_ROWS = [['vrTurn', 'VR turning', { snap: 'Snap', smooth: 'Smooth' }], ['vrVignette', 'VR comfort vignette', { true: 'On', false: 'Off' }], ['vrHand', 'VR tool hand', { right: 'Right', left: 'Left' }]];
+const VR_VALUES = { snap: 'snap', smooth: 'smooth', true: true, false: false, right: 'right', left: 'left' };
+
 // Fill `root` with the settings controls. onBack: the Back button or Esc (B is handled by main.js).
-export function render(root, { onBack, aaStatus } = {}) {
+export function render(root, { onBack, aaStatus, vr = false } = {}) {
   const s = get();
   root.innerHTML = `<h1>Settings</h1>
   <div class="settings-grid">
@@ -234,6 +241,7 @@ export function render(root, { onBack, aaStatus } = {}) {
     <div class="srow"><span>Text size</span><button type="button" class="quiet" data-toggle="textSize"></button><output></output></div>
     <div class="srow"><span>Reduce motion</span><button type="button" class="quiet" data-toggle="reduceMotion"></button><output></output></div>
     <div class="srow"><span>Deck replays</span><button type="button" class="quiet" data-toggle="deckReplays"></button><output></output></div>
+    ${vr ? VR_ROWS.map(([k, label]) => `<div class="srow"><span>${label}</span><button type="button" class="quiet" data-toggle="${k}"></button><output></output></div>`).join('') : ''}
   </div>
   <div class="row"><button type="button" id="settings-back">Back</button></div>
   <p class="keys">${hintHtml('back')} to go back. Settings are kept in this browser.</p>
@@ -252,6 +260,7 @@ export function render(root, { onBack, aaStatus } = {}) {
     root.querySelector('[data-toggle="textSize"]').textContent = c.textSize + '%';
     root.querySelector('[data-toggle="reduceMotion"]').textContent = c.reduceMotion ? 'On' : 'Off';
     root.querySelector('[data-toggle="deckReplays"]').textContent = c.deckReplays ? 'On' : 'Off';
+    if (vr) for (const [k, , names] of VR_ROWS) root.querySelector(`[data-toggle="${k}"]`).textContent = names[c[k]];
   };
   paint();
   root.querySelectorAll('input[data-set]').forEach(inp => inp.addEventListener('input', () => {
@@ -268,6 +277,7 @@ export function render(root, { onBack, aaStatus } = {}) {
   root.querySelector('[data-toggle="textSize"]').addEventListener('click', () => { set({ textSize: TEXT_SIZES[(TEXT_SIZES.indexOf(get().textSize) + 1) % TEXT_SIZES.length] }); paint(); });
   root.querySelector('[data-toggle="reduceMotion"]').addEventListener('click', () => { set({ reduceMotion: !get().reduceMotion }); paint(); });
   root.querySelector('[data-toggle="deckReplays"]').addEventListener('click', () => { set({ deckReplays: !get().deckReplays }); paint(); });
+  if (vr) for (const [k, , names] of VR_ROWS) root.querySelector(`[data-toggle="${k}"]`).addEventListener('click', () => { const opts = Object.keys(names), cur = String(get()[k]); set({ [k]: VR_VALUES[opts[(opts.indexOf(cur) + 1) % opts.length]] }); paint(); });
   root.querySelector('#settings-back').addEventListener('click', () => onBack?.());
   root.onkeydown = e => { if (e.code === 'Escape') { e.stopPropagation(); e.preventDefault(); onBack?.(); } };
 }

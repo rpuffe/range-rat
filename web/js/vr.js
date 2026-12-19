@@ -16,23 +16,25 @@
 // Menus. While a card is up, its picture floats ahead of me. The right hand's laser focuses what it points at and the
 // trigger clicks it, through the real page element, so the game's own handlers run. The stick and A work as on a pad.
 import * as THREE from 'three';
-import { VR, wrap, snapTurn, xrPad } from './vrrules.js';
+import { VR, wrap, snapTurn, xrPad, otherHand, vignetteFor, groundPoint } from './vrrules.js';
 import { createDomMirror, createTextPanel } from './vrpanel.js';
 
-const OFF = { on: false, presenting: false, begin() {}, place() {}, pads: p => p, aim: () => null, buzz() {} };
+const OFF = { on: false, presenting: false, begin() {}, place() {}, pads: p => p, aim: () => null, point: () => null, buzz: () => false };
 const CLICKABLE = 'button, input, select, textarea, a[href], label, [tabindex]:not([tabindex="-1"])';
 // The first-person gear is modelled where it sits in a flat view (the washer's grip is at 0.34, -0.29, -0.68 from the
 // eye). This puts that grip in the palm.
 const GRIP = [-0.34, 0.25, 0.68];
 
-export function createVR({ renderer, camera, scene, me, fpGear = null, menu = () => null, search = '', nav = globalThis.navigator, doc = globalThis.document, onEnd = () => {} }) {
+export function createVR({ renderer, camera, scene, me, fpGear = null, menu = () => null, settings = () => ({}), search = '', nav = globalThis.navigator, doc = globalThis.document, onEnd = () => {} }) {
   if (!new URLSearchParams(search).has('vr')) return OFF;
   const xr = renderer.xr, rig = new THREE.Group(), hands = new THREE.Group(), holder = new THREE.Group();
   const e = new THREE.Euler(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), o3 = new THREE.Vector3(), d3 = new THREE.Vector3();
   const head = new THREE.Vector3(), headLocal = new THREE.Vector3(), aimPos = new THREE.Vector3(), aimDir = new THREE.Vector3(), boardAt = new THREE.Vector3();
   const $ = id => doc.getElementById(id), now = () => globalThis.performance.now();
   let base = 0, lastYaw = 0, pending = 0, session = null, flatFov = camera.fov, headYaw = 0, headPitch = 0;
-  let aimed = false, shownRoot = null, hover = null, trigWas = false, hudAt = 0, buzzAt = 0, lastT = 0;
+  let aimed = false, shownRoot = null, hover = null, trigWas = false, hudAt = 0, buzzAt = 0, lastT = 0, closeIn = 0, wasDown = false, frameDt = 0.016;
+  const stoodAt = new THREE.Vector3();
+  const main = () => settings().vrHand === 'left' ? 'left' : 'right';   // the hand that holds the tool
   rig.name = 'vr-rig'; hands.name = 'vr-hands'; scene.add(rig, hands); rig.add(camera);
   holder.position.fromArray(GRIP);
   xr.enabled = true; xr.setReferenceSpaceType('local');
@@ -49,20 +51,28 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   const glow = flat(new THREE.PlaneGeometry(1, 1), 0xffd23f);   // over the focused control, in the card's own unit square
   glow.material.opacity = 0.28; glow.position.z = 0.002; card.mesh.add(glow);
   reticle.position.z = -2; camera.add(reticle); scene.add(beam, dot);
+  // The comfort vignette: the edges of the view close in while I move, which is what settles the stomach.
+  const shade = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { k: { value: 0 } },
+    vertexShader: 'varying vec2 p; void main() { p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform float k; varying vec2 p; void main() { float r = length(p), open = mix(1.1, 0.34, k); gl_FragColor = vec4(0.0, 0.0, 0.0, k * smoothstep(open, open + 0.22, r)); }' }));
+  shade.position.z = -0.5; shade.renderOrder = 999; shade.frustumCulled = false; shade.visible = false; camera.add(shade);
 
   const ctrl = [0, 1].map(i => {
     const c = xr.getController(i);
-    c.addEventListener('connected', ev => {
-      c.userData.hand = ev.data?.handedness;
-      if (c.userData.hand === 'right' && fpGear) { c.add(holder); holder.add(fpGear); }
-      if (c.userData.hand === 'left') c.add(watch.mesh);
-    });
-    c.addEventListener('disconnected', () => { if (c.userData.hand === 'right') stow(); c.userData.hand = null; });
+    c.addEventListener('connected', ev => { c.userData.hand = ev.data?.handedness; });
+    c.addEventListener('disconnected', () => { c.userData.hand = null; });
     hands.add(c); return c;
   });
   const hand = side => ctrl.find(c => c.userData.hand === side && c.visible) ?? null;
   const pressed = (side, i) => { for (const s of session.inputSources) if (s.handedness === side && s.gamepad?.buttons[i]?.pressed) return true; return false; };
   const stow = () => { if (fpGear && fpGear.parent === holder) camera.add(fpGear); };   // the gear goes back in front of the eye
+  // The tool rides the main hand and the watch the other, whichever is tracked now (the tool hand is a setting).
+  function dress() {
+    const tool = hand(main()), off = hand(otherHand(main()));
+    if (tool) { if (holder.parent !== tool) tool.add(holder); if (fpGear && fpGear.parent !== holder) holder.add(fpGear); } else stow();
+    if (off && watch.mesh.parent !== off) off.add(watch.mesh);
+    return tool;
+  }
 
   const btn = doc.createElement('button');
   btn.id = 'vr-enter'; btn.type = 'button'; btn.disabled = true; btn.textContent = 'Looking for a headset';
@@ -79,7 +89,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   // three.js writes the headset's field of view into the camera while a session runs: put the flat one back.
   xr.addEventListener('sessionend', () => {
     session = null; aimed = false; stow(); card.show(null, 0);
-    for (const mesh of [card.mesh, board.mesh, beam, dot, reticle]) mesh.visible = false;
+    for (const mesh of [card.mesh, board.mesh, beam, dot, reticle, shade]) mesh.visible = false;
     rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.fov = flatFov; camera.zoom = 1; btn.style.display = ''; idle(true); onEnd();
   });
 
@@ -90,14 +100,14 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
 
   // The card that is up, floating ahead of me, and the laser that works it.
   function menus(t) {
-    const root = menu();
+    const up0 = menu(), root = up0?.getClientRects().length ? up0 : null;   // a card that is in the page but not laid out is not up
     card.show(root, t);
     if (root !== shownRoot && (!root || card.rect)) {   // a new card: set it down ahead of where I look now
       shownRoot = root;
       if (root) { card.mesh.position.set(head.x - Math.sin(me.yaw) * 1.7, head.y - 0.05, head.z - Math.cos(me.yaw) * 1.7); card.mesh.rotation.set(0, me.yaw, 0); }
     }
     const r = root && card.rect;
-    const trig = !!session && pressed('right', 0), click = trig && !trigWas;   // read every frame: a trigger held as a card opens is not a press
+    const trig = !!session && pressed(main(), 0), click = trig && !trigWas;   // read every frame: a trigger held as a card opens is not a press
     trigWas = trig;
     beam.visible = dot.visible = false;
     if (!r) { card.mesh.visible = false; hover = null; return false; }
@@ -141,14 +151,14 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   }
 
   return {
-    on: true, rig, hands, holder, card, board, watch,
+    on: true, rig, hands, holder, card, board, watch, shade,
     get presenting() { return xr.isPresenting; },
     begin() {
       rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0);
       if (!xr.isPresenting) return;
-      const t = now(), dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
+      const t = now(), dt = Math.min(0.1, (t - lastT) / 1000); lastT = t; frameDt = Math.max(0.004, dt);
       const s = snapTurn(pending, wrap(me.yaw - lastYaw));
-      pending = s.pending; base += s.turn;
+      if (settings().vrTurn === 'smooth') { base += wrap(me.yaw - lastYaw); pending = 0; } else { pending = s.pending; base += s.turn; }
       // The head, straight from the headset. With tracking lost there is no pose: keep the last one.
       const pose = xr.getFrame()?.getViewerPose(xr.getReferenceSpace())?.transform;
       if (pose) { e.setFromQuaternion(q.set(pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w), 'YXZ'); headYaw = e.y; headPitch = e.x; headLocal.set(pose.position.x, pose.position.y, pose.position.z); }
@@ -156,11 +166,13 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       // Where things are in the world this frame: the head, and the ray I point with (my right hand, else my gaze).
       hands.updateMatrixWorld(true);
       head.copy(headLocal).applyMatrix4(hands.matrixWorld);
-      const right = hand('right');
+      const right = dress();
       if (right) { aimPos.setFromMatrixPosition(right.matrixWorld); aimDir.set(0, 0, -1).transformDirection(right.matrixWorld); }
       else { aimPos.copy(head); aimDir.set(-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch)); }
       const menuUp = menus(t);
       aimed = !!right && !menuUp;
+      if (me.down > 0 && !wasDown && !settings().reduceMotion) this.buzz(1, 220, true, true);   // knocked flat: both hands feel it
+      wasDown = me.down > 0;
       hud(t, dt, menuUp);
     },
     place() {
@@ -170,14 +182,26 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       // camera (the cart's chase view, a flyover, the end-of-day overhead) is the game's: the rig faces its way.
       const mine = Math.abs(wrap(e.y - me.yaw)) < VR.MINE;
       rig.position.copy(camera.position); rig.rotation.set(0, mine ? base : e.y, 0);
+      // How fast the ground is going by under me, a jump cut aside: that is what the vignette answers.
+      const dt = frameDt, step = Math.hypot(rig.position.x - stoodAt.x, rig.position.z - stoodAt.z);
+      stoodAt.copy(rig.position);
+      const want = settings().vrVignette !== false && step < 2 ? vignetteFor(step / dt) : 0;
+      closeIn += (want - closeIn) * Math.min(1, dt * (want > closeIn ? 8 : 3));
+      shade.visible = closeIn > 0.01; shade.material.uniforms.k.value = closeIn;
       hands.position.copy(rig.position); hands.rotation.copy(rig.rotation);
     },
-    pads(real) { const p = xr.isPresenting ? xrPad(session?.inputSources) : null; return p ? [p] : real; },
+    pads(real) { const p = xr.isPresenting ? xrPad(session?.inputSources, main() === 'left') : null; return p ? [p] : real; },
     // The ray the hand tool works along: { pos, dir } while my right hand is tracked in play, else null (use the gaze).
     aim() { return aimed ? { pos: aimPos, dir: aimDir } : null; },
-    buzz(strength = 0.3, ms = 40) {
-      const t = now(); if (!session || t - buzzAt < 60) return; buzzAt = t;
-      for (const s of session.inputSources) if (s.handedness === 'right') s.gamepad?.hapticActuators?.[0]?.pulse?.(strength, ms)?.catch?.(() => {});
+    // The spot on the ground my tool hand points at, within `reach` of my feet (a pick-up takes the ball nearest it).
+    point(reach) { return aimed ? groundPoint(aimPos, aimDir, me, reach) : null; },
+    // A pulse in the tool hand (both: in each hand). force skips the gap that keeps a held spray from stacking pulses.
+    buzz(strength = 0.3, ms = 40, force = false, both = false) {
+      const t = now(); if (!session) return false;
+      let any = false;
+      for (const s of session.inputSources) if (both || s.handedness === main()) { const a = s.gamepad?.hapticActuators?.[0]; if (a?.pulse) { any = true; if (force || t - buzzAt >= 60) a.pulse(strength, ms)?.catch?.(() => {}); } }
+      if (force || t - buzzAt >= 60) buzzAt = t;
+      return any;   // false: no VR controller took it
     },
   };
 }

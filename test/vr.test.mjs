@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VR, snapTurn, xrPad, wrap } from '../web/js/vrrules.js';
+import { VR, snapTurn, xrPad, wrap, vignetteFor, groundPoint } from '../web/js/vrrules.js';
 import { readPad, BTN } from '../web/js/pad.js';
 
 test('a held stick turns in whole snaps and keeps the remainder', () => {
@@ -38,4 +38,34 @@ test('two VR controllers read as one standard pad', () => {
 test('no controller gamepads means the real pad is used', () => {
   assert.equal(xrPad([{ handedness: 'none' }]), null);
   assert.equal(xrPad(undefined), null);
+});
+
+test('the tool hand squeezes to interact, and the left X still does', () => {
+  assert.ok(readPad([xrPad([hand('left', 0, 0), hand('right', 0, 0, [1])])], null).down[BTN.X], 'right grip');
+  assert.ok(readPad([xrPad([hand('left', 0, 0, [4]), hand('right', 0, 0)])], null).down[BTN.X], 'left X');
+  assert.ok(!readPad([xrPad([hand('left', 0, 0), hand('right', 0, 0)])], null)?.down[BTN.X]);
+});
+
+test('left-handed swaps the two hands whole', () => {
+  const pad = readPad([xrPad([hand('left', 0.9, 0, [0]), hand('right', 0, -1)], true)], null);
+  assert.ok(pad.down[BTN.RT], 'the left trigger is the tool');
+  assert.ok(pad.rx > 0.8, 'the left stick turns');
+  assert.ok(pad.ly < -0.9, 'the right stick walks');
+});
+
+test('the vignette stays open at a stroll and closes at a sprint', () => {
+  assert.equal(vignetteFor(0), 0);
+  assert.equal(vignetteFor(1.2), 0);
+  assert.ok(vignetteFor(4.2) > 0.3 && vignetteFor(4.2) < 0.5, 'a walk');
+  assert.equal(vignetteFor(9), 1);
+});
+
+test('a pick-up favours the spot the hand points at, inside my reach', () => {
+  const me = { x: 10, z: 10 };
+  const down = groundPoint({ x: 10, y: 1, z: 10 }, { x: 0.6, y: -0.8, z: 0 }, me, 3);
+  assert.ok(Math.abs(down.x - 10.75) < 1e-9 && down.z === 10, 'where the ray lands');
+  const far = groundPoint({ x: 10, y: 1, z: 10 }, { x: 0, y: -0.1, z: -1 }, me, 3);
+  assert.ok(Math.abs(Math.hypot(far.x - 10, far.z - 10) - 3) < 1e-9 && far.z < 10, 'pulled in to my reach');
+  const level = groundPoint({ x: 10, y: 1, z: 10 }, { x: 1, y: 0, z: 0 }, me, 3);
+  assert.ok(Math.abs(level.x - 13) < 1e-9, 'a level hand points at the edge of my reach');
 });

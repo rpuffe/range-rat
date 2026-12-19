@@ -639,6 +639,7 @@ const collectors = new Map();
 const carryFx = carryMotion(scene, camera, perf.low, () => SET.get().reduceMotion);
 const pulse = carryPulse();
 function tactile(bank = false) {
+  if (vr.presenting && (SET.get().reduceMotion || vr.buzz(bank ? 0.7 : 0.35, bank ? 90 : 35, bank))) return;   // no VR controller (a pad on a PC headset): the pad rumbles below
   if (lastInput === 'pad' && pad && !SET.get().reduceMotion) pulse(navigator.getGamepads?.()?.[pad.index], performance.now(), bank);
 }
 let displayLoad = 0;
@@ -739,7 +740,7 @@ function removeMate(id) {
 
 // ---------------------------------------------------------------- me
 const me = { id: null, x: SIM.SPAWN.x, z: SIM.SPAWN.z, yaw: Math.PI / 2, pitch: -0.2, pocket: 0, down: 0, placed: false };
-const vr = createVR({ renderer, camera, scene, me, fpGear, menu: () => menuRoot() ?? document.querySelector('#story-card.on, #pa-card.on, #daybeats:not(.hidden)'), search: location.search, onEnd: () => resize() });   // ?vr: the headset (vr.js)
+const vr = createVR({ renderer, camera, scene, me, fpGear, menu: () => menuRoot() ?? document.querySelector('#story-card.on, #pa-card.on, #daybeats:not(.hidden)'), settings: SET.get, search: location.search, onEnd: () => resize() });   // ?vr: the headset (vr.js)
 let crew = { phase: 'lobby', day: 1, shiftT: 0, shiftSecs: SIM.SHIFT_SECS, cash: 0, players: [] };
 let link = null, seat = null, report = null, paused = false;
 const nameOf = id => crew.players.find(p => p.id === id)?.name ?? 'Someone';
@@ -1306,11 +1307,13 @@ document.addEventListener('click', e => {
 });
 
 // ---------------------------------------------------------------- actions
-function nearestBall(reach = gp.reach) {
+function nearestBall(reach = gp.reach, pointed = true) {
   let best = null, bd = reach;
+  const at = pointed ? vr.point(reach) : null;   // ?vr: of the balls in reach, the one my hand points at
   for (const b of balls.values()) {
     if (b.hidden || b.y > 0.4 || !!b.sunk !== !!me.diving) continue;
-    const d = Math.hypot(b.x - me.x, b.z - me.z);
+    let d = Math.hypot(b.x - me.x, b.z - me.z);
+    if (at && d < reach) d = Math.min(reach * 0.999, Math.hypot(b.x - at.x, b.z - at.z));
     if (d < bd) { bd = d; best = b; }
   }
   return best;
@@ -1979,7 +1982,7 @@ function toggleStore(on = !storeOpen) {
 function openSettings(on) {
   $('settings').classList.toggle('hidden', !on);
   $('pause').classList.toggle('hidden', on || !paused);
-  if (on) { SET.render($('settings'), { aaStatus, onBack: () => openSettings(false) }); focusFirst($('settings')); }
+  if (on) { SET.render($('settings'), { aaStatus, vr: vr.on, onBack: () => openSettings(false) }); focusFirst($('settings')); }
   else if (paused) $('settings-open').focus();   // fb2 qa: B hands focus back to the Settings button
   else focusFirst($('pause'));
 }
@@ -2273,7 +2276,7 @@ const todoArrow = (() => {
 })();
 let todoKey = '', todoSeen = null, todoDoneT = 0, todoT = 0, basketStocked = false;
 function todoTarget(id) {
-  const ball = () => { const b = nearestBall(80); return b ? { x: b.x, z: b.z, y: 0.6, s: 0.6 } : null; };
+  const ball = () => { const b = nearestBall(80, false); return b ? { x: b.x, z: b.z, y: 0.6, s: 0.6 } : null; };
   if (id === 'pick') return ball();
   if (id === 'bank') return carrying() === 0 ? ball() : { x: SIM.STAND.x, z: SIM.STAND.z, y: 2.6, s: 1 };
   if (id === 'sign') { const sg = FIXTURE_BY_ID.sign; return me.wand ? { x: sg.x, z: sg.z, y: 3.4, s: 1 } : { x: WASH.STATION.x, z: WASH.STATION.z, y: 2.2, s: 1 }; }
@@ -2467,7 +2470,7 @@ function updateSpray(dt, now) {
   if (sprayHiss) sprayHiss.set(on ? 1 : 0);
   if (on) {
     const hand = vr.aim(), eye = hand?.pos ?? camera.position;   // ?vr: the washer sprays where my hand points it
-    if (hand) { sprayDir.copy(hand.dir); vr.buzz(0.25); } else camera.getWorldDirection(sprayDir);
+    if (hand) sprayDir.copy(hand.dir); else camera.getWorldDirection(sprayDir);
     // Owner notes: the droplets leave the nozzle tip (washerTool's 'nozzleTip') and fly to where the crosshair lands.
     const tipObj = fpGear.getObjectByName('nozzleTip');
     if (tipObj) tipObj.getWorldPosition(sprayFrom); else sprayFrom.set(0.34, -0.19, -1.47).applyQuaternion(camera.quaternion).add(camera.position);
@@ -2503,6 +2506,7 @@ function updateSpray(dt, now) {
     if (me.pitch < BOOTS.LOOK_DOWN && (me.grime ?? 0) > 0) best = 'self';   // looking down at your boots: the server rinses a layer every 1.5 s (washrules BOOTS.LOOK_DOWN)
     if (best) { if (washTarget !== best) { flushWash(now); washTarget = best; } washSecs += dt; }
     sprayHit = best;
+    if (hand) vr.buzz(best ? 0.45 : 0.18);   // the wand hums, and bites when it is on something
     sprayStats.frames++; if (best) sprayStats.hits++;
   }
   showRinse(sprayHit);

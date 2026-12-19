@@ -1,5 +1,6 @@
 // The ?vr spike on the real game, with a fake headset (no hardware needed).
-//   node scripts/vr-check.mjs [--preset muni3] [--shots <dir>] [--headful] [--quest]
+//   node scripts/vr-check.mjs [--preset muni3] [--shots <dir>] [--headful] [--quest] [--lefty]
+// --lefty saves the left hand as the tool hand first: the tool, the laser and the sticks all swap.
 // --quest sends a Quest browser's user agent, so Graphics Auto builds the console tier as it does on the headset.
 // From a worktree under .claude/, run it through a symlink (see APP.md, Range Rat²).
 //
@@ -27,7 +28,7 @@ const FAKE_XR = `(() => {
   const proj = (() => { const f = 1 / Math.tan(50 * Math.PI / 180), a = (W / 2) / H, n = 0.05, far = 3000;
     return new Float32Array([f / a, 0, 0, 0,  0, f, 0, 0,  0, 0, (far + n) / (n - far), -1,  0, 0, 2 * far * n / (n - far), 0]); })();
   const hand = (handedness, stick) => ({ handedness, targetRayMode: 'tracked-pointer', profiles: [], targetRaySpace: { hand: handedness }, gripSpace: {},
-    get gamepad() { const t = S.hands[handedness].trigger; return { mapping: 'xr-standard', axes: [0, 0, stick.x, stick.y], buttons: Array.from({ length: 6 }, (_, i) => ({ pressed: i === 0 && t, touched: false, value: i === 0 && t ? 1 : 0 })) }; } });
+    get gamepad() { const t = S.hands[handedness].trigger; return { mapping: 'xr-standard', axes: [0, 0, stick.x, stick.y], buttons: Array.from({ length: 6 }, (_, i) => { const on = (i === 0 && t) || (i === 3 && S.hands[handedness].stick); return { pressed: on, touched: false, value: on ? 1 : 0 }; }) }; } });
   class Layer { constructor() { this.framebuffer = null; this.framebufferWidth = W; this.framebufferHeight = H; }
     getViewport(v) { return { x: v.eye === 'left' ? 0 : W / 2, y: 0, width: W / 2, height: H }; } }
   class Session extends EventTarget {
@@ -50,6 +51,8 @@ const FAKE_XR = `(() => {
 })();`;
 
 const QUEST_UA = 'Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/36.0.0 Chrome/130.0.0.0 VR Safari/537.36';
+const LEFTY = args.includes('--lefty'), MAIN = LEFTY ? 'left' : 'right', OFFH = LEFTY ? 'right' : 'left';
+const SAVE_LEFTY = `try { localStorage.setItem('rangerat.settings.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('rangerat.settings.v1') || '{}'), vrHand: 'left' })); } catch {}`;
 const fails = [];
 const check = (ok, what, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${got === undefined ? '' : `  (${typeof got === 'string' ? got : JSON.stringify(got)})`}`); if (!ok) fails.push(what); };
 const deg = r => +(r * 180 / Math.PI).toFixed(1);
@@ -58,7 +61,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const server = await startServer(), browser = await startBrowser({ headful: args.includes('--headful') });
 let b = null;
 try {
-  b = await openPage(browser.port, server.base, { preset: opt('--preset', 'muni3'), xbox: false, ua: args.includes('--quest') ? QUEST_UA : null, query: '&vr', inject: [FAKE_XR] });
+  b = await openPage(browser.port, server.base, { preset: opt('--preset', 'muni3'), xbox: false, ua: args.includes('--quest') ? QUEST_UA : null, query: '&vr', inject: LEFTY ? [FAKE_XR, SAVE_LEFTY] : [FAKE_XR] });
   const shots = opt('--shots');
   const shot = async name => { if (!shots) return; mkdirSync(shots, { recursive: true });
     const { data } = await b.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 70 }); writeFileSync(join(shots, name + '.jpg'), Buffer.from(data, 'base64')); };
@@ -83,28 +86,28 @@ try {
   check(ink.solid > 200 && ink.colours > 8, 'the picture has the card on it, not a blank', ink);
   if (shots) writeFileSync(join(shots, 'card.png'), Buffer.from((await b.ev(`rr.vr.card.canvas.toDataURL('image/png')`)).split(',')[1], 'base64'));
   // Point my right hand at the card's main button: it takes the focus. Pull the trigger: the shift starts.
-  const POINT = sel => `(() => { const el = document.querySelector(${JSON.stringify(sel)}), q = el.getBoundingClientRect(), r = rr.vr.card.rect, m = rr.vr.card.mesh, h = __xr.hands.right;
+  const POINT = sel => `(() => { const el = document.querySelector(${JSON.stringify(sel)}), q = el.getBoundingClientRect(), r = rr.vr.card.rect, m = rr.vr.card.mesh, h = __xr.hands.${MAIN};
     const p = m.localToWorld(m.position.clone().set((q.left + q.width / 2 - r.left) / r.width - 0.5, 0.5 - (q.top + q.height / 2 - r.top) / r.height, 0));
     rr.vr.hands.worldToLocal(p); const dx = p.x - h.x, dy = p.y - h.y, dz = p.z - h.z; h.yaw = Math.atan2(-dx, -dz); h.pitch = Math.atan2(dy, Math.hypot(dx, dz)); return el.textContent.trim(); })()`;
   const label = await b.ev(POINT('#lobby [data-primary]')); await sleep(400);
   check(await b.ev(`document.activeElement === document.querySelector('#lobby [data-primary]')`), 'the laser focuses the button it points at', label);
   await shot('1b-lobby-laser');
-  await b.ev(`(__xr.hands.right.trigger = true)`); await sleep(200); await b.ev(`(__xr.hands.right.trigger = false)`);
+  await b.ev(`(__xr.hands.${MAIN}.trigger = true)`); await sleep(200); await b.ev(`(__xr.hands.${MAIN}.trigger = false)`);
   check(await b.waitFor("rr.crew.phase === 'shift'", 15), 'the trigger presses it: the shift starts');
-  await b.ev(`(__xr.hands.right.yaw = 0, __xr.hands.right.pitch = 0)`);
+  await b.ev(`(__xr.hands.${MAIN}.yaw = 0, __xr.hands.${MAIN}.pitch = 0)`);
   await clearCards(b); await sleep(600);
   v = await b.ev(VIEW);
 
   // In play the card is gone, the gear is in my right hand and the HUD is on its panels.
   const play = await b.ev(`(() => { const a = rr.vr.aim(), g = rr.vr.holder; let top = g; while (top.parent) top = top.parent;
     return { card: rr.vr.card.mesh.visible, gear: g.children.length, inScene: top.isScene, parent: g.parent?.userData.hand, board: rr.vr.board.mesh.visible, watch: rr.vr.watch.mesh.parent?.userData.hand, aim: a && { y: +a.pos.y.toFixed(2), dz: +a.dir.z.toFixed(2), dx: +a.dir.x.toFixed(2) } }; })()`);
-  check(!play.card && play.gear === 1 && play.inScene && play.parent === 'right', 'the tool is in my right hand', play);
-  check(play.board && play.watch === 'left', 'the prompts are on the board and the watch is on my left hand');
+  check(!play.card && play.gear === 1 && play.inScene && play.parent === MAIN, `the tool is in my ${MAIN} hand`, play);
+  check(play.board && play.watch === OFFH, `the prompts are on the board and the watch is on my ${OFFH} hand`);
   check(play.aim && play.aim.y > 1 && play.aim.y < 1.6, 'the tool aims along my hand', play.aim);
-  await b.ev(`(__xr.hands.right.yaw = -Math.PI / 2)`); await sleep(300);
+  await b.ev(`(__xr.hands.${MAIN}.yaw = -Math.PI / 2)`); await sleep(300);
   const aim2 = await b.ev(`(() => { const a = rr.vr.aim(), f = { x: -Math.sin(rr.me.yaw), z: -Math.cos(rr.me.yaw) }; return a.dir.x * -f.z + a.dir.z * f.x; })()`);
   check(Math.abs(Math.abs(aim2) - 1) < 0.05, 'turning my wrist turns the aim, not my view', +aim2.toFixed(2));
-  await b.ev(`(__xr.hands.right.yaw = 0)`);
+  await b.ev(`(__xr.hands.${MAIN}.yaw = 0)`);
 
   // Turn the head 90 degrees left and look down a little: the view and the game's own yaw and pitch follow.
   await b.ev(`(__xr.head.yaw = Math.PI / 2, __xr.head.pitch = -0.3)`); await sleep(400);
@@ -114,20 +117,28 @@ try {
   await shot('2-head-left');
 
   // Push the left stick forward: I walk the way the head looks.
-  await b.ev(`(__xr.left.y = -1)`); await sleep(1500);
+  await b.ev(`(__xr.${OFFH}.y = -1)`); await sleep(1500); await b.ev(`(__xr.${OFFH}.y = 0)`); await sleep(300);
   const w = await b.ev(VIEW), dx = w.meX - t.meX, dz = w.meZ - t.meZ, d = Math.hypot(dx, dz);
   const along = d ? (dx * -Math.sin(t.meYaw) + dz * -Math.cos(t.meYaw)) / d : 0;
-  check(d > 1 && along > 0.9, 'the left stick walks where I look', { metres: +d.toFixed(2), along: +along.toFixed(2) });
+  check(d > 1 && along > 0.9, 'the off-hand stick walks where I look', { metres: +d.toFixed(2), along: +along.toFixed(2) });
   check(Math.hypot(w.x - w.meX, w.z - w.meZ) < 0.05, 'the head moved with me');
+  // Sprinting closes the edges of the view in, and standing still opens them again.
+  await b.ev(`(__xr.head.yaw = -Math.PI / 2)`); await sleep(200);   // back the way I came: open ground
+  await b.ev(`(__xr.${OFFH}.y = -1)`); await sleep(300); await b.ev(`(__xr.hands.${OFFH}.stick = true)`); await sleep(900);
+  const run = await b.ev(`rr.vr.shade.material.uniforms.k.value`);
+  await b.ev(`(__xr.${OFFH}.y = 0, __xr.hands.${OFFH}.stick = false)`); await sleep(1800);
+  const still = await b.ev(`rr.vr.shade.material.uniforms.k.value`);
+  await b.ev(`(__xr.head.yaw = Math.PI / 2)`); await sleep(300);
+  check(run > 0.15 && still < 0.03, 'the vignette closes in at a sprint and opens when I stop', { run: +run.toFixed(2), still: +still.toFixed(2) });
   await shot('3-walked');
 
   // Hold the right stick: the view turns right in 30 degree snaps, never in between.
   const seen = new Set();
-  await b.ev(`(__xr.right.x = 1)`);
+  await b.ev(`(__xr.${MAIN}.x = 1)`);
   for (let i = 0; i < 12; i++) { await sleep(80); seen.add(Math.round(deg(wrap((await b.ev(VIEW)).yaw - w.yaw)))); }
-  await b.ev(`(__xr.right.x = 0)`); await sleep(300);
+  await b.ev(`(__xr.${MAIN}.x = 0)`); await sleep(300);
   const steps = [...seen].map(a => ((-a % 360) + 360) % 360);
-  check(seen.size > 1 && steps.every(a => a % 30 === 0), 'the right stick turns in 30 degree snaps', steps);
+  check(seen.size > 1 && steps.every(a => a % 30 === 0), 'the tool-hand stick turns in 30 degree snaps', steps);
 
   // Tracking drops out for a moment (the headset comes off): my heading holds.
   const h0 = await b.ev(VIEW); await b.ev(`(__xr.lost = true)`); await sleep(400);

@@ -253,20 +253,28 @@ right stick turns in 30 degree snaps. The pure rules are in
 
 The controllers hang off `hands`, a group that keeps the rig's last pose
 and is never reset, so the game can ask where a hand is mid-frame. The
-right hand carries `fpGear`. `vr.aim()` is that hand's ray, and the
-washer sprays along it. Other tools still aim by gaze.
+tool hand carries `fpGear`. `vr.aim()` is that hand's ray, and the
+washer sprays along it. A pick-up takes the ball in reach nearest the
+spot that hand points at (`vr.point`), so the server's reach rule is
+untouched. The tool hand's grip is Interact. `tactile()` and the spray
+pulse the tool hand, and a knock-down pulses both.
+
+Settings shows three more rows with `?vr`: turning (snap or smooth),
+the comfort vignette, and the tool hand. Left swaps the two controllers
+whole in `xrPad`, and `dress()` moves the tool and the watch.
 
 A headset cannot show HTML. `web/js/vrpanel.js` paints the open card
 (`menuRoot()`, a story card, the day's beats) into a texture through an
 SVG `foreignObject` with the page's own stylesheets, so a new card needs
 nothing extra. The laser maps a hit back to the page and focuses or
 clicks the real element. The kitchen, garage and chest overlays are not
-shown yet. The prompt board and the watch read the HUD's text by element
+shown yet: they draw on canvases, which the mirror repaints only when
+the DOM changes. The prompt board and the watch read the HUD's text by element
 id five times a second.
 
 `node scripts/vr-check.mjs --shots <dir>` drives the mode with a fake
 headset (run it through a symlink from a worktree, as for
-`ratsq-check.mjs`). It proves the wiring only. Frame rate and comfort
+`ratsq-check.mjs`). `--lefty` runs it left-handed. It proves the wiring only. Frame rate and comfort
 need a real headset.
 
 Graphics Auto gives a Quest's browser the Xbox tier (`isQuest` in
