@@ -16,7 +16,7 @@
 // Menus. While a card is up, its picture floats ahead of me. The right hand's laser focuses what it points at and the
 // trigger clicks it, through the real page element, so the game's own handlers run. The stick and A work as on a pad.
 import * as THREE from 'three';
-import { VR, ARM, COACH, wrap, snapTurn, xrPad, vrWords, otherHand, tipped, vignetteFor, groundPoint, armStrike, coachSay, coachDone, coachSignals } from './vrrules.js';
+import { VR, ARM, COACH, wrap, snapTurn, xrPad, vrWords, otherHand, tipped, vignetteFor, groundPoint, armStrike, coachSay, coachDone, coachSignals, handTags, looksAt } from './vrrules.js';
 import { isQuest } from './perf.js';
 import { createDomMirror, createTextPanel } from './vrpanel.js';
 
@@ -58,7 +58,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.012, 0.08).translate(0, 0.03, 0.12), strap));
   arm.add(watch.mesh);
   // Both hands, always: a work glove on each controller, and a plain sleeve behind the one that holds the tool.
-  const hide = new THREE.MeshLambertMaterial({ color: 0xd8a657 }), cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.046, 0.3, 10).rotateX(Math.PI / 2).translate(0, -0.012, 0.25), sleeve);
+  const hide = new THREE.MeshLambertMaterial({ color: 0xd8a657 }), cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.14, 10).rotateX(Math.PI / 2).translate(0, -0.012, 0.17), sleeve);   // short: a raised hand must not poke a sleeve in my face
   const glove = () => {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.034, 0.1).translate(0, -0.012, 0.05), hide),   // the palm
@@ -98,6 +98,8 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   const ctrl = [0, 1].map(i => {
     const c = xr.getController(i);
     const g = glove(); c.add(g);
+    const tag = createTextPanel({ doc, w: 512, h: 400, face: 'rgba(12,21,18,0.88)' });   // what this hand's buttons do, when I look at it
+    tag.mesh.scale.set(0.15, 0.117, 1); tag.mesh.position.set(0, 0.11, -0.02); tag.mesh.visible = false; c.add(tag.mesh); c.userData.tag = tag;
     c.addEventListener('connected', ev => { c.userData.hand = ev.data?.handedness; g.scale.x = c.userData.hand === 'left' ? -1 : 1; });
     c.addEventListener('disconnected', () => { c.userData.hand = null; });
     c.userData.glove = g; hands.add(c); return c;
@@ -207,6 +209,14 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     if (coachI >= COACH.length) { kept.set(true); coachEnd = t + 7000; }
   }
   const coachLines = t => coachSay(coachI, lefty()) ?? (t < coachEnd ? ['', 'That is everything', `${lefty() ? 'B' : 'Y'}, then Controls, shows it again`] : null);
+  function tags(tool) {
+    o3.set(-Math.sin(headYaw) * Math.cos(headPitch), Math.sin(headPitch), -Math.cos(headYaw) * Math.cos(headPitch));
+    for (const c of ctrl) {
+      const tag = c.userData.tag, on = c.visible && !!c.userData.hand && settings().vrTags !== false && !swing?.on() && looksAt(o3, v.copy(c.position).sub(headLocal), tag.mesh.visible);
+      tag.mesh.visible = on;
+      if (on) { tag.mesh.lookAt(head); tag.set(handTags(c === tool, lefty(), cardUp).map((text, i) => ({ text, size: 58, color: i % 2 ? '#fff' : '#ffe9a8' }))); }
+    }
+  }
   function touches(t, tool, busy) {
     if (!tool || busy) return;   // the latches stay set: a hand lost behind the head must not swap again as it flickers back
     // the watch: both hands hang off the same group, so their own positions compare
@@ -319,6 +329,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       motion(t, right, menuUp || seated);
       touches(t, right, cardUp || cine());
       coach(t, dt, right, !cardUp && !cine() && up($('hud')));
+      tags(right);
       if (me.down > 0 && !wasDown && !settings().reduceMotion) api.buzz(1, 220, true, true);   // knocked flat: both hands feel it
       wasDown = me.down > 0;
       hud(t, dt, menuUp);

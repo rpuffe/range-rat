@@ -131,3 +131,15 @@ test('a pour is a hand tipped over, not one that points down', async () => {
   assert.equal(tipped(0.5, 0.6, true), true); // still tipped until nearly level
   assert.equal(tipped(0.2, 0.9, true), false);
 });
+
+test('each hand can say what its buttons do, and only when looked at', async () => {
+  const { handTags, looksAt } = await import('../web/js/vrrules.js');
+  assert.deepEqual(handTags(true).slice(0, 3), ['Trigger  use', 'A  interact', 'B  back']);
+  assert.deepEqual(handTags(false, true).slice(1, 3), ['A  shop', 'B  menu']);
+  assert.deepEqual(handTags(true, false, true)[1], 'A  OK');
+  const fwd = { x: 0, y: 0, z: -1 };
+  assert.equal(looksAt(fwd, { x: 0, y: -0.05, z: -0.4 }), true);
+  assert.equal(looksAt(fwd, { x: 0.2, y: -0.3, z: -0.35 }), false);          // a hand at rest by my side
+  assert.equal(looksAt(fwd, { x: 0.18, y: -0.1, z: -0.4 }, true), true);    // once shown it stays a little longer
+  assert.equal(looksAt(fwd, { x: 0, y: 0, z: -2 }), false);                 // not from across the yard
+});

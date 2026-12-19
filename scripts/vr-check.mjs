@@ -259,6 +259,12 @@ try {
   const holst = await b.ev(`({ n: rr.vr.holsters, hand: rr.me.hand })`);
   check(holst.n === 1, 'a reach over the shoulder asks for one swap (the crew here may own one tool)', { ...holst, was: hand0 });
 
+  // Look at a hand and its buttons are named over it. Look away and the tag goes.
+  const tagOn = `rr.vr.hands.children.filter(c => c.userData.tag?.mesh.visible).length`;
+  const tag0 = await b.ev(tagOn);
+  await put(MAIN, { x: 0, y: -0.05, z: -0.4 }); await sleep(300); const tag1 = await b.ev(tagOn); await shot('9-hand-tag'); await back(MAIN); await sleep(300);
+  check(tag0 === 0 && tag1 === 1 && await b.ev(tagOn) === 0, 'a hand names its buttons while I look at it', { tag0, tag1 });
+
   // Tip the hand over, as if emptying a bucket: one pour is asked for, and none while the hand stays tipped or points down.
   await b.ev(`(rr.vr.tips = 0, __xr.hands.${MAIN}.pitch = -1.4, true)`); await sleep(400);
   const aimedDown = await b.ev(`rr.vr.tips`);

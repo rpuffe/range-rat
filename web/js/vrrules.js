@@ -109,3 +109,14 @@ export const vrControlsHtml = (lefty = false) => `<h1>Headset controls</h1>
 <div class="cx-keys">${vrControls(lefty).map(([title, rows]) => `<div><h3>${esc(title)}</h3>${rows.map(([k, what]) => `<div class="cx-row"><kbd>${esc(k)}</kbd><span>${esc(what)}</span></div>`).join('')}</div>`).join('')}</div>
 <p class="cx-rule">In the cart: both triggers drive, the ${names(lefty).off} stick steers, ${names(lefty).A} gets out. Reach over your shoulder to swap too. At the bucket, tip your hand over to pour.</p>
 <div class="row"><button type="button" id="controls-back" data-primary>Back</button><button type="button" id="controls-coach" class="quiet">Walk me through it again</button></div>`;
+
+// What each button does, as a short tag that shows over a hand when I look at it. card: a card is up.
+const HAND_TAGS = {
+  tool: [['Trigger', 'use'], ['{A}', 'interact'], ['{B}', 'back'], ['Grip', 'swap'], ['Stick', 'turn · knife']],
+  off: [['Stick', 'walk'], ['{X}', 'shop'], ['{Y}', 'menu'], ['Trigger', 'brake'], ['Grip', 'call']],
+  toolCard: [['Trigger', 'choose'], ['{A}', 'OK'], ['{B}', 'back'], ['Grip', 'next page']],
+  offCard: [['Stick', 'move'], ['{Y}', 'menu'], ['Grip', 'page back']],
+};
+export const handTags = (tool, lefty = false, card = false) => HAND_TAGS[(tool ? 'tool' : 'off') + (card ? 'Card' : '')].map(([k, what]) => `${fill(k, lefty)}  ${what}`);
+// Am I looking at it? fwd is the way the head faces (unit), d the way from the head to the thing. Easier to keep than to get.
+export const looksAt = (fwd, d, was = false) => { const len = Math.hypot(d.x, d.y, d.z); return len > 0.05 && len < 0.8 && (fwd.x * d.x + fwd.y * d.y + fwd.z * d.z) / len > (was ? 0.86 : 0.93); };
