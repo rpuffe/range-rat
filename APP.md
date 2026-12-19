@@ -256,8 +256,18 @@ and is never reset, so the game can ask where a hand is mid-frame. The
 tool hand carries `fpGear`. `vr.aim()` is that hand's ray, and the
 washer sprays along it. A pick-up takes the ball in reach nearest the
 spot that hand points at (`vr.point`), so the server's reach rule is
-untouched. The tool hand's grip is Interact. `tactile()` and the spray
-pulse the tool hand, and a knock-down pulses both.
+untouched. `tactile()` and the spray pulse the tool hand, and a
+knock-down pulses both.
+
+The buttons are `XR_BTN` in `vrrules.js`. The tool hand does things:
+trigger uses what you hold, A is Interact (and the pad's A, which floats
+you up in water), B backs out, the grip swaps what you hold, the stick's
+click is the knife. The other hand is the extras: trigger brakes the
+cart, grip is Call, X opens the shop, Y the pause card. With a card up
+`XR_CARD` applies instead: A is only OK, the grips page, X is nothing.
+When a card opens or closes, `pads()` reports no buttons until all are
+let go. The PA card is a line on the board, not a card: it must not take
+the hands. `vrWords` rewrites the HUD's pad glyphs as these names.
 
 At a bay the tool hand holds a club. Hold the trigger and swing: the
 hand's best speed the way you aim is the power (`armStrike`, 5 m/s is
@@ -267,14 +277,17 @@ A fast move of the hand calls `knifeSlash`, whose own rule decides. Driving, `pl
 way it drives (`seat` in `createVR`), not on the chase camera. Jump is
 off while presenting. Floating up in water is separate and stays.
 
-During a flyover (`cine`) the rig always follows the game's camera, the
-briefing card rides with the rig, and the near plane goes out to 0.4 m (the vignette sits at 0.5).
-The mowing stripes sit 5 mm over the grass and flash from that height
-with the near plane at 5 cm.
+During a flyover (`cine`) the rig always follows the game's camera and
+the briefing card rides with the rig. The driver's own model is hidden
+from its driver. A view that draws its own scene (`views.stage()`) is
+drawn through `vr.stageCam`, an eye parked at that view's camera: its
+camera has no parent, so the headset would otherwise sit at the scene's
+origin.
 
 Settings shows three more rows with `?vr`: turning (snap or smooth),
 the comfort vignette, and the tool hand. Left swaps the two controllers
-whole in `xrPad`, and `dress()` moves the tool and the watch.
+whole in `xrPad`, and `dress()` moves the tool and the arm with the
+watch. The watch shows the cash, the clock and the shop and menu buttons.
 
 A headset cannot show HTML. `web/js/vrpanel.js` paints the open card
 (`menuRoot()`, a story card, the day's beats) into a texture through an
@@ -292,3 +305,15 @@ need a real headset.
 
 Graphics Auto gives a Quest's browser the Xbox tier (`isQuest` in
 `web/js/perf.js`). Add `--quest` to the check to build that tier.
+
+## Ground flicker and walkers
+
+The ground plane has a polygon offset that pushes it back in depth. The
+fairway lies 5 mm above it, and from a height the two flickered: about
+6,900 pixels a frame from 60 m up, 35 with the offset. Keep the offset
+when changing the ground material.
+
+Other players and the hired help are drawn by `web/js/walkers.js`, one
+snapshot behind and at a steady pace between the server's ten snapshots
+a second. Easing toward the newest spot made them lunge and slow.
+

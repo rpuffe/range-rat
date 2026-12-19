@@ -1,7 +1,7 @@
 // The pure parts of the ?vr spike (vr.js), kept apart from three.js so Node can test them (test/vr.test.mjs).
 import { BTN } from './pad.js';
 
-export const VR = { SNAP: Math.PI / 6, MINE: 0.35, SEAT_EYE: 1.75, FILM_NEAR: 0.4 };
+export const VR = { SNAP: Math.PI / 6, MINE: 0.35, SEAT_EYE: 1.5 };   // SEAT_EYE: sat on the bench, well under the cart's roof (2.15)
 
 // The comfort vignette: how far the edges of the view close in (0..1) for a walking speed in m/s. Nothing below a
 // stroll, about a third at a walk, full at a sprint.
@@ -39,15 +39,31 @@ export function snapTurn(pending, delta, step = VR.SNAP) {
 // gamepad for readPad. null when no controller has a gamepad: an Xbox pad on a PC headset is then read as usual.
 // The main hand holds the tool: its trigger uses it and its grip is Interact (you squeeze to work a thing). The other
 // hand walks. lefty swaps the two hands whole.
+// Touch controllers -> the pad the game already reads. The hand that holds the tool does things: its trigger uses
+// what I hold, A works whatever is in front of me (Interact; it is also the pad's A, which floats me up in water),
+// B backs out, the grip swaps what I hold and the stick's click is the knife. The other hand is the extras: its
+// trigger brakes the cart, its grip is Call, X opens the shop and Y the pause card. With a card up A is only "OK",
+// the grips page, and X is nothing (the D-pad would move the focus).
 const XR_BTN = {
-  left: [[0, BTN.LT], [1, BTN.LB], [3, BTN.LS], [4, BTN.X], [5, BTN.Y]],
-  right: [[0, BTN.RT], [1, BTN.X], [3, BTN.RS], [4, BTN.A], [5, BTN.B]],
+  left: [[0, BTN.LT], [1, BTN.LB], [3, BTN.LS], [4, BTN.UP], [5, BTN.MENU]],
+  right: [[0, BTN.RT], [1, BTN.Y], [3, BTN.RS], [4, BTN.A], [4, BTN.X], [5, BTN.B]],
 };
+const XR_CARD = {
+  left: [[0, BTN.LT], [1, BTN.LB], [3, BTN.LS], [5, BTN.MENU]],
+  right: [[0, BTN.RT], [1, BTN.RB], [3, BTN.RS], [4, BTN.A], [5, BTN.B]],
+};
+// The HUD's prompts name the pad's buttons. In the headset they are said as the Touch buttons that do them.
+export function vrWords(text, lefty = false) {
+  const [a, b, shop, menu] = lefty ? ['X', 'Y', 'A', 'B'] : ['A', 'B', 'X', 'Y'];
+  return String(text ?? '')
+    .replace(/RT\s*\/\s*LT/g, 'Triggers').replace(/\bRT\b/g, 'Trigger').replace(/\bLT\b/g, 'Other trigger').replace(/\bLB\b/g, 'Other grip').replace(/\bRB\b/g, 'Grip')
+    .replace(/D-pad ↑/g, shop).replace(/☰/g, menu).replace(/[ⓍⒶ]/g, a).replace(/Ⓑ/g, b).replace(/Ⓨ/g, 'Grip').replace(/\bL-click\b/g, 'Stick click').replace(/\bR-click\b/g, 'Turn-stick click');
+}
 export const otherHand = side => side === 'left' ? 'right' : side === 'right' ? 'left' : side;
-export function xrPad(sources, lefty = false) {
+export function xrPad(sources, lefty = false, card = false) {
   let pad = null;
   for (const s of sources ?? []) {
-    const gp = s?.gamepad, side = lefty ? otherHand(s?.handedness) : s?.handedness, map = XR_BTN[side];
+    const gp = s?.gamepad, side = lefty ? otherHand(s?.handedness) : s?.handedness, map = (card ? XR_CARD : XR_BTN)[side];
     if (!gp || !map) continue;
     pad ??= { id: 'xr', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) };
     const o = side === 'left' ? 0 : 2;
