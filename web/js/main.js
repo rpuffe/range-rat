@@ -14,6 +14,7 @@ import { KIT } from './returnkit.js';
 import { groundShade, shadeTexture } from './groundshade.js';
 import { createSky } from './sky.js';
 import { readPad, BTN, navTargets, navPick } from './pad.js';
+import { createVR } from './vr.js';
 import { btn as bind, pageStep, titleHint, storeHint, driveHint, storyKeys } from './bindings.js';                                 // fb2 input: the one button map (every hint is generated from it)
 import { newJump, stepJump } from './jump.js';                                         // fb2 input: the hop
 import { inputHooks } from './inputhooks.js';                                          // fb2 input: hooks for the washer and dive lanes
@@ -738,6 +739,7 @@ function removeMate(id) {
 
 // ---------------------------------------------------------------- me
 const me = { id: null, x: SIM.SPAWN.x, z: SIM.SPAWN.z, yaw: Math.PI / 2, pitch: -0.2, pocket: 0, down: 0, placed: false };
+const vr = createVR({ renderer, camera, scene, me, search: location.search, onEnd: () => resize() });   // ?vr: the headset spike (vr.js)
 let crew = { phase: 'lobby', day: 1, shiftT: 0, shiftSecs: SIM.SHIFT_SECS, cash: 0, players: [] };
 let link = null, seat = null, report = null, paused = false;
 const nameOf = id => crew.players.find(p => p.id === id)?.name ?? 'Someone';
@@ -2073,7 +2075,7 @@ const padlog = createPadlog(new URLSearchParams(location.search).has('padlog'));
 const padMode = createEmulationKeeper({ nav: navigator, targets: [window, document] });
 function pollPad(dt) {
   padMode.tick(dt);
-  pad = readPad(navigator.getGamepads?.(), pad, keyPad.held(performance.now()));
+  pad = readPad(vr.pads(navigator.getGamepads?.()), pad, keyPad.held(performance.now()));
   if (dayBeats.up) {   // wave 4: the day's beats eat the pad: Ⓐ next, Ⓑ to the report
     if (pad?.active) { document.body.classList.add('pad'); lastInput = 'pad'; }
     if (pad?.pressed[BTN.A]) dayBeats.next();
@@ -2600,6 +2602,7 @@ function deckCamPad(p) {
 
 function frameBody(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  vr.begin();
   sweep.update(now / 1000, dt);   // round 11: the ×N fades after the sweep
   const [px, py] = pollPad(dt);
 
@@ -2928,11 +2931,12 @@ function frameBody(now) {
   props.tick(dt, sceneT, crew.phase === 'shift' ? crew.shiftT / crew.shiftSecs : crew.phase === 'report' ? 1 : 0);   // station details (props.js)
   perf.tick(now);
   window.rr?.shotCam?.(camera);   // ?debug only: overview shots place the camera here (nothing sets it in play)
+  vr.place();
   const stage = views?.stage();   // Range Rat²: a view may show its own scene instead of the range (views/ratsq.js)
   if (!chestCheck.isOpen) renderer.render(stage?.scene ?? scene, stage?.camera ?? camera);   // fb4 chest: the check's overlay covers the whole screen; skip the 3D frame under it
 }
 // The perf lane (glguard.js): the next frame is asked for first, so one throw can never freeze the picture for good.
-const frame = guardFrame(frameBody, { render: () => renderer.render(scene, camera) });
+const frame = guardFrame(frameBody, { render: () => renderer.render(scene, camera), raf: vr.on ? () => {} : undefined });   // ?vr: three.js drives the loop, so a headset's frames reach it
 // A lost WebGL context: a note while it's out, Low graphics once it's back, a reload (the seat rejoins) if it stays lost.
 guardContext({ canvas, onLost: () => toast('Graphics reset. One moment...', 4), onRestored: () => { perf.setGraphics('low'); toast('Back. Graphics set to Low.', 3); } });
 // Round-2 features (round2.js) get the things main.js owns.
@@ -2965,7 +2969,7 @@ const props = createProps({ scene, camera, renderer, perf, sky, me, cartViews, f
 const dusk = createDusk({ scene, camera, me, others, balls, crew: () => crew, buildPerson, animatePerson, perf, settings: SET.get, fpGear, myGear,
   quiet: () => sayer.busy('STAMP', 'MEMO') || sayer.visible?.key === 'rally' });   // playthrough 5 B3: the pill steps aside
 SET.set({});   // re-apply saved settings now the PA exists
-requestAnimationFrame(frame);
+if (vr.on) renderer.setAnimationLoop(frame); else requestAnimationFrame(frame);
 // Textures and preloading: once the textures are in, build every venue's group (hidden) and compile every shader
 // behind the title card, so the first shift and a venue's reveal don't hitch. Never blocks a join. ?noprewarm: A/B.
 if (!/[?&]noprewarm/.test(location.search)) TEX.ready.then(() => prewarm({ renderer, scene, camera, sun: sky.sun, build: [r2.venueParts.prebuild], onProgress: k => loadBar(0.7 + 0.3 * k) }))
@@ -2974,7 +2978,7 @@ if (!/[?&]noprewarm/.test(location.search)) TEX.ready.then(() => prewarm({ rende
 else TEX.ready.then(() => loadBar(1));
 
 // Dev hook: /?debug exposes live state for poking at from the console.
-if (new URLSearchParams(location.search).has('debug')) window.rr = { geoCacheStats /* recs #8 */, interactPress, interactRelease /* fb4 lead: smoke holds Interact */, chestCheck /* fb4 chest */, garage /* fb4 games: garage.debug for scripts/flows.mjs */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, get report() { return report; }, dayBeats, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
+if (new URLSearchParams(location.search).has('debug')) window.rr = { vr, geoCacheStats /* recs #8 */, interactPress, interactRelease /* fb4 lead: smoke holds Interact */, chestCheck /* fb4 chest */, garage /* fb4 games: garage.debug for scripts/flows.mjs */, cave, me, jmp, openControls, balls, others, act, interact, cartPose, cartViews, pressAct, releaseAct, get crew() { return crew; }, get report() { return report; }, dayBeats, startShift, get link() { return link; }, camera, sprayStats, todoArrow, say: sayer, ballReturn, fieldReturns, deckCam, onDeckFall, pauseGoals,
   scene, mowe, renderer, perf, knifeView, SFX /* fb4-finale: scripts/finale-video.mjs records the music */, flyDragon, get dragon() { return dragon; } /* fb4 dragon */, eggs /* fb4 eggs */ };   // round 14 #0e: scripts/smoke.mjs reads the mower root; scripts/xbox-stress.mjs reads renderer.info
 // ?signs: draw each sign's facing and log any mesh whose world normal disagrees with signs.js (loaded only then).
 if (new URLSearchParams(location.search).has('signs')) import('./signsdebug.js').then(m => m.installSignDebug({ scene, venue: () => crew ? (crew.endless ? 6 : crew.venue ?? 0) : 0 }));

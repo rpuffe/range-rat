@@ -142,6 +142,7 @@ export function createPerf({ renderer, ua = '', graphics = 'auto', search = '', 
   // ---- renderer / hooks application --------------------------------------------
   function size(width = w, height = h) {
     w = width; h = height;
+    if (renderer.xr?.isPresenting) return;   // ?vr: the headset owns the frame's size
     renderer.setPixelRatio(pixelRatioFor(profile, win.devicePixelRatio, h, profile.dynRes ? dyn.scale : 1));
     renderer.setSize(w, h, false);
   }

@@ -239,3 +239,22 @@ dividers are one InstancedMesh of a small merged panel, and
 `live.setBays` still sets its count. Keep the bay openings clear between
 the low rail and the beam. The budgets are pinned in
 `test/deckkit.test.mjs`.
+
+## Headset (`?vr`, a spike)
+
+`?vr` adds an Enter VR button and lets three.js drive the frame loop.
+Without it nothing changes. `web/js/vr.js` parents the camera to a rig.
+Each frame `begin()` resets the rig, so the game's camera code runs as on
+a screen, and writes the head's yaw and pitch into `me`. `place()` then
+gives the rig the game camera's position and yaw, and three.js puts the
+head on top. Pitch and roll from the game are dropped on purpose. The
+right stick turns in 30 degree snaps. The pure rules are in
+`web/js/vrrules.js`.
+
+The HUD and menus are HTML, so they do not show in a headset yet. Start
+the shift on the flat page, then press Enter VR.
+
+`node scripts/vr-check.mjs --shots <dir>` drives the mode with a fake
+headset (run it through a symlink from a worktree, as for
+`ratsq-check.mjs`). It proves the wiring only. Frame rate and comfort
+need a real headset.
