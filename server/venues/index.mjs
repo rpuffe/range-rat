@@ -63,6 +63,7 @@ import happyhour from './happyhour.mjs';   // council round 14 #2 (builder 2): H
 //
 import washables from './washables.mjs';   // fb2-washables: muddy boots, and the weird things to wash at every venue
 import robot from './robot.mjs';   // fb4-robot: GERALD, the range robot (Stadium on)
+import shack from './shack.mjs';   // the Rat Shack: the inside of the Rat Cabin (web/js/shack/rules.js)
 //
 
 export const MODULES = [
@@ -90,6 +91,7 @@ export const MODULES = [
   //
   washables,
   robot,
+  shack,
 ];
 
 export const HOOKS = ['init', 'startShift', 'tick', 'endShift', 'serve', 'ping', 'knockDown', 'input', 'launchMod', 'onRest',
