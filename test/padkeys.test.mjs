@@ -125,7 +125,7 @@ test('every control on a mixed card can be reached, and can get back (no trap)',
 // ---- the wiring (a source scan, like test/pad.test.mjs)
 test('main.js: key-buttons join the pad snapshot, and D-pad up still opens the shop', () => {
   const main = src('js/main.js');
-  assert.match(main, /readPad\(navigator\.getGamepads\?\.\(\), pad, keyPad\.held\(performance\.now\(\)\)\)/);
+  assert.match(main, /readPad\(vr\.pads\(navigator\.getGamepads\?\.\(\)\), pad, keyPad\.held\(performance\.now\(\)\)\)/);
   assert.match(main, /if \(pad\.pressed\[BTN\.UP\]\) toggleStore\(true\);/);
   assert.match(main, /const kb = padKeyButton\(e, padKeyOpts\(\)\);\s*\n\s*if \(kb >= 0\) \{ keyPad\.press\(kb, performance\.now\(\)\); e\.preventDefault\(\); return; \}/);
   assert.match(main, /if \(!pad\) \{ rtSpray = false; navHeld = 0;/, "a pad's first press is not held off");
