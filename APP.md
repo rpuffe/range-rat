@@ -258,3 +258,6 @@ the shift on the flat page, then press Enter VR.
 headset (run it through a symlink from a worktree, as for
 `ratsq-check.mjs`). It proves the wiring only. Frame rate and comfort
 need a real headset.
+
+Graphics Auto gives a Quest's browser the Xbox tier (`isQuest` in
+`web/js/perf.js`). Add `--quest` to the check to build that tier.

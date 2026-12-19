@@ -1,5 +1,6 @@
 // The ?vr spike on the real game, with a fake headset (no hardware needed).
-//   node scripts/vr-check.mjs [--preset muni3] [--shots <dir>] [--headful]
+//   node scripts/vr-check.mjs [--preset muni3] [--shots <dir>] [--headful] [--quest]
+// --quest sends a Quest browser's user agent, so Graphics Auto builds the console tier as it does on the headset.
 // From a worktree under .claude/, run it through a symlink (see APP.md, Range Rat²).
 //
 // FAKE_XR stands in for the browser's WebXR device: two eyes side by side on the page's own canvas, a head the script
@@ -44,6 +45,7 @@ const FAKE_XR = `(() => {
     addEventListener() {}, removeEventListener() {} } });
 })();`;
 
+const QUEST_UA = 'Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/36.0.0 Chrome/130.0.0.0 VR Safari/537.36';
 const fails = [];
 const check = (ok, what, got) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${got === undefined ? '' : `  (${typeof got === 'string' ? got : JSON.stringify(got)})`}`); if (!ok) fails.push(what); };
 const deg = r => +(r * 180 / Math.PI).toFixed(1);
@@ -52,7 +54,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const server = await startServer(), browser = await startBrowser({ headful: args.includes('--headful') });
 let b = null;
 try {
-  b = await openPage(browser.port, server.base, { preset: opt('--preset', 'muni3'), xbox: false, query: '&vr', inject: [FAKE_XR] });
+  b = await openPage(browser.port, server.base, { preset: opt('--preset', 'muni3'), xbox: false, ua: args.includes('--quest') ? QUEST_UA : null, query: '&vr', inject: [FAKE_XR] });
   const shots = opt('--shots');
   const shot = async name => { if (!shots) return; mkdirSync(shots, { recursive: true });
     const { data } = await b.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 70 }); writeFileSync(join(shots, name + '.jpg'), Buffer.from(data, 'base64')); };
