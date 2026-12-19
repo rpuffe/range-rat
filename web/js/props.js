@@ -28,8 +28,9 @@ import { detailFor, emit, wetStep, sagPoints, rollAngle, gaugeAngle, ease, throt
 import { createStations, findStations, REVEAL } from './stations.js';   // owner notes: the washer and shed appear when they matter
 import { sharedConfetti, confettiCount } from './confetti.js';
 import { MUD, SURF, visibleMud, mudField, mudSurface, paintClean, matAt, matUV, cameClean } from './mud.js';
-import { NOZZLE } from './upgradevis.js';   // fb3-vis: the wand nozzle by tier
+import { nozzleGeometry } from './nozzlekit.js';   // fb3-vis: the wand nozzle by tier, a shape each
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
+import { buildDashes } from './targetkit.js';
 
 const TAU = Math.PI * 2;
 
@@ -270,18 +271,8 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
   }
 
   {
-    // Target greens: a white collar ring and a dashed yardage ring, flat on the grass.
-    if (D.rings) {
-      const ringTex = canvasTex(128, 8, (g, w, h) => { g.fillStyle = '#fff'; for (let i = 0; i < 24; i++) g.fillRect(i * w / 24, 0, w / 48, h); }, { srgb: false, repeat: [1, 1] });
-      const rad = [6, 7, 7], solid = [], dash = [];
-      MAP.FLAGS.forEach((f, i) => {
-        const r = rad[i] ?? 6;
-        solid.push([new THREE.RingGeometry(r * 1.22, r * 1.22 + 0.18, 48).rotateX(-Math.PI / 2), mtx(f.x, 0.022, f.z)]);
-        dash.push([new THREE.RingGeometry(r * 1.9, r * 1.9 + 0.22, 64, 1).rotateX(-Math.PI / 2), mtx(f.x, 0.022, f.z)]);
-      });
-      const ringMat = extra => new THREE.MeshBasicMaterial({ color: 0xf4f1e6, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, ...extra });
-      scene.add(new THREE.Mesh(merge(solid), ringMat({ opacity: 0.55 })), new THREE.Mesh(merge(dash), ringMat({ opacity: 0.45, alphaMap: ringTex })));
-    }
+    // Target greens: the dashed ring round each (targetkit.js). One opaque mesh; the bullseyes are terrain.js's.
+    if (D.rings) scene.add(buildDashes());
   }
 
   // Solid cloud banks with baked cool undersides. Fixed headings give
@@ -442,7 +433,7 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
     wand.tipObj = g.getObjectByName('nozzleTip');
     wand.coupling = g.getObjectByName('hose-coupling');
     wand.needle = g.getObjectByName('pressure-needle');
-    wand.nozzle = add(g, new THREE.CylinderGeometry(0.042, 0.042, 0.035, 12), red.clone(),
+    wand.nozzle = add(g, nozzleGeometry(0), new THREE.MeshLambertMaterial({ vertexColors: true }),   // nozzlekit.js: a shape a tier
       wand.tipObj.position.x, wand.tipObj.position.y, wand.tipObj.position.z + 0.067, { rx: Math.PI / 2 });
     wand.nozzleTier = -1;
     const coneMat = new THREE.MeshBasicMaterial({ color: 0x81dbff, transparent: true, opacity: 0, depthWrite: false, side: THREE.FrontSide, blending: THREE.AdditiveBlending });
@@ -975,8 +966,7 @@ varying vec2 vMudUv; varying vec2 vMemUv; varying float vMudV; uniform sampler2D
       wand.coneMat.opacity = wand.recoil * (0.48 + Math.random() * 0.09);
       const foamK = (st.up?.wand ?? 0) >= 3 ? 2.4 : 1;   // owner playtest 3 §5.1: the foam cannon's cone is wide (builder 4)
       if (wand.nozzle && wand.nozzleTier !== (st.up?.wand ?? 0)) {   // fb3-vis: the nozzle shows the wand row (upgradevis.js)
-        wand.nozzleTier = st.up?.wand ?? 0; const k = NOZZLE[Math.min(NOZZLE.length - 1, wand.nozzleTier)];
-        wand.nozzle.material.color.setHex(k.c); wand.nozzle.scale.set(k.r, k.l, k.r);
+        wand.nozzleTier = st.up?.wand ?? 0; wand.nozzle.geometry = nozzleGeometry(wand.nozzleTier);
       }
       wand.cone.scale.set(foamK, foamK, 1);
       // The nozzle tip in the world (owner notes: the spray must come out of the nozzle): main.js's 'nozzleTip'.

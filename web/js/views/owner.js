@@ -2,15 +2,15 @@
 // Board frame and the carts (one stripe a Rat, in join order); the statue is a bronze Rat holding Ball No. 1 by the
 // stand, the crew's names on the plinth. The rules live in web/js/owner.js (pure) and server/crew.mjs.
 // Xbox: the paint is vertex colour on one merged mesh per surface (stand, Board trim, each cart: no textures); the
-// statue is one merged mesh (< 2k triangles) plus its name plate (off on the low tier).
+// statue is one merged mesh (statuekit.js, < 2k triangles) plus its name plate (off on the low tier).
 import * as THREE from 'three';
 import { SIM } from '../sim.js';
 import { BOARD_YAW } from '../signs.js';
 import { hasPaint, hasStatue, crewStripes, POACH_CARD, POACH_BAY, regularsShown } from '../owner.js';
+import { statueGeometry, PLINTH } from '../statuekit.js';
 import { buildPerson, animatePerson, SWING_SECS } from '../people.js';   // council round 14 #5b: Site 13's regulars
 
 const STATUE = { x: 29.6, z: 5.4 };   // east of the stand, short of the cart park (CART.PARK 31, 10)
-const BRONZE = 0x8c5a2b, BRONZE_DARK = 0x6b4220, STONE = 0x8d8a83, BALL = 0xf4f1e8;
 
 // Geometries merged into one non-indexed BufferGeometry with a vertex colour each: [geometry, hex] pairs.
 function merge(parts) {
@@ -43,27 +43,6 @@ function stripes(w, h, d, colors, axis = 'y') {
   }));
 }
 
-// The statue: a plinth and a bronze Rat (body, head, ears, snout, tail, one arm up) holding Ball No. 1. ~1.9k triangles (< 2k).
-function statueGeometry() {
-  const at = (g, x, y, z, rx = 0, ry = 0, rz = 0) => { g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z); return g; };
-  const parts = [
-    [at(new THREE.BoxGeometry(1.3, 1.1, 1.3), 0, 0.55, 0), STONE],
-    [at(new THREE.BoxGeometry(1.45, 0.12, 1.45), 0, 1.16, 0), STONE],
-    [at(new THREE.CapsuleGeometry(0.34, 0.6, 4, 10), 0, 1.75, 0), BRONZE],                     // body
-    [at(new THREE.SphereGeometry(0.3, 12, 8), 0, 2.38, 0.06), BRONZE],                         // head
-    [at(new THREE.ConeGeometry(0.14, 0.34, 10), 0, 2.33, 0.4, Math.PI / 2), BRONZE_DARK],     // snout
-    [at(new THREE.SphereGeometry(0.12, 8, 6), -0.22, 2.66, 0), BRONZE_DARK],                   // ears
-    [at(new THREE.SphereGeometry(0.12, 8, 6), 0.22, 2.66, 0), BRONZE_DARK],
-    [at(new THREE.CapsuleGeometry(0.08, 0.5, 3, 8), 0.36, 2.35, 0.05, 0, 0, -0.35), BRONZE],  // the arm, up
-    [at(new THREE.CapsuleGeometry(0.08, 0.4, 3, 8), -0.34, 1.68, 0.1, 0.3, 0, 0.25), BRONZE], // the other arm
-    [at(new THREE.CapsuleGeometry(0.1, 0.4, 3, 8), -0.16, 1.27, 0.08), BRONZE_DARK],           // legs
-    [at(new THREE.CapsuleGeometry(0.1, 0.4, 3, 8), 0.16, 1.27, 0.08), BRONZE_DARK],
-    [at(new THREE.TorusGeometry(0.35, 0.035, 5, 14, Math.PI * 1.2), 0, 1.4, -0.38, 0, Math.PI / 2, 0), BRONZE_DARK],   // tail
-    [at(new THREE.SphereGeometry(0.16, 14, 10), 0.5, 2.78, 0.05), BALL],                       // Ball No. 1, held high
-  ];
-  return merge(parts);
-}
-
 // The names on the plinth: a small canvas plate (the one texture; skipped on the low tier).
 function namePlate(names) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
@@ -79,7 +58,7 @@ function namePlate(names) {
   });
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), new THREE.MeshLambertMaterial({ map: tex }));
-  m.position.set(0, 0.6, 0.656);
+  m.position.set(0, PLINTH.PLATE_Y, PLINTH.FACE + 0.006);
   return m;
 }
 
@@ -89,7 +68,7 @@ export default {
   create(ctx) {
     const low = !!ctx.perf?.low;
     const paintMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const bronzeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const bronzeMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a1c0c });
     let key = '', standBand = null, boardTrim = null, cartGeo = null, statue = null, plateKey = '';
     const cartBands = new Map();   // cart view -> its band mesh
 
@@ -127,7 +106,7 @@ export default {
     function placeStatue(on, names) {
       if (on && !statue) {
         statue = new THREE.Group();
-        const m = new THREE.Mesh(statueGeometry(), bronzeMat); m.castShadow = !low;
+        const m = new THREE.Mesh(statueGeometry(low), bronzeMat); m.castShadow = !low;
         statue.add(m);
         statue.position.set(STATUE.x, 0, STATUE.z); statue.rotation.y = BOARD_YAW;   // faces the path, like the Board
         ctx.scene.add(statue);

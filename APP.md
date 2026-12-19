@@ -211,6 +211,54 @@ worktree under `.claude/` run it through a symlink:
 `ln -s "$PWD" /tmp/rr`, then
 `NODE_OPTIONS="--preserve-symlinks --preserve-symlinks-main" node /tmp/rr/scripts/ratsq-check.mjs ...`.
 
+## The Rat Shack (inside the Rat Cabin)
+
+Interact at the cabin's front door (cabin tier 1 on) steps inside a crew clubhouse. Only the door prompt names it.
+
+A Rat inside really stands in the cabin's footprint: the room is that footprint drawn `ROOM.S` (2.4) times bigger about
+its centre (`web/js/shack/rules.js`), walked at 1/S speed. So the server's ordinary x and z still say where everyone
+is, balls, carts and MOW-E still reach them, and no position protocol was added. `toRoom` and `toWorld` convert.
+
+`web/js/views/shack.js` owns the door, the fade, the prompts and the server calls. The room (`web/js/shack/stage.js`
+and what it imports) is fetched with a dynamic import when a Rat first comes within 16 m of the door, and built once.
+While you are inside, `main.js` draws `views.stage()` instead of the range, so only one scene is drawn. `main.js` does
+not know the Shack exists (`test/shack-set.test.mjs` pins that).
+
+The room is two static draws: one merged mesh with the lighting baked into its vertex colours (`bake` in `set.js`,
+drawn unlit) and one mesh of painted faces on a single 2048 canvas atlas (`atlas.js`, `signs.js`). The two lights in
+the stage exist only for visiting crewmates' avatars. What moves (fridge door, TV picture, bell, dart and putt balls,
+aim ring, power needle, cabinet pointer, fish) is one small mesh each in `stage.js`. Budgets are pinned in
+`test/shack-set.test.mjs` (20k triangles High, 10k Low; Xbox Auto builds Low). Add a wall or floor by adding a row to
+`ITEMS` and a colour function to `FLOORS` or `WALLS` in `set.js`.
+
+Crewmates inside are re-parented into a holder group in the room's scene and shifted to the scaled spot, so `main.js`
+keeps moving them in range coordinates. From outside they are not drawn. A seated crewmate is re-posed just before the
+draw (`stage()` in the view), because `main.js` poses every mate standing.
+
+The server side is one venue module, `server/venues/shack.mjs`; `crew.mjs` is untouched. It decides who is inside,
+validates and charges every purchase, relays the shared switches (TV, fridge door), seats and one-off sounds, and keeps
+the Shack's memory. Actions are `{ t: 'shack', k }` with `k` one of `in`, `out`, `buy`, `pick`, `tog`, `pulse`, `sit`,
+`score`, `book`. Each kind has its own rate limit. The per-tick snapshot is small (`s.mods.shack`: ownership bits,
+the two picks, the switch bits, who is inside). Lockers and trophies come in one `book` event, sent on request.
+
+Purchases (`ITEMS` in `rules.js`) are cosmetic only: no perk, pay or upgrade tier may ever hang off one
+(`test/shack.test.mjs` asserts the item keys). An item's index is its bit on the wire, so only append to `ITEMS`.
+
+The no-exploit rules live at the top of `server/venues/shack.mjs`: nothing pauses or pays inside, a knockdown lands
+as usual and throws you out the door, the Shack shuts for MOW-E's fight and at the bell, you get in only at the door on
+foot mid-shift, and the server holds a Rat inside to the footprint.
+
+Save: everything is under `save.mods.shack` (`own`, `pick`, `hist`, `rats`). Nothing else in the save changed and the
+save version did not move. A save without the key loads as an empty Shack. The milestones it had already passed are
+stamped day 0 and read "Before the Shack kept records". `hist` is the day each milestone was reached. `rats` holds the
+per-Rat counters `careerByName` never kept (`RAT_KEYS` in `history.js`), counted from the first shift on this build.
+Almost everything shown is read from existing save fields (`totals`, `careerByName`, `trophies`, `lostFound`, `mowe`).
+
+`node scripts/shack-check.mjs --shots <dir>` takes the pictures on the real game (`--look bare|mid|full`), `--perf`
+measures frames, draw calls and leaks in and out, and `--mp` runs two seats through the room together. From a worktree
+under `.claude/`, run it through a symlink as for Range Rat² above. After a script moves a Rat by setting `rr.me`, the
+server needs a moment to believe the walk before the door will open (`serverAt` in the script).
+
 ## Stadium stands
 
 `web/js/stands.js` builds each stand as one merged mesh and its 140 fans as
@@ -246,6 +294,15 @@ dividers are one InstancedMesh of a small merged panel, and
 `live.setBays` still sets its count. Keep the bay openings clear between
 the low rail and the beam. The budgets are pinned in
 `test/deckkit.test.mjs`.
+
+## The washer's nozzles
+
+`web/js/nozzlekit.js` gives the pressure washer one nozzle shape a tier of
+the wand row: the red stub, the wide yellow fan, the long green turbo and
+the foam cannon with its bottle. Each is one small cached mesh, and
+`props.js` swaps the geometry when the tier changes. The colours still come
+from `NOZZLE` in `upgradevis.js`. The dive gear has no model of its own:
+mates see a mask whose frame colour follows the tier (`people.js`).
 
 ## Headset (`?vr`)
 
@@ -364,3 +421,80 @@ Other players and the hired help are drawn by `web/js/walkers.js`, one
 snapshot behind and at a steady pace between the server's ten snapshots
 a second. Easing toward the newest spot made them lunge and slow.
 
+## The jumbotron and the Owner's statue
+
+`web/js/jumbokit.js` merges the Stadium jumbotron's frame into one mesh.
+The screen stays a separate plane, because `views/stadium.js` finds it by
+its plane geometry and draws on it. Keep the legs at `JUMBO.LEG` and inside
+`JUMBO.D` (the repair shed stands behind one), and keep the space under the
+cabinet open: the promotion reveal looks through it.
+
+`web/js/statuekit.js` builds the Owner's statue as one indexed mesh. Xbox
+Auto gets the low build. The name plate hangs at `PLINTH.PLATE_Y` on the
+plinth's flat front face. The budgets for both are pinned in
+`test/jumbokit.test.mjs`.
+
+## The downrange targets and yardage boards
+
+`web/js/targetkit.js` paints a bullseye on each target green and builds the
+striped flagpoles, the dashed rings and the 100/150/200 boards. The three
+bullseyes are one mesh (`terrain.js`). Its rings sit side by side at one
+height and never overlap, so they cannot flicker. It sits above the mown
+circles in `scenery.js`; keep `TARGET.R` equal to the radii there. The
+dashed rings are one opaque mesh (`props.js`, off on Xbox Auto). Keep the
+pennants named `flag-<id>`, because `views/greens.js` waves them, and keep
+the poles in `flagMeshes.poles`, because Tiered hides them. Nothing here is
+an obstacle and `MAP.FLAGS` is unchanged. The budgets are pinned in
+`test/targetkit.test.mjs`.
+
+## The creek's dressing
+
+`web/js/creekkit.js` adds the stones on Dimple Creek's banks, the reed
+clumps and the foot plank's boards as one merged mesh (`terrain.js`). It is
+scenery only: nothing in it is in the rules. Stones stay out of the water
+and under `DRESS.STONE_H`, and nothing is placed near a bridge or in the
+pond. The seed is fixed so every client sees the same creek. The budget is
+pinned in `test/creekkit.test.mjs`.
+
+## The Living World
+
+`web/js/views/living.js` keeps one clock and runs four systems under
+`web/js/living/`. Everything shared is a function of the shift clock and
+the day (`clock.js`: `hash`, `slotAt`, `windAt`), so the crew sees the same
+goose in the same place and nothing is sent. Reactions to a nearby player
+(a goose hissing, a frog diving, a customer's nod) are local to a screen.
+Nothing touches a real ball, the economy or the save.
+
+- Wildlife (`wildrules.js`, `wildkit.js`, `wildlife.js`): ducks, a duck
+  family, geese, squirrels, perched birds, butterflies and bees, frogs and
+  one rare visitor on about a day in three. Squirrels need the near trees
+  from `ctx.scenery.shadeTrees`.
+- Breeze (`breezerules.js`, `breezekit.js`, `breeze.js`): leaves, pond
+  rings, lily pads and fish, the road behind the lot at z 46, and one cheap
+  effect per venue. Leaves, rings and bugs move in the vertex shader. The
+  bunting and flower beds sway through an `onBeforeCompile` patch found by
+  the names `spruce-bunting` and `spruce-flowers` in `views/spruce.js`.
+- Moments (`momentrules.js`, `momentcast.js`, `moments.js`,
+  `momentscripts*.js`): 28 little scenes, one about every 95 seconds, three
+  slots in four, dealt like a deck so a day does not repeat one. Add a
+  moment with a row in `MOMENTS` and a script of the same id. A Gary moment
+  never plays while the real Gary is on site.
+- Customers (`custbits.js`, `regroster.js`, `regulars.js`): bits on the
+  real customers through `crowd.setBits`, which only replaces the pose of a
+  customer who is addressing the ball. A real swing always wins. The
+  regulars are toy figures on a seven-day roster and never take a mat.
+
+Every animal, prop and person is a rigid vertex-coloured toy on the one
+material from `toykit.js`. A pool with nothing on it is not drawn, so an
+idle system costs no draw calls. People are flipbook actors from
+`toyfolk.js` (one mesh, a few poses, no bones). Graphics Low and Xbox Auto
+build fewer and simpler copies and slow far updates. Reduce Motion removes
+hops, spins, flashes and sway. Budgets and determinism are pinned in
+`test/living*.test.mjs`.
+
+`node scripts/living-check.mjs --shots <dir>` pictures the tour and every
+moment on the real game. `--perf` compares frames, draw calls and triangles
+with the living world on and muted in the same page. `--day N` picks who is
+in. Run it through a symlink, as for the check script above.
+`rr.living.force(id, seconds)` holds a moment, `rr.living.mute(true)` turns
+everything off, and `?noliving` never builds it.
