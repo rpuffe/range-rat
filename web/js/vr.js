@@ -46,6 +46,8 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   const beam = flat(new THREE.CylinderGeometry(0.0025, 0.0025, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), 0xffd23f);   // 1 m down -Z, stretched to the hit
   const dot = flat(new THREE.SphereGeometry(0.012, 10, 8), 0xffffff);
   const reticle = flat(new THREE.RingGeometry(0.009, 0.014, 20), 0xffffff);
+  const glow = flat(new THREE.PlaneGeometry(1, 1), 0xffd23f);   // over the focused control, in the card's own unit square
+  glow.material.opacity = 0.28; glow.position.z = 0.002; card.mesh.add(glow);
   reticle.position.z = -2; camera.add(reticle); scene.add(beam, dot);
 
   const ctrl = [0, 1].map(i => {
@@ -59,6 +61,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     hands.add(c); return c;
   });
   const hand = side => ctrl.find(c => c.userData.hand === side && c.visible) ?? null;
+  const pressed = (side, i) => { for (const s of session.inputSources) if (s.handedness === side && s.gamepad?.buttons[i]?.pressed) return true; return false; };
   const stow = () => { if (fpGear && fpGear.parent === holder) camera.add(fpGear); };   // the gear goes back in front of the eye
 
   const btn = doc.createElement('button');
@@ -80,7 +83,9 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.fov = flatFov; camera.zoom = 1; btn.style.display = ''; idle(true); onEnd();
   });
 
-  const shown = el => !!el && !el.hidden && !el.closest('.hidden') && el.textContent.trim() !== '';
+  const up = el => !!el && !el.hidden && !el.closest('.hidden');
+  const shown = el => up(el) && el.textContent.trim() !== '';
+  const typed = el => el?.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]), textarea');   // focusing one opens the headset's keyboard
   const text = (id, cls) => { const el = $(id); return shown(el) && (!cls || el.classList.contains(cls)) ? el.textContent.trim().replace(/\s+/g, ' ') : ''; };
 
   // The card that is up, floating ahead of me, and the laser that works it.
@@ -92,6 +97,8 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       if (root) { card.mesh.position.set(head.x - Math.sin(me.yaw) * 1.7, head.y - 0.05, head.z - Math.cos(me.yaw) * 1.7); card.mesh.rotation.set(0, me.yaw, 0); }
     }
     const r = root && card.rect;
+    const trig = !!session && pressed('right', 0), click = trig && !trigWas;   // read every frame: a trigger held as a card opens is not a press
+    trigWas = trig;
     beam.visible = dot.visible = false;
     if (!r) { card.mesh.visible = false; hover = null; return false; }
     const k = Math.min(1.9 / r.width, 1.25 / r.height);
@@ -108,15 +115,16 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       dot.position.set(u - 0.5, 0.5 - w, 0).applyMatrix4(card.mesh.matrixWorld); dot.visible = true;
       beam.position.copy(aimPos); beam.lookAt(dot.position); beam.scale.set(1, 1, aimPos.distanceTo(dot.position)); beam.visible = true;
     }
-    if (el !== hover) { hover = el; if (el?.matches?.(CLICKABLE) && !el.disabled) el.focus({ preventScroll: true }); }
-    const trig = !!session && [...session.inputSources].some(s => s.handedness === 'right' && s.gamepad?.buttons[0]?.pressed);
-    if (trig && !trigWas && hover && !hover.disabled) hover.click();
-    trigWas = trig;
+    if (el !== hover) { hover = el; if (el?.matches?.(CLICKABLE) && !el.disabled && !typed(el)) el.focus({ preventScroll: true }); }
+    if (click && hover && !hover.disabled) { if (typed(hover)) hover.focus({ preventScroll: true }); hover.click(); }
+    const f = doc.activeElement, fr = f && f !== root && root.contains(f) ? f.getBoundingClientRect() : null;
+    glow.visible = !!fr;
+    if (fr) { glow.position.set((fr.left + fr.width / 2 - r.left) / r.width - 0.5, 0.5 - (fr.top + fr.height / 2 - r.top) / r.height, 0.002); glow.scale.set(fr.width / r.width, fr.height / r.height, 1); }
     return true;
   }
   // The HUD's words, read off the page five times a second: prompts on the board, the numbers on the watch.
   function hud(t, dt, menuUp) {
-    const on = !menuUp && shown($('hud'));
+    const on = !menuUp && up($('hud'));
     board.mesh.visible = on; watch.mesh.visible = on;
     reticle.visible = on && !(aimed && me.wand);
     if (!on) return;

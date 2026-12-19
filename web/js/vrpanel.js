@@ -3,7 +3,8 @@
 //   createDomMirror  a picture of one live card (the lobby, the shop, pause...) on a canvas texture. The card is cloned
 //                    with the page's own stylesheets into an SVG <foreignObject>, which the browser paints exactly as
 //                    it paints the page. Nothing is redrawn by hand, so every card works, present and future. It is
-//                    repainted only when the card changes, at most five times a second.
+//                    repainted only when the card changes, at most five times a second. :focus does not reach a
+//                    clone, and a repaint per focus move would hitch: vr.js lays its own highlight over the panel.
 //   createTextPanel  a few lines of text on a canvas texture: the HUD's numbers and prompts. Cheap enough for play.
 import * as THREE from 'three';
 
@@ -22,7 +23,6 @@ export function createDomMirror({ doc = globalThis.document, win = globalThis, g
   const canvas = doc.createElement('canvas'), ctx = canvas.getContext('2d'), { tex, mesh } = panelMesh(canvas);
   const mo = new win.MutationObserver(() => { dirty = true; });
   let root = null, dirty = false, busy = false, lastAt = -Infinity, rect = null, css = '', cssN = -1, paints = 0;
-  doc.addEventListener('focusin', () => { dirty = true; });
   doc.addEventListener('input', () => { dirty = true; });
 
   // Every rule the page has, as text. Read again only when a stylesheet gains or loses rules.
@@ -62,8 +62,6 @@ export function createDomMirror({ doc = globalThis.document, win = globalThis, g
       if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; tex.dispose(); }
       ctx.clearRect(0, 0, cw, ch);
       ctx.drawImage(img, -r.left * k, -r.top * k, w * k, h * k);
-      const f = doc.activeElement;   // :focus does not reach a clone: ring the focused control ourselves
-      if (f && f !== root && root.contains(f)) { const q = f.getBoundingClientRect(); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 4 * k; ctx.strokeRect((q.left - r.left) * k, (q.top - r.top) * k, q.width * k, q.height * k); }
       tex.needsUpdate = true; rect = r; paints++; mesh.visible = true;
     };
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
