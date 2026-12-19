@@ -14,7 +14,7 @@ const rod = (color, x, y, z, r, length, rx = 0, rz = 0, sides = 8) =>
 const orb = (color, x, y, z, r) => ({ color, x, y, z, g: new THREE.SphereGeometry(r, 10, 7) });
 const batch = parts => new THREE.Mesh(mergeParts(parts), material);
 
-export function clubhouseFront() {
+export function clubhouseFront({ trim: green = 0x117258, accent: orange = 0xff731c } = {}) {
   const parts = [box(green, 0, 1.58, -4.1, 1.65, 2.56, 0.21),
     box(0x134137, 0, 1.54, -4.22, 1.36, 2.48, 0.07), orb(gold, -0.48, 1.42, -4.3, 0.09),
     box(cream, 0, 0.16, -6.66, 3.5, 0.3, 0.54), box(0xd09155, 0, 0.08, -7.1, 4, 0.16, 0.4)];

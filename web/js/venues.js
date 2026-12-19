@@ -5,6 +5,7 @@
 // Round 4 (council-round4.md §3.0): the venue modules' views (views/*.js) reach the pieces they animate through
 // `parts` (createVenues(...).parts): the Tiered deck, both Stadium stands and crowds, the jumbotron, the Lift car.
 import * as THREE from 'three';
+import { deckCrown, valance, liveries, replaceShape } from './venueart.js';
 import { MAP } from './map.js';
 import { SIGN_BY_ID, yawOf, tagSign, JUMBO } from './signs.js';
 import { LINE_Z } from './bays.js';   // the mat line's z (the Club's awning and dividers follow it)
@@ -80,6 +81,7 @@ export function createVenues(scene, { low = () => false } = {}) {
   const live = { flags: [], neon: null, crowd: [], car: null, blinkers: null, debris: [], jumbo: null,
     deck: null, stands: { left: null, right: null }, crowdBob: 0.35, carY: 1.5, groups };
   let venue = 0, endless = false, blinkMat = null;
+  let style = -1, roofLine, wingLine, crown, canopyPaint;
 
   function grp(name) { const g = new THREE.Group(); g.name = 'venue_' + name; g.visible = false; scene.add(g); groups[name] = g; return g; }
 
@@ -87,11 +89,14 @@ export function createVenues(scene, { low = () => false } = {}) {
     club() {
       const g = grp('club');
       // Council round 12, 4a: the awning's underside is in the sun's shade; a little emissive keeps it green, not black.
-      const green = TEX.mat('paint', 0x1d6b3a, { world: 1.5, emissive: 0x123a22 }), white = lambert(0xf4f1e8), dark = lambert(0x3a2f26);
+      const green = TEX.mat('paint', 0x1d6b3a, { world: 1.5, emissive: 0x123a22 });
       // awning over the mat line: roof on 6 posts (back row, behind the mats)
       // fb3-vis: the roof and valance are the Club amenities row (Covered bays, up.amen): bare posts and a beam until it is
       // bought (live.setCovered, views/upgrades.js), so the purchase shows.
-      const cover = [box(47, 0.25, 3.2, green, 0, 3.1, LINE_Z), box(47, 0.5, 0.12, white, 0, 2.85, LINE_Z - 1.55)];   // roof, front valance
+      const canvas = lambert(0xffffff,{vertexColors:true});
+      roofLine = new THREE.Mesh(valance(1,47),canvas);
+      roofLine.position.set(0,2.85,LINE_Z-1.55);
+      const cover = [box(47, 0.25, 3.2, green, 0, 3.1, LINE_Z), roofLine];   // roof, front valance
       g.add(...cover);
       const posts = []; for (let i = 0; i < 6; i++) posts.push([-22 + i * 8.8, 1.5, LINE_Z + 1.45, 0.18, 3, 0.18]);
       posts.push([0, 3.0, LINE_Z + 1.45, 44.2, 0.16, 0.16]);   // fb3-vis: the beam along the post tops (the frame without its roof)
@@ -105,10 +110,13 @@ export function createVenues(scene, { low = () => false } = {}) {
       const dvm = buildDividers(dv, lambert(0xffffff, { vertexColors: true, emissive: 0x2a2319 })); g.add(dvm);
       // the wing's own awning (the old one stops at x -23.5): one roof and valance, stretched over the wing bays built
       const wing = new THREE.Group(); g.add(wing);
-      const wRoof = box(1, 0.25, 3.2, green, 0, 3.1, LINE_Z), wVal = box(1, 0.5, 0.12, white, 0, 2.85, LINE_Z - 1.55);
+      const wRoof = box(1, 0.25, 3.2, green, 0, 3.1, LINE_Z);
+      const wVal = new THREE.Mesh(valance(1,18).scale(1/18,1,1),canvas);
+      wVal.position.copy(roofLine.position);
       const wPost = box(0.18, 3, 0.18, TEX.mat('metal', 0xe8e2d0, { world: 1 }), 0, 1.5, LINE_Z + 1.45);
       wing.add(wRoof, wVal, wPost);
       cover.push(wRoof, wVal);
+      wingLine = wVal; canopyPaint = green;
       live.setCovered = on => { live.covered = !!on; for (const m of cover) m.visible = live.covered; };
       live.setCovered(live.covered ?? true);
       live.setBays = n => {
@@ -161,6 +169,8 @@ export function createVenues(scene, { low = () => false } = {}) {
       // one vertex-coloured mesh (they were seven draws of grey concrete). A little emissive: the wall's +z face and
       // everything under the floor are in the sun's shade.
       const frame = new THREE.Mesh(deckGeometry(), lambert(0xffffff, { vertexColors: true, emissive: 0x2a2319 }));
+      crown = new THREE.Mesh(deckCrown(2),lambert(0xffffff,{vertexColors:true}));
+      crown.name = 'deck-crown'; g.add(crown);
       frame.name = 'deck_frame'; frame.castShadow = true; g.add(frame);
       live.deck = { group: g, xMin: -20, xMax: 20, y: 3, zRail: 2.4, stairsX: -24.55 };
       // neon strips: one instanced mesh, per-instance colour cycled in tick
@@ -261,6 +271,16 @@ export function createVenues(scene, { low = () => false } = {}) {
     if (endless) venue = 5;
     const want = { club: venue >= 1, tiered: venue >= 2, stadium: venue >= 3, county: venue >= 4, orbital: venue >= 5, endless };
     for (const k of Object.keys(want)) { if (want[k]) ensure(k); if (groups[k]) groups[k].visible = want[k]; }
+    const id = endless ? 6 : venue;
+    if (style !== id) {
+      if (want.club) {
+        canopyPaint.color.setHex(liveries[id].trim).multiplyScalar(canopyPaint.userData.rrLift ?? 1);
+        replaceShape(roofLine,valance(id,47));
+        replaceShape(wingLine,valance(id,18).scale(1/18,1,1));
+      }
+      if (want.tiered) replaceShape(crown,deckCrown(id));
+      style = id;
+    }
   }
 
   const col = new THREE.Color();

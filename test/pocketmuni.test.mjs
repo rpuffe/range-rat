@@ -772,3 +772,48 @@ test('a nearby customer shoulders their own bag between turns and switches to th
   assert.ok(bag.visible && !club.visible);
   c.clear();
 });
+
+const { gateGeometry, houseGeometry, deckCrown, valance, replaceShape, liveries } = await import('../web/js/venueart.js');
+const { DECK_ART } = await import('../web/js/deckkit.js');
+
+test('All seven venue fronts keep the entrance open and decorations above the deck', () => {
+  assert.equal(liveries.length, 7);
+  for (const id of liveries.keys()) {
+    const gate = gateGeometry(id), parts = [gate, houseGeometry(id)];
+    const pos = gate.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      assert.ok(pos.getY(i) >= 4 || Math.abs(pos.getX(i)) > 3, 'clear central path');
+    }
+    if (id >= 2) {
+      const crown = deckCrown(id);
+      crown.computeBoundingBox();
+      assert.ok(crown.boundingBox.min.y >= DECK_ART.WALL_TOP - 0.06);
+      parts.push(crown);
+    }
+    if (id >= 1) for (const width of [18, 47]) {
+      const cloth = valance(id, width);
+      cloth.computeBoundingBox();
+      assert.ok(Math.abs(cloth.boundingBox.min.x + width / 2) < 0.001);
+      assert.ok(Math.abs(cloth.boundingBox.max.x - width / 2) < 0.001);
+      parts.push(cloth);
+    }
+    for (const part of parts) {
+      assert.equal(part.groups.length, 0);
+      assert.equal(part.attributes.color.count, part.attributes.position.count);
+      assert.ok(part.index.count / 3 < 5000, 'venue ' + id + ' triangle budget');
+      for (const a of Object.values(part.attributes)) assert.ok(a.array.every(Number.isFinite));
+      part.dispose();
+    }
+  }
+});
+
+test('Changing venue releases the old geometry and keeps the mesh and material', () => {
+  const mesh = new THREE.Mesh(gateGeometry(0)), material = mesh.material;
+  const next = gateGeometry(1);
+  let disposed = 0;
+  mesh.geometry.addEventListener('dispose', () => disposed++);
+  replaceShape(mesh, next);
+  assert.equal(disposed, 1);
+  assert.equal(mesh.geometry, next);
+  assert.equal(mesh.material, material);
+});

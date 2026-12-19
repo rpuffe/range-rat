@@ -56,6 +56,13 @@ clones share geometry and materials, so animate transforms per player.
 Keep the cart reel width tied to `cartReel` in `sim.js` and the hopper
 contents parented to the tipping hinge.
 
+Venue colours and landmarks live in `web/js/venueart.js`. IDs 0–5 follow
+the venue ladder and 6 is the crew-owned range. The entrance and upper
+deck marquee share a canvas updated by `scenery.setArch(name, id)` for
+the deed reveal. Keep the awning trim in the Covered bays upgrade and
+scale the west section with the purchased bays. Only replace owned
+geometry on a venue change, since the primitive meshes share buffers.
+
 Crew carts use `web/js/municart.js`. Keep ride animation on the visual model
 and wheels so the pickup reel, camera and tipping hinge follow the actual
 cart pose. The four targets share two draws and mud patches use one
