@@ -100,3 +100,23 @@ test('prompts name the Touch buttons, not the pad', () => {
   assert.equal(vrWords('Ⓧ get out · ☰ pause', true), 'X get out · B pause');
   assert.equal(vrWords('Ⓨ swap · Ⓑ back · RT spray'), 'Grip swap · B back · Trigger spray');
 });
+
+test('the walkthrough names each control for the hand that has it, and ticks off by doing', async () => {
+  const { COACH, coachSay, coachDone, coachSignals, vrControls, vrControlsHtml } = await import('../web/js/vrrules.js');
+  assert.deepEqual(coachSay(0), [`Getting started  1 of ${COACH.length}`, 'Push the left stick', 'to walk around']);
+  assert.equal(coachSay(0, true)[1], 'Push the right stick');
+  assert.equal(coachSay(6, true)[1], 'Press A for the shop');
+  assert.equal(coachSay(COACH.length), null);
+  for (let i = 0; i < COACH.length; i++) assert.ok(coachSay(i).every(l => l.length <= 42 && !/[{}]/.test(l)), COACH[i][0]);
+  const s = coachSignals();
+  COACH.forEach((_, i) => assert.equal(coachDone(i, s), false, COACH[i][0]));
+  assert.equal(coachDone(0, { ...s, walked: 2.5 }), true);
+  assert.equal(coachDone(2, { ...s, age: 16 }), true);   // nobody is stuck on the wrist
+  assert.equal(coachDone(COACH.length, s), false);
+  const [tool, off] = vrControls(true);
+  assert.equal(tool[0], 'Left hand: doing things');
+  assert.deepEqual(tool[1][1], ['X', 'Interact: whatever the prompt names']);
+  assert.deepEqual(off[1][1], ['A', 'Shop']);
+  assert.match(vrControlsHtml(), /id="controls-back" data-primary/);
+  assert.doesNotMatch(vrControlsHtml() + vrControlsHtml(true), /\{\w+\}/);
+});

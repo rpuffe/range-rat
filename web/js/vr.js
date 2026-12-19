@@ -16,17 +16,20 @@
 // Menus. While a card is up, its picture floats ahead of me. The right hand's laser focuses what it points at and the
 // trigger clicks it, through the real page element, so the game's own handlers run. The stick and A work as on a pad.
 import * as THREE from 'three';
-import { VR, ARM, wrap, snapTurn, xrPad, vrWords, otherHand, vignetteFor, groundPoint, armStrike } from './vrrules.js';
+import { VR, ARM, COACH, wrap, snapTurn, xrPad, vrWords, otherHand, vignetteFor, groundPoint, armStrike, coachSay, coachDone, coachSignals } from './vrrules.js';
+import { isQuest } from './perf.js';
 import { createDomMirror, createTextPanel } from './vrpanel.js';
 
-const OFF = { on: false, presenting: false, begin() {}, place() {}, pads: p => p, aim: () => null, point: () => null, buzz: () => false, stageCam: () => null };
+const OFF = { on: false, presenting: false, begin() {}, place() {}, pads: p => p, aim: () => null, point: () => null, buzz: () => false, stageCam: () => null, coach: { step: 0, again() {} } };
 const CLICKABLE = 'button, input, select, textarea, a[href], label, [tabindex]:not([tabindex="-1"])';
 // The first-person gear is modelled where it sits in a flat view (the washer's grip is at 0.34, -0.29, -0.68 from the
 // eye). This puts that grip in the palm.
 const GRIP = [-0.34, 0.25, 0.68];
 
 export function createVR({ renderer, camera, scene, me, fpGear = null, menu = () => null, settings = () => ({}), seat = () => null, cine = () => false, swing = null, knife = () => false, shop = () => {}, swap = () => {}, search = '', nav = globalThis.navigator, doc = globalThis.document, onEnd = () => {} }) {
-  if (!new URLSearchParams(search).has('vr')) return OFF;
+  // On for ?vr, and on its own in a headset's browser (?novr turns that off): nobody should need to know the switch.
+  const asked = new URLSearchParams(search);
+  if (asked.has('novr') || !(asked.has('vr') || isQuest(nav?.userAgent))) return OFF;
   const xr = renderer.xr, rig = new THREE.Group(), hands = new THREE.Group(), holder = new THREE.Group();
   const e = new THREE.Euler(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), o3 = new THREE.Vector3(), d3 = new THREE.Vector3();
   const head = new THREE.Vector3(), headLocal = new THREE.Vector3(), aimPos = new THREE.Vector3(), aimDir = new THREE.Vector3(), boardAt = new THREE.Vector3();
@@ -46,15 +49,26 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   // The panels: the floating card, the prompt board under my eye line, the watch on my left hand.
   const card = createDomMirror({ doc }), board = createTextPanel({ doc, w: 1024, h: 256 }), watch = createTextPanel({ doc, w: 512, h: 384, face: '#0c1512' });
   board.mesh.scale.set(1.1, 0.275, 1); board.mesh.rotation.order = 'YXZ';
+  const sign = createTextPanel({ doc, w: 1024, h: 256, face: 'rgba(12,21,18,0.85)' });   // the walkthrough's sign, above the board
+  sign.mesh.scale.set(0.84, 0.21, 1); sign.mesh.rotation.order = 'YXZ'; sign.mesh.visible = false;
   // My other arm, with a watch on it: the cash, the clock and where the shop and the menu are. Turn the wrist to read it.
   const arm = new THREE.Group(), sleeve = new THREE.MeshLambertMaterial({ color: 0x2f6b4a }), strap = new THREE.MeshLambertMaterial({ color: 0x1b1f22 });
   arm.add(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.046, 0.3, 10).rotateX(Math.PI / 2).translate(0, -0.012, 0.25), sleeve),
     new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.05, 12).rotateX(Math.PI / 2).translate(0, -0.012, 0.12), strap),
     new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.012, 0.08).translate(0, 0.03, 0.12), strap));
   arm.add(watch.mesh);
+  // Both hands, always: a work glove on each controller, and a plain sleeve behind the one that holds the tool.
+  const hide = new THREE.MeshLambertMaterial({ color: 0xd8a657 }), cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.046, 0.3, 10).rotateX(Math.PI / 2).translate(0, -0.012, 0.25), sleeve);
+  const glove = () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.034, 0.1).translate(0, -0.012, 0.05), hide),   // the palm
+      new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.06).rotateX(0.5).translate(0, -0.03, -0.018), hide),   // fingers, curled round the grip
+      new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.026, 0.066).rotateY(0.45).translate(-0.052, -0.004, 0.022), hide));   // the thumb, on the inside
+    return g;
+  };
   watch.mesh.scale.set(0.092, 0.069, 1); watch.mesh.position.set(0, 0.038, 0.12); watch.mesh.rotation.x = -Math.PI / 2;
   Object.assign(watch.mesh.material, { depthTest: true, depthWrite: true, transparent: false, alphaTest: 0.5 }); watch.mesh.renderOrder = 0;   // on my arm, not over the world, and solid: a shadow behind it must not paint over it
-  scene.add(card.mesh, board.mesh);
+  scene.add(card.mesh, board.mesh, sign.mesh);
   const flat = (geo, color) => { const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, fog: false, toneMapped: false, transparent: true, opacity: 0.9 })); mesh.renderOrder = 1001; mesh.frustumCulled = false; mesh.visible = false; return mesh; };
   const beam = flat(new THREE.CylinderGeometry(0.0025, 0.0025, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), 0xffd23f);   // 1 m down -Z, stretched to the hit
   const dot = flat(new THREE.SphereGeometry(0.012, 10, 8), 0xffffff);
@@ -79,9 +93,10 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
 
   const ctrl = [0, 1].map(i => {
     const c = xr.getController(i);
-    c.addEventListener('connected', ev => { c.userData.hand = ev.data?.handedness; });
+    const g = glove(); c.add(g);
+    c.addEventListener('connected', ev => { c.userData.hand = ev.data?.handedness; g.scale.x = c.userData.hand === 'left' ? -1 : 1; });
     c.addEventListener('disconnected', () => { c.userData.hand = null; });
-    hands.add(c); return c;
+    c.userData.glove = g; hands.add(c); return c;
   });
   const lefty = () => main() === 'left';
   const hand = side => ctrl.find(c => c.userData.hand === side && c.visible) ?? null;
@@ -90,7 +105,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   // The tool rides the main hand and the watch the other, whichever is tracked now (the tool hand is a setting).
   function dress() {
     const tool = hand(main()), off = hand(otherHand(main()));
-    if (tool) { if (holder.parent !== tool) tool.add(holder, club); if (fpGear && fpGear.parent !== holder) holder.add(fpGear); } else stow();
+    if (tool) { if (holder.parent !== tool) tool.add(holder, club, cuff); if (fpGear && fpGear.parent !== holder) holder.add(fpGear); } else stow();
     if (off ? arm.parent !== off : arm.parent === tool && !!tool) { if (off) off.add(arm); else arm.removeFromParent(); }   // never on the tool hand
     return tool;
   }
@@ -110,7 +125,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   // three.js writes the headset's field of view into the camera while a session runs: put the flat one back.
   xr.addEventListener('sessionend', () => {
     session = null; aimed = false; stow(); card.show(null, 0);
-    for (const mesh of [card.mesh, board.mesh, beam, dot, reticle, shade, screen, club]) mesh.visible = false;
+    for (const mesh of [card.mesh, board.mesh, sign.mesh, beam, dot, reticle, shade, screen, club]) mesh.visible = false;
     seated = armed = false;
     rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.fov = flatFov; camera.zoom = 1; btn.style.display = ''; idle(true); onEnd();
   });
@@ -163,6 +178,29 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   }
   // Things done with the body, as in any shop-sim: tap the watch to open the shop, and reach over the
   // shoulder to swap what I hold. Each is one more way to do what a button already does, so nothing depends on them.
+  // The walkthrough: one control at a time on the board, each ticked off by doing it. Seen once, kept in storage.
+  const kept = { get: () => { try { return globalThis.localStorage?.getItem('rr-vr-coach'); } catch { return null; } }, set: on => { try { on ? globalThis.localStorage?.setItem('rr-vr-coach', '1') : globalThis.localStorage?.removeItem('rr-vr-coach'); } catch { /* private mode */ } } };
+  let coachI = kept.get() ? COACH.length : 0, sig = coachSignals(), coachBase = null, coachEnd = 0;
+  const coachAt = new THREE.Vector3();
+  function coach(t, dt, tool, live) {
+    if (coachI >= COACH.length) return;
+    if (up($('store'))) sig.shop = true;
+    if (up($('pause'))) sig.menu = true;
+    if (live) {
+      sig.age += dt;
+      const step = Math.hypot(head.x - coachAt.x, head.z - coachAt.z);
+      if (!seated && step < 0.5) sig.walked += step;
+      if (coachBase !== null && !seated && Math.abs(wrap(base - coachBase)) > 0.01) sig.turned = true;
+      const off = arm.parent;
+      if (off?.visible && off !== tool && v.copy(headLocal).sub(off.position).length() < 0.6 && o3.set(0, 1, 0).applyQuaternion(off.quaternion).dot(v.normalize()) > 0.5) sig.watched += dt;
+      if (tool) { sig.use ||= pressed(main(), 0); sig.act ||= pressed(main(), 4); sig.swap ||= pressed(main(), 1); }
+    }
+    coachAt.copy(head); coachBase = base;
+    if (!coachDone(coachI, sig)) return;
+    coachI++; sig = coachSignals(); api.buzz(0.4, 40, true);
+    if (coachI >= COACH.length) { kept.set(true); coachEnd = t + 7000; }
+  }
+  const coachLines = t => coachSay(coachI, lefty()) ?? (t < coachEnd ? ['', 'That is everything', `${lefty() ? 'B' : 'Y'}, then Controls, shows it again`] : null);
   function touches(t, tool, busy) {
     if (!tool || busy) return;   // the latches stay set: a hand lost behind the head must not swap again as it flickers back
     // the watch: both hands hang off the same group, so their own positions compare
@@ -173,7 +211,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     v.copy(tool.position).sub(headLocal);
     const back = v.x * Math.sin(headYaw) + v.z * Math.cos(headYaw), side = Math.abs(v.x * Math.cos(headYaw) - v.z * Math.sin(headYaw));
     const reach = !swing?.on() && !seated && back > VR.BACK && v.y > -0.2 && side < 0.3;
-    if (reach && !atBack && t - touchAt > 700) { touchAt = t; api.holsters++; api.buzz(0.8, 70, true); swap(); }
+    if (reach && !atBack && t - touchAt > 700) { touchAt = t; api.holsters++; sig.swap = true; api.buzz(0.8, 70, true); swap(); }
     atBack = reach;
   }
   // The card that is up, floating ahead of me, and the laser that works it.
@@ -213,7 +251,9 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   // The HUD's words, read off the page five times a second: prompts on the board, the numbers on the watch.
   function hud(t, dt, menuUp) {
     const on = !menuUp && up($('hud'));
-    board.mesh.visible = on; watch.mesh.visible = arm.visible = on;
+    const tell = on ? coachLines(t) : null;
+    board.mesh.visible = on; watch.mesh.visible = arm.visible = on; sign.mesh.visible = !!tell;
+    if (tell) sign.set([{ text: tell[0], size: 36, color: '#8fe3ff' }, { text: tell[1], size: 68, color: '#ffd23f' }, { text: tell[2], size: 42 }]);
     reticle.visible = on && !(aimed && me.wand);
     if (!on) return;
     if (t - hudAt > 200) {
@@ -227,10 +267,12 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     if (boardAt.distanceTo(v) > 4) boardAt.copy(v); else boardAt.lerp(v, Math.min(1, dt * 3));
     board.mesh.position.copy(boardAt);
     board.mesh.rotation.set(-0.35, Math.atan2(head.x - boardAt.x, head.z - boardAt.z), 0);
+    sign.mesh.position.copy(boardAt).y += 0.3; sign.mesh.rotation.set(-0.2, board.mesh.rotation.y, 0);
   }
 
   const api = {
-    on: true, slashes: 0, taps: 0, holsters: 0, rumbles: 0, rig, hands, holder, card, board, watch, shade, club, screen,
+    coach: { get step() { return coachI; }, again() { coachI = 0; sig = coachSignals(); kept.set(false); } },
+    on: true, slashes: 0, taps: 0, holsters: 0, rumbles: 0, rig, hands, holder, card, board, sign, watch, shade, club, screen,
     get presenting() { return xr.isPresenting; },
     begin() {
       rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0);
@@ -255,6 +297,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       aimed = !!right && !menuUp;
       motion(t, right, menuUp || seated);
       touches(t, right, cardUp || cine());
+      coach(t, dt, right, !cardUp && !cine() && up($('hud')));
       if (me.down > 0 && !wasDown && !settings().reduceMotion) api.buzz(1, 220, true, true);   // knocked flat: both hands feel it
       wasDown = me.down > 0;
       hud(t, dt, menuUp);

@@ -72,3 +72,36 @@ export function xrPad(sources, lefty = false, card = false) {
   }
   return pad;
 }
+
+// ---- the first-shift walkthrough and the Controls card ---------------------------
+// Each step names one control and is done when I have used it. `s` is what the headset saw since the step came up.
+// {tool} is the hand that holds the tool, {off} the other one; the face buttons swap with them.
+export const COACH = [
+  ['walk', 'Push the {off} stick', 'to walk around', s => s.walked > 2],
+  ['turn', 'Flick the {tool} stick', 'to turn', s => s.turned],
+  ['watch', 'Look at your {off} wrist', 'Your watch shows your cash and the clock', s => s.watched > 0.8 || s.age > 15],
+  ['use', 'Squeeze the {tool} trigger', 'It uses what you hold. Aim with that hand', s => s.use],
+  ['act', 'Press {A}', 'It works whatever the prompt names', s => s.act],
+  ['swap', 'Squeeze the {tool} grip', 'It swaps what you hold', s => s.swap],
+  ['shop', 'Press {X} for the shop', 'A tap on your watch opens it too', s => s.shop],
+  ['menu', 'Press {Y} for the menu', 'Controls and Settings live there', s => s.menu],
+];
+const cap = w => w[0].toUpperCase() + w.slice(1);
+const names = lefty => { const tool = lefty ? 'left' : 'right', off = otherHand(tool); return { tool, off, Tool: cap(tool), Off: cap(off), A: lefty ? 'X' : 'A', B: lefty ? 'Y' : 'B', X: lefty ? 'A' : 'X', Y: lefty ? 'B' : 'Y' }; };
+const fill = (text, lefty) => { const n = names(lefty); return text.replace(/\{(\w+)\}/g, (_, k) => n[k] ?? k); };
+// What the walkthrough's sign says for step i: which step, what to do, and why.
+export const coachSay = (i, lefty = false) => COACH[i] ? [`Getting started  ${i + 1} of ${COACH.length}`, fill(COACH[i][1], lefty), fill(COACH[i][2], lefty)] : null;
+export const coachDone = (i, s) => !!COACH[i]?.[3](s);
+export const coachSignals = () => ({ walked: 0, turned: false, watched: 0, age: 0, use: false, act: false, swap: false, shop: false, menu: false });
+
+const VR_CONTROLS = [
+  ['{Tool} hand: doing things', [['Trigger', 'Use what you hold. At a bay, hold it and swing'], ['{A}', 'Interact: whatever the prompt names'], ['{B}', 'Back out, close a card'], ['Grip', 'Swap what you hold'], ['Stick', 'Turn. Press it in for the knife'], ['Point', 'Aim. The laser works every card']]],
+  ['{Off} hand: the extras', [['Stick', 'Walk'], ['{X}', 'Shop'], ['{Y}', 'Menu: Controls and Settings'], ['Trigger', 'Brake the cart'], ['Grip', 'Call'], ['Watch', 'Cash and the clock. Tap it for the shop']]],
+];
+const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+// The Controls card as a headset sees it: the two hands, not a keyboard or a pad.
+export const vrControls = (lefty = false) => VR_CONTROLS.map(([title, rows]) => [fill(title, lefty), rows.map(([k, what]) => [fill(k, lefty), what])]);
+export const vrControlsHtml = (lefty = false) => `<h1>Headset controls</h1>
+<div class="cx-keys">${vrControls(lefty).map(([title, rows]) => `<div><h3>${esc(title)}</h3>${rows.map(([k, what]) => `<div class="cx-row"><kbd>${esc(k)}</kbd><span>${esc(what)}</span></div>`).join('')}</div>`).join('')}</div>
+<p class="cx-rule">In the cart: both triggers drive, the ${names(lefty).off} stick steers, ${names(lefty).A} gets out. Reach over your shoulder to swap too.</p>
+<div class="row"><button type="button" id="controls-back" data-primary>Back</button><button type="button" id="controls-coach" class="quiet">Walk me through it again</button></div>`;

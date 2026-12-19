@@ -61,7 +61,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const server = await startServer(), browser = await startBrowser({ headful: args.includes('--headful') });
 let b = null;
 try {
-  b = await openPage(browser.port, server.base, { preset: opt('--preset', 'muni3'), xbox: false, ua: args.includes('--quest') ? QUEST_UA : null, query: '&vr', inject: LEFTY ? [FAKE_XR, SAVE_LEFTY] : [FAKE_XR] });
+  b = await openPage(browser.port, server.base, { preset: opt('--preset', 'muni3'), xbox: false, ua: args.includes('--quest') ? QUEST_UA : null, query: args.includes('--quest') ? '' : '&vr',   /* a headset's own browser needs no switch */ inject: LEFTY ? [FAKE_XR, SAVE_LEFTY] : [FAKE_XR] });
   const shots = opt('--shots');
   const shot = async name => { if (!shots) return; mkdirSync(shots, { recursive: true });
     const { data } = await b.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 70 }); writeFileSync(join(shots, name + '.jpg'), Buffer.from(data, 'base64')); };
@@ -216,6 +216,19 @@ try {
   await tap(OFFH, 5); const pauseUp = await open('pause');
   await tap(MAIN, 5); const pauseGone = !await open('pause');
   check(pauseUp && pauseGone, 'the off hand Y opens the pause card and B closes it', { pauseUp, pauseGone });
+  // Both hands show, the walkthrough has moved on by doing things, and the Controls card is the headset's own.
+  const gloves = await b.ev(`rr.vr.hands.children.filter(c => c.userData.glove && c.visible && c.userData.glove.visible).length`);
+  check(gloves === 2, 'a glove shows on each hand', gloves);
+  const stepWas = await b.ev(`rr.vr.coach.step`);
+  check(stepWas >= 2, 'the walkthrough ticked off walking and turning', stepWas);
+  await tap(OFFH, 5); await b.ev(`(document.getElementById('controls-open').click(), true)`); await sleep(300);
+  const ctl = await b.ev(`({ up: !document.getElementById('controls').classList.contains('hidden'), text: document.getElementById('controls').textContent })`);
+  check(ctl.up && /Headset controls/.test(ctl.text) && /Trigger/.test(ctl.text) && ctl.text.includes(`${MAIN === 'left' ? 'Left' : 'Right'} hand: doing things`), 'the Controls card shows the two hands', ctl.text.slice(0, 80));
+  await shot('7-controls');
+  await b.ev(`(document.getElementById('controls-coach').click(), true)`); await sleep(400);
+  const again = await b.ev(`({ step: rr.vr.coach.step, cards: [...document.querySelectorAll('.card:not(.hidden)')].map(e => e.id), sign: !!rr.vr.sign.mesh.visible })`);
+  check(again.step === 0 && !again.cards.length && again.sign, 'Walk me through it again starts the walkthrough over and goes back to the shift', again);
+  await shot('8-coach');
   const eye = await b.ev(`(() => { const c = new rr.camera.constructor(); c.position.set(3, 0.4, -2); c.lookAt(3, 0.2, -9); const e = rr.vr.stageCam(c); e.updateMatrixWorld(true); const m = e.matrixWorld.elements; return { x: m[12], y: m[13], z: m[14] }; })()`);
   check(Math.abs(eye.x - 3) < 0.6 && Math.abs(eye.z + 2) < 0.6 && eye.y > 0.3, "a view with its own camera (the mouse hole) puts my head at that camera", eye);
 
