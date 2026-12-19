@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { freePort } from '../scripts/cdpkit.mjs';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, readdirSync } from 'node:fs';
 import { sanitize, DEFAULTS, GRAPHICS } from '../web/js/settings.js';
@@ -93,7 +94,9 @@ test('fixtures are valid JSON saves', () => {
 // ---- the dev route ------------------------------------------------------------------
 const serverPath = fileURLToPath(new URL('../server/server.mjs', import.meta.url));
 async function withServer(extraEnv, fn) {
-  const port = 19000 + Math.floor(Math.random() * 900);
+  // Parallel fixture tests run RR_DEV servers on 19000–19999. A collision
+  // can make the 404 check talk to a different test's enabled server.
+  const port = await freePort();
   const env = { ...process.env, PORT: String(port), ...extraEnv };
   delete env.STORAGE_BUCKET; if (!extraEnv.RR_DEV) delete env.RR_DEV;
   const proc = spawn(process.execPath, [serverPath], { env, stdio: 'pipe' });

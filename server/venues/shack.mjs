@@ -206,4 +206,3 @@ function creditDriver(crew, st, victim) {
   const driver = best && crew.players.get(best.driver);
   if (driver && driver.id !== victim.id) ratOf(st, driver.name).ranOver++;
 }
-
