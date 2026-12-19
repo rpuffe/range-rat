@@ -267,8 +267,9 @@ A headset cannot show HTML. `web/js/vrpanel.js` paints the open card
 (`menuRoot()`, a story card, the day's beats) into a texture through an
 SVG `foreignObject` with the page's own stylesheets, so a new card needs
 nothing extra. The laser maps a hit back to the page and focuses or
-clicks the real element. The kitchen, garage and chest overlays use the
-same panel (`.kitchen-overlay`), untested on a headset. The prompt board and the watch read the HUD's text by element
+clicks the real element. The kitchen, garage and chest overlays are not
+shown yet: they draw on canvases, which the mirror repaints only when
+the DOM changes. The prompt board and the watch read the HUD's text by element
 id five times a second.
 
 `node scripts/vr-check.mjs --shots <dir>` drives the mode with a fake

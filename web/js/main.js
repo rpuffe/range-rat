@@ -639,7 +639,7 @@ const collectors = new Map();
 const carryFx = carryMotion(scene, camera, perf.low, () => SET.get().reduceMotion);
 const pulse = carryPulse();
 function tactile(bank = false) {
-  if (vr.presenting) { if (!SET.get().reduceMotion) vr.buzz(bank ? 0.7 : 0.35, bank ? 90 : 35, bank); return; }
+  if (vr.presenting && (SET.get().reduceMotion || vr.buzz(bank ? 0.7 : 0.35, bank ? 90 : 35, bank))) return;   // no VR controller (a pad on a PC headset): the pad rumbles below
   if (lastInput === 'pad' && pad && !SET.get().reduceMotion) pulse(navigator.getGamepads?.()?.[pad.index], performance.now(), bank);
 }
 let displayLoad = 0;
@@ -740,7 +740,7 @@ function removeMate(id) {
 
 // ---------------------------------------------------------------- me
 const me = { id: null, x: SIM.SPAWN.x, z: SIM.SPAWN.z, yaw: Math.PI / 2, pitch: -0.2, pocket: 0, down: 0, placed: false };
-const vr = createVR({ renderer, camera, scene, me, fpGear, menu: () => menuRoot() ?? document.querySelector('#story-card.on, #pa-card.on, #daybeats:not(.hidden), .kitchen-overlay'), settings: SET.get, search: location.search, onEnd: () => resize() });   // ?vr: the headset (vr.js)
+const vr = createVR({ renderer, camera, scene, me, fpGear, menu: () => menuRoot() ?? document.querySelector('#story-card.on, #pa-card.on, #daybeats:not(.hidden)'), settings: SET.get, search: location.search, onEnd: () => resize() });   // ?vr: the headset (vr.js)
 let crew = { phase: 'lobby', day: 1, shiftT: 0, shiftSecs: SIM.SHIFT_SECS, cash: 0, players: [] };
 let link = null, seat = null, report = null, paused = false;
 const nameOf = id => crew.players.find(p => p.id === id)?.name ?? 'Someone';
@@ -1307,9 +1307,9 @@ document.addEventListener('click', e => {
 });
 
 // ---------------------------------------------------------------- actions
-function nearestBall(reach = gp.reach) {
+function nearestBall(reach = gp.reach, pointed = true) {
   let best = null, bd = reach;
-  const at = vr.point(reach);   // ?vr: of the balls in reach, the one my hand points at
+  const at = pointed ? vr.point(reach) : null;   // ?vr: of the balls in reach, the one my hand points at
   for (const b of balls.values()) {
     if (b.hidden || b.y > 0.4 || !!b.sunk !== !!me.diving) continue;
     let d = Math.hypot(b.x - me.x, b.z - me.z);
@@ -2276,7 +2276,7 @@ const todoArrow = (() => {
 })();
 let todoKey = '', todoSeen = null, todoDoneT = 0, todoT = 0, basketStocked = false;
 function todoTarget(id) {
-  const ball = () => { const b = nearestBall(80); return b ? { x: b.x, z: b.z, y: 0.6, s: 0.6 } : null; };
+  const ball = () => { const b = nearestBall(80, false); return b ? { x: b.x, z: b.z, y: 0.6, s: 0.6 } : null; };
   if (id === 'pick') return ball();
   if (id === 'bank') return carrying() === 0 ? ball() : { x: SIM.STAND.x, z: SIM.STAND.z, y: 2.6, s: 1 };
   if (id === 'sign') { const sg = FIXTURE_BY_ID.sign; return me.wand ? { x: sg.x, z: sg.z, y: 3.4, s: 1 } : { x: WASH.STATION.x, z: WASH.STATION.z, y: 2.2, s: 1 }; }

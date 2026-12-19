@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { VR, wrap, snapTurn, xrPad, otherHand, vignetteFor, groundPoint } from './vrrules.js';
 import { createDomMirror, createTextPanel } from './vrpanel.js';
 
-const OFF = { on: false, presenting: false, begin() {}, place() {}, pads: p => p, aim: () => null, point: () => null, buzz() {} };
+const OFF = { on: false, presenting: false, begin() {}, place() {}, pads: p => p, aim: () => null, point: () => null, buzz: () => false };
 const CLICKABLE = 'button, input, select, textarea, a[href], label, [tabindex]:not([tabindex="-1"])';
 // The first-person gear is modelled where it sits in a flat view (the washer's grip is at 0.34, -0.29, -0.68 from the
 // eye). This puts that grip in the palm.
@@ -100,7 +100,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
 
   // The card that is up, floating ahead of me, and the laser that works it.
   function menus(t) {
-    const root = menu();
+    const up0 = menu(), root = up0?.getClientRects().length ? up0 : null;   // a card that is in the page but not laid out is not up
     card.show(root, t);
     if (root !== shownRoot && (!root || card.rect)) {   // a new card: set it down ahead of where I look now
       shownRoot = root;
@@ -197,8 +197,11 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     point(reach) { return aimed ? groundPoint(aimPos, aimDir, me, reach) : null; },
     // A pulse in the tool hand (both: in each hand). force skips the gap that keeps a held spray from stacking pulses.
     buzz(strength = 0.3, ms = 40, force = false, both = false) {
-      const t = now(); if (!session || (!force && t - buzzAt < 60)) return; buzzAt = t;
-      for (const s of session.inputSources) if (both || s.handedness === main()) s.gamepad?.hapticActuators?.[0]?.pulse?.(strength, ms)?.catch?.(() => {});
+      const t = now(); if (!session) return false;
+      let any = false;
+      for (const s of session.inputSources) if (both || s.handedness === main()) { const a = s.gamepad?.hapticActuators?.[0]; if (a?.pulse) { any = true; if (force || t - buzzAt >= 60) a.pulse(strength, ms)?.catch?.(() => {}); } }
+      if (force || t - buzzAt >= 60) buzzAt = t;
+      return any;   // false: no VR controller took it
     },
   };
 }
