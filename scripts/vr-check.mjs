@@ -16,15 +16,18 @@ const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : arg
 
 const FAKE_XR = `(() => {
   const W = 1920, H = 1080, EYE = 0.032;
-  const S = window.__xr = { lost: false, head: { yaw: 0, pitch: 0, x: 0, y: 0, z: 0 }, left: { x: 0, y: 0 }, right: { x: 0, y: 0 }, frames: 0, session: null };
+  const S = window.__xr = { lost: false, head: { yaw: 0, pitch: 0, x: 0, y: 0, z: 0 }, left: { x: 0, y: 0 }, right: { x: 0, y: 0 }, frames: 0, session: null,
+    hands: { left: { x: -0.2, y: -0.3, z: -0.35, yaw: 0, pitch: 0, trigger: false }, right: { x: 0.2, y: -0.3, z: -0.35, yaw: 0, pitch: 0, trigger: false } } };
+  const mat = ({ yaw, pitch, x, y, z }) => { const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    return new Float32Array([cy, 0, -sy, 0,  sy * sp, cp, cy * sp, 0,  sy * cp, -sp, cy * cp, 0,  x, y, z, 1]); };
   const pose = dx => { const { yaw, pitch, x, y, z } = S.head, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     // R = Ry(yaw) * Rx(pitch), column-major, then the eye's sideways offset along the head's own right
     return new Float32Array([cy, 0, -sy, 0,  sy * sp, cp, cy * sp, 0,  sy * cp, -sp, cy * cp, 0,  x + cy * dx, y, z - sy * dx, 1]); };
   const quat = () => { const a = S.head.yaw / 2, p = S.head.pitch / 2; return { x: Math.cos(a) * Math.sin(p), y: Math.sin(a) * Math.cos(p), z: -Math.sin(a) * Math.sin(p), w: Math.cos(a) * Math.cos(p) }; };
   const proj = (() => { const f = 1 / Math.tan(50 * Math.PI / 180), a = (W / 2) / H, n = 0.05, far = 3000;
     return new Float32Array([f / a, 0, 0, 0,  0, f, 0, 0,  0, 0, (far + n) / (n - far), -1,  0, 0, 2 * far * n / (n - far), 0]); })();
-  const hand = (handedness, stick) => ({ handedness, targetRayMode: 'tracked-pointer', profiles: [], targetRaySpace: {}, gripSpace: {},
-    get gamepad() { return { mapping: 'xr-standard', axes: [0, 0, stick.x, stick.y], buttons: Array.from({ length: 6 }, () => ({ pressed: false, touched: false, value: 0 })) }; } });
+  const hand = (handedness, stick) => ({ handedness, targetRayMode: 'tracked-pointer', profiles: [], targetRaySpace: { hand: handedness }, gripSpace: {},
+    get gamepad() { const t = S.hands[handedness].trigger; return { mapping: 'xr-standard', axes: [0, 0, stick.x, stick.y], buttons: Array.from({ length: 6 }, (_, i) => ({ pressed: i === 0 && t, touched: false, value: i === 0 && t ? 1 : 0 })) }; } });
   class Layer { constructor() { this.framebuffer = null; this.framebufferWidth = W; this.framebufferHeight = H; }
     getViewport(v) { return { x: v.eye === 'left' ? 0 : W / 2, y: 0, width: W / 2, height: H }; } }
   class Session extends EventTarget {
@@ -33,7 +36,8 @@ const FAKE_XR = `(() => {
     updateRenderState(s) { Object.assign(this.renderState, s); }
     async requestReferenceSpace(type) { return { type }; }
     requestAnimationFrame(cb) { return requestAnimationFrame(t => { if (!this.live) return; S.frames++;
-      cb(t, { session: this, getViewerPose: () => S.lost ? null : ({ transform: { matrix: pose(0), orientation: quat() }, views: [-EYE, EYE].map((dx, i) => ({ eye: i ? 'right' : 'left', projectionMatrix: proj, transform: { matrix: pose(dx) } })) }), getPose: () => null }); }); }
+      if (!this.said) { this.said = true; const ev = new Event('inputsourceschange'); ev.added = this.inputSources; ev.removed = []; this.dispatchEvent(ev); }
+      cb(t, { session: this, getViewerPose: () => S.lost ? null : ({ transform: { matrix: pose(0), orientation: quat(), position: S.head }, views: [-EYE, EYE].map((dx, i) => ({ eye: i ? 'right' : 'left', projectionMatrix: proj, transform: { matrix: pose(dx) } })) }), getPose: space => space.hand ? { transform: { matrix: mat(S.hands[space.hand]) } } : null }); }); }
     cancelAnimationFrame(id) { cancelAnimationFrame(id); }
     async end() { this.live = false; S.session = null; this.dispatchEvent(new Event('end')); }
   }
@@ -61,7 +65,6 @@ try {
   // Where the head is and which way it looks, in the world, as the last frame drew it.
   const VIEW = `(() => { const c = rr.renderer.xr.getCamera(), m = c.matrixWorld.elements, me = rr.me; return { x: m[12], y: m[13], z: m[14], yaw: Math.atan2(m[8], m[10]), meX: me.x, meZ: me.z, meYaw: me.yaw, mePitch: me.pitch, frames: __xr.frames, presenting: rr.renderer.xr.isPresenting }; })()`;
 
-  for (let i = 0; i < 30; i++) { await b.ev('rr.startShift(), true'); if (await b.waitFor("rr.crew.phase === 'shift'", 2)) break; }   // walking needs a shift
   await clearCards(b);
   check(await b.waitFor(`document.getElementById('vr-enter')?.textContent === 'Enter VR'`, 10), 'the Enter VR button is offered');
   const flat = await b.ev(`({ yaw: rr.me.yaw, fov: rr.camera.fov, w: rr.renderer.domElement.width, h: rr.renderer.domElement.height })`);
@@ -72,6 +75,36 @@ try {
   check(Math.abs(wrap(v.yaw - flat.yaw)) < 0.05, 'entering keeps the way I faced', { before: deg(flat.yaw), after: deg(v.yaw) });
   check(Math.hypot(v.x - v.meX, v.z - v.meZ) < 0.05 && v.y > 1 && v.y < 2.2, 'the head is at my spot, at eye height', { y: +v.y.toFixed(2) });
   await shot('1-enter');
+
+  // The lobby card floats ahead of me as a picture of the real card.
+  check(await b.waitFor(`rr.vr.card.mesh.visible && rr.vr.card.paints > 0`, 10), 'the lobby card floats in front of me');
+  const ink = await b.ev(`(() => { const c = rr.vr.card.canvas, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let solid = 0; const seen = new Set();
+    for (let i = 0; i < d.length; i += 4 * 97) { if (d[i + 3] > 200) solid++; seen.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); } return { w: c.width, h: c.height, solid, colours: seen.size }; })()`);
+  check(ink.solid > 200 && ink.colours > 8, 'the picture has the card on it, not a blank', ink);
+  if (shots) writeFileSync(join(shots, 'card.png'), Buffer.from((await b.ev(`rr.vr.card.canvas.toDataURL('image/png')`)).split(',')[1], 'base64'));
+  // Point my right hand at the card's main button: it takes the focus. Pull the trigger: the shift starts.
+  const POINT = sel => `(() => { const el = document.querySelector(${JSON.stringify(sel)}), q = el.getBoundingClientRect(), r = rr.vr.card.rect, m = rr.vr.card.mesh, h = __xr.hands.right;
+    const p = m.localToWorld(m.position.clone().set((q.left + q.width / 2 - r.left) / r.width - 0.5, 0.5 - (q.top + q.height / 2 - r.top) / r.height, 0));
+    rr.vr.hands.worldToLocal(p); const dx = p.x - h.x, dy = p.y - h.y, dz = p.z - h.z; h.yaw = Math.atan2(-dx, -dz); h.pitch = Math.atan2(dy, Math.hypot(dx, dz)); return el.textContent.trim(); })()`;
+  const label = await b.ev(POINT('#lobby [data-primary]')); await sleep(400);
+  check(await b.ev(`document.activeElement === document.querySelector('#lobby [data-primary]')`), 'the laser focuses the button it points at', label);
+  await shot('1b-lobby-laser');
+  await b.ev(`(__xr.hands.right.trigger = true)`); await sleep(200); await b.ev(`(__xr.hands.right.trigger = false)`);
+  check(await b.waitFor("rr.crew.phase === 'shift'", 15), 'the trigger presses it: the shift starts');
+  await b.ev(`(__xr.hands.right.yaw = 0, __xr.hands.right.pitch = 0)`);
+  await clearCards(b); await sleep(600);
+  v = await b.ev(VIEW);
+
+  // In play the card is gone, the gear is in my right hand and the HUD is on its panels.
+  const play = await b.ev(`(() => { const a = rr.vr.aim(), g = rr.vr.holder; let top = g; while (top.parent) top = top.parent;
+    return { card: rr.vr.card.mesh.visible, gear: g.children.length, inScene: top.isScene, parent: g.parent?.userData.hand, board: rr.vr.board.mesh.visible, watch: rr.vr.watch.mesh.parent?.userData.hand, aim: a && { y: +a.pos.y.toFixed(2), dz: +a.dir.z.toFixed(2), dx: +a.dir.x.toFixed(2) } }; })()`);
+  check(!play.card && play.gear === 1 && play.inScene && play.parent === 'right', 'the tool is in my right hand', play);
+  check(play.board && play.watch === 'left', 'the prompts are on the board and the watch is on my left hand');
+  check(play.aim && play.aim.y > 1 && play.aim.y < 1.6, 'the tool aims along my hand', play.aim);
+  await b.ev(`(__xr.hands.right.yaw = -Math.PI / 2)`); await sleep(300);
+  const aim2 = await b.ev(`(() => { const a = rr.vr.aim(), f = { x: -Math.sin(rr.me.yaw), z: -Math.cos(rr.me.yaw) }; return a.dir.x * -f.z + a.dir.z * f.x; })()`);
+  check(Math.abs(Math.abs(aim2) - 1) < 0.05, 'turning my wrist turns the aim, not my view', +aim2.toFixed(2));
+  await b.ev(`(__xr.hands.right.yaw = 0)`);
 
   // Turn the head 90 degrees left and look down a little: the view and the game's own yaw and pitch follow.
   await b.ev(`(__xr.head.yaw = Math.PI / 2, __xr.head.pitch = -0.3)`); await sleep(400);

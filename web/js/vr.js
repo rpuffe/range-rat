@@ -1,4 +1,5 @@
-// Range Rat in a headset: the ?vr spike. Look and walk around the range; the HUD and menus stay on the flat page.
+// Range Rat in a headset (?vr). Look and walk around the range, hold the tool in your hand, and read the menus and
+// the HUD on panels in the world (vrpanel.js).
 //
 // The game places `camera` in world space every frame. In a headset the camera sits on a rig instead: the game moves
 // the rig (where I stand, which way my body faces) and the headset moves the camera on it.
@@ -8,17 +9,57 @@
 //            forced pitch or roll in a headset is what makes people sick) and three.js puts the head on top of it.
 // The reference space is 'local' (its origin is the head when the session starts), so a seated and a standing player
 // both see from the game's eye height.
+//
+// Hands. The two controllers hang off `hands`, a group that sits where the rig last stood (it is never reset, so the
+// game can ask where a hand is in the middle of a frame). The right one carries the game's first-person gear, so the
+// washer's nozzle is wherever my hand puts it, and aim() gives the spray that hand's ray. The left one wears a watch.
+// Menus. While a card is up, its picture floats ahead of me. The right hand's laser focuses what it points at and the
+// trigger clicks it, through the real page element, so the game's own handlers run. The stick and A work as on a pad.
 import * as THREE from 'three';
 import { VR, wrap, snapTurn, xrPad } from './vrrules.js';
+import { createDomMirror, createTextPanel } from './vrpanel.js';
 
-const OFF = { on: false, presenting: false, begin() {}, place() {}, pads: p => p };
+const OFF = { on: false, presenting: false, begin() {}, place() {}, pads: p => p, aim: () => null, buzz() {} };
+const CLICKABLE = 'button, input, select, textarea, a[href], label, [tabindex]:not([tabindex="-1"])';
+// The first-person gear is modelled where it sits in a flat view (the washer's grip is at 0.34, -0.29, -0.68 from the
+// eye). This puts that grip in the palm.
+const GRIP = [-0.34, 0.25, 0.68];
 
-export function createVR({ renderer, camera, scene, me, search = '', nav = globalThis.navigator, doc = globalThis.document, onEnd = () => {} }) {
+export function createVR({ renderer, camera, scene, me, fpGear = null, menu = () => null, search = '', nav = globalThis.navigator, doc = globalThis.document, onEnd = () => {} }) {
   if (!new URLSearchParams(search).has('vr')) return OFF;
-  const xr = renderer.xr, rig = new THREE.Group(), e = new THREE.Euler(), q = new THREE.Quaternion();
+  const xr = renderer.xr, rig = new THREE.Group(), hands = new THREE.Group(), holder = new THREE.Group();
+  const e = new THREE.Euler(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), o3 = new THREE.Vector3(), d3 = new THREE.Vector3();
+  const head = new THREE.Vector3(), headLocal = new THREE.Vector3(), aimPos = new THREE.Vector3(), aimDir = new THREE.Vector3(), boardAt = new THREE.Vector3();
+  const $ = id => doc.getElementById(id), now = () => globalThis.performance.now();
   let base = 0, lastYaw = 0, pending = 0, session = null, flatFov = camera.fov, headYaw = 0, headPitch = 0;
-  rig.name = 'vr-rig'; scene.add(rig); rig.add(camera);
+  let aimed = false, shownRoot = null, hover = null, trigWas = false, hudAt = 0, buzzAt = 0, lastT = 0;
+  rig.name = 'vr-rig'; hands.name = 'vr-hands'; scene.add(rig, hands); rig.add(camera);
+  holder.position.fromArray(GRIP);
   xr.enabled = true; xr.setReferenceSpaceType('local');
+
+  // The panels: the floating card, the prompt board under my eye line, the watch on my left hand.
+  const card = createDomMirror({ doc }), board = createTextPanel({ doc, w: 1024, h: 256 }), watch = createTextPanel({ doc, w: 512, h: 256 });
+  board.mesh.scale.set(1.1, 0.275, 1); board.mesh.rotation.order = 'YXZ';
+  watch.mesh.scale.set(0.16, 0.08, 1); watch.mesh.position.set(0, 0.045, 0.07); watch.mesh.rotation.x = -Math.PI / 2;
+  scene.add(card.mesh, board.mesh);
+  const flat = (geo, color) => { const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, fog: false, toneMapped: false, transparent: true, opacity: 0.9 })); mesh.renderOrder = 1001; mesh.frustumCulled = false; mesh.visible = false; return mesh; };
+  const beam = flat(new THREE.CylinderGeometry(0.0025, 0.0025, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), 0xffd23f);   // 1 m down -Z, stretched to the hit
+  const dot = flat(new THREE.SphereGeometry(0.012, 10, 8), 0xffffff);
+  const reticle = flat(new THREE.RingGeometry(0.009, 0.014, 20), 0xffffff);
+  reticle.position.z = -2; camera.add(reticle); scene.add(beam, dot);
+
+  const ctrl = [0, 1].map(i => {
+    const c = xr.getController(i);
+    c.addEventListener('connected', ev => {
+      c.userData.hand = ev.data?.handedness;
+      if (c.userData.hand === 'right' && fpGear) { c.add(holder); holder.add(fpGear); }
+      if (c.userData.hand === 'left') c.add(watch.mesh);
+    });
+    c.addEventListener('disconnected', () => { if (c.userData.hand === 'right') stow(); c.userData.hand = null; });
+    hands.add(c); return c;
+  });
+  const hand = side => ctrl.find(c => c.userData.hand === side && c.visible) ?? null;
+  const stow = () => { if (fpGear && fpGear.parent === holder) camera.add(fpGear); };   // the gear goes back in front of the eye
 
   const btn = doc.createElement('button');
   btn.id = 'vr-enter'; btn.type = 'button'; btn.disabled = true; btn.textContent = 'Looking for a headset';
@@ -31,22 +72,88 @@ export function createVR({ renderer, camera, scene, me, search = '', nav = globa
     try { session = await nav.xr.requestSession('immersive-vr'); await xr.setSession(session); }
     catch (err) { session = null; btn.textContent = 'VR did not start'; console.error('[vr]', err); }
   });
-  xr.addEventListener('sessionstart', () => { base = lastYaw = me.yaw; pending = 0; headYaw = headPitch = 0; flatFov = camera.fov; btn.textContent = 'Exit VR'; });
+  xr.addEventListener('sessionstart', () => { base = lastYaw = me.yaw; pending = 0; headYaw = headPitch = 0; flatFov = camera.fov; shownRoot = null; btn.textContent = 'Exit VR'; btn.style.display = 'none'; });
   // three.js writes the headset's field of view into the camera while a session runs: put the flat one back.
-  xr.addEventListener('sessionend', () => { session = null; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.fov = flatFov; camera.zoom = 1; idle(true); onEnd(); });
+  xr.addEventListener('sessionend', () => {
+    session = null; aimed = false; stow(); card.show(null, 0);
+    for (const mesh of [card.mesh, board.mesh, beam, dot, reticle]) mesh.visible = false;
+    rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.fov = flatFov; camera.zoom = 1; btn.style.display = ''; idle(true); onEnd();
+  });
+
+  const shown = el => !!el && !el.hidden && !el.closest('.hidden') && el.textContent.trim() !== '';
+  const text = (id, cls) => { const el = $(id); return shown(el) && (!cls || el.classList.contains(cls)) ? el.textContent.trim().replace(/\s+/g, ' ') : ''; };
+
+  // The card that is up, floating ahead of me, and the laser that works it.
+  function menus(t) {
+    const root = menu();
+    card.show(root, t);
+    if (root !== shownRoot && (!root || card.rect)) {   // a new card: set it down ahead of where I look now
+      shownRoot = root;
+      if (root) { card.mesh.position.set(head.x - Math.sin(me.yaw) * 1.7, head.y - 0.05, head.z - Math.cos(me.yaw) * 1.7); card.mesh.rotation.set(0, me.yaw, 0); }
+    }
+    const r = root && card.rect;
+    beam.visible = dot.visible = false;
+    if (!r) { card.mesh.visible = false; hover = null; return false; }
+    const k = Math.min(1.9 / r.width, 1.25 / r.height);
+    card.mesh.scale.set(r.width * k, r.height * k, 1); card.mesh.updateMatrixWorld(true);
+    // The ray, in the panel's own space: it is the unit square on z = 0, facing +Z.
+    m4.copy(card.mesh.matrixWorld).invert();
+    o3.copy(aimPos).applyMatrix4(m4); d3.copy(aimPos).add(aimDir).applyMatrix4(m4).sub(o3);
+    const along = d3.z < 0 ? -o3.z / d3.z : -1, u = o3.x + d3.x * along + 0.5, w = 0.5 - (o3.y + d3.y * along);
+    let el = null;
+    if (along > 0 && u >= 0 && u <= 1 && w >= 0 && w <= 1) {
+      const raw = doc.elementFromPoint(r.left + u * r.width, r.top + w * r.height);
+      el = raw?.closest(CLICKABLE) ?? raw;
+      if (el && !root.contains(el)) el = null;
+      dot.position.set(u - 0.5, 0.5 - w, 0).applyMatrix4(card.mesh.matrixWorld); dot.visible = true;
+      beam.position.copy(aimPos); beam.lookAt(dot.position); beam.scale.set(1, 1, aimPos.distanceTo(dot.position)); beam.visible = true;
+    }
+    if (el !== hover) { hover = el; if (el?.matches?.(CLICKABLE) && !el.disabled) el.focus({ preventScroll: true }); }
+    const trig = !!session && [...session.inputSources].some(s => s.handedness === 'right' && s.gamepad?.buttons[0]?.pressed);
+    if (trig && !trigWas && hover && !hover.disabled) hover.click();
+    trigWas = trig;
+    return true;
+  }
+  // The HUD's words, read off the page five times a second: prompts on the board, the numbers on the watch.
+  function hud(t, dt, menuUp) {
+    const on = !menuUp && shown($('hud'));
+    board.mesh.visible = on; watch.mesh.visible = on;
+    reticle.visible = on && !(aimed && me.wand);
+    if (!on) return;
+    if (t - hudAt > 200) {
+      hudAt = t;
+      board.set([{ text: text('rinse'), size: 44, color: '#8fe3ff' }, { text: text('prompt'), size: 52 }, { text: text('toast', 'show'), size: 40, color: '#ffe9a8' }, { text: text('hint', 'show'), size: 34, color: '#d8f5e2' }, { text: text('memo'), size: 28, color: '#f3ead2' }]);
+      watch.set([{ text: text('clock'), size: 64 }, { text: [text('cash'), text('pocket')].filter(Boolean).join('  '), size: 44, color: '#ffe9a8' }, { text: text('value-main'), size: 34, color: '#d8f5e2' }, { text: text('todo'), size: 30 }]);
+    }
+    // The board trails my gaze, low enough to stay out of the way: it drifts over, it is not bolted to my face.
+    v.set(head.x - Math.sin(me.yaw) * 1.3, head.y - 0.5, head.z - Math.cos(me.yaw) * 1.3);
+    if (boardAt.distanceTo(v) > 4) boardAt.copy(v); else boardAt.lerp(v, Math.min(1, dt * 3));
+    board.mesh.position.copy(boardAt);
+    board.mesh.rotation.set(-0.35, Math.atan2(head.x - boardAt.x, head.z - boardAt.z), 0);
+  }
 
   return {
-    on: true, rig,
+    on: true, rig, hands, holder, card, board, watch,
     get presenting() { return xr.isPresenting; },
     begin() {
       rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0);
       if (!xr.isPresenting) return;
+      const t = now(), dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
       const s = snapTurn(pending, wrap(me.yaw - lastYaw));
       pending = s.pending; base += s.turn;
       // The head, straight from the headset. With tracking lost there is no pose: keep the last one.
-      const o = xr.getFrame()?.getViewerPose(xr.getReferenceSpace())?.transform.orientation;
-      if (o) { e.setFromQuaternion(q.set(o.x, o.y, o.z, o.w), 'YXZ'); headYaw = e.y; headPitch = e.x; }
+      const pose = xr.getFrame()?.getViewerPose(xr.getReferenceSpace())?.transform;
+      if (pose) { e.setFromQuaternion(q.set(pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w), 'YXZ'); headYaw = e.y; headPitch = e.x; headLocal.set(pose.position.x, pose.position.y, pose.position.z); }
       me.yaw = lastYaw = base + headYaw; me.pitch = headPitch;
+      // Where things are in the world this frame: the head, and the ray I point with (my right hand, else my gaze).
+      hands.updateMatrixWorld(true);
+      head.copy(headLocal).applyMatrix4(hands.matrixWorld);
+      const right = hand('right');
+      if (right) { aimPos.setFromMatrixPosition(right.matrixWorld); aimDir.set(0, 0, -1).transformDirection(right.matrixWorld); }
+      else { aimPos.copy(head); aimDir.set(-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch)); }
+      const menuUp = menus(t);
+      aimed = !!right && !menuUp;
+      hud(t, dt, menuUp);
     },
     place() {
       if (!xr.isPresenting) return;
@@ -55,7 +162,14 @@ export function createVR({ renderer, camera, scene, me, search = '', nav = globa
       // camera (the cart's chase view, a flyover, the end-of-day overhead) is the game's: the rig faces its way.
       const mine = Math.abs(wrap(e.y - me.yaw)) < VR.MINE;
       rig.position.copy(camera.position); rig.rotation.set(0, mine ? base : e.y, 0);
+      hands.position.copy(rig.position); hands.rotation.copy(rig.rotation);
     },
     pads(real) { const p = xr.isPresenting ? xrPad(session?.inputSources) : null; return p ? [p] : real; },
+    // The ray the hand tool works along: { pos, dir } while my right hand is tracked in play, else null (use the gaze).
+    aim() { return aimed ? { pos: aimPos, dir: aimDir } : null; },
+    buzz(strength = 0.3, ms = 40) {
+      const t = now(); if (!session || t - buzzAt < 60) return; buzzAt = t;
+      for (const s of session.inputSources) if (s.handedness === 'right') s.gamepad?.hapticActuators?.[0]?.pulse?.(strength, ms)?.catch?.(() => {});
+    },
   };
 }
