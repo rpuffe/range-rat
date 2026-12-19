@@ -259,6 +259,19 @@ spot that hand points at (`vr.point`), so the server's reach rule is
 untouched. The tool hand's grip is Interact. `tactile()` and the spray
 pulse the tool hand, and a knock-down pulses both.
 
+At a bay the tool hand holds a club. Hold the trigger and swing: the
+hand's best speed the way you aim is the power (`armStrike`, 5 m/s is
+full), and the strike goes through `swing.strikeBy` like a mouse or
+stick swing, with a fixed loft because the head looks down at the ball.
+A fast move of the hand calls `knifeSlash`, whose own rule decides. Driving, `place()` sits the rig in the cart's seat facing the
+way it drives (`seat` in `createVR`), not on the chase camera. Jump is
+off while presenting. Floating up in water is separate and stays.
+
+During a flyover (`cine`) the rig always follows the game's camera, the
+briefing card rides with the rig, and the near plane goes out to 0.4 m (the vignette sits at 0.5).
+The mowing stripes sit 5 mm over the grass and flash from that height
+with the near plane at 5 cm.
+
 Settings shows three more rows with `?vr`: turning (snap or smooth),
 the comfort vignette, and the tool hand. Left swaps the two controllers
 whole in `xrPad`, and `dress()` moves the tool and the watch.
@@ -267,9 +280,9 @@ A headset cannot show HTML. `web/js/vrpanel.js` paints the open card
 (`menuRoot()`, a story card, the day's beats) into a texture through an
 SVG `foreignObject` with the page's own stylesheets, so a new card needs
 nothing extra. The laser maps a hit back to the page and focuses or
-clicks the real element. The kitchen, garage and chest overlays are not
-shown yet: they draw on canvases, which the mirror repaints only when
-the DOM changes. The prompt board and the watch read the HUD's text by element
+clicks the real element. The kitchen, garage and chest overlays draw on
+a canvas of their own, so `games()` in `vr.js` shows that canvas as a
+screen ahead of you. The stick and buttons play them. The laser does not. The prompt board and the watch read the HUD's text by element
 id five times a second.
 
 `node scripts/vr-check.mjs --shots <dir>` drives the mode with a fake

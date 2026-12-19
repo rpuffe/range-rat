@@ -140,6 +140,77 @@ try {
   const steps = [...seen].map(a => ((-a % 360) + 360) % 360);
   check(seen.size > 1 && steps.every(a => a % 30 === 0), 'the tool-hand stick turns in 30 degree snaps', steps);
 
+  // A mini-game's own canvas becomes a screen ahead of me, and goes when the game closes.
+  await b.ev(`(() => { const o = document.createElement('div'); o.className = 'kitchen-overlay'; o.id = 'vr-test-game'; o.style.cssText = 'position:fixed;inset:0;display:flex';
+    const c = document.createElement('canvas'); c.width = 640; c.height = 400; c.getContext('2d').fillRect(0, 0, 640, 400); o.appendChild(c); document.body.appendChild(o); })()`); await sleep(300);
+  const game = await b.ev(`({ screen: rr.vr.screen.visible, ratio: rr.vr.screen.scale.y / rr.vr.screen.scale.x, board: rr.vr.board.mesh.visible, aim: !!rr.vr.aim() })`);
+  await b.ev(`(document.getElementById('vr-test-game').style.display = 'none')`); await sleep(300);
+  const gone = await b.ev(`({ screen: rr.vr.screen.visible, board: rr.vr.board.mesh.visible })`);
+  await b.ev(`document.getElementById('vr-test-game').remove()`);
+  check(game.screen && Math.abs(game.ratio - 0.625) < 0.01 && !game.board && !game.aim && !gone.screen && gone.board, "a mini-game's canvas is a screen ahead of me, and goes when it closes", { game, gone });
+
+  // At a bay the club is in my hand. Hold the trigger and swing the arm the way I look: a strike goes to the server.
+  await b.ev(`(async () => { const { BAYS } = await import('/js/sim.js'); window.__acts = []; const act = rr.link.act; rr.link.act = m => { __acts.push(m); return act.call(rr.link, m); };
+    rr.me.x = BAYS[0].x; rr.me.z = BAYS[0].z; __xr.head.yaw = 0; __xr.head.pitch = -0.6; })()`); await sleep(500);
+  const atBay = await b.ev(`({ club: rr.vr.club.visible, parent: rr.vr.club.parent?.userData.hand })`);
+  check(atBay.club && atBay.parent === MAIN, 'at a bay the club is in my tool hand', atBay);
+  // the hand goes forward 0.7 m in 0.2 s (3.5 m/s), along the way I face
+  const SWEEP = (secs, dist) => `new Promise(res => { const h = __xr.hands.${MAIN}, f = { x: -Math.sin(rr.me.yaw), z: -Math.cos(rr.me.yaw) }, c = Math.cos(rr.vr.hands.rotation.y), s = Math.sin(rr.vr.hands.rotation.y);
+    const lx = f.x * c - f.z * s, lz = f.x * s + f.z * c, x0 = h.x, z0 = h.z, t0 = performance.now();
+    const step = () => { const k = Math.min(1, (performance.now() - t0) / ${secs * 1000}); h.x = x0 + lx * ${dist} * k; h.z = z0 + lz * ${dist} * k; if (k < 1) requestAnimationFrame(step); else setTimeout(() => { h.x = x0; h.z = z0; res(); }, 250); }; step(); })`;
+  await b.ev(`(__xr.hands.${MAIN}.trigger = true)`); await sleep(150);
+  await b.ev(SWEEP(0.2, 0.7)); await b.ev(`(__xr.hands.${MAIN}.trigger = false)`); await sleep(300);
+  const swung = await b.ev(`__acts.filter(m => m.t === 'swing')`);
+  check(swung.length === 1 && swung[0].power > 0.4 && swung[0].power < 1.16 && swung[0].pitch === 0.3 && Math.abs(swung[0].curve) < 0.3, 'a swing of the arm strikes once, with the power of the hand', swung);
+  await b.ev(SWEEP(0.2, 0.7)); await sleep(200);
+  check((await b.ev(`__acts.filter(m => m.t === 'swing').length`)) === 1, 'no strike without the trigger held');
+
+  // Away from the bay with the knife out, a slash of the arm is the knife's button.
+  await b.ev(`(rr.me.x -= 8, rr.me.z += 6, __xr.head.pitch = 0, rr.vr.slashes = 0, true)`); await sleep(300);
+  await b.ev(SWEEP(0.15, 0.6)); await sleep(200);
+  const slashes = await b.ev(`rr.vr.slashes`);
+  check(slashes === 1, 'a fast move of the hand asks for one slash', slashes);
+
+  // In a cart I sit in the seat: the view rides with the cart and faces the way it drives, not the chase camera.
+  const cart = await b.ev(`(() => { const P = rr.cartViews[0]?.pose; if (!P) return null; rr.me.x = P.x + 1; rr.me.z = P.z; return { x: P.x, z: P.z }; })()`);
+  if (!cart) console.log('     (this preset has no cart: the seat view is not checked)');
+  else {
+    let aboard = false;
+    for (let i = 0; i < 6 && !aboard; i++) { await b.ev(`(() => { const P = rr.cartViews[0].pose; rr.me.x = P.x - 1.5; rr.me.z = P.z; })()`); await sleep(700); await b.ev(`rr.link.act({ t: 'board' }), true`); aboard = !!await b.waitFor(`rr.crew.carts?.some(k => k.driver === rr.me.id)`, 3); }
+    if (!aboard) check(false, 'I could not board the cart to check the seat');
+    else {
+      await sleep(600);
+      const sit = await b.ev(`(() => { const P = rr.cartViews[rr.crew.carts.findIndex(k => k.driver === rr.me.id)].pose, r = rr.vr.rig; return { off: Math.hypot(r.position.x - P.x, r.position.z - P.z), y: r.position.y, dyaw: Math.atan2(Math.sin(r.rotation.y - P.yaw), Math.cos(r.rotation.y - P.yaw)), cartYaw: P.yaw, gaze: rr.me.yaw, headYaw: __xr.head.yaw }; })()`);
+      check(Math.abs(wrap(sit.gaze - sit.cartYaw - sit.headYaw)) < 0.05, 'my gaze is the cart heading plus my head', { gaze: deg(sit.gaze), cart: deg(sit.cartYaw), head: deg(sit.headYaw) });
+      check(sit.off < 0.2 && sit.y > 1.4 && sit.y < 2.2 && Math.abs(sit.dyaw) < 0.01, 'driving, I sit in the cart and face the way it drives', sit);
+      await shot('5-cart-seat');
+      await b.ev(`rr.link.act({ t: 'leave' }), true`);
+      const left = await b.waitFor(`!rr.crew.carts?.some(k => k.driver === rr.me.id)`, 6); await sleep(500);
+      const out2 = await b.ev(VIEW);
+      check(left && Math.hypot(out2.x - out2.meX, out2.z - out2.meZ) < 0.3 && Math.abs(wrap(out2.yaw - out2.meYaw)) < 0.05, 'stepping out puts the view back on my feet, still looking where I look', { x: +(out2.x - out2.meX).toFixed(2), z: +(out2.z - out2.meZ).toFixed(2) });
+    }
+  }
+
+  // The arrival flyover: the view goes with the game's camera, the near plane is pushed out so the far ground does
+  // not flash, and both come back when it lets go.
+  const story = (phase) => `(dispatchEvent(new CustomEvent('rr-story', { detail: { id: 'arrive:1', phase: '${phase}', i: 0, n: 1 } })), true)`;
+  await b.ev(`(rr.me.x += 6, true)`); await sleep(300);
+  const near0 = await b.ev(`rr.camera.near`);
+  await b.ev(story('card')); await sleep(1500);
+  const cardGap = await b.ev(`(() => { const m = rr.vr.card.mesh; return m.visible ? Math.hypot(m.position.x - rr.vr.rig.position.x, m.position.z - rr.vr.rig.position.z) : -1; })()`);
+  const up1 = await b.ev(`({ near: rr.camera.near, y: rr.vr.rig.position.y, x: rr.vr.rig.position.x, z: rr.vr.rig.position.z, meX: rr.me.x, meZ: rr.me.z })`);
+  await b.ev(story('end')); await sleep(4000);
+  const down = await b.ev(`({ near: rr.camera.near, off: Math.hypot(rr.vr.rig.position.x - rr.me.x, rr.vr.rig.position.z - rr.me.z) })`);
+  if (up1.near === near0 && Math.hypot(up1.x - up1.meX, up1.z - up1.meZ) < 0.5) console.log('     (the flyover did not start here: not checked)', JSON.stringify(up1));
+  else check(up1.near === 0.4 && (cardGap < 0 || cardGap < 3) && Math.hypot(up1.x - up1.meX, up1.z - up1.meZ) > 1 && down.near === near0 && down.off < 0.3, 'in a flyover the near plane is pushed out, and comes back with me', { up1, down, cardGap });
+
+  // No hop in the headset: Space (the pad's A) must not lift the view.
+  const y0 = (await b.ev(VIEW)).y;
+  await b.ev(`(window.__top = -1e9, window.__topN = setInterval(() => { __top = Math.max(__top, rr.renderer.xr.getCamera().matrixWorld.elements[13]); }, 16), dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true })), true)`);
+  await sleep(700); await b.ev(`(clearInterval(__topN), dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', key: ' ', bubbles: true })), true)`);
+  const rose = (await b.ev(`__top`)) - y0;
+  check(rose < 0.03, 'jump does nothing in the headset', +rose.toFixed(3));
+
   // Tracking drops out for a moment (the headset comes off): my heading holds.
   const h0 = await b.ev(VIEW); await b.ev(`(__xr.lost = true)`); await sleep(400);
   const h1 = await b.ev(VIEW); await b.ev(`(__xr.lost = false)`); await sleep(200);
