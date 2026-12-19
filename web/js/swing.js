@@ -197,6 +197,8 @@ export function createSwing({ canvas, onStrike }) {
 
   return {
     get enabled() { return enabled; },
+    // ?vr: a swing of the arm (vr.js works out the strike from the hand's speed)
+    strikeBy(s) { if (enabled) strike(s.power, s.tempo, s.drift, s.power > 1, 'arm'); },
     setEnabled, pointerDown, pointerMove, pointerUp, stepPad, state: st, render,
     // true while a mouse drag is in progress (main.js: suspend mouse look)
     get dragging() { return m.active; },

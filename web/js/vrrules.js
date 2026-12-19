@@ -1,11 +1,21 @@
 // The pure parts of the ?vr spike (vr.js), kept apart from three.js so Node can test them (test/vr.test.mjs).
 import { BTN } from './pad.js';
 
-export const VR = { SNAP: Math.PI / 6, MINE: 0.35 };
+export const VR = { SNAP: Math.PI / 6, MINE: 0.35, SEAT_EYE: 1.75, FILM_NEAR: 1 };
 
 // The comfort vignette: how far the edges of the view close in (0..1) for a walking speed in m/s. Nothing below a
 // stroll, about a third at a walk, full at a sprint.
 export const vignetteFor = speed => Math.max(0, Math.min(1, (speed - 2) / 6));
+
+// A swing of the arm at a bay. peak: the hand's best forward speed (m/s); vx, vz: its velocity over the ground then;
+// yaw: the way I aim. FULL m/s is 100% power, with the same 115% overswing the mouse and the stick get. A hand that
+// cuts across the line bends the ball: right of travel is a slice (drift > 0), as in swing.js. Under MIN is no swing.
+export const ARM = { MIN: 1.2, FULL: 5, KNIFE: 2.5 };
+export function armStrike(peak, vx, vz, yaw) {
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), h = Math.hypot(vx, vz);
+  const side = h > 0.3 ? (vx * -fz + vz * fx) / h : 0, lean = Math.abs(side);
+  return { power: Math.min(1.15, peak / ARM.FULL), tempo: 1, drift: lean < 0.2 ? 0 : Math.sign(side) * Math.min(1, (lean - 0.2) / 0.6) };
+}
 
 // Where a hand's ray meets the ground, no further than `reach` from my feet: the spot a pick-up favours.
 export function groundPoint(pos, dir, me, reach) {

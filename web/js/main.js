@@ -740,7 +740,7 @@ function removeMate(id) {
 
 // ---------------------------------------------------------------- me
 const me = { id: null, x: SIM.SPAWN.x, z: SIM.SPAWN.z, yaw: Math.PI / 2, pitch: -0.2, pocket: 0, down: 0, placed: false };
-const vr = createVR({ renderer, camera, scene, me, fpGear, menu: () => menuRoot() ?? document.querySelector('#story-card.on, #pa-card.on, #daybeats:not(.hidden)'), settings: SET.get, search: location.search, onEnd: () => resize() });   // ?vr: the headset (vr.js)
+const vr = createVR({ renderer, camera, scene, me, fpGear, menu: () => menuRoot() ?? document.querySelector('#story-card.on, #pa-card.on, #daybeats:not(.hidden)'), settings: SET.get, cine: () => !!r2?.revealing, seat: () => driving() ? myPose() : null, swing: { on: () => swing.enabled, strike: s => swing.strikeBy(s) }, search: location.search, onEnd: () => resize() });   // ?vr: the headset (vr.js)
 let crew = { phase: 'lobby', day: 1, shiftT: 0, shiftSecs: SIM.SHIFT_SECS, cash: 0, players: [] };
 let link = null, seat = null, report = null, paused = false;
 const nameOf = id => crew.players.find(p => p.id === id)?.name ?? 'Someone';
@@ -2628,7 +2628,7 @@ function frameBody(now) {
     const wet = !!me.diving || wetPond(me) || creekDiving(me);
     const aHeld = keys.has('Space') || !!pad?.down[BTN.A];
     inputHooks.floatUp = wet && playing() && me.down <= 0 && !drivingNow && aHeld;
-    const can = playing() && !wet && me.down <= 0 && !drivingNow && !r2?.capturing() && !views?.capturing() && !deckCam.on && !r2?.cctvOn && !r2?.revealing && swing.state.phase === 'idle';
+    const can = playing() && !wet && me.down <= 0 && !drivingNow && !r2?.capturing() && !views?.capturing() && !deckCam.on && !r2?.cctvOn && !r2?.revealing && swing.state.phase === 'idle' && !vr.presenting;   // no hop in a headset: a view that bobs without me hurts. Floating up in water is not this
     fun.hop(stepJump(jmp, dt, jumpPress, can)); jumpPress = false;
   }
   if (!drivingNow && playing() && me.down <= 0 && !r2?.capturing() && !views?.capturing() && !deckCam.on) {   // the Deck Cam: you stand still
@@ -2938,7 +2938,7 @@ function frameBody(now) {
   window.rr?.shotCam?.(camera);   // ?debug only: overview shots place the camera here (nothing sets it in play)
   vr.place();
   const stage = views?.stage();   // Range Rat²: a view may show its own scene instead of the range (views/ratsq.js)
-  if (!chestCheck.isOpen) renderer.render(stage?.scene ?? scene, stage?.camera ?? camera);   // fb4 chest: the check's overlay covers the whole screen; skip the 3D frame under it
+  if (!chestCheck.isOpen || vr.presenting) renderer.render(stage?.scene ?? scene, stage?.camera ?? camera);   // fb4 chest: the check's overlay covers the whole screen; skip the 3D frame under it
 }
 // The perf lane (glguard.js): the next frame is asked for first, so one throw can never freeze the picture for good.
 const frame = guardFrame(frameBody, { render: () => renderer.render(scene, camera), raf: vr.on ? () => {} : undefined });   // ?vr: three.js drives the loop, so a headset's frames reach it

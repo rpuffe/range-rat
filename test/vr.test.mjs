@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VR, snapTurn, xrPad, wrap, vignetteFor, groundPoint } from '../web/js/vrrules.js';
+import { VR, snapTurn, xrPad, wrap, vignetteFor, groundPoint, armStrike, ARM } from '../web/js/vrrules.js';
 import { readPad, BTN } from '../web/js/pad.js';
 
 test('a held stick turns in whole snaps and keeps the remainder', () => {
@@ -68,4 +68,15 @@ test('a pick-up favours the spot the hand points at, inside my reach', () => {
   assert.ok(Math.abs(Math.hypot(far.x - 10, far.z - 10) - 3) < 1e-9 && far.z < 10, 'pulled in to my reach');
   const level = groundPoint({ x: 10, y: 1, z: 10 }, { x: 1, y: 0, z: 0 }, me, 3);
   assert.ok(Math.abs(level.x - 13) < 1e-9, 'a level hand points at the edge of my reach');
+});
+
+test('a swing of the arm: speed is power, a hand across the line bends the ball', () => {
+  // yaw 0 aims down -Z
+  assert.deepEqual(armStrike(ARM.FULL, 0, -ARM.FULL, 0), { power: 1, tempo: 1, drift: 0 });
+  assert.equal(armStrike(99, 0, -99, 0).power, 1.15);          // the same overswing ceiling as the mouse
+  assert.equal(armStrike(2.5, 0, -2.5, 0).power, 0.5);
+  assert.ok(armStrike(3, 3, -3, 0).drift > 0.5);               // the hand goes right of the line: a slice
+  assert.ok(armStrike(3, -3, -3, 0).drift < -0.5);             // left of it: a hook
+  assert.equal(armStrike(3, 0.3, -3, 0).drift, 0);             // a little off is still straight
+  assert.ok(armStrike(3, -3, -3, Math.PI / 2).drift > 0.5);    // aiming down -X, the same hand is right of the line
 });
