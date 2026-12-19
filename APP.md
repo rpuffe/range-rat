@@ -445,3 +445,11 @@ pennants named `flag-<id>`, because `views/greens.js` waves them, and keep
 the poles in `flagMeshes.poles`, because Tiered hides them. Nothing here is
 an obstacle and `MAP.FLAGS` is unchanged. The budgets are pinned in
 `test/targetkit.test.mjs`.
+## The creek's dressing
+
+`web/js/creekkit.js` adds the stones on Dimple Creek's banks, the reed
+clumps and the foot plank's boards as one merged mesh (`terrain.js`). It is
+scenery only: nothing in it is in the rules. Stones stay out of the water
+and under `DRESS.STONE_H`, and nothing is placed near a bridge or in the
+pond. The seed is fixed so every client sees the same creek. The budget is
+pinned in `test/creekkit.test.mjs`.
