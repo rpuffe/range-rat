@@ -433,3 +433,15 @@ cabinet open: the promotion reveal looks through it.
 Auto gets the low build. The name plate hangs at `PLINTH.PLATE_Y` on the
 plinth's flat front face. The budgets for both are pinned in
 `test/jumbokit.test.mjs`.
+## The downrange targets and yardage boards
+
+`web/js/targetkit.js` paints a bullseye on each target green and builds the
+striped flagpoles, the dashed rings and the 100/150/200 boards. The three
+bullseyes are one mesh (`terrain.js`). Its rings sit side by side at one
+height and never overlap, so they cannot flicker. It sits above the mown
+circles in `scenery.js`; keep `TARGET.R` equal to the radii there. The
+dashed rings are one opaque mesh (`props.js`, off on Xbox Auto). Keep the
+pennants named `flag-<id>`, because `views/greens.js` waves them, and keep
+the poles in `flagMeshes.poles`, because Tiered hides them. Nothing here is
+an obstacle and `MAP.FLAGS` is unchanged. The budgets are pinned in
+`test/targetkit.test.mjs`.

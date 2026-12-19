@@ -16,6 +16,8 @@ import { MAP, creekPoint, creekLength, inPondArea } from './map.js';
 import { CREEK_DIVE } from './dive.js';
 import { crossingMarkers, MARKER, MOWER_SHED_BOX, caveMarkers } from './wayfinding.js';   // map review R2, R3, R11: baked into the bridges, the props and the wet rails
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
+import { mergeParts } from './boxmerge.js';
+import { TARGET, poleParts, pennantGeometry, buildBullseyes } from './targetkit.js';
 
 const TAU = Math.PI * 2;
 const seeded = seed => () => {
@@ -354,27 +356,21 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   }
   const propMesh = props.build(); propMesh.name = 'rock-and-tractor'; root.add(propMesh);
 
-  // ---- the three flags: 6 m poles, pennants that flutter, discs on the grass -----------------------------------------
-  const FLAG_COL = { red: 0xc4372c, yellow: 0xe6b422, blue: 0x2f6fc4 };
+  // ---- the three flags (targetkit.js): striped 6 m poles, pennants that flutter, a bullseye painted on each green --
+  const FLAG_COL = TARGET.COL;
   const flagMeshes = [];
   {
-    const b = new Bake(), disc = [];
+    const parts = [];
     for (const f of MAP.FLAGS) {
-      b.cyl(0.035, 0.05, 6, 6, 0xf2efe6, [f.x, 3, f.z]);
-      b.add(new THREE.SphereGeometry(0.09, 6, 4), 0xe6b422, [f.x, 6.05, f.z]);
+      parts.push(...poleParts(f, low));
       const c = FLAG_COL[f.id];
-      for (const [r, k, y] of [[3.4, 0.7, 0.022], [2.8, 1, 0.026], [1.2, 1.25, 0.03]]) {
-        const d = new THREE.Mesh(flatCircle(r, 28), lambert(new THREE.Color(c).multiplyScalar(k), decal(4 + y * 100)));
-        d.position.set(f.x, y, f.z); d.name = `flag-disc-${f.id}`; disc.push(d); root.add(d);
-      }
-      const tri = new THREE.BufferGeometry();
-      tri.setAttribute('position', new THREE.Float32BufferAttribute([0, 5.95, 0, 0, 5.0, 0, 1.9, 5.5, 0], 3));
-      tri.computeVertexNormals();
-      const pen = new THREE.Mesh(tri, new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, emissive: new THREE.Color(c).multiplyScalar(0.25) }));
-      pen.position.set(f.x + 0.035, 0, f.z); pen.userData.ph = R(0, TAU); pen.name = `flag-${f.id}`;
+      const pen = new THREE.Mesh(pennantGeometry(), new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, emissive: new THREE.Color(c).multiplyScalar(0.25) }));
+      pen.position.set(f.x + TARGET.POLE_R, 0, f.z); pen.userData.ph = R(0, TAU); pen.name = `flag-${f.id}`;
       root.add(pen); flagMeshes.push(pen);
     }
-    const m = b.build(); m.name = 'flag-poles'; root.add(m); flagMeshes.poles = m;
+    root.add(buildBullseyes(low));   // one mesh for all three greens (they were nine discs)
+    const m = new THREE.Mesh(mergeParts(parts), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2319 }));
+    m.frustumCulled = false; m.name = 'flag-poles'; root.add(m); flagMeshes.poles = m;
   }
   // Council round 10 #6: Tiered's pin stands at the green's centre, so the landmark flag hides (the discs stay).
   const setFlags = on => { for (const p of flagMeshes) p.visible = !!on; if (flagMeshes.poles) flagMeshes.poles.visible = !!on; };
