@@ -16,17 +16,20 @@
 // Menus. While a card is up, its picture floats ahead of me. The right hand's laser focuses what it points at and the
 // trigger clicks it, through the real page element, so the game's own handlers run. The stick and A work as on a pad.
 import * as THREE from 'three';
-import { VR, ARM, wrap, snapTurn, xrPad, vrWords, otherHand, vignetteFor, groundPoint, armStrike } from './vrrules.js';
+import { VR, ARM, COACH, wrap, snapTurn, xrPad, vrWords, otherHand, tipped, vignetteFor, groundPoint, armStrike, coachSay, coachDone, coachSignals, handTags, looksAt } from './vrrules.js';
+import { isQuest } from './perf.js';
 import { createDomMirror, createTextPanel } from './vrpanel.js';
 
-const OFF = { on: false, presenting: false, begin() {}, place() {}, pads: p => p, aim: () => null, point: () => null, buzz: () => false, stageCam: () => null };
+const OFF = { on: false, presenting: false, begin() {}, place() {}, pads: p => p, aim: () => null, point: () => null, buzz: () => false, stageCam: () => null, coach: { step: 0, again() {} } };
 const CLICKABLE = 'button, input, select, textarea, a[href], label, [tabindex]:not([tabindex="-1"])';
 // The first-person gear is modelled where it sits in a flat view (the washer's grip is at 0.34, -0.29, -0.68 from the
 // eye). This puts that grip in the palm.
 const GRIP = [-0.34, 0.25, 0.68];
 
-export function createVR({ renderer, camera, scene, me, fpGear = null, menu = () => null, settings = () => ({}), seat = () => null, cine = () => false, swing = null, knife = () => false, shop = () => {}, swap = () => {}, search = '', nav = globalThis.navigator, doc = globalThis.document, onEnd = () => {} }) {
-  if (!new URLSearchParams(search).has('vr')) return OFF;
+export function createVR({ renderer, camera, scene, me, fpGear = null, menu = () => null, settings = () => ({}), seat = () => null, cine = () => false, swing = null, knife = () => false, shop = () => {}, swap = () => {}, pour = () => false, search = '', nav = globalThis.navigator, doc = globalThis.document, onEnd = () => {} }) {
+  // On for ?vr, and on its own in a headset's browser (?novr turns that off): nobody should need to know the switch.
+  const asked = new URLSearchParams(search);
+  if (asked.has('novr') || !(asked.has('vr') || isQuest(nav?.userAgent))) return OFF;
   const xr = renderer.xr, rig = new THREE.Group(), hands = new THREE.Group(), holder = new THREE.Group();
   const e = new THREE.Euler(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), o3 = new THREE.Vector3(), d3 = new THREE.Vector3();
   const head = new THREE.Vector3(), headLocal = new THREE.Vector3(), aimPos = new THREE.Vector3(), aimDir = new THREE.Vector3(), boardAt = new THREE.Vector3();
@@ -36,7 +39,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   const stoodAt = new THREE.Vector3(), handAt = new THREE.Vector3(), handVel = new THREE.Vector3(), peakVel = new THREE.Vector3();
   const stageRig = new THREE.Group(), stageEye = new THREE.PerspectiveCamera();
   stageRig.add(stageEye);
-  let atWatch = false, atBack = false, touchAt = 0, rumbleAt = 0;
+  let lostAt = 0, atTip = false, atWatch = false, atBack = false, touchAt = 0, rumbleAt = 0;
   let cardUp = false, cardMode = false, rootUp = false, cardYaw = 0, hadHand = false, armed = false, spent = false, peak = 0, hitch = false, slashAt = 0, seated = false, seatYaw = 0, skipTurn = false, facedYaw = 0, swingHint = '', screenOf = null, screenN = 0;
   const main = () => settings().vrHand === 'left' ? 'left' : 'right';   // the hand that holds the tool
   rig.name = 'vr-rig'; hands.name = 'vr-hands'; scene.add(rig, hands); rig.add(camera);
@@ -46,15 +49,26 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   // The panels: the floating card, the prompt board under my eye line, the watch on my left hand.
   const card = createDomMirror({ doc }), board = createTextPanel({ doc, w: 1024, h: 256 }), watch = createTextPanel({ doc, w: 512, h: 384, face: '#0c1512' });
   board.mesh.scale.set(1.1, 0.275, 1); board.mesh.rotation.order = 'YXZ';
+  const sign = createTextPanel({ doc, w: 1024, h: 256, face: 'rgba(12,21,18,0.85)' });   // the walkthrough's sign, above the board
+  sign.mesh.scale.set(0.84, 0.21, 1); sign.mesh.rotation.order = 'YXZ'; sign.mesh.visible = false;
   // My other arm, with a watch on it: the cash, the clock and where the shop and the menu are. Turn the wrist to read it.
   const arm = new THREE.Group(), sleeve = new THREE.MeshLambertMaterial({ color: 0x2f6b4a }), strap = new THREE.MeshLambertMaterial({ color: 0x1b1f22 });
   arm.add(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.046, 0.3, 10).rotateX(Math.PI / 2).translate(0, -0.012, 0.25), sleeve),
     new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.05, 12).rotateX(Math.PI / 2).translate(0, -0.012, 0.12), strap),
     new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.012, 0.08).translate(0, 0.03, 0.12), strap));
   arm.add(watch.mesh);
+  // Both hands, always: a work glove on each controller, and a plain sleeve behind the one that holds the tool.
+  const hide = new THREE.MeshLambertMaterial({ color: 0xd8a657 }), cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.14, 10).rotateX(Math.PI / 2).translate(0, -0.012, 0.17), sleeve);   // short: a raised hand must not poke a sleeve in my face
+  const glove = () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.034, 0.1).translate(0, -0.012, 0.05), hide),   // the palm
+      new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.06).rotateX(0.5).translate(0, -0.03, -0.018), hide),   // fingers, curled round the grip
+      new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.026, 0.066).rotateY(0.45).translate(-0.052, -0.004, 0.022), hide));   // the thumb, on the inside
+    return g;
+  };
   watch.mesh.scale.set(0.092, 0.069, 1); watch.mesh.position.set(0, 0.038, 0.12); watch.mesh.rotation.x = -Math.PI / 2;
   Object.assign(watch.mesh.material, { depthTest: true, depthWrite: true, transparent: false, alphaTest: 0.5 }); watch.mesh.renderOrder = 0;   // on my arm, not over the world, and solid: a shadow behind it must not paint over it
-  scene.add(card.mesh, board.mesh);
+  scene.add(card.mesh, board.mesh, sign.mesh);
   const flat = (geo, color) => { const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, fog: false, toneMapped: false, transparent: true, opacity: 0.9 })); mesh.renderOrder = 1001; mesh.frustumCulled = false; mesh.visible = false; return mesh; };
   const beam = flat(new THREE.CylinderGeometry(0.0025, 0.0025, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), 0xffd23f);   // 1 m down -Z, stretched to the hit
   const dot = flat(new THREE.SphereGeometry(0.012, 10, 8), 0xffffff);
@@ -75,13 +89,20 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   const shade = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { k: { value: 0 } },
     vertexShader: 'varying vec2 p; void main() { p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform float k; varying vec2 p; void main() { float r = length(p), open = mix(1.1, 0.34, k); gl_FragColor = vec4(0.0, 0.0, 0.0, k * smoothstep(open, open + 0.22, r)); }' }));
+  // A cut to black and back, for any view that is not from my own eyes: a camera that flies with me in it turns the stomach.
+  const blink = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+  blink.position.z = -0.3; blink.renderOrder = 1000; blink.frustumCulled = false; blink.visible = false; camera.add(blink);
+  const stillAt = new THREE.Vector3(); let still = false, stillYaw = 0, stillT = 0, dark = 0, cutting = false, eyeFix = 0, eyeOff = 0, eyeCut = false, firstPose = true;
   shade.position.z = -0.5; shade.renderOrder = 999; shade.frustumCulled = false; shade.visible = false; camera.add(shade);
 
   const ctrl = [0, 1].map(i => {
     const c = xr.getController(i);
-    c.addEventListener('connected', ev => { c.userData.hand = ev.data?.handedness; });
+    const g = glove(); c.add(g);
+    const tag = createTextPanel({ doc, w: 512, h: 400, face: 'rgba(12,21,18,0.88)' });   // what this hand's buttons do, when I look at it
+    tag.mesh.scale.set(0.15, 0.117, 1); tag.mesh.position.set(0, 0.1, -0.1);   /* ahead of the hand, clear of the watch on the wrist */ tag.mesh.visible = false; c.add(tag.mesh); c.userData.tag = tag;
+    c.addEventListener('connected', ev => { c.userData.hand = ev.data?.handedness; g.scale.x = c.userData.hand === 'left' ? -1 : 1; });
     c.addEventListener('disconnected', () => { c.userData.hand = null; });
-    hands.add(c); return c;
+    c.userData.glove = g; hands.add(c); return c;
   });
   const lefty = () => main() === 'left';
   const hand = side => ctrl.find(c => c.userData.hand === side && c.visible) ?? null;
@@ -90,7 +111,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   // The tool rides the main hand and the watch the other, whichever is tracked now (the tool hand is a setting).
   function dress() {
     const tool = hand(main()), off = hand(otherHand(main()));
-    if (tool) { if (holder.parent !== tool) tool.add(holder, club); if (fpGear && fpGear.parent !== holder) holder.add(fpGear); } else stow();
+    if (tool) { if (holder.parent !== tool) tool.add(holder, club, cuff); if (fpGear && fpGear.parent !== holder) holder.add(fpGear); } else stow();
     if (off ? arm.parent !== off : arm.parent === tool && !!tool) { if (off) off.add(arm); else arm.removeFromParent(); }   // never on the tool hand
     return tool;
   }
@@ -106,11 +127,11 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     try { session = await nav.xr.requestSession('immersive-vr'); await xr.setSession(session); }
     catch (err) { session = null; btn.textContent = 'VR did not start'; console.error('[vr]', err); }
   });
-  xr.addEventListener('sessionstart', () => { base = lastYaw = me.yaw; pending = 0; headYaw = headPitch = 0; flatFov = camera.fov; shownRoot = null; btn.textContent = 'Exit VR'; btn.style.display = 'none'; });
+  xr.addEventListener('sessionstart', () => { firstPose = true; eyeOff = 0; eyeCut = false; still = cutting = false; dark = 0; base = lastYaw = me.yaw; pending = 0; headYaw = headPitch = 0; flatFov = camera.fov; shownRoot = null; btn.textContent = 'Exit VR'; btn.style.display = 'none'; });
   // three.js writes the headset's field of view into the camera while a session runs: put the flat one back.
   xr.addEventListener('sessionend', () => {
     session = null; aimed = false; stow(); card.show(null, 0);
-    for (const mesh of [card.mesh, board.mesh, beam, dot, reticle, shade, screen, club]) mesh.visible = false;
+    for (const mesh of [card.mesh, board.mesh, sign.mesh, blink, beam, dot, reticle, shade, screen, club]) mesh.visible = false;
     seated = armed = false;
     rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.fov = flatFov; camera.zoom = 1; btn.style.display = ''; idle(true); onEnd();
   });
@@ -120,7 +141,9 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   const typed = el => el?.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]), textarea');   // focusing one opens the headset's keyboard
   const text = (id, cls) => { const el = $(id); return shown(el) && (!cls || el.classList.contains(cls)) ? el.textContent.trim().replace(/\s+/g, ' ') : ''; };
 
-  const ahead = (mesh, far) => { mesh.position.set(head.x - Math.sin(me.yaw) * far, head.y - 0.05, head.z - Math.cos(me.yaw) * far); mesh.rotation.set(0, me.yaw, 0); };
+  // Where my head really faces: in my own view that is me.yaw, but under a camera of the game's (the end of the day) it is not.
+  const gaze = () => hands.rotation.y + headYaw;
+  const ahead = (mesh, far) => { const g = gaze(); mesh.position.set(head.x - Math.sin(g) * far, head.y - 0.05, head.z - Math.cos(g) * far); mesh.rotation.set(0, g, 0); };
   // A mini-game that is open: its canvas on a screen ahead of me. The game's own pad controls play it.
   function games() {
     let cv = null;
@@ -130,7 +153,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       if (cv) {
         if (!screens.has(cv)) { const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; screens.set(cv, tex); }
         screen.material.map = screens.get(cv); screen.material.needsUpdate = true;
-        screen.scale.set(1.9, 1.9 * cv.height / cv.width, 1); ahead(screen, 1.8);
+        const ks = Math.min(1.9 / cv.width, 1.25 / cv.height); screen.scale.set(cv.width * ks, cv.height * ks, 1); ahead(screen, 1.8);   // a tall window must not hang through the grass
       }
     }
     if (cv && ++screenN % 2 === 0) screen.material.map.needsUpdate = true;   // the picture, every other frame
@@ -163,8 +186,41 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   }
   // Things done with the body, as in any shop-sim: tap the watch to open the shop, and reach over the
   // shoulder to swap what I hold. Each is one more way to do what a button already does, so nothing depends on them.
+  // The walkthrough: one control at a time on the board, each ticked off by doing it. Seen once, kept in storage.
+  const kept = { get: () => { try { return globalThis.localStorage?.getItem('rr-vr-coach'); } catch { return null; } }, set: on => { try { on ? globalThis.localStorage?.setItem('rr-vr-coach', '1') : globalThis.localStorage?.removeItem('rr-vr-coach'); } catch { /* private mode */ } } };
+  let coachI = kept.get() ? COACH.length : 0, sig = coachSignals(), free = {}, coachBase = null, coachSat = false, coachEnd = 0;
+  const coachAt = new THREE.Vector3();
+  function coach(t, dt, tool, live) {
+    if (coachI >= COACH.length) return;
+    if (up($('store'))) sig.shop = true;
+    if (up($('pause'))) sig.menu = true;
+    if (live) {
+      sig.age += dt;
+      const step = Math.hypot(head.x - coachAt.x, head.z - coachAt.z);
+      if (!seated && step < 0.5 && step > dt * 0.8) sig.walked += step;   // the stick, not a sway of the head
+      if (coachBase !== null && !seated && !coachSat && Math.abs(wrap(base - coachBase)) > 0.01) sig.turned = true;   // nor the step out of the cart
+      const off = arm.parent;
+      if (off?.visible && off !== tool && v.copy(headLocal).sub(off.position).length() < 0.6 && o3.set(0, 1, 0).applyQuaternion(off.quaternion).dot(v.normalize()) > 0.5) sig.watched += dt;
+      if (tool) for (const [k, i] of [['use', 0], ['act', 4], ['swap', 1]]) { const on = pressed(main(), i); if (!on) free[k] = true; else if (free[k]) sig[k] = true; }   // a button held from before is not a press
+    }
+    coachAt.copy(head); coachBase = base; coachSat = seated;
+    if (!coachDone(coachI, sig)) return;
+    coachI++; sig = coachSignals(); free = {}; api.buzz(0.4, 40, true);
+    if (coachI >= COACH.length) { kept.set(true); coachEnd = t + 7000; }
+  }
+  const coachLines = t => coachSay(coachI, lefty()) ?? (t < coachEnd ? ['', 'That is everything', `${lefty() ? 'B' : 'Y'}, then Controls, shows it again`] : null);
+  function tags(tool) {
+    o3.set(-Math.sin(headYaw) * Math.cos(headPitch), Math.sin(headPitch), -Math.cos(headYaw) * Math.cos(headPitch));
+    for (const c of ctrl) {
+      const tag = c.userData.tag, on = c.visible && !!c.userData.hand && settings().vrTags !== false && !swing?.on() && looksAt(o3, v.copy(c.position).sub(headLocal), tag.mesh.visible);
+      tag.mesh.visible = on;
+      if (on) { tag.mesh.lookAt(head); tag.set(handTags(c === tool, lefty(), cardUp).map((text, i) => ({ text, size: 58, color: i % 2 ? '#fff' : '#ffe9a8' }))); }
+    }
+  }
   function touches(t, tool, busy) {
-    if (!tool || busy) return;   // the latches stay set: a hand lost behind the head must not swap again as it flickers back
+    if (!tool) return;   // the latches stay set: a hand lost behind the head must not swap again as it flickers back
+    const tip = tipped(o3.set(1, 0, 0).applyQuaternion(tool.quaternion).y, v.set(0, 1, 0).applyQuaternion(tool.quaternion).y, atTip);
+    if (busy) { atTip = tip; return; }   // a hand tipped while a card is up has not poured when it closes
     // the watch: both hands hang off the same group, so their own positions compare
     const near = watch.mesh.visible && arm.parent?.visible && arm.parent !== tool && v.copy(watch.mesh.position).applyQuaternion(arm.parent.quaternion).add(arm.parent.position).distanceTo(tool.position) < VR.TAP;
     if (near && !atWatch && t - touchAt > 700) { touchAt = t; api.taps++; api.buzz(0.6, 50, true); shop(); }
@@ -173,8 +229,11 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     v.copy(tool.position).sub(headLocal);
     const back = v.x * Math.sin(headYaw) + v.z * Math.cos(headYaw), side = Math.abs(v.x * Math.cos(headYaw) - v.z * Math.sin(headYaw));
     const reach = !swing?.on() && !seated && back > VR.BACK && v.y > -0.2 && side < 0.3;
-    if (reach && !atBack && t - touchAt > 700) { touchAt = t; api.holsters++; api.buzz(0.8, 70, true); swap(); }
+    if (reach && !atBack && t - touchAt > 700) { touchAt = t; api.holsters++; sig.swap = true; api.buzz(0.8, 70, true); swap(); }
     atBack = reach;
+    // the pour: tip the hand over, and what I carry goes in whatever takes it here (the bucket, a tube). Away from one, nothing.
+    if (tip && !atTip && !swing?.on() && !seated) { api.tips++; if (pour()) api.buzz(0.7, 90, true); }
+    atTip = tip;
   }
   // The card that is up, floating ahead of me, and the laser that works it.
   function menus(t) {
@@ -184,6 +243,8 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       shownRoot = root;
       if (root) ahead(card.mesh, 1.7);
     }
+    // A card left behind my back (the view was cut, or I turned right round) comes back in front after a moment.
+    if (root && Math.abs(wrap(Math.atan2(head.x - card.mesh.position.x, head.z - card.mesh.position.z) - gaze())) > 1.7) { if (t - lostAt > 900) { ahead(card.mesh, 1.7); lostAt = t; } } else lostAt = t;
     const r = root && card.rect;
     const trig = !!session && pressed(main(), 0), click = trig && !trigWas;   // read every frame: a trigger held as a card opens is not a press
     trigWas = trig;
@@ -213,7 +274,9 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   // The HUD's words, read off the page five times a second: prompts on the board, the numbers on the watch.
   function hud(t, dt, menuUp) {
     const on = !menuUp && up($('hud'));
-    board.mesh.visible = on; watch.mesh.visible = arm.visible = on;
+    const tell = on ? coachLines(t) : null;
+    board.mesh.visible = on; watch.mesh.visible = arm.visible = on; sign.mesh.visible = !!tell;
+    if (tell) sign.set([{ text: tell[0], size: 36, color: '#8fe3ff' }, { text: tell[1], size: 68, color: '#ffd23f' }, { text: tell[2], size: 42 }]);
     reticle.visible = on && !(aimed && me.wand);
     if (!on) return;
     if (t - hudAt > 200) {
@@ -223,14 +286,17 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       watch.set([{ text: text('cash'), size: 104, color: '#ffe066' }, { text: [text('clock'), text('pocket')].filter(Boolean).join('  '), size: 56 }, { text: text('value-main'), size: 40, color: '#d8f5e2' }, { text: lefty() ? 'A Shop   B Menu' : 'X Shop   Y Menu', size: 40, color: '#8fe3ff' }]);
     }
     // The board trails my gaze, low enough to stay out of the way: it drifts over, it is not bolted to my face.
-    v.set(head.x - Math.sin(me.yaw) * 1.3, head.y - 0.5, head.z - Math.cos(me.yaw) * 1.3);
+    v.set(head.x - Math.sin(gaze()) * 1.3, head.y - 0.5, head.z - Math.cos(gaze()) * 1.3);
     if (boardAt.distanceTo(v) > 4) boardAt.copy(v); else boardAt.lerp(v, Math.min(1, dt * 3));
     board.mesh.position.copy(boardAt);
     board.mesh.rotation.set(-0.35, Math.atan2(head.x - boardAt.x, head.z - boardAt.z), 0);
+    sign.mesh.position.copy(boardAt).y += 0.3; sign.mesh.rotation.set(-0.2, board.mesh.rotation.y, 0);
   }
 
   const api = {
-    on: true, slashes: 0, taps: 0, holsters: 0, rumbles: 0, rig, hands, holder, card, board, watch, shade, club, screen,
+    coach: { get step() { return coachI; }, again() { coachI = 0; sig = coachSignals(); free = {}; kept.set(false); } },
+    on: true, slashes: 0, taps: 0, tips: 0, holsters: 0, rumbles: 0, get eyeFix() { return eyeFix; }, get dark() { return dark; }, get still() { return still; },
+    rig, hands, holder, card, board, sign, watch, shade, club, screen,
     get presenting() { return xr.isPresenting; },
     begin() {
       rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0);
@@ -242,7 +308,13 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       else if (settings().vrTurn === 'smooth') { base += wrap(me.yaw - lastYaw); pending = 0; } else { pending = s.pending; base += s.turn; }
       // The head, straight from the headset. With tracking lost there is no pose: keep the last one.
       const pose = xr.getFrame()?.getViewerPose(xr.getReferenceSpace())?.transform;
-      if (pose) { e.setFromQuaternion(q.set(pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w), 'YXZ'); headYaw = e.y; headPitch = e.x; headLocal.set(pose.position.x, pose.position.y, pose.position.z); }
+      if (pose) { e.setFromQuaternion(q.set(pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w), 'YXZ'); headYaw = e.y; headPitch = e.x; headLocal.set(pose.position.x, pose.position.y, pose.position.z);
+        // My eyes stay at the game's eye height, sat or stood, wherever the headset put its origin: a head that rides
+        // half a metre low puts every card through the grass. A lasting change (I sat down) is followed, a bob is not.
+        const want = -headLocal.y;
+        if (firstPose) { firstPose = false; eyeFix = want; }
+        eyeOff = Math.abs(want - eyeFix) > VR.EYE_SLACK ? eyeOff + dt : 0;
+        if (eyeOff > VR.EYE_WAIT) eyeCut = true; }
       me.yaw = lastYaw = base + headYaw; me.pitch = headPitch;
       // Where things are in the world this frame: the head, and the ray I point with (my right hand, else my gaze).
       hands.updateMatrixWorld(true);
@@ -255,6 +327,8 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       aimed = !!right && !menuUp;
       motion(t, right, menuUp || seated);
       touches(t, right, cardUp || cine());
+      coach(t, dt, right, !cardUp && !cine() && up($('hud')));
+      tags(right);
       if (me.down > 0 && !wasDown && !settings().reduceMotion) api.buzz(1, 220, true, true);   // knocked flat: both hands feel it
       wasDown = me.down > 0;
       hud(t, dt, menuUp);
@@ -264,15 +338,30 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       e.setFromQuaternion(camera.quaternion, 'YXZ');
       // First person, the game's camera yaw is mine (the head's is already in it): the rig faces my body. Any other
       // camera (the cart's chase view, a flyover, the end-of-day overhead) is the game's: the rig faces its way.
-      const film = cine(), mine = !film && Math.abs(wrap(e.y - me.yaw)) < VR.MINE;   // a flyover is never mine, even as it sweeps past the way I face
-      const carry = film && card.mesh.visible;   // the briefing card rides along with me
+      const P = seat();
+      // A camera that stands off from me but still looks my way (the lobby's step back, the arc of a knock-down) is mine.
+      const myWay = Math.abs(wrap(e.y - me.yaw)) < VR.MINE;
+      const film = !P && (cine() || (!myWay && Math.hypot(camera.position.x - me.x, camera.position.z - me.z) > VR.AWAY)), mine = !film && myWay;   // a flyover is never mine, even as it sweeps past the way I face
+      const carry = (film || still) && card.mesh.visible;   // the briefing card rides along with me
       if (carry) { hands.updateMatrixWorld(); hands.worldToLocal(v.copy(card.mesh.position)); cardYaw = card.mesh.rotation.y - hands.rotation.y; }   // hands still holds the rig's last pose: begin() reset the rig itself
       rig.position.copy(camera.position); rig.rotation.set(0, mine ? base : e.y, 0);
+      // Such a view is shown as stills: black, then stood still where the camera is, and black again before it has
+      // gone far. I am never carried along. The way back to my own eyes is a cut too.
+      if (film || still) {
+        const t = lastT, far = rig.position.distanceTo(stillAt) > VR.CUT_FAR || Math.abs(wrap(rig.rotation.y - stillYaw)) > 0.9;
+        if (!still) { still = true; cutting = true; stillAt.copy(hands.position).y -= eyeFix; stillYaw = hands.rotation.y; }   // start from where I stand
+        else if (!film || (far && t - stillT > VR.CUT_MS)) cutting = true;
+        if (cutting && dark > 0.97) { cutting = false; stillT = t; if (film) { stillAt.copy(rig.position); stillYaw = rig.rotation.y; } else still = false; }
+        if (still) { rig.position.copy(stillAt); rig.rotation.set(0, stillYaw, 0); }
+      }
+      if (eyeCut && dark > 0.97) { eyeCut = false; eyeOff = 0; eyeFix = -headLocal.y; }   // my height is put right in the dark, not slid
+      dark += ((cutting || eyeCut ? 1 : 0) - dark) * Math.min(1, frameDt * 9);
+      blink.visible = dark > 0.01; blink.material.opacity = dark;
+      rig.position.y += eyeFix;
       if (carry) { rig.updateMatrixWorld(); card.mesh.position.copy(rig.localToWorld(v)); card.mesh.rotation.y = rig.rotation.y + cardYaw; }
       // Driving, I sit in the cart and look out over the wheel. The game's chase camera swings round behind it, and a
       // view that moves without me is the surest way to feel ill.
-      const P = seat();
-      if (P) { seated = true; seatYaw = P.yaw; rig.position.set(P.x - Math.sin(P.yaw) * 0.05, (P.y ?? 0) + VR.SEAT_EYE, P.z - Math.cos(P.yaw) * 0.05); rig.rotation.set(0, P.yaw, 0); }
+      if (P) { seated = true; seatYaw = P.yaw; rig.position.set(P.x - Math.sin(P.yaw) * 0.05, (P.y ?? 0) + VR.SEAT_EYE + eyeFix, P.z - Math.cos(P.yaw) * 0.05); rig.rotation.set(0, P.yaw, 0); }
       else if (seated) { seated = false; skipTurn = true; base = seatYaw; rig.rotation.set(0, base, 0); }
       // How fast the ground is going by under me, a jump cut aside: that is what the vignette answers.
       const dt = frameDt, step = Math.hypot(rig.position.x - stoodAt.x, rig.position.z - stoodAt.z);
@@ -302,7 +391,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     stageCam(cam) {
       if (!xr.isPresenting || !cam) return null;
       e.setFromQuaternion(cam.quaternion, 'YXZ');
-      stageRig.position.copy(cam.position); stageRig.rotation.set(0, e.y, 0); stageRig.updateMatrixWorld(true);
+      stageRig.position.copy(cam.position).y += eyeFix; stageRig.rotation.set(0, e.y, 0); stageRig.updateMatrixWorld(true);
       stageEye.near = cam.near; stageEye.far = cam.far;
       return stageEye;
     },

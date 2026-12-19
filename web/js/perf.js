@@ -20,7 +20,7 @@ export const isXbox = ua => /Xbox/i.test(ua || '');
 export const isQuest = ua => /OculusBrowser|Quest/i.test(ua || '');
 
 // Which base tier a setting means on this device.
-export const baseTier = (graphics, ua) => graphics === 'high' ? 'high' : graphics === 'low' ? 'low' : isXbox(ua) || isQuest(ua) ? 'xbox' : 'high';
+export const baseTier = (graphics, ua) => graphics === 'high' ? 'high' : graphics === 'low' ? 'low' : graphics === 'headset' ? 'headset' : isXbox(ua) || isQuest(ua) ? 'xbox' : 'high';
 
 // The whole quality profile for a tier plus Auto's steps (0..3):
 //   1: render scale 0.85, 2: shadows off, 3: customers down to 6.
@@ -35,7 +35,9 @@ export function wantsAA(settings, ua) {
 // Tiers: 'high', 'low', and 'xbox' (Low plus the console's cuts; .low is true for it too, so every Low path applies).
 // Wave 2 (owner: "prioritize performance even if graphics get worse"): Low has no shadows and no MSAA either.
 export function profileFor(tier, steps = 0) {
-  const xbox = tier === 'xbox', low = tier === 'low' || xbox;
+  // 'headset' is the console tier with the people given back: more full golfers, from further off. Everything else
+  // that keeps a headset's frame rate (no shadows, the light sets, the slower venue clock) stays cut.
+  const headset = tier === 'headset', xbox = tier === 'xbox' || headset, low = tier === 'low' || xbox;
   const p = {
     tier, low, xbox,
     antialias: !low,                  // MSAA: read once, when the renderer is made (main.js)
@@ -47,8 +49,8 @@ export function profileFor(tier, steps = 0) {
     shadowSize: low ? 1024 : 2048,
     shadowEvery: low ? 2 : 1,         // refresh the shadow map every Nth frame
     ballShadows: !low,                // 800 balls never cast on Low; only the sun and fixtures do
-    maxFull: xbox ? 4 : low ? 8 : 14, // skinned customers
-    nearM: xbox ? 20 : low ? 30 : 50,
+    maxFull: headset ? 10 : xbox ? 4 : low ? 8 : 14, // skinned customers
+    nearM: headset ? 32 : xbox ? 20 : low ? 30 : 50,
     scubaLow: low,                    // no light shafts, half the silt, half the kelp
     venueHz: xbox ? 15 : low ? 20 : 0,   // venue animation rate; 0 = every frame
     steps: 0,

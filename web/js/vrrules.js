@@ -1,7 +1,7 @@
 // The pure parts of the ?vr spike (vr.js), kept apart from three.js so Node can test them (test/vr.test.mjs).
 import { BTN } from './pad.js';
 
-export const VR = { SNAP: Math.PI / 6, MINE: 0.35, SEAT_EYE: 1.5, TAP: 0.09, BACK: 0.1 };   // SEAT_EYE: sat on the bench, well under the cart's roof (2.15)
+export const VR = { SNAP: Math.PI / 6, MINE: 0.35, SEAT_EYE: 1.5, TAP: 0.09, BACK: 0.1, AWAY: 1.5, CUT_FAR: 14, CUT_MS: 2600, EYE_SLACK: 0.3, EYE_WAIT: 3 };   // SEAT_EYE: sat on the bench, well under the cart's roof (2.15)
 
 // The comfort vignette: how far the edges of the view close in (0..1) for a walking speed in m/s. Nothing below a
 // stroll, about a third at a walk, full at a sprint.
@@ -60,6 +60,10 @@ export function vrWords(text, lefty = false) {
     .replace(/D-pad ↑/g, shop).replace(/☰/g, menu).replace(/[ⓍⒶ]/g, a).replace(/Ⓑ/g, b).replace(/Ⓨ/g, 'Grip').replace(/\bL-click\b/g, 'Stick click').replace(/\bR-click\b/g, 'Turn-stick click');
 }
 export const otherHand = side => side === 'left' ? 'right' : side === 'right' ? 'left' : side;
+// Pouring: the wrist rolled well onto its side, or the hand upside down. Pointing down at the grass (a pick-up) is
+// neither. sideY and upY are the heights of the hand's own right and up. Once tipped it stays so until nearly level.
+export const tipped = (sideY, upY, was = false) => was ? Math.abs(sideY) > 0.4 || upY < 0.3 : Math.abs(sideY) > 0.75 || upY < -0.3;
+
 export function xrPad(sources, lefty = false, card = false) {
   let pad = null;
   for (const s of sources ?? []) {
@@ -72,3 +76,47 @@ export function xrPad(sources, lefty = false, card = false) {
   }
   return pad;
 }
+
+// ---- the first-shift walkthrough and the Controls card ---------------------------
+// Each step names one control and is done when I have used it. `s` is what the headset saw since the step came up.
+// {tool} is the hand that holds the tool, {off} the other one; the face buttons swap with them.
+export const COACH = [
+  ['walk', 'Push the {off} stick', 'to walk around', s => s.walked > 2],
+  ['turn', 'Flick the {tool} stick', 'to turn', s => s.turned],
+  ['watch', 'Look at your {off} wrist', 'Your watch shows your cash and the clock', s => s.watched > 0.8 || s.age > 15],
+  ['use', 'Squeeze the {tool} trigger', 'It uses what you hold. Aim with that hand', s => s.use],
+  ['act', 'Press {A}', 'It works whatever the prompt names', s => s.act],
+  ['swap', 'Squeeze the {tool} grip', 'It swaps what you hold', s => s.swap],
+  ['shop', 'Press {X} for the shop', 'A tap on your watch opens it too', s => s.shop],
+  ['menu', 'Press {Y} for the menu', 'Controls and Settings live there', s => s.menu],
+];
+const cap = w => w[0].toUpperCase() + w.slice(1);
+const names = lefty => { const tool = lefty ? 'left' : 'right', off = otherHand(tool); return { tool, off, Tool: cap(tool), Off: cap(off), A: lefty ? 'X' : 'A', B: lefty ? 'Y' : 'B', X: lefty ? 'A' : 'X', Y: lefty ? 'B' : 'Y' }; };
+const fill = (text, lefty) => { const n = names(lefty); return text.replace(/\{(\w+)\}/g, (_, k) => n[k] ?? k); };
+// What the walkthrough's sign says for step i: which step, what to do, and why.
+export const coachSay = (i, lefty = false) => COACH[i] ? [`Getting started  ${i + 1} of ${COACH.length}`, fill(COACH[i][1], lefty), fill(COACH[i][2], lefty)] : null;
+export const coachDone = (i, s) => !!COACH[i]?.[3](s);
+export const coachSignals = () => ({ walked: 0, turned: false, watched: 0, age: 0, use: false, act: false, swap: false, shop: false, menu: false });
+
+const VR_CONTROLS = [
+  ['{Tool} hand: doing things', [['Trigger', 'Use what you hold. At a bay, hold it and swing'], ['{A}', 'Interact: whatever the prompt names'], ['{B}', 'Back out, close a card'], ['Grip', 'Swap what you hold'], ['Stick', 'Turn. Press it in for the knife'], ['Point', 'Aim. The laser works every card']]],
+  ['{Off} hand: the extras', [['Stick', 'Walk'], ['{X}', 'Shop'], ['{Y}', 'Menu: Controls and Settings'], ['Trigger', 'Brake the cart'], ['Grip', 'Call'], ['Watch', 'Cash and the clock. Tap it for the shop']]],
+];
+const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+// The Controls card as a headset sees it: the two hands, not a keyboard or a pad.
+export const vrControls = (lefty = false) => VR_CONTROLS.map(([title, rows]) => [fill(title, lefty), rows.map(([k, what]) => [fill(k, lefty), what])]);
+export const vrControlsHtml = (lefty = false) => `<h1>Headset controls</h1>
+<div class="cx-keys">${vrControls(lefty).map(([title, rows]) => `<div><h3>${esc(title)}</h3>${rows.map(([k, what]) => `<div class="cx-row"><kbd>${esc(k)}</kbd><span>${esc(what)}</span></div>`).join('')}</div>`).join('')}</div>
+<p class="cx-rule">In the cart: both triggers drive, the ${names(lefty).off} stick steers, ${names(lefty).A} gets out. Reach over your shoulder to swap too. At the bucket, tip your hand over to pour.</p>
+<div class="row"><button type="button" id="controls-back" data-primary>Back</button><button type="button" id="controls-coach" class="quiet">Walk me through it again</button></div>`;
+
+// What each button does, as a short tag that shows over a hand when I look at it. card: a card is up.
+const HAND_TAGS = {
+  tool: [['Trigger', 'use'], ['{A}', 'interact'], ['{B}', 'back'], ['Grip', 'swap'], ['Stick', 'turn · knife']],
+  off: [['Stick', 'walk'], ['{X}', 'shop'], ['{Y}', 'menu'], ['Trigger', 'brake'], ['Grip', 'call']],
+  toolCard: [['Trigger', 'choose'], ['{A}', 'OK'], ['{B}', 'back'], ['Grip', 'next page']],
+  offCard: [['Stick', 'move'], ['{Y}', 'menu'], ['Grip', 'page back']],
+};
+export const handTags = (tool, lefty = false, card = false) => HAND_TAGS[(tool ? 'tool' : 'off') + (card ? 'Card' : '')].map(([k, what]) => `${fill(k, lefty)}  ${what}`);
+// Am I looking at it? fwd is the way the head faces (unit), d the way from the head to the thing. Easier to keep than to get.
+export const looksAt = (fwd, d, was = false) => { const len = Math.hypot(d.x, d.y, d.z); return len > 0.05 && len < 0.8 && (fwd.x * d.x + fwd.y * d.y + fwd.z * d.z) / len > (was ? 0.86 : 0.93); };

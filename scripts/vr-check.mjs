@@ -19,8 +19,9 @@ const FAKE_XR = `(() => {
   const W = 1920, H = 1080, EYE = 0.032;
   const S = window.__xr = { lost: false, head: { yaw: 0, pitch: 0, x: 0, y: 0, z: 0 }, left: { x: 0, y: 0 }, right: { x: 0, y: 0 }, frames: 0, session: null,
     hands: { left: { x: -0.2, y: -0.3, z: -0.35, yaw: 0, pitch: 0, trigger: false }, right: { x: 0.2, y: -0.3, z: -0.35, yaw: 0, pitch: 0, trigger: false } } };
-  const mat = ({ yaw, pitch, x, y, z }) => { const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-    return new Float32Array([cy, 0, -sy, 0,  sy * sp, cp, cy * sp, 0,  sy * cp, -sp, cy * cp, 0,  x, y, z, 1]); };
+  const mat = ({ yaw, pitch, roll = 0, x, y, z }) => { const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
+    const a = [cy, 0, -sy], u = [sy * sp, cp, cy * sp];   // Ry(yaw) Rx(pitch) Rz(roll): a roll turns the wrist about the way it points
+    return new Float32Array([cr * a[0] + sr * u[0], cr * a[1] + sr * u[1], cr * a[2] + sr * u[2], 0,  cr * u[0] - sr * a[0], cr * u[1] - sr * a[1], cr * u[2] - sr * a[2], 0,  sy * cp, -sp, cy * cp, 0,  x, y, z, 1]); };
   const pose = dx => { const { yaw, pitch, x, y, z } = S.head, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     // R = Ry(yaw) * Rx(pitch), column-major, then the eye's sideways offset along the head's own right
     return new Float32Array([cy, 0, -sy, 0,  sy * sp, cp, cy * sp, 0,  sy * cp, -sp, cy * cp, 0,  x + cy * dx, y, z - sy * dx, 1]); };
@@ -61,7 +62,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const server = await startServer(), browser = await startBrowser({ headful: args.includes('--headful') });
 let b = null;
 try {
-  b = await openPage(browser.port, server.base, { preset: opt('--preset', 'muni3'), xbox: false, ua: args.includes('--quest') ? QUEST_UA : null, query: '&vr', inject: LEFTY ? [FAKE_XR, SAVE_LEFTY] : [FAKE_XR] });
+  b = await openPage(browser.port, server.base, { preset: opt('--preset', 'muni3'), xbox: false, ua: args.includes('--quest') ? QUEST_UA : null, query: args.includes('--quest') ? '' : '&vr',   /* a headset's own browser needs no switch */ inject: LEFTY ? [FAKE_XR, SAVE_LEFTY] : [FAKE_XR] });
   const shots = opt('--shots');
   const shot = async name => { if (!shots) return; mkdirSync(shots, { recursive: true });
     const { data } = await b.page.send('Page.captureScreenshot', { format: 'jpeg', quality: 70 }); writeFileSync(join(shots, name + '.jpg'), Buffer.from(data, 'base64')); };
@@ -198,13 +199,21 @@ try {
   const story = (phase) => `(dispatchEvent(new CustomEvent('rr-story', { detail: { id: 'arrive:1', phase: '${phase}', i: 0, n: 1 } })), true)`;
   await b.ev(`(rr.me.x += 6, true)`); await sleep(300);
   const near0 = await b.ev(`rr.camera.near`);
-  await b.ev(story('card')); await sleep(1500);
+  await b.ev(`(window.__trk = [], window.__trkN = setInterval(() => __trk.push([rr.vr.rig.position.x, rr.vr.rig.position.y, rr.vr.rig.position.z, rr.vr.dark]), 16), true)`);
+  await b.ev(story('card')); await sleep(4500);
   const cardGap = await b.ev(`(() => { const m = rr.vr.card.mesh; return m.visible ? Math.hypot(m.position.x - rr.vr.rig.position.x, m.position.z - rr.vr.rig.position.z) : -1; })()`);
   const up1 = await b.ev(`({ near: rr.camera.near, y: rr.vr.rig.position.y, x: rr.vr.rig.position.x, z: rr.vr.rig.position.z, meX: rr.me.x, meZ: rr.me.z })`);
+  const stillUp = await b.ev(`rr.vr.still`);
   await b.ev(story('end')); await sleep(4000);
+  const lit = await b.ev(`(clearInterval(__trkN), (() => { let n = 0, cuts = 0; for (let i = 1; i < __trk.length; i++) { const a = __trk[i - 1], c = __trk[i], d = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]); if (d > 0.3) { cuts++; if (Math.max(a[3], c[3]) < 0.8) n++; } } return { moves: n, cuts, still: rr.vr.still, dark: rr.vr.dark }; })())`);
   const down = await b.ev(`({ near: rr.camera.near, off: Math.hypot(rr.vr.rig.position.x - rr.me.x, rr.vr.rig.position.z - rr.me.z) })`);
   if (up1.near === near0 && Math.hypot(up1.x - up1.meX, up1.z - up1.meZ) < 0.5) console.log('     (the flyover did not start here: not checked)', JSON.stringify(up1));
-  else check((cardGap < 0 || cardGap < 3) && Math.hypot(up1.x - up1.meX, up1.z - up1.meZ) > 1 && down.off < 0.3, 'in a flyover the view goes with the camera, and comes back to me', { up1, down, cardGap });
+  else check((cardGap < 0 || cardGap < 3) && Math.hypot(up1.x - up1.meX, up1.z - up1.meZ) > 1 && down.off < 0.3 && stillUp && lit.moves === 0 && lit.cuts >= 2 && !lit.still && lit.dark < 0.05, 'a flyover is shown as still views with a cut to black between, and comes back to me', { up1, down, cardGap, lit });
+  // Sit down (the head drops half a metre and stays): the eyes come back up to the game's eye height.
+  const eye0 = (await b.ev(VIEW)).y;
+  await b.ev(`(__xr.head.y = -0.5, true)`); await sleep(600); const eyeDip = (await b.ev(VIEW)).y; await sleep(5200);
+  const eye1 = (await b.ev(VIEW)).y; await b.ev(`(__xr.head.y = 0, true)`); await sleep(5200); const eye2 = (await b.ev(VIEW)).y;
+  check(eye0 - eyeDip > 0.4 && Math.abs(eye1 - eye0) < 0.08 && Math.abs(eye2 - eye0) < 0.08, 'a head that settles lower or higher is brought back to eye height, a quick duck is not', { eye0, eyeDip, eye1, eye2 });
 
   // The off hand's X opens the shop and its Y the pause card; B closes them. The right hand's A is Interact.
   const tap = async (side, i) => { await b.ev(`(__xr.hands.${side}.btn = ${i}, true)`); await sleep(160); await b.ev(`(__xr.hands.${side}.btn = -1, true)`); await sleep(350); };
@@ -216,6 +225,19 @@ try {
   await tap(OFFH, 5); const pauseUp = await open('pause');
   await tap(MAIN, 5); const pauseGone = !await open('pause');
   check(pauseUp && pauseGone, 'the off hand Y opens the pause card and B closes it', { pauseUp, pauseGone });
+  // Both hands show, the walkthrough has moved on by doing things, and the Controls card is the headset's own.
+  const gloves = await b.ev(`rr.vr.hands.children.filter(c => c.userData.glove && c.visible && c.userData.glove.visible).length`);
+  check(gloves === 2, 'a glove shows on each hand', gloves);
+  const stepWas = await b.ev(`rr.vr.coach.step`);
+  check(stepWas >= 2, 'the walkthrough ticked off walking and turning', stepWas);
+  await tap(OFFH, 5); await b.ev(`(document.getElementById('controls-open').click(), true)`); await sleep(300);
+  const ctl = await b.ev(`({ up: !document.getElementById('controls').classList.contains('hidden'), text: document.getElementById('controls').textContent })`);
+  check(ctl.up && /Headset controls/.test(ctl.text) && /Trigger/.test(ctl.text) && ctl.text.includes(`${MAIN === 'left' ? 'Left' : 'Right'} hand: doing things`), 'the Controls card shows the two hands', ctl.text.slice(0, 80));
+  await shot('7-controls');
+  await b.ev(`(document.getElementById('controls-coach').click(), true)`); await sleep(400);
+  const again = await b.ev(`({ step: rr.vr.coach.step, cards: [...document.querySelectorAll('.card:not(.hidden)')].map(e => e.id), sign: !!rr.vr.sign.mesh.visible })`);
+  check(again.step === 0 && !again.cards.length && again.sign, 'Walk me through it again starts the walkthrough over and goes back to the shift', again);
+  await shot('8-coach');
   const eye = await b.ev(`(() => { const c = new rr.camera.constructor(); c.position.set(3, 0.4, -2); c.lookAt(3, 0.2, -9); const e = rr.vr.stageCam(c); e.updateMatrixWorld(true); const m = e.matrixWorld.elements; return { x: m[12], y: m[13], z: m[14] }; })()`);
   check(Math.abs(eye.x - 3) < 0.6 && Math.abs(eye.z + 2) < 0.6 && eye.y > 0.3, "a view with its own camera (the mouse hole) puts my head at that camera", eye);
 
@@ -236,6 +258,20 @@ try {
   await sleep(400); await put(MAIN, REACH); await sleep(400); await back(MAIN); await sleep(400);
   const holst = await b.ev(`({ n: rr.vr.holsters, hand: rr.me.hand })`);
   check(holst.n === 1, 'a reach over the shoulder asks for one swap (the crew here may own one tool)', { ...holst, was: hand0 });
+
+  // Look at a hand and its buttons are named over it. Look away and the tag goes.
+  const tagOn = `rr.vr.hands.children.filter(c => c.userData.tag?.mesh.visible).length`;
+  const tag0 = await b.ev(tagOn);
+  await put(MAIN, { x: 0, y: -0.05, z: -0.4 }); await sleep(300); const tag1 = await b.ev(tagOn); await shot('9-hand-tag'); await back(MAIN); await sleep(300);
+  check(tag0 === 0 && tag1 === 1 && await b.ev(tagOn) === 0, 'a hand names its buttons while I look at it', { tag0, tag1 });
+
+  // Tip the hand over, as if emptying a bucket: one pour is asked for, and none while the hand stays tipped or points down.
+  await b.ev(`(rr.vr.tips = 0, __xr.hands.${MAIN}.pitch = -1.4, true)`); await sleep(400);
+  const aimedDown = await b.ev(`rr.vr.tips`);
+  await b.ev(`(__xr.hands.${MAIN}.pitch = 0, __xr.hands.${MAIN}.roll = 1.9, true)`); await sleep(600);
+  const tipped = await b.ev(`rr.vr.tips`);
+  await b.ev(`(__xr.hands.${MAIN}.roll = 0, true)`); await sleep(300);
+  check(aimedDown === 0 && tipped === 1, 'tipping the hand over asks for one pour, and pointing down asks for none', { aimedDown, tipped });
 
   // No hop in the headset: Space (the pad's A) must not lift the view.
   const y0 = (await b.ev(VIEW)).y;

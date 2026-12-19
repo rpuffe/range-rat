@@ -43,7 +43,7 @@ const CSS = `
 @media (max-aspect-ratio: 1/1) { #controls .cx-body { grid-template-columns: 1fr; } #controls .cx-keys { grid-template-columns: 1fr 1fr; } }
 `;
 let styled = false;
-function ensureStyle(doc) {
+export function ensureStyle(doc) {
   if (styled || !doc) return;
   const s = doc.createElement('style'); s.textContent = CSS; doc.head.appendChild(s); styled = true;
 }
