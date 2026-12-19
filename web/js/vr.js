@@ -161,19 +161,18 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     armed = false; spent = true;   // one swing a squeeze
     swing.strike(s); api.buzz(0.35 + 0.55 * Math.min(1, s.power), 110, true);
   }
-  // Things done with the body, as in any shop-sim: tap the watch to open (or shut) the shop, and reach over the
+  // Things done with the body, as in any shop-sim: tap the watch to open the shop, and reach over the
   // shoulder to swap what I hold. Each is one more way to do what a button already does, so nothing depends on them.
   function touches(t, tool, busy) {
-    if (!tool || busy) { atWatch = atBack = false; return; }
+    if (!tool || busy) return;   // the latches stay set: a hand lost behind the head must not swap again as it flickers back
     // the watch: both hands hang off the same group, so their own positions compare
-    const near = watch.mesh.visible && arm.parent && arm.parent !== tool && v.copy(watch.mesh.position).applyQuaternion(arm.parent.quaternion).add(arm.parent.position).distanceTo(tool.position) < VR.TAP;
+    const near = watch.mesh.visible && arm.parent?.visible && arm.parent !== tool && v.copy(watch.mesh.position).applyQuaternion(arm.parent.quaternion).add(arm.parent.position).distanceTo(tool.position) < VR.TAP;
     if (near && !atWatch && t - touchAt > 700) { touchAt = t; api.taps++; api.buzz(0.6, 50, true); shop(); }
     atWatch = near;
     // the holster: the hand behind my head, about shoulder high (not at a bay: a backswing goes there too)
-    e.setFromQuaternion(camera.quaternion, 'YXZ');
-    v.copy(tool.position).sub(camera.position);
-    const back = v.x * Math.sin(e.y) + v.z * Math.cos(e.y), side = Math.abs(v.x * Math.cos(e.y) - v.z * Math.sin(e.y));
-    const reach = !swing?.on() && !seated && back > VR.BACK && v.y > -0.3 && side < 0.45;
+    v.copy(tool.position).sub(headLocal);
+    const back = v.x * Math.sin(headYaw) + v.z * Math.cos(headYaw), side = Math.abs(v.x * Math.cos(headYaw) - v.z * Math.sin(headYaw));
+    const reach = !swing?.on() && !seated && back > VR.BACK && v.y > -0.2 && side < 0.3;
     if (reach && !atBack && t - touchAt > 700) { touchAt = t; api.holsters++; api.buzz(0.8, 70, true); swap(); }
     atBack = reach;
   }
@@ -255,7 +254,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
       cardUp = menuUp || rootUp;
       aimed = !!right && !menuUp;
       motion(t, right, menuUp || seated);
-      touches(t, right, gameUp);
+      touches(t, right, cardUp || cine());
       if (me.down > 0 && !wasDown && !settings().reduceMotion) api.buzz(1, 220, true, true);   // knocked flat: both hands feel it
       wasDown = me.down > 0;
       hud(t, dt, menuUp);

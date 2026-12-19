@@ -226,10 +226,14 @@ try {
   await b.ev(`(rr.vr.taps = 0, rr.vr.holsters = 0, true)`);
   await put(MAIN, wAt); await sleep(400); await back(MAIN); await sleep(300);
   const tapped = await b.ev(`({ taps: rr.vr.taps, shop: !document.getElementById('store').classList.contains('hidden') })`);
+  const REACH = { x: __side(MAIN) * 0.15, y: -0.05, z: 0.18 };
+  await put(MAIN, REACH); await sleep(400); await back(MAIN); await sleep(300);
+  const shut = await b.ev(`rr.vr.holsters`);
   await tap(MAIN, 5);
+  check(shut === 0, 'a reach over the shoulder does nothing while a card is up', shut);
   check(tapped.taps === 1 && tapped.shop, 'a tap on the watch opens the shop', tapped);
   const hand0 = await b.ev(`rr.me.hand`);
-  await put(MAIN, { x: __side(MAIN) * 0.15, y: -0.05, z: 0.18 }); await sleep(400); await back(MAIN); await sleep(400);
+  await sleep(400); await put(MAIN, REACH); await sleep(400); await back(MAIN); await sleep(400);
   const holst = await b.ev(`({ n: rr.vr.holsters, hand: rr.me.hand })`);
   check(holst.n === 1, 'a reach over the shoulder asks for one swap (the crew here may own one tool)', { ...holst, was: hand0 });
 
