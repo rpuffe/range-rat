@@ -19,8 +19,9 @@ const FAKE_XR = `(() => {
   const W = 1920, H = 1080, EYE = 0.032;
   const S = window.__xr = { lost: false, head: { yaw: 0, pitch: 0, x: 0, y: 0, z: 0 }, left: { x: 0, y: 0 }, right: { x: 0, y: 0 }, frames: 0, session: null,
     hands: { left: { x: -0.2, y: -0.3, z: -0.35, yaw: 0, pitch: 0, trigger: false }, right: { x: 0.2, y: -0.3, z: -0.35, yaw: 0, pitch: 0, trigger: false } } };
-  const mat = ({ yaw, pitch, x, y, z }) => { const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-    return new Float32Array([cy, 0, -sy, 0,  sy * sp, cp, cy * sp, 0,  sy * cp, -sp, cy * cp, 0,  x, y, z, 1]); };
+  const mat = ({ yaw, pitch, roll = 0, x, y, z }) => { const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
+    const a = [cy, 0, -sy], u = [sy * sp, cp, cy * sp];   // Ry(yaw) Rx(pitch) Rz(roll): a roll turns the wrist about the way it points
+    return new Float32Array([cr * a[0] + sr * u[0], cr * a[1] + sr * u[1], cr * a[2] + sr * u[2], 0,  cr * u[0] - sr * a[0], cr * u[1] - sr * a[1], cr * u[2] - sr * a[2], 0,  sy * cp, -sp, cy * cp, 0,  x, y, z, 1]); };
   const pose = dx => { const { yaw, pitch, x, y, z } = S.head, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     // R = Ry(yaw) * Rx(pitch), column-major, then the eye's sideways offset along the head's own right
     return new Float32Array([cy, 0, -sy, 0,  sy * sp, cp, cy * sp, 0,  sy * cp, -sp, cy * cp, 0,  x + cy * dx, y, z - sy * dx, 1]); };
@@ -249,6 +250,14 @@ try {
   await sleep(400); await put(MAIN, REACH); await sleep(400); await back(MAIN); await sleep(400);
   const holst = await b.ev(`({ n: rr.vr.holsters, hand: rr.me.hand })`);
   check(holst.n === 1, 'a reach over the shoulder asks for one swap (the crew here may own one tool)', { ...holst, was: hand0 });
+
+  // Tip the hand over, as if emptying a bucket: one pour is asked for, and none while the hand stays tipped or points down.
+  await b.ev(`(rr.vr.tips = 0, __xr.hands.${MAIN}.pitch = -1.4, true)`); await sleep(400);
+  const aimedDown = await b.ev(`rr.vr.tips`);
+  await b.ev(`(__xr.hands.${MAIN}.pitch = 0, __xr.hands.${MAIN}.roll = 1.9, true)`); await sleep(600);
+  const tipped = await b.ev(`rr.vr.tips`);
+  await b.ev(`(__xr.hands.${MAIN}.roll = 0, true)`); await sleep(300);
+  check(aimedDown === 0 && tipped === 1, 'tipping the hand over asks for one pour, and pointing down asks for none', { aimedDown, tipped });
 
   // No hop in the headset: Space (the pad's A) must not lift the view.
   const y0 = (await b.ev(VIEW)).y;

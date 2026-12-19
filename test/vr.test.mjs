@@ -120,3 +120,14 @@ test('the walkthrough names each control for the hand that has it, and ticks off
   assert.match(vrControlsHtml(), /id="controls-back" data-primary/);
   assert.doesNotMatch(vrControlsHtml() + vrControlsHtml(true), /\{\w+\}/);
 });
+
+test('a pour is a hand tipped over, not one that points down', async () => {
+  const { tipped } = await import('../web/js/vrrules.js');
+  assert.equal(tipped(0, 1), false);          // held level
+  assert.equal(tipped(0, 0.05), false);       // pointing straight down at a ball
+  assert.equal(tipped(0.9, 0.1), true);       // wrist rolled onto its side
+  assert.equal(tipped(-0.9, 0.1), true);      // the other way
+  assert.equal(tipped(0, -0.8), true);        // upside down
+  assert.equal(tipped(0.5, 0.6, true), true); // still tipped until nearly level
+  assert.equal(tipped(0.2, 0.9, true), false);
+});

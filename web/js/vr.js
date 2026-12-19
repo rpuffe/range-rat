@@ -16,7 +16,7 @@
 // Menus. While a card is up, its picture floats ahead of me. The right hand's laser focuses what it points at and the
 // trigger clicks it, through the real page element, so the game's own handlers run. The stick and A work as on a pad.
 import * as THREE from 'three';
-import { VR, ARM, COACH, wrap, snapTurn, xrPad, vrWords, otherHand, vignetteFor, groundPoint, armStrike, coachSay, coachDone, coachSignals } from './vrrules.js';
+import { VR, ARM, COACH, wrap, snapTurn, xrPad, vrWords, otherHand, tipped, vignetteFor, groundPoint, armStrike, coachSay, coachDone, coachSignals } from './vrrules.js';
 import { isQuest } from './perf.js';
 import { createDomMirror, createTextPanel } from './vrpanel.js';
 
@@ -26,7 +26,7 @@ const CLICKABLE = 'button, input, select, textarea, a[href], label, [tabindex]:n
 // eye). This puts that grip in the palm.
 const GRIP = [-0.34, 0.25, 0.68];
 
-export function createVR({ renderer, camera, scene, me, fpGear = null, menu = () => null, settings = () => ({}), seat = () => null, cine = () => false, swing = null, knife = () => false, shop = () => {}, swap = () => {}, search = '', nav = globalThis.navigator, doc = globalThis.document, onEnd = () => {} }) {
+export function createVR({ renderer, camera, scene, me, fpGear = null, menu = () => null, settings = () => ({}), seat = () => null, cine = () => false, swing = null, knife = () => false, shop = () => {}, swap = () => {}, pour = () => false, search = '', nav = globalThis.navigator, doc = globalThis.document, onEnd = () => {} }) {
   // On for ?vr, and on its own in a headset's browser (?novr turns that off): nobody should need to know the switch.
   const asked = new URLSearchParams(search);
   if (asked.has('novr') || !(asked.has('vr') || isQuest(nav?.userAgent))) return OFF;
@@ -39,7 +39,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
   const stoodAt = new THREE.Vector3(), handAt = new THREE.Vector3(), handVel = new THREE.Vector3(), peakVel = new THREE.Vector3();
   const stageRig = new THREE.Group(), stageEye = new THREE.PerspectiveCamera();
   stageRig.add(stageEye);
-  let atWatch = false, atBack = false, touchAt = 0, rumbleAt = 0;
+  let atTip = false, atWatch = false, atBack = false, touchAt = 0, rumbleAt = 0;
   let cardUp = false, cardMode = false, rootUp = false, cardYaw = 0, hadHand = false, armed = false, spent = false, peak = 0, hitch = false, slashAt = 0, seated = false, seatYaw = 0, skipTurn = false, facedYaw = 0, swingHint = '', screenOf = null, screenN = 0;
   const main = () => settings().vrHand === 'left' ? 'left' : 'right';   // the hand that holds the tool
   rig.name = 'vr-rig'; hands.name = 'vr-hands'; scene.add(rig, hands); rig.add(camera);
@@ -213,6 +213,10 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
     const reach = !swing?.on() && !seated && back > VR.BACK && v.y > -0.2 && side < 0.3;
     if (reach && !atBack && t - touchAt > 700) { touchAt = t; api.holsters++; sig.swap = true; api.buzz(0.8, 70, true); swap(); }
     atBack = reach;
+    // the pour: tip the hand over, and what I carry goes in whatever takes it here (the bucket, a tube). Away from one, nothing.
+    const tip = tipped(o3.set(1, 0, 0).applyQuaternion(tool.quaternion).y, v.set(0, 1, 0).applyQuaternion(tool.quaternion).y, atTip);
+    if (tip && !atTip && !swing?.on() && !seated) { api.tips++; if (pour()) api.buzz(0.7, 90, true); }
+    atTip = tip;
   }
   // The card that is up, floating ahead of me, and the laser that works it.
   function menus(t) {
@@ -272,7 +276,7 @@ export function createVR({ renderer, camera, scene, me, fpGear = null, menu = ()
 
   const api = {
     coach: { get step() { return coachI; }, again() { coachI = 0; sig = coachSignals(); kept.set(false); } },
-    on: true, slashes: 0, taps: 0, holsters: 0, rumbles: 0, rig, hands, holder, card, board, sign, watch, shade, club, screen,
+    on: true, slashes: 0, taps: 0, tips: 0, holsters: 0, rumbles: 0, rig, hands, holder, card, board, sign, watch, shade, club, screen,
     get presenting() { return xr.isPresenting; },
     begin() {
       rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0);

@@ -60,6 +60,10 @@ export function vrWords(text, lefty = false) {
     .replace(/D-pad ↑/g, shop).replace(/☰/g, menu).replace(/[ⓍⒶ]/g, a).replace(/Ⓑ/g, b).replace(/Ⓨ/g, 'Grip').replace(/\bL-click\b/g, 'Stick click').replace(/\bR-click\b/g, 'Turn-stick click');
 }
 export const otherHand = side => side === 'left' ? 'right' : side === 'right' ? 'left' : side;
+// Pouring: the wrist rolled well onto its side, or the hand upside down. Pointing down at the grass (a pick-up) is
+// neither. sideY and upY are the heights of the hand's own right and up. Once tipped it stays so until nearly level.
+export const tipped = (sideY, upY, was = false) => was ? Math.abs(sideY) > 0.4 || upY < 0.3 : Math.abs(sideY) > 0.75 || upY < -0.3;
+
 export function xrPad(sources, lefty = false, card = false) {
   let pad = null;
   for (const s of sources ?? []) {
@@ -103,5 +107,5 @@ const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 export const vrControls = (lefty = false) => VR_CONTROLS.map(([title, rows]) => [fill(title, lefty), rows.map(([k, what]) => [fill(k, lefty), what])]);
 export const vrControlsHtml = (lefty = false) => `<h1>Headset controls</h1>
 <div class="cx-keys">${vrControls(lefty).map(([title, rows]) => `<div><h3>${esc(title)}</h3>${rows.map(([k, what]) => `<div class="cx-row"><kbd>${esc(k)}</kbd><span>${esc(what)}</span></div>`).join('')}</div>`).join('')}</div>
-<p class="cx-rule">In the cart: both triggers drive, the ${names(lefty).off} stick steers, ${names(lefty).A} gets out. Reach over your shoulder to swap too.</p>
+<p class="cx-rule">In the cart: both triggers drive, the ${names(lefty).off} stick steers, ${names(lefty).A} gets out. Reach over your shoulder to swap too. At the bucket, tip your hand over to pour.</p>
 <div class="row"><button type="button" id="controls-back" data-primary>Back</button><button type="button" id="controls-coach" class="quiet">Walk me through it again</button></div>`;
