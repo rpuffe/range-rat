@@ -726,7 +726,7 @@ and a lazy fix net, in percent of a shift. `THROW` holds the cost of each throw:
 `listFor`, and its observation in the server module. An insider row also needs a `THROW` entry.
 
 A lot is 1% of a reference shift (`lotFor`: yesterday's income, or half the best shift ever). A Rat may stake
-`PLAYER_LOTS` lots a shift, counted by name. The target market's prices follow the crew's own record at the venue
+`PLAYER_LOTS` lots a shift, counted by name, and the whole crew `CREW_LOTS`, so extra names do not raise the ceiling. The target market's prices follow the crew's own record at the venue
 (`targetOdds`), so a crew that usually misses cannot just buy "misses".
 
 `server/venues/market.mjs` sits just before `ufo` in `MODULES` (`ufo` stays last). It polls crew state each tick and
@@ -736,7 +736,15 @@ Trading is open in the lobby (the listings that do not wait on the morning) and 
 A market whose event never had its chance is voided and refunded. Actions are `{ t: 'market', k: 'buy', id, side }`.
 Events are `{ t: 'market', k }` with `k` one of `buy`, `res`, `no`, `boot`. The snapshot `s.mods.market` is rebuilt
 only when a book changes. The save is `save.mods.market` (`d`: the last day settled, so a replayed day lists
-nothing; `net`; `open`: stakes on unsettled books, refunded at the next load).
+nothing; `net`; `k`; `open` and `od`: the stakes a restart gives back and their day). A restart gives back open and
+winning stakes only, never a side that had already lost, and that day's books stay shut.
+
+The share price, the named Rat and the audit are drawn from `k`, a secret the server makes for each crew and never
+sends. Do not draw them from `crew.todayKey`: it is a hash of the crew code, so a player could work them out. The
+dragon's side and the saucer's day are the game's own draws and still come from it.
+
+Gary's market is priced against his review in cash (`garypay.js`). If that grading changes, change `THROW.gary`
+and re-tune.
 
 `web/js/views/market.js` is HTML only: the `#market` card (opened from the lobby and the pause card), the ticker
 strip and the settlement sheet on the report. `main.js` knows only that `market` is a card (two lists). The ticker
