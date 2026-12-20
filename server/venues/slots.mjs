@@ -1,14 +1,16 @@
 // Golf Ball Slots, server side (web/js/slots/rules.js has the rules, the pay table and the safety list). A venue
 // module, so crew.mjs is untouched. It owns:
-//   1. the pull: who may, what it costs, and the result, drawn from the machine's own hash (never crew.rng);
+//   1. the pull: who may, what it costs, and the result. A live crew's result comes from node:crypto, so nothing a
+//      Rat has seen predicts the next one. A crew built with st.salt set (the tests) draws the seeded stream instead.
+//      Neither ever touches crew.rng;
 //   2. the one spin in progress: charged at the pull, paid when the reels stop, or at the bell if that comes first;
 //   3. each Rat's limit for the shift (by name, so leaving and rejoining does not reset it).
 // Money only ever moves through crew.cash: a win is not a ball, a goal, a quota figure or a career statistic.
 // Saved as save.mods.slots: { n, jp } (pulls and jackpots, ever). A save without it has never pulled. A spin in
 // progress is never saved: its stake was charged and its prize is paid before the shift can end.
-import { hash32 } from '../../web/js/today.js';
+import { randomInt } from 'node:crypto';
 import { REWARD_BV } from '../../web/js/goals.js';
-import { LIMITS, PAY_BY_ID, LINES, BIG_X, stakesFor, capFor, spinBlock, near, drawStops, stopsFor, resultOf, spinSecs } from '../../web/js/slots/rules.js';
+import { LIMITS, STOPS, PAY_BY_ID, LINES, BIG_X, stakesFor, capFor, houseCap, spinBlock, near, drawStops, stopsFor, resultOf, spinSecs } from '../../web/js/slots/rules.js';
 import { money } from '../../web/js/sim.js';
 
 const cents = v => Math.round(v * 100) / 100;
@@ -35,15 +37,18 @@ const fit = (crew, p) => p.online > 0 && !p.helper && !(p.down > 0) && !crew.dri
 export function blockOf(crew, st, p, i) {
   const stakes = today(crew, st), r = rec(st, p.name);
   return spinBlock({ phase: crew.phase, fit: fit(crew, p), near: near(p), busy: !!st.spin, cool: st.cool > 0,
-    stake: stakes[i], cash: crew.cash, staked: r.staked, spins: r.spins, cap: capFor(stakes) });
+    stake: stakes[i], cash: crew.cash, staked: r.staked, spins: r.spins, cap: capFor(stakes), house: st.in, houseCap: houseCap(stakes, st.seats) });
 }
+
+// Three stops. Each is uniform on its own, so the pay table's return holds for either draw.
+export const draw = st => (st.salt == null ? [randomInt(STOPS), randomInt(STOPS), randomInt(STOPS)] : drawStops(st.salt, st.n));
 
 function pull(crew, st, p, i) {
   const stakes = today(crew, st), stake = stakes[i], r = rec(st, p.name);
   crew.cash = cents(crew.cash - stake);
   r.staked = cents(r.staked + stake); r.spins++;
   st.in = cents(st.in + stake); st.n++;
-  const stops = st.rig ?? drawStops(st.salt, st.n);
+  const stops = st.rig ?? draw(st);
   st.rig = null;
   st.spin = { by: p.id, name: p.name, i, stake, stops, t: 0, dur: spinSecs(stops) };
   st.last = null;
@@ -70,13 +75,13 @@ export default {
 
   init(crew, saved) {
     const s = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
-    return { n: int(s.n), jp: int(s.jp), salt: hash32('slots', crew.code, crew.concussSeed ?? 0),
+    return { n: int(s.n), jp: int(s.jp), salt: null, seats: 1,
       stakes: null, spin: null, last: null, cool: 0, by: new Map(), in: 0, out: 0, row: null, rig: null };
   },
 
   startShift(crew, st) {
     st.spin = null; st.last = null; st.cool = 0; st.by.clear(); st.in = 0; st.out = 0; st.row = null; st.rig = null;
-    st.stakes = stakesOf(crew);
+    st.stakes = stakesOf(crew); st.seats = Math.max(1, crew.onlineCount());
   },
 
   // The machine keeps its own time: a pause or a story card never holds a charged spin open.
@@ -105,6 +110,7 @@ export default {
     if (a.k !== 'spin' || !Number.isInteger(a.i) || a.i < 0 || a.i >= LIMITS.STAKE_X.length) return true;
     // A pull names the Rat's pull count as their screen knew it. A message sent twice (a rejoin, a retry) is stale.
     if (a.n !== rec(st, p.name).spins) return true;
+    st.seats = Math.max(st.seats, crew.onlineCount());   // the crew's limit grows as Rats clock in, and never shrinks
     const why = blockOf(crew, st, p, a.i);
     if (why) { if (why === 'cap' || why === 'cash') say(crew, { k: 'no', id: p.id, why }); return true; }
     pull(crew, st, p, a.i);

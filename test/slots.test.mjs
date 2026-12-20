@@ -6,9 +6,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Crew } from '../server/crew.mjs';
 import { MODULES, checkModule } from '../server/venues/index.mjs';
-import slotsMod, { blockOf } from '../server/venues/slots.mjs';
+import slotsMod, { blockOf, draw } from '../server/venues/slots.mjs';
 import { SLOTS, SYMBOLS, STRIP, STOPS, PAYS, PAY_BY_ID, LIMITS, TIMING, LINES, BIG_X, payOf, resultOf, returnOf, oddsOf, drawStops, stopsFor,
-  nice, stakesFor, capFor, spinBlock, near, teased, stopAt, spinSecs, reelAt } from '../web/js/slots/rules.js';
+  nice, stakesFor, capFor, houseCap, spinBlock, near, teased, stopAt, spinSecs, reelAt } from '../web/js/slots/rules.js';
 import { MAP } from '../web/js/map.js';
 import { CORNER, SHACK, TOYS, TOY_R } from '../web/js/cabin.js';
 
@@ -103,6 +103,9 @@ test('one rule says why a Rat cannot pull', () => {
   assert.equal(spinBlock({ ...ok, spins: LIMITS.SPINS }), 'cap');
   assert.equal(spinBlock({ ...ok, stake: undefined }), 'stake');
   assert.equal(spinBlock({ ...ok, cash: NaN }), 'cash');
+  assert.equal(spinBlock({ ...ok, house: 100, houseCap: 120 }), null);
+  assert.equal(spinBlock({ ...ok, house: 101, houseCap: 120 }), 'cap', 'the crew\'s own limit');
+  assert.equal(houseCap([1, 2, 5], 1), 30); assert.equal(houseCap([1, 2, 5], 4), 120); assert.equal(houseCap([1, 2, 5], 40), 180); assert.equal(houseCap([1, 2, 5], NaN), 30);
 });
 
 test('the reels stop one at a time, a matching pair holds the third, and a drum never runs backwards', () => {
@@ -147,13 +150,14 @@ test('the words say what the machine is and never name a button', () => {
 // ---------------------------------------------------------------- the server module
 
 const AT = { x: SLOTS.x, z: SLOTS.z - 1.4 };
-function crewWith(save = {}, { names = ['Pat'], modules = [slotsMod], seed = 7 } = {}) {
+function crewWith(save = {}, { names = ['Pat'], modules = [slotsMod], seed = 7, salt = 0xfeed } = {}) {
   const clock = { t: 1_000_000 };
   const crew = new Crew('SLOT', { day: 6, venue: 1, venueDay: 3, cash: 1000, garyDay: 99, mowe: { tame: true, encore: true, pack: true }, ...save }, { shiftSecs: 420, seed, now: () => clock.t, modules });
   const rats = names.map(n => { const p = crew.join(n); crew.connect(p); return p; });
   crew.startShift();
   for (const p of rats) { p.x = AT.x; p.z = AT.z; }
   const st = () => crew.mods.state('slots');
+  st().salt = salt;   // the seeded draw; a live crew (salt null) draws from node:crypto
   const heard = [];
   const drain = () => { heard.push(...crew.events.filter(e => e.t === 'slots' && !heard.includes(e))); };
   const run = secs => { for (let i = 0; i < Math.round(secs * 20); i++) { clock.t += 50; crew.tick(0.05); drain(); } };
@@ -262,6 +266,40 @@ test('the limit is by name: leaving and coming back does not reset it', () => {
   const again = crew.join('Pat'); crew.connect(again);
   again.x = AT.x; again.z = AT.z;
   assert.equal(blockOf(crew, st(), again, 2), 'cap');
+});
+
+test('a new name is not a new limit: the crew as a whole stakes one limit for each Rat clocked in', () => {
+  const { crew, rats: [p], st, pull, run, rig, events } = crewWith({ cash: 1e9 });
+  const cap = capFor(st().stakes);
+  for (let i = 0; i < LIMITS.CAP_X; i++) { rig('none'); pull(p, 2); run(4); }
+  crew.disconnect?.(p); p.online = 0;
+  const alias = crew.join('Pat2'); crew.connect(alias); alias.x = AT.x; alias.z = AT.z;
+  assert.equal(st().by.get('Pat2'), undefined, 'a fresh record by name');
+  rig('none'); pull(alias, 0); run(4);
+  assert.equal(st().in, cap, 'but the crew\'s limit for one seat is spent');
+  assert.ok(events('no').some(e => e.id === alias.id && e.why === 'cap'));
+  // A second Rat really clocking in raises it by one Rat's worth, and it never falls back.
+  p.online = 1;
+  rig('none'); pull(alias, 2); run(4);
+  assert.equal(st().in, cap + st().stakes[2]);
+  assert.equal(st().seats, 2);
+  p.online = 0;
+  assert.equal(blockOf(crew, st(), alias, 2), null);
+});
+
+test('a live crew draws from the secure source: no salt, and every stop as likely as the next', () => {
+  const live = crewWith({}, { salt: null });
+  assert.equal(slotsMod.init(live.crew, undefined).salt, null, 'nothing a Rat could work out from the reels');
+  live.pull(live.rats[0]);
+  assert.ok(live.st().spin.stops.every(s => Number.isInteger(s) && s >= 0 && s < STOPS));
+  const seen = [0, 1, 2].map(() => new Array(STOPS).fill(0)), N = 60_000, st = { salt: null, n: 0 };
+  let paid = 0;
+  for (let i = 0; i < N; i++) { const r = draw(st); r.forEach((s, k) => seen[k][s]++); paid += resultOf(r)?.x ?? 0; }
+  for (const reel of seen) for (const c of reel) assert.ok(Math.abs(c / N - 1 / STOPS) < 0.006);
+  assert.ok(Math.abs(paid / N - returnOf().rtp) < 0.12, `60,000 live pulls returned ${(paid / N * 100).toFixed(1)}%`);
+  assert.deepEqual(draw({ salt: 5, n: 3 }), drawStops(5, 3), 'a salted machine (the tests) draws the seeded stream');
+  const snap = JSON.stringify(live.crew.snapshot().mods.slots);
+  assert.ok(!/salt/.test(snap));
 });
 
 test('a message sent twice, a held button and a second Rat cannot start a second spin', () => {

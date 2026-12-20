@@ -5,9 +5,11 @@
 // The safety list, in one place:
 //   - the house stays ahead. Every reel is the same strip of 20 stops, so there are 8,000 equally likely results and
 //     the return is an exact fraction (returnOf). test/slots.test.mjs fails if a pay table edit leaves 0.90 to 0.94;
-//   - a result is drawn from the machine's own hash (drawStops), never the game's shared rng;
+//   - a result is drawn by the machine alone, never from the game's shared rng. A live crew draws from the system's
+//     secure random source, so no run of results tells a Rat the next one. drawStops is the seeded draw for tests;
 //   - the stake is charged before the reels turn and only if the crew can afford it, so cash never goes below zero;
-//   - each Rat may stake LIMITS.CAP_X top stakes and pull LIMITS.SPINS times a shift, and the machine says when;
+//   - each Rat may stake LIMITS.CAP_X top stakes and pull LIMITS.SPINS times a shift, the crew as a whole no more
+//     than that for each Rat clocked in, and the machine says when;
 //   - one spin at a time, and a pull carries the number of the Rat's last spin, so a repeated message is ignored;
 //   - the win is paid when the reels stop, or at the bell if the shift ends first. Never twice;
 //   - a win is cash in the bank only: it is not a ball, a goal, a quota or a career statistic.
@@ -74,8 +76,8 @@ export function oddsOf() {
   return out;
 }
 
-// ---- the draw: the machine's own stream ----------------------------------------------------------------------
-// A 32-bit mix of the machine's salt, the spin's number and the reel. Nothing else in the game reads it.
+// ---- the seeded draw (tests and the check script; a live crew uses the server's secure draw) --------------------
+// A 32-bit mix of a salt, the spin's number and the reel. Nothing else in the game reads it.
 function mix(a, b) {
   let h = (a ^ Math.imul(b + 0x9e3779b9, 0x85ebca6b)) >>> 0;
   h ^= h >>> 16; h = Math.imul(h, 0x7feb352d); h ^= h >>> 15; h = Math.imul(h, 0x846ca68b); h ^= h >>> 16;
@@ -95,7 +97,7 @@ export function stopsFor(id) {
 }
 
 // ---- stakes and limits ---------------------------------------------------------------------------------------
-export const LIMITS = { STAKE_X: [0.02, 0.05, 0.15], CAP_X: 6, SPINS: 30, COOL: 0.5 };
+export const LIMITS = { STAKE_X: [0.02, 0.05, 0.15], CAP_X: 6, SPINS: 30, COOL: 0.5, SEATS: 6 };
 // Round down to 1, 2 or 5 times a power of ten: a stake reads as a chip, not a sum.
 export function nice(v) {
   if (!(v >= 1)) return 1;
@@ -111,9 +113,12 @@ export function stakesFor(unit) {
   return out;
 }
 export const capFor = stakes => stakes[stakes.length - 1] * LIMITS.CAP_X;
+// The whole crew's limit for the shift: one Rat's limit for each Rat clocked in (six at most). A Rat's own limit is
+// kept by name, so this is what stops a new name or a second screen from being a new limit.
+export const houseCap = (stakes, seats) => capFor(stakes) * Math.max(1, Math.min(LIMITS.SEATS, Math.floor(seats) || 1));
 
 // Why this Rat cannot pull right now, or null. One function, so the machine's sign and the server agree.
-//   f: { phase, busy, cool, near, fit (on foot, up and well), cash, stake, staked, spins, cap }
+//   f: { phase, busy, cool, near, fit (on foot, up and well), cash, stake, staked, spins, cap, house?, houseCap? }
 export function spinBlock(f) {
   if (f.phase !== 'shift') return 'closed';
   if (!f.fit) return 'unfit';
@@ -122,6 +127,7 @@ export function spinBlock(f) {
   if (f.cool) return 'cool';
   if (!(f.stake > 0)) return 'stake';
   if (f.spins >= LIMITS.SPINS || f.staked + f.stake > f.cap) return 'cap';
+  if (f.houseCap != null && (f.house ?? 0) + f.stake > f.houseCap) return 'cap';
   if (!(f.cash >= f.stake)) return 'cash';
   return null;
 }
@@ -136,8 +142,8 @@ export function stopAt(stops, k) { return TIMING.STOP[k] + (k === 2 && teased(st
 export const spinSecs = stops => stopAt(stops, 2) + TIMING.SETTLE;
 // Where reel k's drum is at time t of a spin, in stops (a real number; whole when stopped). It runs at SPEED, eases
 // onto its stop over the last third of a second and never runs backwards.
-export function reelAt(stops, k, t) {
-  const end = stopAt(stops, k), target = stops[k];
+export function reelAt(stops, k, t, end = stopAt(stops, k)) {
+  const target = stops[k];
   if (t >= end) return target;
   const left = end - t, ease = 0.35;
   const run = TIMING.SPEED * STOPS;   // stops a second

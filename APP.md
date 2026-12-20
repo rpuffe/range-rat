@@ -663,11 +663,13 @@ it pins the exact figure, so change the table and that line together.
 
 The three chips are sized from the venue's ball rate times its goal reward (`stakesFor`), rounded down to 1, 2 or 5
 times a power of ten, and fixed at the opening bell. Each Rat may stake six top chips and pull 30 times a shift
-(`LIMITS`), counted by name so leaving and rejoining does not reset it.
+(`LIMITS`), counted by name so leaving and rejoining does not reset it. The crew as a whole may stake one Rat's
+limit for each Rat clocked in (`houseCap`, six at most), so a new name or a second screen is not a new limit.
 
 The server side is one venue module, `server/venues/slots.mjs`, placed before `ufo` (which must stay last).
-`crew.mjs`, `sim.js` and `main.js` are untouched. It draws every result from its own hash of a per-crew salt and
-the count of pulls (`drawStops`), never `crew.rng`. The stake leaves `crew.cash` at the pull and the prize is paid
+`crew.mjs`, `sim.js` and `main.js` are untouched. A live crew's result comes from `node:crypto` (`draw`), never
+`crew.rng`. Keep it that way: the snapshot shows every result, and a seeded stream could be worked out from a few
+pulls and played with the big chip only on winners. `drawStops` is the seeded draw, used when a test sets `st.salt`. The stake leaves `crew.cash` at the pull and the prize is paid
 when the reels stop, or at the bell if that comes first. One spin runs at a time. A pull carries the Rat's pull
 count as their screen knew it, so a message sent twice is stale. A win is cash in the bank only: it is not in
 `crew.stats`, a Rat's career, a goal or the quota. The report gets one row, "Slots: $X in, $Y out".
@@ -685,7 +687,9 @@ a sixth while gold balls pour out. On Xbox Auto that is 784 triangles at rest. T
 are what is next on the strip. The timing (`TIMING`, `reelAt`) is shared with the server, which pays `SETTLE`
 seconds after the last drum stops. When the first two drums match, the third runs `TEASE` longer.
 
-Interact or the use button pulls. The pad's left and right, or the bracket keys, step the chip. The panel on the
+Interact or the use button pulls, and only while a pull would go through: at a limit, short of cash or while a
+mate spins, the prompt goes and the buttons are the game's again. The pad's left and right, or the bracket keys,
+step the chip. The panel on the
 right is one HTML element with no buttons, so it is not a card and takes no focus. Reduce Motion keeps the bulbs
 steady, pours no balls and never washes the screen gold. In a headset the machine, the prompt and the pull work,
 but the HTML panel is not shown (the pay table is painted on the cabinet) and the chip cannot be stepped.
