@@ -9,7 +9,10 @@
 //
 // The safety rules, in one place:
 //   - never on a crew's first two days, on Gary's day, MOW-E's day, Promotion Day, a venue's first morning, another
-//     module's event day, the finale, or a short (dev) shift; never started near the bell;
+//     module's event day, the finale, or a short (dev) shift; never started near the bell. An ordinary Tournament
+//     day at the Club is not an event day (every Club day from the fourth is one): the visit only keeps clear of
+//     the flights;
+//   - it cannot be kept overhead: it tries at most PICKS Rats and searches for SEARCH seconds in all, then leaves;
 //   - it takes only a Rat who is online, on foot, standing, not diving, not on the Lift, not indoors and not holding
 //     Ball No. 1. If nobody qualifies it waits a little, then leaves;
 //   - pockets, bag, cash and the quota are never touched. The only money that moves is paid TO the crew;
@@ -28,7 +31,9 @@ export const UFO = Object.freeze({
   // The visit, in seconds.
   ARRIVE: 7,          // the warning: the saucer comes down out of the sky and hovers
   SEEK: 3.5,          // it sits over its pick, who may still run (it follows)
-  SEARCH: 25,         // nobody suitable for this long: it gives up and leaves
+  SEARCH: 25,         // this long in all with nobody in the beam (however often a pick gets away): it gives up and leaves
+  PICKS: 3,           // it locks on to this many Rats at most; lose the last one and it leaves
+  FLIGHT_GAP: 45,     // s: it never starts this close before a Tournament flight (the whole visit in the sky is under 40)
   BEAM: 3.2,          // the pick is held and lifted
   CARRY: 7,           // downrange
   LOWER: 2.6,         // set down
@@ -87,6 +92,9 @@ export function planAt(key, day, shiftSecs) {
   const [a, b] = UFO.AT;
   return Math.min(shiftSecs * lerp(a, b, unit(key, day, 1)), Math.max(0, shiftSecs - UFO.ROOM));
 }
+// Is a Tournament flight live, in hand or about to tee off? t: { on, live, held, next (shiftT of the next flight, or
+// null), shiftT }. The visit never starts on one: a member's ball is on a 30 s clock.
+export const flightBusy = t => !!t && (!!t.live || !!t.held || (!!t.on && t.next != null && t.next - t.shiftT < UFO.FLIGHT_GAP));
 // Why it cannot start this tick, or null. s: { phase, paused, ending, boss, gary, dragon, storyAgo, online }.
 export function momentBlock(s) {
   if (s.phase !== 'shift') return 'phase';
@@ -117,10 +125,11 @@ export function pickOne(cands, key, day, n = 0) {
 }
 
 // ---- the visit: a small state machine the server steps -------------------------------------------------------------
-// st: { ph, t, id, ox, oz, lock, n, claim }. ph: 'arrive' | 'seek' | 'beam' | 'carry' | 'lower' | 'claim' | 'gone' | 'done'.
+// st: { ph, t, id, ox, oz, lock, n, picks, look, claim }. look: seconds spent without a Rat in the beam, over the whole visit.
+// ph: 'arrive' | 'seek' | 'beam' | 'carry' | 'lower' | 'claim' | 'gone' | 'done'.
 export const HOLDS = new Set(['beam', 'carry', 'lower']);   // the server holds the Rat still in these
 export function newVisit(x, no = UFO.CLAIM_NO) {
-  return { ph: 'arrive', t: 0, id: null, ox: Math.max(-40, Math.min(40, x)), oz: UFO.HOVER_Z, lock: 0, n: 0, claim: null, no };
+  return { ph: 'arrive', t: 0, id: null, ox: Math.max(-40, Math.min(40, x)), oz: UFO.HOVER_Z, lock: 0, n: 0, picks: 0, look: 0, claim: null, no };
 }
 const to = (st, ph) => { st.ph = ph; st.t = 0; };
 // One tick. w: { cands: [takeable's c], key, day }. Returns the things that just happened, for the server to act on:
@@ -131,14 +140,17 @@ export function stepVisit(st, dt, w) {
   const mine = st.id ? w.cands.find(c => c.id === st.id) : null;
   if (st.ph === 'arrive') { if (st.t >= UFO.ARRIVE) to(st, 'seek'); }
   else if (st.ph === 'seek') {
+    st.look += dt;
     if (st.id && !takeable(mine)) { st.id = null; st.lock = 0; out.push('lost'); }
-    if (!st.id) {
+    // A pick who keeps getting away cannot keep the saucer: so many tries, so long in all, then it goes.
+    const spent = st.picks >= UFO.PICKS || st.look >= UFO.SEARCH;
+    if (!st.id && !spent) {
       st.id = pickOne(w.cands, w.key, w.day, st.n++);
-      if (st.id) { st.lock = 0; out.push('pick'); }
-    } else if ((st.lock += dt) >= UFO.SEEK) { st.ox = mine.x; st.oz = mine.z; to(st, 'beam'); out.push('beam'); }
-    if (st.ph === 'seek' && st.t >= UFO.SEARCH && !st.id) { to(st, 'gone'); out.push('gone'); }
+      if (st.id) { st.lock = 0; st.picks++; out.push('pick'); }
+    } else if (st.id && (st.lock += dt) >= UFO.SEEK) { st.ox = mine.x; st.oz = mine.z; to(st, 'beam'); out.push('beam'); }
+    if (st.ph === 'seek' && !st.id && spent) { to(st, 'gone'); out.push('gone'); }
   } else if (st.ph === 'beam') {
-    if (!takeable(mine)) { st.id = null; st.lock = 0; st.ph = 'seek'; out.push('lost'); }   // st.t runs on: SEARCH still ends it
+    if (!takeable(mine)) { st.id = null; st.lock = 0; st.look += st.t; to(st, 'seek'); out.push('lost'); }
     else if (st.t >= UFO.BEAM) { to(st, 'carry'); out.push('lift'); }
   } else if (st.ph === 'carry') { if (st.t >= UFO.CARRY) to(st, 'lower'); }
   else if (st.ph === 'lower') {

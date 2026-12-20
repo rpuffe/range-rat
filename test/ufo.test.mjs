@@ -7,8 +7,10 @@ import { Crew } from '../server/crew.mjs';
 import { MODULES, checkModule } from '../server/venues/index.mjs';
 import ufoMod from '../server/venues/ufo.mjs';
 import { MAP } from '../web/js/map.js';
+import { garyNext } from '../web/js/garyvisit.js';
+import { TOURNEY } from '../web/js/tourney.js';
 import { clampToField } from '../web/js/sim.js';
-import { UFO, HOLDS, LINES, unit, dayBlock, visitDue, planAt, momentBlock, planStep, takeable, pickOne, newVisit, stepVisit, newClaim, stepClaim, canFile, canWitness,
+import { UFO, HOLDS, LINES, unit, dayBlock, visitDue, planAt, momentBlock, planStep, takeable, pickOne, newVisit, stepVisit, newClaim, stepClaim, canFile, canWitness, flightBusy,
   nearTable, mileagePay, ratePerM, witnessFee, claimNo, saucerPose, riderY, beamOn, reportRow } from '../web/js/uforules.js';
 
 const words = s => s.trim().split(/\s+/).length;
@@ -441,4 +443,100 @@ test('the dev force only works with RR_DEV set', () => {
 
 test('the held phases are exactly the beam, the carry and the set-down', () => {
   assert.deepEqual([...HOLDS].sort(), ['beam', 'carry', 'lower']);
+});
+
+// ---------------------------------------------------------------- review round 2
+
+test('a pick who keeps dodging the beam cannot keep the saucer: a few tries, then it leaves', () => {
+  const v = newVisit(0), a = rat('a'), w = { cands: [a], key: 1, day: 5 };
+  let beams = 0, t = 0, sky = 0;
+  for (; t < 300 && v.ph !== 'over'; t += 0.05) {
+    // Board a cart the moment the beam takes hold, step out as soon as it lets go.
+    a.driving = v.ph === 'beam';
+    const ev = stepVisit(v, 0.05, w);
+    if (ev.includes('beam')) beams++;
+    if (v.ph === 'seek' || v.ph === 'beam') sky += 0.05;
+  }
+  assert.equal(v.ph, 'over', 'it left');
+  assert.ok(beams <= UFO.PICKS, `${beams} beams`);
+  assert.ok(sky <= UFO.SEARCH + UFO.SEEK + UFO.BEAM + 0.2, `${sky.toFixed(1)} s over the range`);
+  assert.equal(v.claim, null);
+  // The search clock is the visit's, not the phase's: slow dodging (hiding and coming back) ends it too.
+  const v2 = newVisit(0), b = rat('b'), w2 = { cands: [b], key: 1, day: 5 };
+  let t2 = 0;
+  for (; t2 < 300 && v2.ph !== 'gone'; t2 += 0.05) { b.inside = v2.ph === 'seek' && v2.lock > 3; stepVisit(v2, 0.05, w2); }
+  assert.ok(t2 <= UFO.ARRIVE + UFO.SEARCH + 0.2, `${t2.toFixed(1)} s`);
+  // An honest visit still completes on the first try.
+  const v3 = newVisit(0), w3 = { cands: [rat('c')], key: 1, day: 5 };
+  runVisit(v3, w3, UFO.ARRIVE + UFO.SEEK + UFO.BEAM + UFO.CARRY + UFO.LOWER + 0.5);
+  assert.equal(v3.ph, 'claim'); assert.equal(v3.picks, 1);
+});
+
+test('the whole time in the sky fits inside the gap it leaves before a Tournament flight', () => {
+  assert.ok(UFO.ARRIVE + UFO.SEARCH + UFO.SEEK + UFO.BEAM < UFO.FLIGHT_GAP);
+  assert.equal(flightBusy(null), false);
+  assert.equal(flightBusy({ on: true, live: false, held: false, next: 120, shiftT: 60 }), false);
+  assert.equal(flightBusy({ on: true, live: false, held: false, next: 120, shiftT: 120 - UFO.FLIGHT_GAP + 1 }), true, 'a flight is about to tee off');
+  assert.equal(flightBusy({ on: true, live: true, held: false, next: null, shiftT: 130 }), true, 'a member ball is on the clock');
+  assert.equal(flightBusy({ on: true, live: false, held: true, next: null, shiftT: 200 }), true, 'somebody is carrying one');
+  assert.equal(flightBusy({ on: true, live: false, held: false, next: null, shiftT: 300 }), false, 'the flights are done');
+});
+
+// Forty mornings at one venue with every real module, for six crews. Gary's days move on as they do in play.
+function mornings(venue, days = 40) {
+  let n = 0, total = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const clock = { t: 1_000_000 };
+    const crew = new Crew('RUN' + seed, { day: 10 + venue * 8, venue, venueDay: 4, garyDay: 12 + venue * 8, cash: 100, mowe: { tame: true, encore: true, pack: true } },
+      { shiftSecs: 420, seed, now: () => clock.t, modules: MODULES });
+    crew.connect(crew.join('Pat'));
+    for (let i = 0; i < days; i++) {
+      crew.startShift(); total++;
+      const st = crew.mods.state('ufo');
+      if (st.plan) { n++; st.last = crew.day; st.n++; }   // as if the visit happened
+      if (crew.garyToday()) crew.garyDay = garyNext(crew.day, crew.treasureSeed);
+      crew.phase = 'report';   // the next startShift is the next day
+    }
+  }
+  return n / total;
+}
+test('it really comes at every venue, at about the same rate (the Club\'s Tournament days included)', () => {
+  for (let venue = 0; venue <= 5; venue++) {
+    const rate = mornings(venue);
+    assert.ok(rate >= 0.15 && rate <= 0.34, `venue ${venue}: a visit on ${(rate * 100).toFixed(0)}% of days`);
+  }
+});
+
+test('on a Tournament day the visit waits for the flights, then comes', () => {
+  const clock = { t: 1_000_000 };
+  const crew = new Crew('CLUB', { day: 20, venue: 1, venueDay: 5, garyDay: 99, cash: 100, mowe: { tame: true, encore: true, pack: true }, mods: { tourney: { seen: true } } },
+    { shiftSecs: 420, seed: 3, now: () => clock.t, modules: MODULES });
+  crew.connect(crew.join('Pat'));
+  crew.startShift();
+  const st = crew.mods.state('ufo'), t = crew.mods.state('tourney');
+  assert.equal(t.on, true, 'a Tournament day');
+  st.plan = { at: TOURNEY.AT[0] - 10, done: false };   // planned right on top of the first flight
+  const run = secs => { for (let i = 0; i < Math.round(secs * 20); i++) { clock.t += 50; crew.tick(0.05); } };
+  run(TOURNEY.AT[0] - 5);
+  assert.equal(st.visit, null, 'the flight is about to tee off');
+  run(15);
+  assert.ok(t.balls.length > 0, 'the members teed off');
+  assert.equal(st.visit, null, 'member balls are on the clock');
+  run(70);
+  assert.ok(st.visit, 'the flight is over: now it comes');
+  assert.ok(t.at[t.k] - crew.shiftT > 39, 'and it is gone before the next flight');
+});
+
+test('a planned visit really starts mid-shift at every venue, a Tournament day included', () => {
+  for (let venue = 0; venue <= 5; venue++) for (let seed = 1; seed <= 3; seed++) {
+    const clock = { t: 1_000_000 };
+    const crew = new Crew('GO' + seed, { day: 20 + seed, venue, venueDay: 5 + seed, garyDay: 99, cash: 100, mowe: { tame: true, encore: true, pack: true }, mods: { tourney: { seen: true } } },
+      { shiftSecs: 420, seed, now: () => clock.t, modules: MODULES });
+    crew.connect(crew.join('Pat'));
+    crew.startShift();
+    const st = crew.mods.state('ufo');
+    st.plan = { at: planAt(crew.todayKey, crew.day, 420), done: false };
+    for (let i = 0; i < (420 - UFO.ROOM + 2) * 20 && !st.visit; i++) { clock.t += 50; crew.tick(0.05); }
+    assert.ok(st.visit, `venue ${venue}, seed ${seed}: planned for ${Math.round(st.plan.at)} s and never came`);
+  }
 });

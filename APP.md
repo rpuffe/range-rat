@@ -540,10 +540,20 @@ The server side is one venue module, `server/venues/ufo.mjs`, last in
 and `main.js` are untouched (`test/ufokit.test.mjs` pins that). It draws from
 its own hash of `crew.todayKey` and the day, never `crew.rng`. A visit needs
 day 3 or later, three days since the last one, and a morning that belongs to
-nothing else (Gary, MOW-E, Promotion Day, a venue's first morning, the
-Tournament, a Gold Rush, the finale). Mid-shift it also waits out Gary, the
-dragon, a story card, a breakdown and any live event. To add a new big event,
-add it to `eventDay` or `eventLive` in the module.
+nothing else (Gary, MOW-E, Promotion Day, a venue's first morning, a Gold
+Rush, the finale). Mid-shift it also waits out Gary, the dragon, a story
+card, a breakdown and any live event. To add a new big event, add it to
+`eventDay` or `eventLive` in the module.
+
+An ordinary Tournament day is not an event day: every Club day from the
+fourth is one, so blocking them kept the saucer away from the Club for good.
+The visit waits out a flight instead (`flightBusy`). Do not block a whole day
+for anything that happens on most days of a venue: `test/ufo.test.mjs` runs
+forty days at each venue and fails if one gets no visits.
+
+A pick who keeps escaping the beam cannot keep the saucer overhead. It locks
+on to `UFO.PICKS` Rats at most and searches `UFO.SEARCH` seconds in all,
+then leaves.
 
 The Rat is moved once, at the lift: the server puts them at `UFO.DROP` and
 holds them there with the `clamp` hook until they are set down. Everything
@@ -553,7 +563,9 @@ a visit wherever it is and pays a filed claim what it has accrued.
 Actions are `{ t: 'ufo', k }` with `k` one of `file`, `sign` and the dev-only
 `force` (needs `RR_DEV`). The snapshot `s.mods.ufo` exists only while a visit
 is on. The save is `save.mods.ufo` (`last`, `n`): a save without it has never
-been visited, and a visit in progress is not saved.
+been visited, and a visit in progress is not saved. The cash paid is also
+counted in `crew.stats.ufoCash`, which `crew.mjs` sums into
+`save.totals.ufoCash` like every stat. A save without it reads as zero.
 
 `web/js/views/ufo.js` draws from the snapshot. The models
 (`web/js/ufokit.js`) are a dynamic import on the first snapshot of a visit,

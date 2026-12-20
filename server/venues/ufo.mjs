@@ -4,10 +4,11 @@
 //   2. the visit: the warning, the pick, the hold, the move to the back fence;
 //   3. the mileage claim that follows: filing, witnesses, the metres walked and the payout.
 // Saved as save.mods.ufo: { last, n } (the day of the last visit, and how many there have been). A save without it
-// loads as "never visited". Nothing of a visit in progress is saved: a restart mid-visit simply has no visit.
+// loads as "never visited". The cash paid is also counted in crew.stats.ufoCash, which crew.mjs sums into
+// save.totals.ufoCash like every other stat (a save without it reads as zero). Nothing of a visit in progress is saved: a restart mid-visit simply has no visit.
 import { bossLive } from '../../web/js/mowe.js';
 import { isPromotionDay } from '../../web/js/promoday.js';
-import { UFO, HOLDS, visitDue, planAt, planStep, newVisit, stepVisit, stepClaim, canFile, canWitness, mileagePay, witnessFee, reportRow } from '../../web/js/uforules.js';
+import { UFO, HOLDS, visitDue, planAt, planStep, flightBusy, newVisit, stepVisit, stepClaim, canFile, canWitness, mileagePay, witnessFee, reportRow } from '../../web/js/uforules.js';
 
 const cents = v => Math.round(v * 100) / 100;
 const say = (crew, e) => crew.events.push({ t: 'ufo', ...e });
@@ -17,8 +18,19 @@ const bv = crew => crew.valueNow().bv;
 const SKY = new Set(['arrive', 'seek', 'beam', 'carry', 'lower']);   // the saucer is over the range
 
 // Another module's event is on today (its whole day), or live right now.
-const eventDay = crew => !!crew.memoEvent || !!crew.mods.state('goldrush')?.which || !!crew.mods.state('tourney')?.on;
-const eventLive = crew => (crew.mods.state('goldrush')?.balls?.length ?? 0) > 0 || !!crew.mods.state('happyhour')?.live || !!crew.mods.state('county')?.ins
+// The Tournament is not a day's event: every Club day from the fourth has its flights, so blocking those days would
+// keep the saucer away from the Club for good. Its first morning sets crew.memoEvent, which still counts. Mid-shift the
+// visit waits out a flight instead (flights below).
+const eventDay = crew => !!crew.memoEvent || !!crew.mods.state('goldrush')?.which;
+function flights(crew) {
+  const t = crew.mods.state('tourney');
+  if (!t) return false;
+  return flightBusy({ on: t.on, live: out(t), held: false,
+    next: t.k < (t.at?.length ?? 0) ? t.at[t.k] : null, shiftT: crew.shiftT });
+}
+// (A module keeps its finished balls in the list for the report, so count the ones still out, not the list.)
+const out = m => !!m && (!!m.balls?.some(b => b.st === 'air' || b.st === 'out') || Object.keys(m.held ?? {}).length > 0);
+const eventLive = crew => flights(crew) || out(crew.mods.state('goldrush')) || !!crew.mods.state('happyhour')?.live || !!crew.mods.state('county')?.ins
   || !!crew.bd;   // a breakdown is waiting on a wrench
 
 function dayFacts(crew) {

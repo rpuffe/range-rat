@@ -89,6 +89,9 @@ export default {
         claim = m.c ?? null;
         if (m.ph !== ph) enter(m.ph);
         if (first && riding() && ph !== 'beam') { me.x = UFO.DROP.x; me.z = UFO.DROP.z; }
+        // The link stalled across the lift and the set-down: the server has me at the fence, so go there. Only in
+        // the claim's first seconds, and only from too far away to have walked.
+        else if (first && mine() && ph === 'claim' && m.t < 6 && Math.hypot(me.x - UFO.DROP.x, me.z - UFO.DROP.z) > 90) { me.x = UFO.DROP.x; me.z = UFO.DROP.z; }
       },
       onEvent(e) {
         if (e.t !== 'ufo') return;
