@@ -176,11 +176,13 @@ player approaches, resetting after everyone leaves the outer radius.
 `web/js/cartcare.js` holds the rules (pure, `test/cartcare.test.mjs`). `fuelWatch` in `web/js/main.js` runs them once
 a frame. Nothing was added to `driveCart` or `sim.js`.
 
-The driver gets one popup each time the cart gets worse: `worn` and `rough` are `wearTone`'s stages, `low` and `empty`
-are `fuelState`'s. Climbing into a cart that is already bad says so at once. A repair or a fill forgets the stage, so the
-next breakdown is news again. Each popup is an ALERT in the centre queue with a sound and the screen-edge chevron toward
-the shed. `rough` and `low` also put the bobbing arrow over the shed for 25 seconds (`careTarget`, through `renderTodo`).
-Mates get one feed line, only when somebody else's cart goes `rough`.
+The driver gets a popup when the cart goes `rough` (`wearTone`) and when the tank goes `low` and `empty`
+(`fuelState`). A first dent is not a popup. Each cart tells me a stage once a shift (`careState` is kept by cart), so
+getting out and back in says nothing, and first climbing into a cart that is already bad says so at once. A repair or
+a fill forgets the stage. `careStep` only asks. `fuelWatch` calls `careMark` once the ALERT has really been on screen
+(`shownAt`), because the centre queue drops a line that waited 15 seconds behind a story card. The sound, the
+screen-edge chevron and, for `rough` and `low`, the bobbing arrow over the shed (`careTarget`, through `renderTodo`)
+start when it shows. Mates get one feed line, only when somebody else's cart goes `rough`.
 
 Stopping a cart that needs the shop inside the service spot (`DRIVEUP.R` from the pump, under `DRIVEUP.SLOW` for
 `DRIVEUP.DWELL`) opens the pump and repair card with the driver still seated. In the seat the Interact button is
@@ -188,7 +190,8 @@ Stopping a cart that needs the shop inside the service spot (`DRIVEUP.R` from th
 in `server/crew.mjs` take reports from the driver of a cart at the pump. The spot is disarmed by climbing in and by
 each opening, and armed again `DRIVEUP.LEAVE` metres away, so a cart boarded in its bay opens nothing and closing the
 card (B / Esc) keeps it shut. The pump opens only under half a tank (`DRIVEUP.FUEL`), because the carts' own parking
-bays are inside the spot. On foot, Interact at the pump works as before.
+bays are inside the spot. On foot, Interact at the pump works as before. The card does not open by itself while a
+story card is up, and it closes at the bell. The shed hint in the prompt gives way to a dry tank and a full hopper.
 
 `node scripts/cartcare-check.mjs --shots <dir>` drives all of it on the real game, once with a pad and once with a
 keyboard. Run it through a symlink from a worktree, as for `ratsq-check.mjs` below. Its scripted driver goes in
