@@ -35,6 +35,26 @@ export function eyesOnDoor(p) {
   if (d > DOOR.REACH || p.x > SHACK.x0) return false;
   return (-Math.sin(p.yaw ?? 0) * dx - Math.cos(p.yaw ?? 0) * dz) / (d || 1) >= Math.cos(DOOR.AIM);
 }
+// The cabin's walls are solid to a Rat on foot, and the open doorway is the one way through them.
+//   inDoorway  the Rat has walked INTO the opening (not just along the wall past it): that steps them inside.
+//   pushOut    a Rat in the walls is moved to the nearest outside face. doorOpen: leave the doorway alone, so a Rat can
+//              walk into it; when the Shack is shut the doorway is wall like the rest. In place; true if it moved them.
+export const WALL_R = 0.3;        // a Rat's radius against the outside of the walls (m)
+export const DOOR_STEP = 0.14;    // how far past the wall's face a Rat must push into the opening to be let in (m)
+const inSpan = p => p.z > SHACK.DOOR.z0 && p.z < SHACK.DOOR.z1;
+export const inDoorway = p => !!p && inSpan(p) && p.x >= SHACK.x0 - WALL_R + DOOR_STEP && p.x <= SHACK.x0 + 0.6;
+export function pushOut(p, doorOpen = false) {
+  const x0 = SHACK.x0 - WALL_R, x1 = SHACK.x1 + WALL_R, z0 = SHACK.z0 - WALL_R, z1 = SHACK.z1 + WALL_R;
+  if (!p || p.x <= x0 || p.x >= x1 || p.z <= z0 || p.z >= z1) return false;
+  if (doorOpen && inSpan(p) && p.x <= SHACK.x0 + 0.6) return false;
+  const l = p.x - x0, r = x1 - p.x, s = p.z - z0, n = z1 - p.z, m = Math.min(l, r, s, n);
+  if (m === l) p.x = x0; else if (m === r) p.x = x1; else if (m === s) p.z = z0; else p.z = z1;
+  return true;
+}
+// Inside, walking into the door on the room's west wall steps you out. r: where the Rat tried to go (room metres,
+// before the walls held them).
+export const atInnerDoor = r => !!r && r.x < -HW + ROOM.PAD - 0.02 && Math.abs(r.z - DOOR.z) < DOOR.w / 2 - 0.12;
+export const DOOR_HOLD = 0.18;    // s of walking into the inner door before it lets you out (a brush past does not)
 export const nearDoor = (p, r = DOOR.SERVER_REACH) => !!p && Math.hypot(DOOR.OUT.x - p.x, DOOR.OUT.z - p.z) <= r;
 // The world rectangle a Rat inside is held to (the server and the client clamp to the same one).
 const PADW = ROOM.PAD / ROOM.S;

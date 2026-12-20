@@ -9,7 +9,7 @@ import shackMod, { factsOf } from '../server/venues/shack.mjs';
 import { SHACK, TOYS, TOY_R } from '../web/js/cabin.js';
 import { HOLE } from '../web/js/ratsq/layout.js';
 import { ROOM, DOOR, WALL, BOUNDS, AT, SEATS, ITEMS, ITEM_BY_ID, CHOICE, SLOTS, TOGGLES, toRoom, toWorld, eyesOnDoor, inBounds, cleanOwn, cleanPick,
-  levelOf, nextIn, buyBlock, priceOf, crewScale, ownBits, ownFromBits, optionsOf, solidsOf, clampRoom, spotsOf, focusOf, lookOf, lookKey, cleanScore, isOn } from '../web/js/shack/rules.js';
+  levelOf, nextIn, buyBlock, pushOut, inDoorway, atInnerDoor, WALL_R, DOOR_HOLD, priceOf, crewScale, ownBits, ownFromBits, optionsOf, solidsOf, clampRoom, spotsOf, focusOf, lookOf, lookKey, cleanScore, isOn } from '../web/js/shack/rules.js';
 import { MILESTONES, stampHistory, cleanHist, cleanRats, freshRat, addShift, decorOf, shameOf, bookOf, lockerNames, lockerCard, cabinetOf, photosOf, CABINET_SLOTS, dateLine } from '../web/js/shack/history.js';
 import { MEMOS, PROMPT, LINES } from '../web/js/shack/words.js';
 import { priceScale, SHOP_BY_ID } from '../web/js/sim.js';
@@ -75,6 +75,31 @@ test('focus: the thing you face wins, and nothing behind you does', () => {
   assert.notEqual(focusOf({ x: fridge.x, z: fridge.z - 1.1, yaw: 0 }, spots)?.id, 'fridge');
   assert.equal(focusOf({ x: 0, z: -1.5, yaw: 0 }, spots.filter(s => s.kind !== 'site')), null, 'the middle of the floor is nothing');
   assert.equal(SEATS.length, spots.filter(s => s.kind === 'seat').length);
+});
+
+test('the walls are solid from outside, and the open doorway is the one way in', () => {
+  const mid = { x: (SHACK.x0 + SHACK.x1) / 2, z: (SHACK.z0 + SHACK.z1) / 2 };
+  assert.equal(pushOut({ ...mid }, true), true, 'the middle of the cabin is not a place to stand');
+  for (const [x, z] of [[SHACK.x0 + 0.1, 6], [SHACK.x1 - 0.1, 4], [61.5, SHACK.z0 + 0.1], [61.5, SHACK.z1 - 0.1], [SHACK.x0 - 0.1, 5]]) {
+    const p = { x, z }; assert.equal(pushOut(p, true), true);
+    assert.ok(p.x <= SHACK.x0 - WALL_R + 1e-9 || p.x >= SHACK.x1 + WALL_R - 1e-9 || p.z <= SHACK.z0 - WALL_R + 1e-9 || p.z >= SHACK.z1 + WALL_R - 1e-9, `pushed clear from ${x}, ${z}`);
+    assert.ok(Math.hypot(p.x - x, p.z - z) < 0.5, 'to the nearest face, not across the building');
+  }
+  assert.equal(pushOut({ x: SHACK.x0 - 1, z: 4 }), false, 'the porch is free');
+  const dz = (SHACK.DOOR.z0 + SHACK.DOOR.z1) / 2, at = { x: SHACK.x0 - 0.1, z: dz };
+  assert.equal(pushOut({ ...at }, true), false, 'open: a Rat may walk into the doorway');
+  assert.equal(pushOut({ ...at }, false), true, 'shut (the bell, MOW-E): the doorway is wall');
+  assert.equal(inDoorway(at), true);
+  assert.equal(inDoorway({ x: SHACK.x0 - WALL_R, z: dz }), false, 'sliding along the wall past the door is not walking in');
+  assert.equal(inDoorway({ x: SHACK.x0 - 0.1, z: SHACK.DOOR.z1 + 0.2 }), false, 'nor is the wall beside it');
+  assert.ok(DOOR.OUT.x < SHACK.x0 - WALL_R && !inDoorway(DOOR.OUT), 'stepping out does not land you back in the doorway');
+  for (const t of Object.values(TOYS)) assert.equal(pushOut({ x: t.x, z: t.z }), false, 'every toy stands outside the walls');
+  assert.equal(pushOut({ x: HOLE.x, z: HOLE.z + 0.6 }), false, 'so does the spot you kneel at');
+  // Inside, walking into the door on the west wall is the way out; the wall beside it is not.
+  assert.equal(atInnerDoor({ x: WALL.W + 0.1, z: DOOR.z }), true);
+  assert.equal(atInnerDoor({ x: WALL.W + 0.5, z: DOOR.z }), false, 'standing near it is not walking into it');
+  assert.equal(atInnerDoor({ x: WALL.W + 0.1, z: DOOR.z + 1.5 }), false);
+  assert.ok(toRoom(DOOR.IN.x, DOOR.IN.z).x > WALL.W + 0.5 && DOOR_HOLD > 0.1, 'arriving does not walk you straight back out');
 });
 
 // ---------------------------------------------------------------- the catalogue

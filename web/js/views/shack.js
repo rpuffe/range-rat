@@ -20,7 +20,7 @@ import { shelfOf } from '../trophyrules.js';
 import { animatePerson } from '../people.js';
 import { PAD, KEY } from '../bindings.js';
 import { ROOM, DOOR, AT, SEATS, SEAT_DROP, CHOICE, CHOICE_NAME, ITEM_BY_ID, shackOpen, eyesOnDoor, nearDoor, toRoom, toWorld, solidsOf, clampRoom, spotsOf, focusOf,
-  lookOf, isOn, nextIn, buyBlock, priceOf, optionsOf, optionId } from '../shack/rules.js';
+  lookOf, isOn, nextIn, buyBlock, priceOf, optionsOf, optionId, pushOut, inDoorway, atInnerDoor, DOOR_HOLD } from '../shack/rules.js';
 import { lockerNames, lockerCard, cabinetOf, photosOf, bookKey, CABINET_SLOTS } from '../shack/history.js';
 import { PROMPT, LINES, ARCADE, lineAt } from '../shack/words.js';
 import { DARTS, dartScore, sway, throwAt, puttPower, puttResult } from '../shack/games.js';
@@ -87,7 +87,9 @@ export default {
       if (veil) { veil.style.opacity = String(Math.max(0, Math.min(1, v))); veil.style.display = v > 0.001 ? '' : 'none'; }
     }
     const open = () => shackOpen(snap?.up) && snap?.phase === 'shift' && !bossLive(snap?.mower);
-    const canEnter = () => shown && state === 'idle' && open() && ctx.playing() && !ctx.driving() && !(me.down > 0) && !me.diving && !me.one && eyesOnDoor(me);
+    const mayEnter = () => shown && state === 'idle' && open() && ctx.playing() && !ctx.driving() && !(me.down > 0) && !me.diving && !me.one;
+    const canEnter = () => mayEnter() && eyesOnDoor(me);
+    let doorT = 0, doorPush = false, coolT = 0;   // the inner door: how long I have walked into it; coolT: no walking straight back in
     function enter() { state = 'in'; waitT = 0; load(); act({ k: 'in' }); ctx.SFX?.clonk?.(); }
     function leave() { if (state === 'inside') { state = 'out'; wasIn = true; act({ k: 'out' }); ctx.SFX?.clonk?.(); } else if (state === 'in') { state = 'out'; wasIn = false; } }
     function arrive() {
@@ -103,7 +105,7 @@ export default {
     function depart() {
       if (stage) { stage.inspect(null); stage.exit(); }
       state = 'idle'; seat = -1; insp = null; armed = null; focus = null;
-      me.x = DOOR.OUT.x; me.z = DOOR.OUT.z; me.yaw = DOOR.OUT.yaw; me.pitch = 0;
+      me.x = DOOR.OUT.x; me.z = DOOR.OUT.z; me.yaw = DOOR.OUT.yaw; me.pitch = 0; coolT = 0.6; doorT = 0;
     }
 
     // Crewmates inside: out of the range's scene, into the room at the scaled spot (a holder carries the shift, so
@@ -241,6 +243,7 @@ export default {
         if (state === 'idle') {
           if (fade > 0) setFade(Math.max(0, fade - dt / FADE));
           if (amIn()) { if ((healT += dt) > 1) { healT = 0; act({ k: 'out' }); } } else healT = 0;   // the server thinks I am still in (a lost message): tell it again
+          if (coolT > 0) coolT -= dt;
           if ((nearT -= dt) <= 0) { nearT = 0.5; if (shackOpen(snap?.up) && nearDoor(me, NEAR)) load(); }   // fetch and build it before they reach the door
           return;
         }
@@ -265,6 +268,9 @@ export default {
           focus = f;
         }
         if (armed && (armed.t -= dt) <= 0) armed = null;
+        // Walking into the door steps you out (held a moment, so brushing past it does not).
+        doorT = doorPush && !insp && !sitting ? doorT + dt : 0; doorPush = false;
+        if (doorT > DOOR_HOLD) { doorT = 0; leave(); return; }
         // The server's idea of my chair has drifted from mine (a sit lost to the rate limit): say it again.
         if ((mine?.in?.[me.id] ?? -1) !== seat) { if ((healT += dt) > 0.4) { healT = 0; act({ k: 'sit', n: seat }); } } else healT = 0;
         // The darts ring follows your eye (plus your hand's sway); the putting needle swings.
@@ -282,9 +288,17 @@ export default {
       // Inside you walk the cabin's real footprint at 1/S speed, held to the room and out of its furniture.
       speedMul() { return inside() ? 1 / ROOM.S : null; },
       clamp(m) {
-        if (!inside()) return null;
+        if (!inside()) {
+          // Outside: the cabin's walls are solid, and walking into the open doorway steps you in. Returning null
+          // leaves the field's own clamp to run after this.
+          if (state !== 'idle' || !shackOpen(snap?.up) || ctx.driving() || m.down > 0) return null;
+          const openNow = coolT <= 0 && mayEnter() && (!!stage || !failed);
+          if (openNow && inDoorway(m)) enter(); else pushOut(m, openNow);
+          return null;
+        }
         if (seat >= 0) return true;
-        const r = clampRoom(toRoom(m.x, m.z), solids), w = toWorld(r.x, r.z);
+        const want = toRoom(m.x, m.z); doorPush = atInnerDoor(want);
+        const r = clampRoom(want, solids), w = toWorld(r.x, r.z);
         m.x = w.x; m.z = w.z;
         return true;
       },

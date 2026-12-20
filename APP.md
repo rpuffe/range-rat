@@ -213,7 +213,13 @@ worktree under `.claude/` run it through a symlink:
 
 ## The Rat Shack (inside the Rat Cabin)
 
-Interact at the cabin's front door (cabin tier 1 on) steps inside a crew clubhouse. Only the door prompt names it.
+Walk in the cabin's open front door (cabin tier 1 on) to step inside a crew clubhouse. Interact at the door does the
+same. Inside, walk into the door, press Interact at it, or press Back to step out.
+
+The cabin's walls are solid to a Rat on foot (`pushOut` in `web/js/shack/rules.js`, applied in the view's `clamp`). The
+doorway is the one gap, and it is wall too while the Shack is shut (the bell, MOW-E's fight). This is client side only:
+carts, Gary and MOW-E are steered by the server and still pass through. The toys and the hidden hole stand outside the
+walls (`test/shack.test.mjs` pins that). The cabin's exterior draws its door swung open (`views/cabin.js`).
 
 A Rat inside really stands in the cabin's footprint: the room is that footprint drawn `ROOM.S` (2.4) times bigger about
 its centre (`web/js/shack/rules.js`), walked at 1/S speed. So the server's ordinary x and z still say where everyone
