@@ -373,6 +373,7 @@ test('the driver, seated in a cart stopped in the service spot, runs the repair 
   for (let i = 0; i < 20 && crew.cart.wear > 0; i++) { run(0.5); crew.fixInput(p, { cart: 0, spot: G.spotDone(crew.cart.rep, 0) ? 1 : 0, q: 'good' }); }
   assert.equal(crew.cart.wear, 0, 'repaired from the seat');
   assert.equal(crew.driving(p), true, 'and still in it');
+});
 
 // Owner feedback: the cart sprints (sim.js CART.SPRINT). The server must not rubber-band a sprinting driver.
 test('the server keeps up with a sprinting driver', async () => {
