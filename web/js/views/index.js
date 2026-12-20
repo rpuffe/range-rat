@@ -71,6 +71,7 @@ import slots from './slots.js';   // Golf Ball Slots: the one-armed bandit in Ra
 import jobs from './jobs.js';   // shift jobs: the required errands and the optional ones that pay (jobs.js)
 import garypay from './garypay.js';   // Gary's review pays or fines in cash
 import drinks from './drinks.js';   // the drinking game: opt-in, off by default (drinks/rules.js)
+import market from './market.js';   // Fairway Futures: the betting board, Stadium on (market/rules.js)
 
 export const VIEWS = [
   tiered,
@@ -111,6 +112,7 @@ export const VIEWS = [
   jobs,
   garypay,
   drinks,
+  market,
 ];
 
 // main.js: createViews(ctx) runs the list above (views/registry.js has the runner; tests use it directly).

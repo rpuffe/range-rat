@@ -2067,8 +2067,8 @@ function pause(on, relock = true) {   // relock false: another card opens next (
 
 // ---------------------------------------------------------------- controller
 // Menus are driven with the D-pad or left stick plus Ⓐ, like a console app.
-const menuOpen = () => kitchen.isOpen || garage.isOpen || chestCheck.isOpen || !!$('endcard') || !!recap.el() || ['title', 'lobby', 'report', 'pause', 'settings', 'controls', 'store', 'drinks'].some(id => !$(id).classList.contains('hidden'));
-const menuRoot = () => $('endcard') ?? recap.el() ?? ['drinks', 'controls', 'settings', 'pause', 'store', 'report', 'lobby', 'title'].map($).find(el => !el.classList.contains('hidden')) ?? null;
+const menuOpen = () => kitchen.isOpen || garage.isOpen || chestCheck.isOpen || !!$('endcard') || !!recap.el() || ['title', 'lobby', 'report', 'pause', 'settings', 'controls', 'store', 'drinks', 'market'].some(id => !$(id).classList.contains('hidden'));
+const menuRoot = () => $('endcard') ?? recap.el() ?? ['market', 'drinks', 'controls', 'settings', 'pause', 'store', 'report', 'lobby', 'title'].map($).find(el => !el.classList.contains('hidden')) ?? null;
 // Owner playtest 3 §7.3: a card's primary button ([data-primary], the shop's first affordable Buy) takes focus.
 const focusPrimary = root => { if (root) primaryOf(navTargets(root), root.id)?.focus(); };
 function focusFirst(root) { if (root && !root.contains(document.activeElement)) focusPrimary(root); }
