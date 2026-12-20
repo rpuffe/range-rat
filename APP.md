@@ -237,6 +237,55 @@ worktree under `.claude/` run it through a symlink:
 `ln -s "$PWD" /tmp/rr`, then
 `NODE_OPTIONS="--preserve-symlinks --preserve-symlinks-main" node /tmp/rr/scripts/ratsq-check.mjs ...`.
 
+## Shift jobs
+
+Every shift the crew is dealt two or three easy REQUIRED jobs (bank some balls, hose a few things, serve a few fries) and one
+to three OPTIONAL jobs that pay cash the moment they are done. Nothing is blocked and no cash is taken for a missed required
+job: the report names it and that is all (the owner turned a streak bonus down).
+
+The table is `JOBS` in `web/js/jobs.js` (pure, no THREE, no DOM): one row per kind with its count, its unlock test `open(f)`,
+its words and, for an optional job, its `share`. `dealJobs` deals from `hash32` of the crew key and the day, never the crew's
+rng, so a reload deals the same list and no seeded test shifts. To add a job, add one row to `JOBS` and its counter to `READ`
+in `server/venues/jobs.mjs` (a stat the crew already keeps, or a `st.hits` bump from the `serve` or `ping` hook). Never count
+from `crew.events` in a module's tick: other modules push after it and the server flushes the list every second tick, so
+about half are missed. Every job counts what the Rats do themselves, from the players' own `p.shift` rows (hand deposits, scoops by a cart a Rat
+drives, balls a Rat cranks through the washer), never the crew-wide `stats.deposited`, `carted` or `scrubbed`: hired help,
+autopilot carts and the washer's motor raise those for a crew standing still. The washer job is dealt only while the washer
+is the hand-crank one with no GERALD. One Rat at the Muni or the Club is asked for 30 banked balls at most. Their counts are about half of what bot Rats bank at that venue; the big haul is twice that. Unlocks and the crew size are read once at the morning; a purchase or a late joiner mid-shift does not change
+today's list. The Orbital has no jobs and the endless range deals like the County.
+
+An optional job pays `payFor` = `rewardFor(bv, venue, crew) * share` (half on a venue's first day), fixed at the morning so the HUD's figure is the figure paid, paid through
+`crew.payCash`, with `crew.stats.jobCash` and one `job` event (required jobs push the same event with pay 0). A day's
+optional jobs come to about 3 to 10 percent of a shift's income; tune a `share` if a measurement says otherwise.
+
+The server module is `server/venues/jobs.mjs` (a venue module: `crew.mjs` is untouched). It is saved as `save.mods.jobs`
+`{ seen, paid }` and only when one is not empty, so an untouched save is byte-identical. `seen` lists the explore
+jobs the crew has done once: an unseen explore job is dealt first, so "Go inside the Rat Cabin" shows up the shift after the
+crew buys the cabin (never on day 1, which has one slot). `paid` is what today's optional jobs have paid, so a day played
+again after a restart does not pay twice. The view is `web/js/views/jobs.js`: a HUD list low on the left, a panel on the pause card (no focusable
+controls), a toast per finished job, and the end-of-shift lines. It does nothing per frame. The report card is drawn a moment
+before the views hear a snapshot, so the view puts its lines in once if the card did not print them.
+
+`node scripts/jobs-check.mjs --shots <dir> [--size 1280x720]` plays a short shift on the real game and takes the three pictures.
+It fails if the list covers another HUD piece. Run it through a symlink from a worktree, as for `ratsq-check.mjs`.
+
+Job text never names the mouse hole. The cabin's inside is "the Rat Cabin" and nothing else, in every row, toast and report
+line (`test/jobs.test.mjs` reads them all).
+
+## Gary's review in cash
+
+Gary's verdict also pays or fines on the spot, by how many of his stops failed (`GRADES` in `web/js/garypay.js`, pure):
+none pays 1.5 times what a goal pays (`rewardFor`), one pays 0.75, two pays nothing, three is a fine of 0.25 and four a fine
+of 0.5. A fine never takes the crew below $0 (`crew.payCash`). The commendations and the Seal are unchanged.
+`server/venues/garypay.mjs` watches Gary's own state (done, with the stand checked), not the `verdict` event, which is
+pushed after the module's tick. A fine never takes more than the shift has earned so far. His cash is paid at most once
+in two days (`save.mods.garypay.day`), so leaving his goal open to bring him back daily earns nothing, and a day played
+again is not paid twice. The view
+(`web/js/views/garypay.js`) says it as an alert queued behind the verdict's own, in the feed, and on the report.
+`scripts/jobs-check.mjs --gary --day 5 --secs 300` waits for his verdict on the real game (a fine); add `--clean` and
+the script hoses the sign and the stand first, for a payout. His cash is whole dollars; a fine cut short by the $0 floor
+says its cents.
+
 ## The Rat Shack (inside the Rat Cabin)
 
 Walk in the cabin's open front door (cabin tier 1 on) to step inside a crew clubhouse. Interact at the door does the
@@ -625,18 +674,29 @@ Settings, and (once on) a button on the pause menu that opens the rules card. It
 The rules and the pacing are `web/js/drinks/rules.js` (pure, `test/drinks.test.mjs`). A **take** is a sip for the Rat
 it happened to. A **give** is a sip to hand out: the giver steps a strip of names (the D-pad's left and right, or the
 bracket keys) and after `PICK_SECS` it goes to the name shown, which starts as a random other Rat. With one Rat to
-give to it goes at once, and a solo Rat is never offered one. Add a rule with a row in `RULES`, a line in `WHY`, and a
-trigger in the server module. Keep it to twelve rows: the card is one screen.
+give to it goes at once, and a solo Rat is never offered one.
 
-`LIMITS` holds the caps: one sip per Rat every 45 seconds and eight a shift, one give-out earned every 30 seconds and
+There are seven rules, on three ideas: you got wrecked (a ball, MOW-E or Gary's cart flattens you; you run out of air),
+you wrecked a friend (you run one over or knife one, and you drink), a hero moment you hand out (a JACKPOT on the cart,
+the pond chest or a treasure), and the two things everyone sees (the dragon, a failed inspection). Every rule is a
+moment the whole couch can see. The first build had twelve, and the kitchen, the washer, plain cart pings and the
+cabin door read as random chores: do not bring them back. Add a rule with a row in `RULES`, a line in `WHY`, and a
+trigger in the server module, and keep the list short enough to remember without the card.
+
+The dragon's round: the growl puts "grab an egg" on every screen, the module follows each egg by ball id from its
+`spawn` to its `gone`, and when the last egg is gone, or everyone playing has one, each Rat with no egg takes a sip.
+Everyone with an egg is a `safe` event and nobody drinks. The bell drops an open round.
+
+`LIMITS` holds the caps: one sip per Rat every 45 seconds and six a shift, one give-out earned every 30 seconds and
 six a shift. The words say "sip", never an amount (the test checks). "I'm sitting this out" keeps one Rat out of every
 moment without turning the mode off. It is kept by name in the save.
 
-`server/venues/drinks.mjs` is a venue module that only listens. It uses the `knockDown`, `ping` and `serve` hooks and
+`server/venues/drinks.mjs` is a venue module that only listens. It uses the `knockDown` and `ping` hooks and
 reads everyone else's events from `crew.events` in its tick. That list is swapped at every flush, so the module
 finishes the old list before it starts the new one (`scan`). It never touches a ball, the cash, a goal or the game's
-seeded dice (the stand-in pick has its own). Actions are `{ t: 'drinks', k }` with `k` one of `on`, `out`, `to`.
-Events are `{ t: 'drinks', k }` with `k` one of `on`, `out`, `give`, `sip`, `pass`. The snapshot
+seeded dice (the stand-in pick has its own). Actions are `{ t: 'drinks', k }` with `k` one of `on`, `out`, `to`, `wait`
+and the dev-only `force` (needs `RR_DEV`). Events are `{ t: 'drinks', k }` with `k` one of `on`, `out`, `give`, `sip`,
+`pass`, `dragon`, `safe`. The snapshot
 (`s.mods.drinks`, absent while off) is `{ on, out?, g?, t? }`: who sits out, the gives in hand, and at the report the tally.
 
 `web/js/views/drinks.js` is HTML only: the banner under the crew list (its own element, so it never pushes a memo or
@@ -646,6 +706,8 @@ give in hand from the snapshot, not the event. `main.js` knows only that `drinks
 `settings.js` has `addRow` for a feature's own rows.
 
 `node scripts/drinks-check.mjs --shots <dir>` runs three seats through it on the real game (through a symlink from a
+worktree, as for `ratsq-check.mjs`). The dev routes `/api/dev/dragon` and `/api/dev/dizzy` are the dragon and the
+knockdown, and the `force` action is the jackpot.
 worktree, as for `ratsq-check.mjs`). It serves from the kitchen without opening the overlay, so it ignores that one
 page error. The dev route `/api/dev/dizzy` is the knockdown.
 
