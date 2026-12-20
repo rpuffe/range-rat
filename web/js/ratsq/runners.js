@@ -10,7 +10,7 @@ import { ERRAND, runnerPose } from './errand.js';
 
 const FUR = PAL.fur[0], PINK = 0xf29bb5, PAW = 0xf1b0a6, DARK = 0x2a1d1b, VEST = 0xf2e24a;
 const TINT = [0xffffff, 0xd0b79c, 0xfff0d4];   // grey, brown, cream (multiplies the baked colours)
-const SIZE = 1.3;   // a touch bigger than true to the ball: they have to be seen from the tee line
+const SIZE = 2;   // owner feedback ("more obvious"): well over true to the ball, so a run is seen from the tee line
 const BALL = { y: 0.262, y0: SIM.BALL_R / SIZE, z0: 0.12 };   // the ball's centre over a mouse's head, and where it lies before the lift
 
 function parts(low) {

@@ -39,7 +39,7 @@ import { createBayLine } from './bayline.js';                                   
 import { createBayKit, numberGeometry } from './baykit.js';
 import { fixtureBuilt, LINE_Z } from './bays.js';
 import { SIM, MATS, LINE, advanceBall, atStand, clampToField, SHOP, nextPrice, shopShows, tierLock, shopDay, shopVday as SHOP_VDAY, priceScale, perks,
-  CART, BAYS, atBay, underReels, stepCart, gearPerks, WASH, money, SPRINT, sprintSecs, FIXTURES, FIXTURE_BY_ID, POND, inPond, onDock, FRIES, atShed, KIND_NAMES, KIND_BLURB, debutFloat, lobbyTagline,
+  CART, BAYS, atBay, underReels, stepCart, cartBurst, gearPerks, WASH, money, SPRINT, sprintSecs, FIXTURES, FIXTURE_BY_ID, POND, inPond, onDock, FRIES, atShed, KIND_NAMES, KIND_BLURB, debutFloat, lobbyTagline,
   VENUE_RULES, GARY, BANK, BUCKETS } from './sim.js';
 import { createBallReturn, createFieldReturns, createReturnHub } from './ballreturn.js';   // owner layout: the pipe from the return to the bank, the basket
 import { atFieldReturn, FIELD_RETURNS, FIELD_RETURN, FILL_POINT } from './layout.js';   // council round 10 §C: the field ball returns
@@ -147,6 +147,9 @@ import * as TEX from './textures.js';                      // the shared texture
 import { prewarm } from './prewarm.js';                    // and every shader compiled behind it (Textures and preloading)
 import { dizzyK, noSprint, speedMul, weave, sway, steerWobble } from './dizzyrules.js';   // fb4-dizzy: a golf ball leaves you seeing stars
 import { tickDizzy, tickMyStars } from './dizzyview.js';
+import { doubleK } from './concussrules.js';   // owner feedback: half of golf-ball knockdowns leave you seeing double
+import { createDoubleVision } from './concussview.js';
+import { createLastMinute } from './lastminute.js';   // owner feedback: a big clock for the last minute
 
 const EYE = 1.65;
 const $ = id => document.getElementById(id);
@@ -218,7 +221,7 @@ scene.add(ground);
 }
 // Dimple Creek: the creek, its crossings, the flags, Dimples Rock, the Old Tractor (map.js rules).
 const terrain = createTerrain({ scene, low: perf.low });
-let terrainVenue = -1;
+let terrainVenue = -1, terrainPond = null;
 const world = () => ({ venue: crew?.venue ?? 0, vday: worldVday(crew?.venue, crew?.venueDay, crew?.endless), ret: crew?.up?.returns ?? 0, amph: crew?.up?.amph ?? 0 });   // round 11: ret, the tube's posts   // round 11: the Club day (clubdays.js)
 const shopVday = () => worldVday(crew?.venue, SHOP_VDAY(crew?.phase, crew?.venueDay ?? 0), crew?.endless);   // the Club day the shop shops for (round 14 #0b: the lobby too)
 
@@ -1206,7 +1209,7 @@ function applySnapshot(s) {
       if (p.launch || me.launch) { me.x = p.x; me.z = p.z; }
       me.flight = p.launch ? Math.max(me.launch ? me.flight : 0, p.launch.left - p.down) : 0;
       me.launch = p.launch;
-      me.pocket = p.pocket; me.down = p.down; me.dizzy = p.dizzy ?? 0; continue;
+      me.pocket = p.pocket; me.down = p.down; me.dizzy = p.dizzy ?? 0; me.double = p.double ?? 0; continue;
     }
     if (others.has(p.id) && others.get(p.id).lookKey !== lookKeyOf(p)) removeMate(p.id);   // round 11: they changed hats overnight
     if (!others.has(p.id)) addMate(p);
@@ -1666,9 +1669,16 @@ function driveCart(dt, px, py, lt, rt) {
   const steer = Math.max(-1, Math.min(1, (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + px + steerWobble(dzK, sceneT)));   // fb4-dizzy: a mild wobble
   const i = myCartIdx(), c = crewCarts()[i], P = cartViews[i]?.pose;
   if (!c || !P) return;
-  const vmax = my.cartSpeed * cartSpeedMul(c, crew.garage) * ((c.boost ?? 0) > 0 ? CART.BOOST : 1) * cartSpeedAt(P.x, P.z, world());   // a low tank slows it, empty stops it, wear slows it a little (garagerules.js)   // x1.3 on the Ping Track
+  // Owner feedback: the cart sprints. Hold Shift, or click the left stick, with your foot down: a short burst on its own bar.
+  const boosted = (c.boost ?? 0) > 0, going = throttle > 0.2;
+  if (!going) padSprint = false;
+  const wantSprint = going && !boosted && (keys.has('ShiftLeft') || keys.has('ShiftRight') || padSprint);
+  if (wantSprint && cartStam > 0) { cartStam = Math.max(0, cartStam - dt); cartRest = 0; if (!cartStam) padSprint = false; }
+  else if ((cartRest += dt) > SPRINT.REGEN_DELAY) cartStam = Math.min(CART.SPRINT_SECS, cartStam + dt * CART.SPRINT_SECS / 3);
+  const cartSprint = wantSprint && cartStam > 0;
+  const vmax = my.cartSpeed * cartSpeedMul(c, crew.garage) * cartBurst(boosted, cartSprint) * cartSpeedAt(P.x, P.z, world());   // a low tank slows it, empty stops it, wear slows it a little (garagerules.js)   // x1.3 on the Ping Track
   const dry = vmax <= 0;   // out of gas: the cart does not move at all (not even in reverse); a gas can gets it going
-  stepCart(P, dry ? 0 : throttle, steer, dt, vmax, world());
+  stepCart(P, dry ? 0 : throttle, steer, dt, vmax, world(), cartSprint ? CART.SPRINT_ACCEL : undefined);
   if (dry) P.v = 0;
   me.x = P.x; me.z = P.z;
   // The gang reels scoop whatever they roll over.
@@ -2424,6 +2434,8 @@ function hud(dt = 0) {
   }
   const left = Math.max(0, crew.shiftSecs - crew.shiftT);
   H.text($('clock'), crew.phase === 'shift' ? `Day ${crew.day} · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : `Day ${crew.day}`);
+  lastMinuteClock.tick(crew.phase === 'shift' && playing() && !crew.lastBucket ? left : Infinity,   // not frozen through the Last Bucket
+     !!SET.get().reduceMotion);
   const load = (mc?.load ?? 0) + pendingCart.size;
   if ((promptT -= dt) <= 0) { promptT = 0.1;
     const collecting = canCollect(me.hand);   // fb4-tools: is the ball-collection slot out?
@@ -2465,9 +2477,9 @@ function hud(dt = 0) {
   }
   H.cls($('air'), 'hidden', !me.diving);
   if (me.diving) H.bar($('air').firstElementChild, (me.air ?? POND.AIR) / diveTiers(me.dive).air);
-  const maxStam = sprintSecs(crew.up?.shoes), stamHide = stamina >= maxStam - 0.01 || driving();
+  const inCart = driving(), maxStam = inCart ? CART.SPRINT_SECS : sprintSecs(crew.up?.shoes), stamNow = inCart ? cartStam : stamina, stamHide = stamNow >= maxStam - 0.01;   // in the cart, the bar is the cart's sprint
   H.cls($('stamina'), 'hidden', stamHide);
-  if (!stamHide) H.bar($('stamina').firstElementChild, stamina / maxStam);
+  if (!stamHide) H.bar($('stamina').firstElementChild, stamNow / maxStam);
   swing.setEnabled(playing() && canSwing() && me.down <= 0);
   swing.render($('swinghud'));
 }
@@ -2562,9 +2574,10 @@ addEventListener('resize', resize); resize();
 let last = performance.now(), fall = 0;
 const skyAt = new THREE.Vector3(), sprayJit = new THREE.Vector3(), cartRel = new THREE.Vector3();   // reused every frame (no GC hitches)
 let ambOn = false, ambT = 0;
-let stamina = sprintSecs(0), restT = 0, sprinting = false, padSprint = false;
+let stamina = sprintSecs(0), restT = 0, sprinting = false, padSprint = false, cartStam = CART.SPRINT_SECS, cartRest = 0;
 // fb4-dizzy: my dizziness this frame (dizzyrules.js): k 0..1, whether it is on (standing, dry), and the reused outputs.
-let dzK = 0, dzOn = false, dzTweetT = 0;
+let dzK = 0, dzOn = false, dzTweetT = 0, dblK = 0, dblOn = false;
+const doubleVision = createDoubleVision(canvas), lastMinuteClock = createLastMinute();
 const dzMove = { fx: 0, fz: 0 }, dzCam = { roll: 0, yaw: 0, pitch: 0 };
 // ---------------------------------------------------------------- the Deck Cam (council round 10 #4)
 // On a deckFall each client cuts its own camera to a fixed shot of the fall (deckcam.js: 2.6 s, 1.8 s for the shift's
@@ -2650,6 +2663,10 @@ function frameBody(now) {
     if (on && !dzOn) { feed('Seeing stars. Walk it off.', '#ffe14a'); SFX.tweet?.(1); dzTweetT = 4.5; }
     else if (on && (dzTweetT -= dt) <= 0 && dzK > 0.25) { SFX.tweet?.(dzK); dzTweetT = 4.5; }
     dzOn = on;
+    if (me.double > 0 && !(me.down > 0)) me.double = Math.max(0, me.double - dt);   // seeing double: the server's seconds, counted down between snapshots
+    const dbl = playing() && me.double > 0 && !(me.down > 0);
+    if (dbl && !dblOn) feed('Concussed. There are two of everything.', '#ffe14a');
+    dblOn = dbl; dblK = dbl ? doubleK(me.double) : 0;
   }
   if (drivingNow && playing()) driveCart(dt, px, py, pad?.lt ?? 0, pad?.rt ?? 0);
   else if (engine) engine.set(0);
@@ -2694,6 +2711,7 @@ function frameBody(now) {
   if (crew.phase === 'shift') crew.shiftT += dt;        // smooth between server ticks
 
   { const W = world(); for (const b of balls.values()) { if (b.drifting) stepDrift(b, dt); else advanceBall(b, dt, W); } }   // the perf lane: one world() a frame, not one per ball
+  if (terrainPond !== !!crew.pond?.unlocked) terrain.setPond(terrainPond = !!crew.pond?.unlocked);   // the CLOSED flat stays until the pond fills (Club day 2)
   if (terrainVenue !== (crew.venue ?? 0) && !r2?.revealing) {
     terrainVenue = crew.venue ?? 0; terrain.setVenue(terrainVenue);
     shedSign.sign.visible = signActive(SIGN_BY_ID['shed.sign'], terrainVenue);   // recs #5: from the Club the eave's KITCHEN board names it (one board, not two)
@@ -2968,6 +2986,7 @@ function frameBody(now) {
   vr.place();
   const stage = views?.stage();   // Range Rat²: a view may show its own scene instead of the range (views/ratsq.js)
   if (!chestCheck.isOpen || vr.presenting) renderer.render(stage?.scene ?? scene, stage ? vr.stageCam(stage.camera) ?? stage.camera : camera);   // fb4 chest: the check's overlay covers the whole screen; skip the 3D frame under it
+  doubleVision.tick(vr.presenting || chestCheck.isOpen || stage ? 0 : dblK, sceneT, !!SET.get().reduceMotion);   // seeing double: a shifted copy of the frame just drawn (concussview.js); never in a headset
 }
 // The perf lane (glguard.js): the next frame is asked for first, so one throw can never freeze the picture for good.
 const frame = guardFrame(frameBody, { render: () => renderer.render(scene, camera), raf: vr.on ? () => {} : undefined });   // ?vr: three.js drives the loop, so a headset's frames reach it
