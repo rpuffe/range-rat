@@ -13,7 +13,9 @@ export function lastMinute(left, out = {}) {
 }
 
 export function createLastMinute(doc = globalThis.document) {
-  let el = null, key = -1, urgent = null;
+  let el = null, key = -1, urgent = null, memo;
+  // The memo card opens top-centre: the clock steps aside while one is up.
+  const covered = () => { memo ??= doc.getElementById?.('memo') ?? null; return !!memo && !memo.classList.contains('hidden'); };
   const S = {};
   const make = () => {
     el = doc.createElement('div'); el.id = 'last-minute'; el.setAttribute('aria-hidden', 'true');
@@ -25,7 +27,7 @@ export function createLastMinute(doc = globalThis.document) {
   return {
     // left: seconds to go in the shift (anything else hides it). calm: Reduce Motion (no pulse).
     tick(left, calm) {
-      const s = lastMinute(left, S);
+      const s = covered() ? null : lastMinute(left, S);
       if (!s) { if (key !== -1) { el.style.display = 'none'; key = -1; urgent = null; } return; }
       if (s.key === key) return;
       if (!el) make();

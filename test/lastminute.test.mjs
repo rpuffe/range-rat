@@ -33,3 +33,12 @@ test('the closed pond has its own switch in terrain.js, and main.js drives it fr
   assert.match(t, /const setPond = open => \{ pondDry\.visible = !open; \}/);
   assert.match(m, /terrain\.setPond\(terrainPond = !!crew\.pond\?\.unlocked\)/);
 });
+
+test('the clock steps aside while a memo card is up', () => {
+  let hidden = true;
+  const memo = { classList: { contains: () => hidden } }, el = { style: {}, setAttribute() {}, textContent: '' };
+  const lm = createLastMinute({ createElement: () => el, body: { append() {} }, getElementById: id => (id === 'memo' ? memo : null) });
+  lm.tick(30, true); assert.equal(el.style.display, 'block');
+  hidden = false; lm.tick(29, true); assert.equal(el.style.display, 'none');
+  hidden = true; lm.tick(28, true); assert.equal(el.style.display, 'block'); assert.equal(el.textContent, '0:28');
+});
