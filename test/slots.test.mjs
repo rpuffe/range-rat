@@ -6,10 +6,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Crew } from '../server/crew.mjs';
 import { MODULES, checkModule } from '../server/venues/index.mjs';
-import slotsMod, { blockOf, draw } from '../server/venues/slots.mjs';
+import slotsMod, { blockOf, draw, stakesOf } from '../server/venues/slots.mjs';
 import { SLOTS, SYMBOLS, STRIP, STOPS, PAYS, PAY_BY_ID, LIMITS, TIMING, LINES, BIG_X, payOf, resultOf, returnOf, oddsOf, drawStops, stopsFor,
-  nice, stakesFor, capFor, houseCap, spinBlock, near, teased, stopAt, spinSecs, reelAt } from '../web/js/slots/rules.js';
+  nice, stakesFor, topChipMax, capFor, houseCap, spinBlock, near, pushOut, teased, stopAt, spinSecs, reelAt } from '../web/js/slots/rules.js';
 import { MAP } from '../web/js/map.js';
+import { VENUE_RULES, clampToField } from '../web/js/sim.js';
+import { createViews } from '../web/js/views/registry.js';
 import { CORNER, SHACK, TOYS, TOY_R } from '../web/js/cabin.js';
 
 const S = Object.fromEntries(SYMBOLS.map((s, i) => [s, i]));
@@ -144,7 +146,44 @@ test('the words say what the machine is and never name a button', () => {
   assert.match(LINES.small, /Fairway Holdings is not responsible for outcomes/);
   const all = JSON.stringify(LINES) + LINES.pull('', '$5') + LINES.busy('Pat') + LINES.win('x', '$1') + LINES.feedBig('Pat', 'X', '$1') + LINES.feedJackpot('Pat', '$1') + LINES.row('$1', '$2');
   assert.ok(!/[ⒶⒷⓍⓎ]|\bRT\b|\bLT\b|D-pad|Space\b/.test(all));
-  assert.ok(LINES.row('$1,200', '$950').split(/\s+/).length <= 8, 'a report row is short');
+  assert.match(LINES.row('$1,200', '$950'), /\$1,200 in, \$950 out/);
+});
+
+test('the jackpot can never buy a promotion: at every venue and on the endless range it is at most half the next fee', () => {
+  assert.equal(topChipMax(50000), 125); assert.equal(topChipMax(undefined), Infinity);
+  for (const unit of [1, 300, 1500, 1e5, 1e7, 1e9]) for (const fee of [50000, 600000, 3e6, 12.5e6]) {
+    const k = stakesFor(unit, topChipMax(fee));
+    assert.ok(k[2] * PAY_BY_ID.jackpot.x <= fee * LIMITS.FEE_X, `unit ${unit}, fee ${fee}: ${k}`);
+    assert.ok(k[0] < k[1] && k[1] < k[2]);
+  }
+  assert.deepEqual(stakesFor(1e9, 2), [1, 2, 5], 'never fewer than three chips');
+  // The real crews: every venue, a bare one and one with every price upgrade the save can carry, and the endless range.
+  const seen = [];
+  for (let venue = 1; venue <= 5; venue++) for (const extra of [{}, { commendations: 10, up: { price: 9, premium: 9, wash: 9 } }, ...(venue === 5 ? [{ endless: true }] : [])]) {
+    const crew = new Crew('FEE' + venue, { day: 30, venue, venueDay: 3, cash: 1e9, garyDay: 99, ...extra }, { seed: 7, modules: [slotsMod] });
+    const k = stakesOf(crew), fee = VENUE_RULES[Math.min(5, venue + 1)].fee;
+    assert.ok(k[2] * PAY_BY_ID.jackpot.x <= fee * LIMITS.FEE_X, `venue ${venue}: a $${k[2] * 200} jackpot against a $${fee} fee`);
+    assert.ok(k[0] >= 1 && k[0] < k[1] && k[1] < k[2]);
+    seen.push(k[2]);
+  }
+  assert.ok(seen.at(-1) > seen[0] * 50, 'and the chips still grow with the venue');
+});
+
+test('the cabinet is solid to a Rat on foot, and nobody can be stuck in it', () => {
+  const { hx, front } = SLOTS.SOLID;
+  for (let x = SLOTS.x - 2; x <= SLOTS.x + 2; x += 0.07) for (let z = SLOTS.z - 2; z <= MAP.FIELD.zMax; z += 0.07) {
+    const p = { x, z }, was = { x, z }, inside = Math.abs(x - SLOTS.x) < hx && z > SLOTS.z - front;
+    assert.equal(pushOut(p), inside);
+    if (!inside) { assert.deepEqual(p, was); continue; }
+    clampToField(p, { venue: 1 });
+    assert.equal(pushOut(p), false, 'one push, and the field\'s own clamp does not put them back');
+    assert.ok(Math.hypot(p.x - x, p.z - z) <= Math.max(hx, front) + 1e-9, 'moved to the nearest edge');
+    assert.ok(near(p) || Math.abs(p.x - SLOTS.x) === hx, 'still at the machine');
+  }
+  const centre = { x: SLOTS.x, z: SLOTS.z }; pushOut(centre);
+  assert.ok(Math.abs(Math.abs(centre.x - SLOTS.x) - hx) < 1e-9 || centre.z === SLOTS.z - front, 'a Rat who lands dead centre is stood beside it');
+  assert.ok(near({ x: SLOTS.x, z: SLOTS.z - front }), 'the lever is in reach from the front edge');
+  assert.equal(pushOut(null), false);
 });
 
 // ---------------------------------------------------------------- the server module
@@ -352,7 +391,10 @@ test('the bell settles a spin that is still turning: paid once, never again, and
   assert.equal(events('end').length, 0);   // the bell's own events are read below
   const end = crew.events.filter(e => e.t === 'slots' && e.k === 'end');
   assert.equal(end.length, 1); assert.equal(end[0].why, 'bell'); assert.equal(end[0].pay, mid * 40);
-  assert.ok(crew.report.rows.some(r => /^Slots: /.test(r.text)), 'the report says what went in and what came out');
+  const day = crew.events.filter(e => e.t === 'slots' && e.k === 'day');
+  assert.deepEqual(day.map(e => [e.in, e.out]), [[mid, mid * 40]], 'the report card is told what went in and what came out');
+  assert.ok(!(crew.report.rows ?? []).some(r => /Slots/.test(r.text)), 'but not as a module row: those are for the events');
+  assert.equal(slotsMod.reportRows, undefined);
   const bank = crew.cash;
   run(10);
   assert.equal(crew.cash, bank, 'no second payment after the bell');
@@ -365,8 +407,7 @@ test('a bell with nothing turning pays nothing, and a shift nobody played leaves
   const { crew, st } = crewWith();
   crew.endShift();
   assert.equal(crew.cash >= 1000, true);
-  assert.equal(st().row, null);
-  assert.ok(!(crew.report.rows ?? []).some(r => /Slots/.test(r.text)));
+  assert.deepEqual(crew.events.filter(e => e.t === 'slots'), []);
 });
 
 test('a new morning starts every Rat\'s limit afresh and keeps the count of pulls', () => {
@@ -375,7 +416,7 @@ test('a new morning starts every Rat\'s limit afresh and keeps the count of pull
   crew.endShift();
   crew.startShift();
   p.x = AT.x; p.z = AT.z;
-  assert.equal(st().by.size, 0); assert.equal(st().in, 0); assert.equal(st().row, null);
+  assert.equal(st().by.size, 0); assert.equal(st().in, 0);
   assert.equal(st().n, 1);
   assert.equal(blockOf(crew, st(), p, 0), null);
 });
@@ -416,6 +457,18 @@ test('the same seed draws the same reels, the count carries on from the save, an
     const src = readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
     assert.ok(!/\.rng\b|Math\.random/.test(src), f);
   }
+});
+
+test('only Interact pulls: the use button is never the machine\'s, so a click or a trigger cannot spend cash', () => {
+  const src = readFileSync(new URL('../web/js/views/slots.js', import.meta.url), 'utf8');
+  const api = src.slice(src.indexOf('const api = {'), src.indexOf('// For scripts'));
+  assert.ok(/^\s+interact\(\)/m.test(api));
+  assert.ok(!/^\s+(use|release)\s*\(/m.test(api), 'no use() and no release() on the view');
+  assert.ok(/prompt\(btn, ibtn\) \{[^\n]*LINES\.pull\(ibtn,/.test(api), 'and the prompt names Interact');
+  // The registry hands a press no view took to the next thing the button does.
+  const views = createViews({}, [{ id: 'slots', venue: 1, create: () => ({ prompt: () => 'x', interact: () => true }) }]);
+  views.onSnapshot({ venue: 1 });
+  assert.equal(views.use(false), false); assert.equal(views.interact(), true);
 });
 
 test('crew.mjs, sim.js and main.js do not know the machine exists, and the Shack\'s shop is untouched', () => {

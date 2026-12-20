@@ -10,8 +10,8 @@
 // progress is never saved: its stake was charged and its prize is paid before the shift can end.
 import { randomInt } from 'node:crypto';
 import { REWARD_BV } from '../../web/js/goals.js';
-import { LIMITS, STOPS, PAY_BY_ID, LINES, BIG_X, stakesFor, capFor, houseCap, spinBlock, near, drawStops, stopsFor, resultOf, spinSecs } from '../../web/js/slots/rules.js';
-import { money } from '../../web/js/sim.js';
+import { LIMITS, STOPS, PAY_BY_ID, BIG_X, stakesFor, topChipMax, capFor, houseCap, spinBlock, near, drawStops, stopsFor, resultOf, spinSecs } from '../../web/js/slots/rules.js';
+import { VENUE_RULES } from '../../web/js/sim.js';
 
 const cents = v => Math.round(v * 100) / 100;
 const say = (crew, e) => crew.events.push({ t: 'slots', ...e });
@@ -20,9 +20,12 @@ const ACT_MS = 250;   // a held button cannot flood the machine
 
 // The stakes for today: three chips sized from the venue's ball rate (it moves with the venue and the price
 // upgrades, not with the mud), fixed at the opening bell so a chip is worth the same all shift.
-function stakesOf(crew) {
+// The top chip is capped so the jackpot never passes half the fee of the next promotion (the Orbital and the endless
+// range have none: they keep the last fee there was).
+export function stakesOf(crew) {
   const v = Math.max(0, Math.min(REWARD_BV.length - 1, crew.venue | 0));
-  return stakesFor((crew.valueNow?.().rate ?? 1) * REWARD_BV[v]);
+  const fee = VENUE_RULES[Math.min(VENUE_RULES.length - 1, v + 1)].fee;
+  return stakesFor((crew.valueNow?.().rate ?? 1) * REWARD_BV[v], topChipMax(fee));
 }
 const today = (crew, st) => (st.stakes ??= stakesOf(crew));
 // One Rat's shift at the machine, by name. Names are the players' own text: a Map never reads a prototype.
@@ -76,11 +79,11 @@ export default {
   init(crew, saved) {
     const s = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
     return { n: int(s.n), jp: int(s.jp), salt: null, seats: 1,
-      stakes: null, spin: null, last: null, cool: 0, by: new Map(), in: 0, out: 0, row: null, rig: null };
+      stakes: null, spin: null, last: null, cool: 0, by: new Map(), in: 0, out: 0, rig: null };
   },
 
   startShift(crew, st) {
-    st.spin = null; st.last = null; st.cool = 0; st.by.clear(); st.in = 0; st.out = 0; st.row = null; st.rig = null;
+    st.spin = null; st.last = null; st.cool = 0; st.by.clear(); st.in = 0; st.out = 0; st.rig = null;
     st.stakes = stakesOf(crew); st.seats = Math.max(1, crew.onlineCount());
   },
 
@@ -94,10 +97,11 @@ export default {
     if (s.t >= s.dur) settle(crew, st);
   },
 
-  // The bell: a spin still turning is settled now, and the day's totals become a line on the report.
+  // The bell: a spin still turning is settled now, and the day's totals go out for the report card. (Not a report
+  // row: only two module rows show, and this one must never push out the Tournament's or the Visitors'.)
   endShift(crew, st) {
     settle(crew, st, 'bell');
-    if (st.in > 0) st.row = { text: LINES.row(money(st.in), money(st.out)) };
+    if (st.in > 0) say(crew, { k: 'day', in: st.in, out: st.out });
   },
 
   input(crew, st, p, a) {
@@ -116,8 +120,6 @@ export default {
     pull(crew, st, p, a.i);
     return true;
   },
-
-  reportRows(crew, st) { return st.row ? [st.row] : []; },
 
   // Small, every tick: the three chips, the spin in progress or the line it left, and who has staked what today.
   snapshot(crew, st) {

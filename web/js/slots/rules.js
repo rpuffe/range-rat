@@ -21,6 +21,7 @@ export const SLOTS = {
   WATCH: 9,                    // m: close enough to hear the reels and read the panel
   LOAD: 26, SHOW: 40,          // m: fetch and build the model / keep it in the scene
   FROM: 1,                     // the Range Club
+  SOLID: { hx: 1.15, front: 1.2 },   // m: the cabinet's footprint plus a Rat's shoulders, either side and in front
 };
 
 export const SYMBOLS = ['ball', 'bucket', 'fries', 'dog', 'clip', 'mowe', 'gold'];
@@ -97,7 +98,7 @@ export function stopsFor(id) {
 }
 
 // ---- stakes and limits ---------------------------------------------------------------------------------------
-export const LIMITS = { STAKE_X: [0.02, 0.05, 0.15], CAP_X: 6, SPINS: 30, COOL: 0.5, SEATS: 6 };
+export const LIMITS = { STAKE_X: [0.02, 0.05, 0.15], CAP_X: 6, SPINS: 30, COOL: 0.5, SEATS: 6, FEE_X: 0.5 };
 // Round down to 1, 2 or 5 times a power of ten: a stake reads as a chip, not a sum.
 export function nice(v) {
   if (!(v >= 1)) return 1;
@@ -106,12 +107,18 @@ export function nice(v) {
 }
 // The three stakes for a crew whose goal reward is about `unit` dollars (the venue's ball rate times its reward
 // factor: a few percent of a shift). Always three different whole-dollar chips.
-export function stakesFor(unit) {
-  const u = Number.isFinite(unit) && unit > 0 ? unit : 0;
-  const out = LIMITS.STAKE_X.map(k => nice(u * k));
+// maxTop: the most the top chip may be (topChipMax). A capped top chip brings the other two down with it.
+export function stakesFor(unit, maxTop = Infinity) {
+  const X = LIMITS.STAKE_X, cap = Number.isFinite(maxTop) ? Math.max(5, maxTop) : Infinity;   // 1, 2, 5 is the smallest set
+  const u = Math.min(Number.isFinite(unit) && unit > 0 ? unit : 0, cap / X[X.length - 1]);
+  const out = X.map(k => nice(u * k));
   for (let i = 1; i < out.length; i++) if (out[i] <= out[i - 1]) out[i] = nice(out[i - 1] * 2.5);
   return out;
 }
+// The biggest top chip for a venue whose next promotion costs `fee`: the jackpot is never worth more than FEE_X of
+// that fee, so one lucky pull cannot buy a promotion. (Chips sized from the ball rate alone ran away at the late
+// venues: a $10M jackpot against a $3M fee.)
+export const topChipMax = fee => (Number.isFinite(fee) && fee > 0 ? fee * LIMITS.FEE_X / PAY_BY_ID.jackpot.x : Infinity);
 export const capFor = stakes => stakes[stakes.length - 1] * LIMITS.CAP_X;
 // The whole crew's limit for the shift: one Rat's limit for each Rat clocked in (six at most). A Rat's own limit is
 // kept by name, so this is what stops a new name or a second screen from being a new limit.
@@ -132,6 +139,16 @@ export function spinBlock(f) {
   return null;
 }
 export const near = (p, r = SLOTS.REACH) => !!p && Math.hypot(p.x - SLOTS.x, p.z - SLOTS.z) <= r;
+// The cabinet is solid to a Rat on foot: anyone inside its footprint is moved to the nearest of its west, east and
+// front edges (never north: the fence is there, and the field's own clamp would put them straight back in). A Rat who
+// lands or clocks in inside it is simply stood beside it. Returns true if it moved them.
+export function pushOut(p) {
+  const { hx, front } = SLOTS.SOLID, x0 = SLOTS.x - hx, x1 = SLOTS.x + hx, z0 = SLOTS.z - front;
+  if (!p || !(p.x > x0 && p.x < x1 && p.z > z0)) return false;
+  const l = p.x - x0, r = x1 - p.x, s = p.z - z0, m = Math.min(l, r, s);
+  if (m === s) p.z = z0; else if (m === l) p.x = x0; else p.x = x1;
+  return true;
+}
 
 // ---- timing: the server and every screen run the same clock --------------------------------------------------
 // Reel k stops at STOP[k] seconds. When the first two match, the third runs TEASE longer. SETTLE after the last
@@ -156,7 +173,7 @@ export const LINES = {
   title: 'GOLF BALL SLOTS',
   sub: 'A Fairway Holdings morale initiative',
   small: 'Fairway Holdings is not responsible for outcomes.',
-  pull: (btn, stake) => `${btn}  Pull the lever · ${stake}`,
+  pull: (btn, stake) => `${btn}  Pull the lever · ${stake}`,   // btn: Interact, and only Interact (the use button is the hand's)
   busy: name => `${name} is on the machine.`,
   cap: 'Daily limit reached. Thank you for your contribution.',
   cash: 'Insufficient funds. The machine does not offer credit.',
@@ -167,5 +184,5 @@ export const LINES = {
   feedJackpot: (name, cash) => `JACKPOT. ${name} lined up three gold balls: ${cash}. Accounting has been notified.`,
   alertJackpot: cash => `JACKPOT · ${cash}`,
   bell: cash => `The bell stopped the reels. The slots paid ${cash}.`,
-  row: (staked, paid) => `Slots: ${staked} in, ${paid} out`,
+  row: (staked, paid) => `Golf Ball Slots: ${staked} in, ${paid} out.`,
 };

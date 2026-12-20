@@ -6,7 +6,7 @@
 // time a Rat comes within SLOTS.LOAD metres and is in the scene only inside SLOTS.SHOW. The panel is one HTML
 // element, written only when its text changes, shown inside SLOTS.WATCH. main.js is untouched.
 //
-// The feel, in order: the lever (a clonk and a pulse), the drums run with a tick, stop left to right with a clonk
+// Interact pulls. The feel, in order: the lever (a clonk and a pulse), the drums run with a tick, stop left to right with a clonk
 // and a pulse each, and when the first two match the third runs on over a rising tone. A win flashes the bulbs and
 // rings the till; a big one pours gold balls into the tray; the jackpot is told to the whole crew. Reduce Motion
 // keeps the bulbs steady, pours nothing and never flashes the screen.
@@ -14,7 +14,7 @@ import * as SET from '../settings.js';
 import { money } from '../sim.js';
 import { BTN } from '../pad.js';
 import { carryPulse } from '../carrymotion.js';
-import { SLOTS, SYMBOLS, NAMES, STRIP, STOPS, PAYS, PAY_BY_ID, LIMITS, LINES, capFor, spinBlock, near, teased, stopAt, reelAt } from '../slots/rules.js';
+import { SLOTS, SYMBOLS, NAMES, STRIP, STOPS, PAYS, PAY_BY_ID, LIMITS, LINES, capFor, spinBlock, near, pushOut, teased, stopAt, reelAt } from '../slots/rules.js';
 
 const GOLD = '#f3b63a', KEY_L = 'BracketLeft', KEY_R = 'BracketRight', STORE = 'rr-slots-chip';
 const css = (el, s) => { el.style.cssText = s; return el; };
@@ -31,7 +31,7 @@ export default {
     let dist = Infinity, leverT = 0, flashT = 0, prizeT = -1, prizeN = 0, tickT = 0, teaseN = 0, losses = 0, glowT = 0;
     const stopped = [true, true, true], ends = [0, 0, 0], NONE = Object.freeze([0, 0]);
     let tease = false, coolUntil = 0, panelT = 0;
-    let panel = null, parts = null, panelKey = '', line = '', lineGold = false, veil = null;
+    let panel = null, parts = null, panelKey = '', line = '', lineGold = false, veil = null, dayRow = null;
 
     function load() {
       if (loading || failed || kit) return;
@@ -127,6 +127,7 @@ export default {
     const api = {
       show(on) { shown = on; if (!on) { land(); inView(false); paintPanel(false); wash(0); glowT = 0; } },
       onSnapshot(s, m) {
+        if (s.phase === 'shift' && phase !== 'shift') dayRow = null;
         phase = s.phase; cash = s.cash ?? 0;
         heard = !!m;
         if (!m || !shown) { if (spin) land(); return; }
@@ -144,6 +145,7 @@ export default {
         if (e.t !== 'slots' || !shown) return;
         const hear = dist < SLOTS.WATCH && !indoors(), iAm = e.by === me.id || e.id === me.id;
         if (e.k === 'spin') { if (hear && !iAm) { leverT = 1; ctx.SFX.clonk?.(); } return; }
+        if (e.k === 'day') { dayRow = LINES.row(money(e.in), money(e.out)); return; }
         if (e.k === 'no') { if (iAm) ctx.toast(e.why === 'cap' ? LINES.cap : LINES.cash, 3); return; }
         if (e.k !== 'end') return;
         const r = spin?.r ?? rest, was = teased(r);
@@ -225,11 +227,14 @@ export default {
         }
       },
 
-      // Only when a pull would go through: at my limit, short of cash or while a mate spins, the buttons are the
-      // game's again (the panel says why), so a Rat can still pick up, spray and pour beside the machine.
+      // Only when a pull would go through: at my limit, short of cash or while a mate spins, Interact is the
+      // game's again (the panel says why), so a Rat can still pour and mend beside the machine.
       prompt(btn, ibtn) { return atMachine() && !block() ? LINES.pull(ibtn, money(stakes[sel])) : null; },
+      // Interact only. The use button is the hand's (pick up, spray, swing): it must never spend the crew's cash.
       interact() { return atMachine() && !block() ? pull() : null; },
-      use() { return atMachine() && !block() ? pull() : null; },
+      // The cabinet is solid to a Rat on foot. Returning null leaves the field's own clamp to run after this.
+      clamp(m) { if (shown && heard && !ctx.driving()) pushOut(m); return null; },
+      reportLines() { return dayRow ? [dayRow] : []; },
 
       // For scripts (?debug): rr.slots. rig() needs the dev server (RR_DEV); it does nothing anywhere else.
       debug: { get spin() { return spin; }, get rest() { return rest; }, get stakes() { return stakes; }, get mine() { return mine(); }, get sel() { return sel; }, get kit() { return kit; },

@@ -708,8 +708,6 @@ give in hand from the snapshot, not the event. `main.js` knows only that `drinks
 `node scripts/drinks-check.mjs --shots <dir>` runs three seats through it on the real game (through a symlink from a
 worktree, as for `ratsq-check.mjs`). The dev routes `/api/dev/dragon` and `/api/dev/dizzy` are the dragon and the
 knockdown, and the `force` action is the jackpot.
-worktree, as for `ratsq-check.mjs`). It serves from the kitchen without opening the overlay, so it ignores that one
-page error. The dev route `/api/dev/dizzy` is the knockdown.
 
 ## Golf Ball Slots
 
@@ -724,7 +722,9 @@ on 1 pull in 8,000. `returnOf()` computes it. The test fails if an edit to `STRI
 it pins the exact figure, so change the table and that line together.
 
 The three chips are sized from the venue's ball rate times its goal reward (`stakesFor`), rounded down to 1, 2 or 5
-times a power of ten, and fixed at the opening bell. Each Rat may stake six top chips and pull 30 times a shift
+times a power of ten, and fixed at the opening bell. The top chip is capped so the jackpot is never more than half
+the fee of the next promotion (`topChipMax`; the Orbital and the endless range use the last fee). Sized from the
+ball rate alone, the late venues' chips ran away: a $10M jackpot against a $3M fee. Each Rat may stake six top chips and pull 30 times a shift
 (`LIMITS`), counted by name so leaving and rejoining does not reset it. The crew as a whole may stake one Rat's
 limit for each Rat clocked in (`houseCap`, six at most), so a new name or a second screen is not a new limit.
 
@@ -734,10 +734,12 @@ The server side is one venue module, `server/venues/slots.mjs`, placed before `u
 pulls and played with the big chip only on winners. `drawStops` is the seeded draw, used when a test sets `st.salt`. The stake leaves `crew.cash` at the pull and the prize is paid
 when the reels stop, or at the bell if that comes first. One spin runs at a time. A pull carries the Rat's pull
 count as their screen knew it, so a message sent twice is stale. A win is cash in the bank only: it is not in
-`crew.stats`, a Rat's career, a goal or the quota. The report gets one row, "Slots: $X in, $Y out".
+`crew.stats`, a Rat's career, a goal or the quota. The report card gets one line, "Golf Ball Slots: $X in, $Y
+out.", through the view's `reportLines` from the `day` event. It is not a module report row: only two of those show,
+and the machine must not push out an event's.
 
 Actions are `{ t: 'slots', k }` with `k` one of `spin` and the dev-only `rig` (needs `RR_DEV`). Events are
-`{ t: 'slots', k }` with `k` one of `spin`, `end`, `no`. The snapshot `s.mods.slots` is `{ k, s?, l?, p? }`: the
+`{ t: 'slots', k }` with `k` one of `spin`, `end`, `no`, `day`. The snapshot `s.mods.slots` is `{ k, s?, l?, p? }`: the
 chips, the spin in progress (who, the stops, its clock), the line it left, and what each Rat has staked today. The
 save is `save.mods.slots` (`n`, `jp`: pulls and jackpots ever). A save without it has never pulled.
 
@@ -749,8 +751,11 @@ a sixth while gold balls pour out. On Xbox Auto that is 784 triangles at rest. T
 are what is next on the strip. The timing (`TIMING`, `reelAt`) is shared with the server, which pays `SETTLE`
 seconds after the last drum stops. When the first two drums match, the third runs `TEASE` longer.
 
-Interact or the use button pulls, and only while a pull would go through: at a limit, short of cash or while a
-mate spins, the prompt goes and the buttons are the game's again. The pad's left and right, or the bracket keys,
+Only Interact pulls. The use button is the hand's (a click or the trigger picks up, sprays and swings), so it must
+never spend cash: do not give the view a `use()`. Interact pulls only while a pull would go through: at a limit,
+short of cash or while a mate spins, the prompt goes and the button is the game's again. The cabinet is solid to a
+Rat on foot (`pushOut` in the view's `clamp`, client side like the Rat Cabin's walls). It never pushes north, where
+the fence is, so a Rat who lands inside it is stood beside it. The pad's left and right, or the bracket keys,
 step the chip. The panel on the
 right is one HTML element with no buttons, so it is not a card and takes no focus. Reduce Motion keeps the bulbs
 steady, pours no balls and never washes the screen gold. In a headset the machine, the prompt and the pull work,

@@ -55,6 +55,8 @@ test('the cabinet stands on the ground, fits in front of the fence and holds its
   assert.ok(Math.abs(b.min.y) < 1e-6);
   assert.ok(b.max.z < MAP.FIELD.zMax + 1 - SLOTS.z + 0.6 && -b.min.z < 0.8, 'its back clears the fence line');
   assert.ok(b.max.z < SLOTS.REACH - 0.8, 'a Rat in reach stands in front of it, not in it');
+  assert.ok(b.max.z < SLOTS.SOLID.front && b.max.x < SLOTS.SOLID.hx && -b.min.x < SLOTS.SOLID.hx, 'the solid footprint covers the whole cabinet');
+  assert.ok(SLOTS.SOLID.front < SLOTS.REACH - 0.5, 'and the lever is in reach from outside it');
   assert.ok(KIT.D / 2 > REEL.R && REEL.Y - REEL.R > 0.9, 'the drums are inside the housing');
 });
 
