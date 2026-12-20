@@ -580,3 +580,23 @@ test('the view is HTML only, and trading writes nothing to the page every frame'
   const tick = src.slice(src.indexOf('tick(dt'));
   assert.doesNotMatch(tick.slice(0, tick.indexOf('\n      },')), /innerHTML|textContent|createElement/, 'tick only reads the pad and runs a timer');
 });
+
+test('a restart after only losing stakes still closes the traded day', () => {
+  const st = day();
+  fill(st, 'fries', 'y', 1);
+  resolve(st, 'fries', 'no');
+  const back = createState(toSaved(st));
+  assert.equal(back.refund, 0);
+  assert.ok(halted(back, st.day));
+  assert.ok(!halted(back, st.day + 1));
+});
+
+test('missing or invalid sides cannot spend the bank', () => {
+  for (const side of [undefined, 'unknown']) {
+    const { crew, rats: [a] } = crewWith();
+    const cash = crew.cash;
+    crew.input(a, { a: [{ t: 'market', k: 'buy', id: 'fhi', side }] });
+    assert.equal(crew.cash, cash);
+    assert.equal(crew.snapshot().mods.market.t, 0);
+  }
+});

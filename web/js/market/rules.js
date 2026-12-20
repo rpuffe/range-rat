@@ -162,7 +162,10 @@ export function createState(saved) {
 // restart must give back (`open`, with `od` the day it was staked on: that day's books stay shut afterwards).
 export function toSaved(st) {
   const open = openStake(st);
-  return st.d || st.net || open ? { d: st.d, net: st.net, ...(st.k != null ? { k: st.k } : {}), ...(open ? { open, od: st.day } : {}) } : undefined;
+  // A day with only losing trades has no refund to carry its date. Seal it
+  // in the save without closing the live board before the bell.
+  const d = st.total && !open ? Math.max(st.d, st.day) : st.d;
+  return d || st.net || open ? { d, net: st.net, ...(st.k != null ? { k: st.k } : {}), ...(open ? { open, od: st.day } : {}) } : undefined;
 }
 export const halted = (st, day) => day <= st.d;
 export const bookOf = (st, id) => st.books.find(b => b.id === id) ?? null;
