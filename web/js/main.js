@@ -39,7 +39,7 @@ import { createBayLine } from './bayline.js';                                   
 import { createBayKit, numberGeometry } from './baykit.js';
 import { fixtureBuilt, LINE_Z } from './bays.js';
 import { SIM, MATS, LINE, advanceBall, atStand, clampToField, SHOP, nextPrice, shopShows, tierLock, shopDay, shopVday as SHOP_VDAY, priceScale, perks,
-  CART, BAYS, atBay, underReels, stepCart, gearPerks, WASH, money, SPRINT, sprintSecs, FIXTURES, FIXTURE_BY_ID, POND, inPond, onDock, FRIES, atShed, KIND_NAMES, KIND_BLURB, debutFloat, lobbyTagline,
+  CART, BAYS, atBay, underReels, stepCart, cartBurst, gearPerks, WASH, money, SPRINT, sprintSecs, FIXTURES, FIXTURE_BY_ID, POND, inPond, onDock, FRIES, atShed, KIND_NAMES, KIND_BLURB, debutFloat, lobbyTagline,
   VENUE_RULES, GARY, BANK, BUCKETS } from './sim.js';
 import { createBallReturn, createFieldReturns, createReturnHub } from './ballreturn.js';   // owner layout: the pipe from the return to the bank, the basket
 import { atFieldReturn, FIELD_RETURNS, FIELD_RETURN, FILL_POINT } from './layout.js';   // council round 10 §C: the field ball returns
@@ -1665,9 +1665,16 @@ function driveCart(dt, px, py, lt, rt) {
   const steer = Math.max(-1, Math.min(1, (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + px + steerWobble(dzK, sceneT)));   // fb4-dizzy: a mild wobble
   const i = myCartIdx(), c = crewCarts()[i], P = cartViews[i]?.pose;
   if (!c || !P) return;
-  const vmax = my.cartSpeed * cartSpeedMul(c, crew.garage) * ((c.boost ?? 0) > 0 ? CART.BOOST : 1) * cartSpeedAt(P.x, P.z, world());   // a low tank slows it, empty stops it, wear slows it a little (garagerules.js)   // x1.3 on the Ping Track
+  // Owner feedback: the cart sprints. Hold Shift, or click the left stick, with your foot down: a short burst on its own bar.
+  const boosted = (c.boost ?? 0) > 0, going = throttle > 0.2;
+  if (!going) padSprint = false;
+  const wantSprint = going && !boosted && (keys.has('ShiftLeft') || keys.has('ShiftRight') || padSprint);
+  if (wantSprint && cartStam > 0) { cartStam = Math.max(0, cartStam - dt); cartRest = 0; if (!cartStam) padSprint = false; }
+  else if ((cartRest += dt) > SPRINT.REGEN_DELAY) cartStam = Math.min(CART.SPRINT_SECS, cartStam + dt * CART.SPRINT_SECS / 3);
+  const cartSprint = wantSprint && cartStam > 0;
+  const vmax = my.cartSpeed * cartSpeedMul(c, crew.garage) * cartBurst(boosted, cartSprint) * cartSpeedAt(P.x, P.z, world());   // a low tank slows it, empty stops it, wear slows it a little (garagerules.js)   // x1.3 on the Ping Track
   const dry = vmax <= 0;   // out of gas: the cart does not move at all (not even in reverse); a gas can gets it going
-  stepCart(P, dry ? 0 : throttle, steer, dt, vmax, world());
+  stepCart(P, dry ? 0 : throttle, steer, dt, vmax, world(), cartSprint ? CART.SPRINT_ACCEL : undefined);
   if (dry) P.v = 0;
   me.x = P.x; me.z = P.z;
   // The gang reels scoop whatever they roll over.
@@ -2445,9 +2452,9 @@ function hud(dt = 0) {
   }
   H.cls($('air'), 'hidden', !me.diving);
   if (me.diving) H.bar($('air').firstElementChild, (me.air ?? POND.AIR) / diveTiers(me.dive).air);
-  const maxStam = sprintSecs(crew.up?.shoes), stamHide = stamina >= maxStam - 0.01 || driving();
+  const inCart = driving(), maxStam = inCart ? CART.SPRINT_SECS : sprintSecs(crew.up?.shoes), stamNow = inCart ? cartStam : stamina, stamHide = stamNow >= maxStam - 0.01;   // in the cart, the bar is the cart's sprint
   H.cls($('stamina'), 'hidden', stamHide);
-  if (!stamHide) H.bar($('stamina').firstElementChild, stamina / maxStam);
+  if (!stamHide) H.bar($('stamina').firstElementChild, stamNow / maxStam);
   swing.setEnabled(playing() && canSwing() && me.down <= 0);
   swing.render($('swinghud'));
 }
@@ -2542,7 +2549,7 @@ addEventListener('resize', resize); resize();
 let last = performance.now(), fall = 0;
 const skyAt = new THREE.Vector3(), sprayJit = new THREE.Vector3(), cartRel = new THREE.Vector3();   // reused every frame (no GC hitches)
 let ambOn = false, ambT = 0;
-let stamina = sprintSecs(0), restT = 0, sprinting = false, padSprint = false;
+let stamina = sprintSecs(0), restT = 0, sprinting = false, padSprint = false, cartStam = CART.SPRINT_SECS, cartRest = 0;
 // fb4-dizzy: my dizziness this frame (dizzyrules.js): k 0..1, whether it is on (standing, dry), and the reused outputs.
 let dzK = 0, dzOn = false, dzTweetT = 0;
 const dzMove = { fx: 0, fz: 0 }, dzCam = { roll: 0, yaw: 0, pitch: 0 };

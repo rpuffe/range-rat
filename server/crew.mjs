@@ -936,7 +936,7 @@ export class Crew {
     if (!c || !pose || !Number.isFinite(pose.x) || !Number.isFinite(pose.z)) return;
     const dt = Math.min(1, Math.max(0.05, (now - c.movedAt) / 1000));
     const gw = this.garageWorld(), gmul = cartSpeedMul(c, { gas: gasOpen(gw), repair: repairOpen(gw) });   // a low tank slows it, an empty one stops it (a gas can gets it going); wear slows it a little
-    const vmax = this.perks.cartSpeed * gmul * (c.boostT > 0 ? CART.BOOST : 1) * cartSpeedAt(c.x, c.z, this.world()) * (cartAfloat(c.x, c.z, this.world()) ? CART.WATER_MUL : 1);   // x1.3 on the Ping Track; paddling afloat
+    const vmax = this.perks.cartSpeed * gmul * (c.boostT > 0 ? CART.BOOST : CART.SPRINT) * cartSpeedAt(c.x, c.z, this.world()) * (cartAfloat(c.x, c.z, this.world()) ? CART.WATER_MUL : 1);   // x1.3 on the Ping Track; paddling afloat
     const max = stalled(c, gw) ? 0 : vmax * 1.3 * dt + 0.6;   // a dry tank: the cart does not move at all
     let dx = pose.x - c.x, dz = pose.z - c.z;
     const d = Math.hypot(dx, dz);

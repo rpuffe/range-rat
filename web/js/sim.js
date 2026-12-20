@@ -64,6 +64,9 @@ export const CART = {
   CAGE_H: 2.3,          // m
   RUN_OVER_SPEED: 3,    // m/s, faster than this and people on foot go flying
   BOOST: 1.6,           // speed multiplier during a ping boost
+  SPRINT: 1.5,          // owner feedback: floor it. A short burst, faster than any Rat on foot (13.5 m/s against 10.7 in carbon spikes). A ping boost is faster still: they do not stack
+  SPRINT_SECS: 2.5,     // s of it on a full bar; the bar refills like the one on foot (SPRINT.REGEN_DELAY, then 3 s)
+  SPRINT_ACCEL: 14,     // m/s² while it lasts (5 otherwise), so the burst is felt at once
   WATER_MUL: 0.6,       // carts-lane: an ATV / duck cart afloat (creek or pond) paddles at 60% speed
   BOOST_SECS: 20,
   JACKPOT_R: 15,        // m, a jackpot hoovers every resting ball this close (until the hopper is full)
@@ -104,9 +107,11 @@ export function ballHitsCart(x0, y0, z0, b, cart) {
 }
 
 // The cart's driving model, shared so the server can sanity-check the driver.
-export function stepCart(c, throttle, steer, dt, vmax, world) {
+// The top speed's multiplier: a ping boost, or the driver's own sprint, whichever is on (never both).
+export const cartBurst = (boosted, sprinting) => (boosted ? CART.BOOST : sprinting ? CART.SPRINT : 1);
+export function stepCart(c, throttle, steer, dt, vmax, world, kick = 5) {
   const ox = c.x, oz = c.z;
-  const accel = throttle > 0 ? 5 : throttle < 0 ? (c.v > 0.3 ? 12 : 3) : 0;
+  const accel = throttle > 0 ? kick : throttle < 0 ? (c.v > 0.3 ? 12 : 3) : 0;
   c.v += throttle * accel * dt;
   if (!throttle) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 3.5 * dt);   // rolls to a stop
   if (cartAfloat(c.x, c.z, world)) vmax *= CART.WATER_MUL;   // carts lane: afloat, it paddles
