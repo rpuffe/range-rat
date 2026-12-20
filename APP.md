@@ -171,6 +171,32 @@ A plain hopper wash also sends `washed`, without an item id. Keep it out
 of the celebration trigger. The fountain also reacts when the first
 player approaches, resetting after everyone leaves the outer radius.
 
+## Cart care (breakdown popups and the drive-up shed)
+
+`web/js/cartcare.js` holds the rules (pure, `test/cartcare.test.mjs`). `fuelWatch` in `web/js/main.js` runs them once
+a frame. Nothing was added to `driveCart` or `sim.js`.
+
+The driver gets a popup when the cart goes `rough` (`wearTone`) and when the tank goes `low` and `empty`
+(`fuelState`). A first dent is not a popup. Each cart tells me a stage once a shift (`careState` is kept by cart), so
+getting out and back in says nothing, and first climbing into a cart that is already bad says so at once. A repair or
+a fill forgets the stage. `careStep` only asks. `fuelWatch` calls `careMark` once the ALERT has really been on screen
+(`shownAt`), because the centre queue drops a line that waited 15 seconds behind a story card. The sound, the
+screen-edge chevron and, for `rough` and `low`, the bobbing arrow over the shed (`careTarget`, through `renderTodo`)
+start when it shows. Mates get one feed line, only when somebody else's cart goes `rough`.
+
+Stopping a cart that needs the shop inside the service spot (`DRIVEUP.R` from the pump, under `DRIVEUP.SLOW` for
+`DRIVEUP.DWELL`) opens the pump and repair card with the driver still seated. In the seat the Interact button is
+"Get out", which is why the driver used to have to step out. The server never needed that: `gasInput` and `fixInput`
+in `server/crew.mjs` take reports from the driver of a cart at the pump. The spot is disarmed by climbing in and by
+each opening, and armed again `DRIVEUP.LEAVE` metres away, so a cart boarded in its bay opens nothing and closing the
+card (B / Esc) keeps it shut. The pump opens only under half a tank (`DRIVEUP.FUEL`), because the carts' own parking
+bays are inside the spot. On foot, Interact at the pump works as before. The card does not open by itself while a
+story card is up, and it closes at the bell. The shed hint in the prompt gives way to a dry tank and a full hopper.
+
+`node scripts/cartcare-check.mjs --shots <dir>` drives all of it on the real game, once with a pad and once with a
+keyboard. Run it through a symlink from a worktree, as for `ratsq-check.mjs` below. Its scripted driver goes in
+straight lines: keep its routes off the tee line, where it runs customers over and dents the cart.
+
 ## Range Rat² (the mouse hole)
 
 A hidden mouse hole in the Rat Cabin's floor slab (north wall, back corner;

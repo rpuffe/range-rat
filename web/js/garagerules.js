@@ -193,14 +193,12 @@ export const anyDry = carts => (carts ?? []).some(c => fuelOf(c) <= 0.001);   //
 export const needsCan = (carts, w) => gasOpen(w) && anyDry(carts);
 
 // ---- words (centre lines: 8 words or fewer, test/words.test.mjs) -------------------
+// (The driver's low, dry and breaking-down popups are cartcare.js CARE_LINES.)
 export const GARAGE_LINES = {
-  low: 'Low on gas. The shed has a pump.',
-  empty: 'Dry! Fill a gas can at the shed.',
   stalled: 'Cart out of gas. Fill a can.',
   canned: 'Can full. Pour it into the cart.',
   poured: 'Gas in. Drive it to the pump.',
   perfect: 'Perfect fill. Turbo for ten seconds.',
-  rough: 'Cart is rough. Fix it at the shed.',
   fixed: 'Cart fixed. Good as new.',
   electric: 'Electric carts. No more gas.',
 };
