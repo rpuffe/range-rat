@@ -227,6 +227,11 @@ export function padAdjust(el, dx) {
 const VR_ROWS = [['vrTurn', 'VR turning', { snap: 'Snap', smooth: 'Smooth' }], ['vrVignette', 'VR comfort vignette', { true: 'On', false: 'Off' }], ['vrHand', 'VR tool hand', { right: 'Right', left: 'Left' }]];
 const VR_VALUES = { snap: 'snap', smooth: 'smooth', true: true, false: false, right: 'right', left: 'left' };
 
+// Rows a feature adds to the panel (the drinking game's switches): { id, label, show() -> bool, text() -> string, click() }.
+// A row is a button like the ones above. show() is asked when the panel opens; text() after every click.
+const extraRows = [];
+export function addRow(row) { if (row?.id && !extraRows.some(r => r.id === row.id)) extraRows.push(row); }
+
 // Fill `root` with the settings controls. onBack: the Back button or Esc (B is handled by main.js).
 export function render(root, { onBack, aaStatus, vr = false } = {}) {
   const s = get();
@@ -242,6 +247,7 @@ export function render(root, { onBack, aaStatus, vr = false } = {}) {
     <div class="srow"><span>Reduce motion</span><button type="button" class="quiet" data-toggle="reduceMotion"></button><output></output></div>
     <div class="srow"><span>Deck replays</span><button type="button" class="quiet" data-toggle="deckReplays"></button><output></output></div>
     ${vr ? VR_ROWS.map(([k, label]) => `<div class="srow"><span>${label}</span><button type="button" class="quiet" data-toggle="${k}"></button><output></output></div>`).join('') : ''}
+    ${extraRows.filter(r => r.show?.() !== false).map(r => `<div class="srow"><span>${r.label}</span><button type="button" class="quiet" data-extra="${r.id}"></button><output></output></div>`).join('')}
   </div>
   <div class="row"><button type="button" id="settings-back">Back</button></div>
   <p class="keys">${hintHtml('back')} to go back. Settings are kept in this browser.</p>
@@ -261,6 +267,7 @@ export function render(root, { onBack, aaStatus, vr = false } = {}) {
     root.querySelector('[data-toggle="reduceMotion"]').textContent = c.reduceMotion ? 'On' : 'Off';
     root.querySelector('[data-toggle="deckReplays"]').textContent = c.deckReplays ? 'On' : 'Off';
     if (vr) for (const [k, , names] of VR_ROWS) root.querySelector(`[data-toggle="${k}"]`).textContent = names[c[k]];
+    for (const r of extraRows) { const b = root.querySelector(`[data-extra="${r.id}"]`); if (b) b.textContent = r.text(); }
   };
   paint();
   root.querySelectorAll('input[data-set]').forEach(inp => inp.addEventListener('input', () => {
@@ -278,6 +285,7 @@ export function render(root, { onBack, aaStatus, vr = false } = {}) {
   root.querySelector('[data-toggle="reduceMotion"]').addEventListener('click', () => { set({ reduceMotion: !get().reduceMotion }); paint(); });
   root.querySelector('[data-toggle="deckReplays"]').addEventListener('click', () => { set({ deckReplays: !get().deckReplays }); paint(); });
   if (vr) for (const [k, , names] of VR_ROWS) root.querySelector(`[data-toggle="${k}"]`).addEventListener('click', () => { const opts = Object.keys(names), cur = String(get()[k]); set({ [k]: VR_VALUES[opts[(opts.indexOf(cur) + 1) % opts.length]] }); paint(); });
+  for (const r of extraRows) root.querySelector(`[data-extra="${r.id}"]`)?.addEventListener('click', () => { r.click(); paint(); });
   root.querySelector('#settings-back').addEventListener('click', () => onBack?.());
   root.onkeydown = e => { if (e.code === 'Escape') { e.stopPropagation(); e.preventDefault(); onBack?.(); } };
 }

@@ -171,6 +171,32 @@ A plain hopper wash also sends `washed`, without an item id. Keep it out
 of the celebration trigger. The fountain also reacts when the first
 player approaches, resetting after everyone leaves the outer radius.
 
+## Cart care (breakdown popups and the drive-up shed)
+
+`web/js/cartcare.js` holds the rules (pure, `test/cartcare.test.mjs`). `fuelWatch` in `web/js/main.js` runs them once
+a frame. Nothing was added to `driveCart` or `sim.js`.
+
+The driver gets a popup when the cart goes `rough` (`wearTone`) and when the tank goes `low` and `empty`
+(`fuelState`). A first dent is not a popup. Each cart tells me a stage once a shift (`careState` is kept by cart), so
+getting out and back in says nothing, and first climbing into a cart that is already bad says so at once. A repair or
+a fill forgets the stage. `careStep` only asks. `fuelWatch` calls `careMark` once the ALERT has really been on screen
+(`shownAt`), because the centre queue drops a line that waited 15 seconds behind a story card. The sound, the
+screen-edge chevron and, for `rough` and `low`, the bobbing arrow over the shed (`careTarget`, through `renderTodo`)
+start when it shows. Mates get one feed line, only when somebody else's cart goes `rough`.
+
+Stopping a cart that needs the shop inside the service spot (`DRIVEUP.R` from the pump, under `DRIVEUP.SLOW` for
+`DRIVEUP.DWELL`) opens the pump and repair card with the driver still seated. In the seat the Interact button is
+"Get out", which is why the driver used to have to step out. The server never needed that: `gasInput` and `fixInput`
+in `server/crew.mjs` take reports from the driver of a cart at the pump. The spot is disarmed by climbing in and by
+each opening, and armed again `DRIVEUP.LEAVE` metres away, so a cart boarded in its bay opens nothing and closing the
+card (B / Esc) keeps it shut. The pump opens only under half a tank (`DRIVEUP.FUEL`), because the carts' own parking
+bays are inside the spot. On foot, Interact at the pump works as before. The card does not open by itself while a
+story card is up, and it closes at the bell. The shed hint in the prompt gives way to a dry tank and a full hopper.
+
+`node scripts/cartcare-check.mjs --shots <dir>` drives all of it on the real game, once with a pad and once with a
+keyboard. Run it through a symlink from a worktree, as for `ratsq-check.mjs` below. Its scripted driver goes in
+straight lines: keep its routes off the tee line, where it runs customers over and dents the cart.
+
 ## Range Rat² (the mouse hole)
 
 A hidden mouse hole in the Rat Cabin's floor slab (north wall, back corner;
@@ -574,3 +600,89 @@ pads, ripples and fish follow the same flag.
 `web/js/lastminute.js` draws the big clock for the last 60 seconds of a
 shift. It is one HTML element, written once a second.
 
+## The Visitors (the saucer and the mileage claim)
+
+Every few days a saucer takes one Rat to the back fence and leaves a claims
+adjuster there. The walk back is paid as mileage. The rules, the numbers and
+the safety list are at the top of `web/js/uforules.js` (pure,
+`test/ufo.test.mjs`).
+
+The server side is one venue module, `server/venues/ufo.mjs`, last in
+`MODULES` so its morning can read the other modules' event days. `crew.mjs`
+and `main.js` are untouched (`test/ufokit.test.mjs` pins that). It draws from
+its own hash of `crew.todayKey` and the day, never `crew.rng`. A visit needs
+day 3 or later, three days since the last one, and a morning that belongs to
+nothing else (Gary, MOW-E, Promotion Day, a venue's first morning, a Gold
+Rush, the finale). Mid-shift it also waits out Gary, the dragon, a story
+card, a breakdown and any live event. To add a new big event, add it to
+`eventDay` or `eventLive` in the module.
+
+An ordinary Tournament day is not an event day: every Club day from the
+fourth is one, so blocking them kept the saucer away from the Club for good.
+The visit waits out a flight instead (`flightBusy`). Do not block a whole day
+for anything that happens on most days of a venue: `test/ufo.test.mjs` runs
+forty days at each venue and fails if one gets no visits.
+
+A pick who keeps escaping the beam cannot keep the saucer overhead. It locks
+on to `UFO.PICKS` Rats at most and searches `UFO.SEARCH` seconds in all,
+then leaves.
+
+The Rat is moved once, at the lift: the server puts them at `UFO.DROP` and
+holds them there with the `clamp` hook until they are set down. Everything
+else is drawing. Pockets, cash and the quota are never touched. The bell ends
+a visit wherever it is and pays a filed claim what it has accrued.
+
+Actions are `{ t: 'ufo', k }` with `k` one of `file`, `sign` and the dev-only
+`force` (needs `RR_DEV`). The snapshot `s.mods.ufo` exists only while a visit
+is on. The save is `save.mods.ufo` (`last`, `n`): a save without it has never
+been visited, and a visit in progress is not saved. The cash paid is also
+counted in `crew.stats.ufoCash`, which `crew.mjs` sums into
+`save.totals.ufoCash` like every stat. A save without it reads as zero.
+
+`web/js/views/ufo.js` draws from the snapshot. The models
+(`web/js/ufokit.js`) are a dynamic import on the first snapshot of a visit,
+and the group is in the scene only until it ends: five meshes, three
+materials, no lights. On Xbox Auto that is 1,648 triangles. On a screen the
+taken Rat's camera rides the beam through the view's `camera` hook. With
+Reduce Motion or in a headset the view is never moved: a small black sphere
+round the eye fades in for the trip. Mileage counts walking only
+(`stepClaim`): a cart ride pauses it, and the speed limit is a budget that
+refills, because positions arrive in steps.
+
+`node scripts/ufo-check.mjs --shots <dir>` forces a visit with two seats,
+plays the claim through the real Interact key and prints the cost. `--calm`
+checks Reduce Motion. Run it through a symlink, as for the check scripts
+above. `rr.ufo.force()` starts one from the console on a dev server.
+
+## The drinking game
+
+An opt-in mode for adults playing together. It is off unless a crew turns it on, and off means off: no events, no
+snapshot key, no save key, and the pause menu is as it was. The switch is one checkbox in the lobby, a row in
+Settings, and (once on) a button on the pause menu that opens the rules card. It is crew-wide and saved with the crew.
+
+The rules and the pacing are `web/js/drinks/rules.js` (pure, `test/drinks.test.mjs`). A **take** is a sip for the Rat
+it happened to. A **give** is a sip to hand out: the giver steps a strip of names (the D-pad's left and right, or the
+bracket keys) and after `PICK_SECS` it goes to the name shown, which starts as a random other Rat. With one Rat to
+give to it goes at once, and a solo Rat is never offered one. Add a rule with a row in `RULES`, a line in `WHY`, and a
+trigger in the server module. Keep it to twelve rows: the card is one screen.
+
+`LIMITS` holds the caps: one sip per Rat every 45 seconds and eight a shift, one give-out earned every 30 seconds and
+six a shift. The words say "sip", never an amount (the test checks). "I'm sitting this out" keeps one Rat out of every
+moment without turning the mode off. It is kept by name in the save.
+
+`server/venues/drinks.mjs` is a venue module that only listens. It uses the `knockDown`, `ping` and `serve` hooks and
+reads everyone else's events from `crew.events` in its tick. That list is swapped at every flush, so the module
+finishes the old list before it starts the new one (`scan`). It never touches a ball, the cash, a goal or the game's
+seeded dice (the stand-in pick has its own). Actions are `{ t: 'drinks', k }` with `k` one of `on`, `out`, `to`.
+Events are `{ t: 'drinks', k }` with `k` one of `on`, `out`, `give`, `sip`, `pass`. The snapshot
+(`s.mods.drinks`, absent while off) is `{ on, out?, g?, t? }`: who sits out, the gives in hand, and at the report the tally.
+
+`web/js/views/drinks.js` is HTML only: the banner under the crew list (its own element, so it never pushes a memo or
+the PA out of the centre), the picker strip, the `#drinks` card, the lobby row and the report's tally. The picker is
+not a card on purpose: it must not take the controls from a Rat who is driving or underwater. The picker reads the
+give in hand from the snapshot, not the event. `main.js` knows only that `drinks` is a card (two lists).
+`settings.js` has `addRow` for a feature's own rows.
+
+`node scripts/drinks-check.mjs --shots <dir>` runs three seats through it on the real game (through a symlink from a
+worktree, as for `ratsq-check.mjs`). It serves from the kitchen without opening the overlay, so it ignores that one
+page error. The dev route `/api/dev/dizzy` is the knockdown.

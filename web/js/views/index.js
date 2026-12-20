@@ -65,9 +65,11 @@ import spraymarks from './spraymarks.js';   // fb4-spray: a drop over everything
 import secrets from './secrets.js';   // fb4 secrets: the hidden props for three finds (story.js FIND_SPOTS)
 import ratsq from './ratsq.js';   // Range Rat²: the mouse hole under the Rat Cabin (ratsq/layout.js)
 import shack from './shack.js';   // the Rat Shack: the inside of the Rat Cabin (shack/rules.js)
+import ufo from './ufo.js';   // the Visitors: the saucer, the beam and the claims desk (uforules.js)
 import living from './living.js';   // the Living World: wildlife, breeze, customers with personalities, little moments (living/)
 import jobs from './jobs.js';   // shift jobs: the required errands and the optional ones that pay (jobs.js)
 import garypay from './garypay.js';   // Gary's review pays or fines in cash
+import drinks from './drinks.js';   // the drinking game: opt-in, off by default (drinks/rules.js)
 
 export const VIEWS = [
   tiered,
@@ -102,9 +104,11 @@ export const VIEWS = [
   upgrades,
   spraymarks,
   secrets,
+  ufo,
   living,
   jobs,
   garypay,
+  drinks,
 ];
 
 // main.js: createViews(ctx) runs the list above (views/registry.js has the runner; tests use it directly).

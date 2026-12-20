@@ -62,7 +62,8 @@ import { createGarage } from './garage.js';   // the machine shop: the pump and 
 import { createGarageView } from './garageview.js';
 import { createCartWear } from './cartwear.js';   // gas gauge, dents and smoke on the cart itself (fb2 carts)
 import { BREAK_AT, BREAK_LINES, atMachine } from './breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
-import { GARAGE, GARAGE_LINES, atPump, cartAtPump, cartToServe, cartToPour, anyDry, fuelOf, wearOf, fuelState, cartSpeedMul, wearTone, tankPrompt } from './garagerules.js';
+import { GARAGE, GARAGE_LINES, atPump, cartAtPump, cartToServe, cartToPour, anyDry, fuelOf, wearOf, cartSpeedMul, tankPrompt } from './garagerules.js';
+import { CARE, CARE_LINES, careState, careStep, careMark, careReset, carePoints, matesState, matesStep, driveUpState, driveUpStep, driveUpNeed, driveUpHint } from './cartcare.js';   // the breakdown popups and the drive-up shop
 import { createMower } from './mower.js';
 import { cartCage, cartHopper, cartReel, reelRail, collector, fryStock, hopperLoad, kitchenFront, pushPicker } from './pocketmuni.js';
 import { crewChassis } from './municart.js';
@@ -1479,7 +1480,7 @@ const kitchen = createKitchen({
 });
 // fb4 chest: Gary's chest runs a skill check (chestcheck.js draws it; the server rolls). Only the opener and divers in the cave see it.
 const chestCheck = createChestCheck({ onAct: a => link.act({ t: 'check', act: a }), sound: (n, arg) => SFX[n]?.(arg), meId: () => me.id, money, onOpen: () => { keys.clear(); releaseAct(); releaseMouse(); } });
-// The machine shop (garage.js): Ⓐ at the pump, on foot or in a parked cart, opens the pump and the repairs for that cart.
+// The machine shop (garage.js): Interact at the pump on foot, or stopping a cart that needs it in the service spot (cartcare.js), opens the pump and the repairs for that cart.
 const garageView = createGarageView(scene);
 const garage = createGarage({
   root: document.body,
@@ -1591,7 +1592,7 @@ const ACTS = {
   view: { can: () => playing() && me.down <= 0 && !!viewLine(), say: viewLine, use: pad => views.use(pad), interact: () => views.interact() },   // a venue view's own action (the Lift, debris, the bell, toys)
   mend: { can: canMend, say: b => `${b}: fix the ${BREAK_AT[crew.broken.machine].label}`, press: openMend },
   pour: { can: canPour, say: b => `${b}: pour the gas into the cart`, press: () => link.act({ t: 'pour' }) },
-  garage: { can: canGarage, say: b => `${b}: ${garageJobs(garageCart()).gas ? 'fill up' : 'repair'} the cart`, press: openGarage },   // fb4 controls: on foot only, on both devices (get out at the pump first)
+  garage: { can: canGarage, say: b => `${b}: ${garageJobs(garageCart()).gas ? 'fill up' : 'repair'} the cart`, press: openGarage },   // on foot (in the seat Interact is Get out: there the shop opens by itself, cartcare.js driveUpStep)
   can: { can: canCan, say: b => `${b}: fill a gas can`, press: () => { releaseMouse(); keys.clear(); garageMach = null; garageCan = true; garage.open({ can: true }); } },
   kitchen: { can: kitchenOk, say: b => `${b}: kitchen · fries ${crew.fries.stock}/${crew.fries.max}`, press: openKitchen },
   spray: { hand: true, can: () => me.wand && playing() && me.down <= 0, say: wandLine, press: () => { spraying = true; } },   // fb4-tools: the washer only sprays (picking up is the collection slot's)
@@ -2064,8 +2065,8 @@ function pause(on, relock = true) {   // relock false: another card opens next (
 
 // ---------------------------------------------------------------- controller
 // Menus are driven with the D-pad or left stick plus Ⓐ, like a console app.
-const menuOpen = () => kitchen.isOpen || garage.isOpen || chestCheck.isOpen || !!$('endcard') || !!recap.el() || ['title', 'lobby', 'report', 'pause', 'settings', 'controls', 'store'].some(id => !$(id).classList.contains('hidden'));
-const menuRoot = () => $('endcard') ?? recap.el() ?? ['controls', 'settings', 'pause', 'store', 'report', 'lobby', 'title'].map($).find(el => !el.classList.contains('hidden')) ?? null;
+const menuOpen = () => kitchen.isOpen || garage.isOpen || chestCheck.isOpen || !!$('endcard') || !!recap.el() || ['title', 'lobby', 'report', 'pause', 'settings', 'controls', 'store', 'drinks'].some(id => !$(id).classList.contains('hidden'));
+const menuRoot = () => $('endcard') ?? recap.el() ?? ['drinks', 'controls', 'settings', 'pause', 'store', 'report', 'lobby', 'title'].map($).find(el => !el.classList.contains('hidden')) ?? null;
 // Owner playtest 3 §7.3: a card's primary button ([data-primary], the shop's first affordable Buy) takes focus.
 const focusPrimary = root => { if (root) primaryOf(navTargets(root), root.id)?.focus(); };
 function focusFirst(root) { if (root && !root.contains(document.activeElement)) focusPrimary(root); }
@@ -2184,20 +2185,44 @@ function pollPad(dt) {
 
 // ---------------------------------------------------------------- HUD
 // Your own feedback: a TOAST in the queue (3 s to live: stale feedback is dropped, never shown late). `key` updates in place.
-// The low-tank and rattle warnings: one centre line each time my cart crosses a line (garagerules.js GARAGE_LINES).
-const fuelSeen = { fuel: 'ok', rough: false, dry: false };
-function fuelWatch() {
-  const c = driving() ? crewCarts()[myCartIdx()] : null;
+// Cart care (cartcare.js): one popup each time the cart I drive gets worse (dented, breaking down, low, dry), with a
+// sound and a pointer to the shed; a mate hears one feed line. Stop a cart that needs the shop in the service spot and
+// the shop opens with the driver still seated (in the seat, Interact is "Get out", so nothing else could open it).
+const careSt = careState(), careMates = matesState(), upSt = driveUpState(), careAt = { x: GARAGE.AT.x, z: GARAGE.AT.z, y: 4.6, s: 1 };
+let careArrowUntil = 0, drySeen = false;
+let careItem = null, careKind = null, careCart = -1, careRetry = 0;   // the popup that is waiting in the centre queue, and whose it is
+// The popup is on screen: now it counts as told, and now the sound, the buzz and the pointers go with it.
+function careShown() {
+  careMark(careSt, careCart, careKind);
+  if (careKind === 'rough') SFX.clang();
+  SFX.sputter(); tactile();
+  edgeChev.show(GARAGE.AT.x, GARAGE.AT.z, CARE.POINT_SECS);
+  if (carePoints(careKind)) careArrowUntil = performance.now() + CARE.ARROW_SECS * 1000;
+}
+// The bobbing arrow over the shed, for a while after a serious popup, while I drive (renderTodo scales the target, so it is reset here).
+function careTarget() {
+  if (performance.now() > careArrowUntil || !driving()) return null;
+  careAt.y = 4.6; careAt.s = 1;
+  return careAt;
+}
+const upNeed = c => !!crew.garage && me.down <= 0 && driveUpNeed(c, !!crew.garage.gas, !!crew.garage.repair && !crew.broken);
+function fuelWatch(dt) {
+  const shift = crew.phase === 'shift' && !!crew.garage, i = shift ? myCartIdx() : -1, c = i >= 0 ? crewCarts()[i] : null;
   // A Rat on foot hears about a dry cart once (the driver gets the empty line below; the red can flag over the cart says where).
-  const dry = !!crew.garage?.gas && crew.phase === 'shift' && anyDry(crewCarts());
-  if (dry && !fuelSeen.dry && !driving() && !me.can) toast(GARAGE_LINES.stalled, 3, 'fuel');
-  fuelSeen.dry = dry;
-  if (!c || !crew.garage || crew.phase !== 'shift') { fuelSeen.fuel = 'ok'; return; }
-  const fs = crew.garage.gas ? fuelState(fuelOf(c)) : 'ok';
-  if (fs !== fuelSeen.fuel) { if (fs === 'low') toast(GARAGE_LINES.low, 2.5, 'fuel'); else if (fs === 'empty') toast(GARAGE_LINES.empty, 2.5, 'fuel'); fuelSeen.fuel = fs; }
-  const rough = crew.garage.repair && wearTone(wearOf(c)) === 'rough';
-  if (rough && !fuelSeen.rough) toast(GARAGE_LINES.rough, 2.5, 'fuel');
-  fuelSeen.rough = rough;
+  const dry = shift && !!crew.garage.gas && anyDry(crewCarts());
+  if (dry && !drySeen && i < 0 && !me.can) toast(GARAGE_LINES.stalled, 3, 'fuel');
+  drySeen = dry;
+  if (!shift) { careReset(careSt); careItem = null; careArrowUntil = 0; return; }
+  // One popup at a time. The queue may hold it behind a story card and drop it after 15 s (say.js TTL): it is told
+  // only once it has been up, so a dropped one is asked for again.
+  if (careItem) { if (careItem.shownAt != null) { careShown(); careItem = null; } else if (careItem.state === 'dropped') { careItem = null; careRetry = performance.now() + 1000; } }
+  const kind = careItem || performance.now() < careRetry ? null : careStep(careSt, i, crewCarts(), crew.garage);
+  if (kind) { careKind = kind; careCart = i; careItem = say('ALERT', CARE_LINES[kind], { key: kind === 'rough' ? 'carewear' : 'carefuel', secs: CARE.SHOW_SECS }); if (!careItem) careRetry = performance.now() + 1000; }
+  { const m = matesStep(careMates, crewCarts(), me.id, crew.garage); if (m >= 0) feed(CARE_LINES.mate(nameOf(crewCarts()[m].driver))); }
+  // The drive-up. A card, the pause menu or a story card up: nothing counts, and the spot stays as it was.
+  if (i >= 0 && (!playing() || storyCard.up)) { upSt.still = 0; return; }
+  const P = i >= 0 && crew.garage.open ? cartViews[i]?.pose : null;
+  if (driveUpStep(upSt, P ? i : -1, P?.x ?? 0, P?.z ?? 0, P?.v ?? 0, !!P && upNeed(c), dt) && garageCart()) { P.v = 0; careArrowUntil = 0; openGarage(); }
 }
 function toast(msg, secs = 2.5, key) { say('TOAST', msg, { secs: Math.min(4, secs ?? 2.5), key }); }
 // The checklist and the nudge slot step aside while the PA card, a memo or the stamp holds the centre (owner playtest).
@@ -2326,7 +2351,7 @@ function renderTodo(dt) {
   const clear = checkClear();   // round 12, 9.4: every frame, so the 1 s quiet counts from the last text (was !textBusy())
   const show = checkUp((!!list && todoDoneT < 3 || !!nudge) && playing() && clear);   // round 13 #2a: through the arbiter
   const tg = show && nudge ? nudgeTarget(nudge, me.wand, me, { cart: crewCarts().reduce((m, c) => (!m || (c.mud ?? 0) > (m.mud ?? 0) ? c : m), null), gary: crew.gary ? (crew.gary.phase === 'drive' ? garyPose : crew.gary) : null, nMats: crew.nMats ?? 10 }) : show && cur ? todoTarget(cur.id)
-    : !list && !nudge ? tipPointer.target(dt, crew, me, playing() && !textBusy()) : null;   // owner notes: the arrow points at a new thing's tip
+    : !list && !nudge ? careTarget() ?? tipPointer.target(dt, crew, me, playing() && !textBusy()) : null;   // owner notes: the arrow points at a new thing's tip
   todoArrow.g.visible = todoArrow.ring.visible = !!tg;
   if (tg) {
     const bob = Math.sin(todoT * 4) * 0.2;
@@ -2437,6 +2462,7 @@ function hud(dt = 0) {
     : me.diving && creekDiving(me) ? 'Walk out of the creek sideways to surface'
     : dockOpen(me) ? 'Walk into the pond to dive for sunk balls'
     : atShed(me) && !crew.fries?.open && (crew.up?.shed ?? 0) >= 1 ? 'The kitchen is boarded up'   // recs #5: one name, KITCHEN. Owner notes: no shed in the world until it opens (stations.js)
+    : driving() && load < my.cartCap && !(crew.garage?.gas && fuelOf(mc) <= 0.001) && (line = driveUpHint(upSt, me.x, me.z, upNeed(mc), B('leave'))) != null ? line   // cartcare.js: stopping at the shed opens it
     : driving() && crew.garage?.gas && tankPrompt(fuelOf(mc), B('leave')) ? tankPrompt(fuelOf(mc), B('leave'))   // a dry cart: get out, fetch a can (wave 3 run lane)
     : driving() ? (load >= my.cartCap ? 'Hopper full: drive to the ball return' : `${driveHint(pad ? 'pad' : 'key')} · ${B('leave')} get out`)
     : (line = sayOf(useHand, btn)) != null ? line   // then the hand item: spray, swing at a bay, the knife, pick up
@@ -2889,10 +2915,10 @@ function frameBody(now) {
   kitchen.tick(dt);
   if (kitchen.isOpen && (!atShed(me) || me.down > 0)) kitchen.close();
   garage.tick(dt);
-  if (garage.isOpen && ((garageCan ? !atPump(me) : garageMach ? !atMachine(me, garageMach) : !garageCart()) || me.down > 0)) garage.close();   // fb3-rev: the can needs only the pump (the dry cart is out in the field)
+  if (garage.isOpen && (crew.phase !== 'shift' || (garageCan ? !atPump(me) : garageMach ? !atMachine(me, garageMach) : !garageCart()) || me.down > 0)) garage.close();   // fb3-rev: the can needs only the pump (the dry cart is out in the field)
   garageView.show(crew.garage?.open && crew.phase !== 'lobby');
   garageView.smoke(crew.phase === 'shift' ? crew.broken?.machine ?? null : null, sceneT);
-  fuelWatch();
+  fuelWatch(dt);
   scenery.tick(dt, sceneT += dt, crew.phase === 'shift' ? crew.shiftT / crew.shiftSecs : crew.phase === 'report' ? 1 : 0, SET.get().reduceMotion);
   // Ambience: birds by morning, crickets at dusk, distant thwacks, the floodlight hum, muffled underwater.
   if (!ambOn) { const h = SFX.audioHandle(); if (h) { AMB.attach(h.ctx, h.master, h.isMuted); AMB.startAmbience(); ambOn = true; } }

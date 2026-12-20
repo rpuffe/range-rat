@@ -66,6 +66,8 @@ import robot from './robot.mjs';   // fb4-robot: GERALD, the range robot (Stadiu
 import shack from './shack.mjs';   // the Rat Shack: the inside of the Rat Cabin (web/js/shack/rules.js)
 import jobs from './jobs.mjs';   // shift jobs: the required errands and the optional ones that pay (web/js/jobs.js)
 import garypay from './garypay.mjs';   // Gary's review pays or fines in cash
+import drinks from './drinks.mjs';   // the drinking game: opt-in, off by default, listens only (web/js/drinks/rules.js)
+import ufo from './ufo.mjs';   // the Visitors: a saucer every few days, and the mileage claim after (web/js/uforules.js)
 //
 
 export const MODULES = [
@@ -96,6 +98,8 @@ export const MODULES = [
   shack,
   jobs,
   garypay,
+  drinks,
+  ufo,   // last: its morning reads the other modules' event days
 ];
 
 export const HOOKS = ['init', 'startShift', 'tick', 'endShift', 'serve', 'ping', 'knockDown', 'input', 'launchMod', 'onRest',
