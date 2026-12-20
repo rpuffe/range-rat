@@ -352,3 +352,25 @@ test('fixing a cart makes it shiny: the mud goes too', () => {
   for (let i = 0; i < 10 && crew.cart.wear > 0; i++) { run(0.5); crew.fixInput(p, { cart: 0, spot: 0, q: 'good' }); }
   assert.equal(crew.cart.wear, 0); assert.equal(crew.cart.mud, 0);
 });
+
+// Cart care (cartcare.js): the shop opens for the driver still in the seat, so the server must take the reports from there.
+test('the driver, seated in a cart stopped in the service spot, runs the repair and the pump; a driver elsewhere cannot', async () => {
+  const { DRIVEUP, inSpot } = await import('../web/js/cartcare.js');
+  const { crew, p, run } = makeCrew({ up: { cart: 1 }, venue: 1, day: 8, venueDay: 1 });
+  p.x = crew.cart.x; p.z = crew.cart.z; act(crew, p, { t: 'board' });
+  driveTo(crew, p, run, GARAGE.AT.x, GARAGE.AT.z - 25);
+  crew.cart.wear = 0.3; crew.cart.fuel = 0.3;
+  assert.equal(crew.fixInput(p, { cart: 0, spot: 0, q: 'good' }), false, 'out in the field: no repair');
+  assert.equal(crew.gasInput(p, { cart: 0, secs: 0.5, sweet: 0.5 }), false, 'out in the field: no pump');
+  driveTo(crew, p, run, GARAGE.AT.x - DRIVEUP.R + 0.5, GARAGE.AT.z - 0.5);
+  run(0.5);
+  assert.ok(inSpot(crew.cart.x, crew.cart.z) && crew.driving(p), 'stopped in the spot, still in the seat');
+  assert.equal(G.atPump(p), false, 'and not within a walker\'s reach of the pump: it is the seat that counts');
+  const fuel = crew.cart.fuel;
+  assert.equal(crew.gasInput(p, { cart: 0, secs: 0.5, sweet: 0.5 }), true);
+  assert.ok(crew.cart.fuel > fuel);
+  assert.equal(crew.fixInput(p, { cart: 0, spot: 0, q: 'good' }), true);
+  for (let i = 0; i < 20 && crew.cart.wear > 0; i++) { run(0.5); crew.fixInput(p, { cart: 0, spot: G.spotDone(crew.cart.rep, 0) ? 1 : 0, q: 'good' }); }
+  assert.equal(crew.cart.wear, 0, 'repaired from the seat');
+  assert.equal(crew.driving(p), true, 'and still in it');
+});

@@ -1,0 +1,103 @@
+// Cart care (owner: "when it starts to break down, give a popup that tells you its broken and go back to the shop. when
+// you drive close enough bring up the game, dont make me get out to press x"). Pure rules: no THREE, no DOM. main.js
+// calls careStep, matesStep and driveUpStep once a frame; none of them allocates. test/cartcare.test.mjs pins them.
+//
+//   The warnings: the cart I drive has a wear stage (garagerules wearTone: ok, worn, rough) and a tank stage (fuelState:
+//     ok, low, empty). The driver gets one popup each time a stage gets worse, and at once on climbing into a cart that
+//     is already in a bad stage. A stage that gets better (a repair, a fill) is forgotten, so the next time it goes bad
+//     says so again. Mates hear one feed line, only when somebody else's cart goes rough.
+//   The drive-up: stop a cart that needs the shop inside the service spot and the shop opens, driver still seated. In
+//     the seat the Interact button is "Get out" (bindings.js), which is the only reason the driver had to step out. The
+//     server already takes pump and repair reports from the driver of a cart at the pump (crew.mjs gasInput, fixInput).
+import { GARAGE, fuelOf, wearOf, wearTone, fuelState } from './garagerules.js';
+
+export const WEAR_STAGES = ['ok', 'worn', 'rough'];   // wearTone's own words, mild to bad
+export const FUEL_STAGES = ['ok', 'low', 'empty'];    // fuelState's own words
+export const wearStage = (c, g) => (g?.repair ? WEAR_STAGES.indexOf(wearTone(wearOf(c))) : 0);
+export const fuelStage = (c, g) => (g?.gas ? FUEL_STAGES.indexOf(fuelState(fuelOf(c))) : 0);
+
+// The popups (centre lines: 8 words or fewer). The dry cart cannot drive, so its line sends a Rat for a can.
+export const CARE_LINES = {
+  worn: 'Cart is damaged. The repair shed fixes it.',
+  rough: 'Cart is breaking down! Drive to the shed.',
+  low: 'Low on gas! Drive to the shed pump.',
+  empty: 'No gas! Fill a can at the shed.',
+  mate: name => `${name}'s cart is breaking down.`,
+};
+export const CARE = {
+  POINT_SECS: 6,     // the screen-edge chevron toward the shed after a popup
+  ARROW_SECS: 25,    // the bobbing arrow over the shed after a serious one (rough, low)
+  SHOW_SECS: 4,
+};
+
+// ---- the driver's warnings ------------------------------------------------------------
+// st: { cart, wear, fuel } (the cart I drove last frame and the stages already announced).
+export const careState = () => ({ cart: -1, wear: 0, fuel: 0 });
+// One frame. cart: the index of the cart I drive in a shift (-1: on foot, or no shift), c: that cart, g: the snapshot's
+// garage flags. Returns 'worn' | 'rough' | 'low' | 'empty' when a popup is due, else null. Wear goes first; a tank
+// line due in the same frame comes on the next call.
+export function careStep(st, cart, c, g) {
+  if (cart < 0 || !c) { st.cart = -1; return null; }
+  if (st.cart !== cart) { st.cart = cart; st.wear = 0; st.fuel = 0; }   // climbed in: whatever is wrong is news
+  const w = wearStage(c, g), f = fuelStage(c, g);
+  if (w < st.wear) st.wear = w;
+  if (f < st.fuel) st.fuel = f;
+  if (w > st.wear) { st.wear = w; return WEAR_STAGES[w]; }
+  if (f > st.fuel) { st.fuel = f; return FUEL_STAGES[f]; }
+  return null;
+}
+// Does this popup also put the arrow over the shed? The dry cart cannot get there, and a dent is not urgent.
+export const carePoints = kind => kind === 'rough' || kind === 'low';
+
+// ---- the mates' feed line -----------------------------------------------------------------
+// seen: one flag a cart (matesState). Returns the index of a cart somebody else drives that has just gone rough, else
+// -1 (at most one a call; a second cart comes on the next). My own cart is the popup's.
+export const matesState = (n = 8) => new Uint8Array(n);
+export function matesStep(seen, carts, meId, g) {
+  let out = -1;
+  for (let i = 0; i < seen.length; i++) {
+    const c = carts?.[i], rough = !!c && wearStage(c, g) === 2;
+    if (!rough) { seen[i] = 0; continue; }
+    if (seen[i]) continue;
+    if (c.driver == null) continue;                 // a parked wreck is nobody's news yet
+    if (c.driver === meId) { seen[i] = 1; continue; }
+    if (out < 0) { seen[i] = 1; out = i; }
+  }
+  return out;
+}
+
+// ---- the drive-up ----------------------------------------------------------------------------
+export const DRIVEUP = {
+  R: 3.5,        // m from the pump: the service spot (both cart bays, x 31 and 35, sit 2 m from it)
+  SLOW: 0.6,     // m/s: nearly stopped
+  DWELL: 0.35,   // s nearly stopped in the spot before the shop opens (a three-point turn passes through zero)
+  LEAVE: 6.5,    // m: drive this far from the pump and the spot is armed again (past GARAGE.CART_R, where the shop shuts)
+  FUEL: 0.5,     // the tank opens the pump only under this (the gauge's half mark, and where a can may be poured):
+                 // a cart parked in its own bay with most of a tank opens nothing
+  NEAR: 16,      // m: the driver's prompt says "stop at the shed" from here in
+};
+// What would open: the repair for any dent the shop can fix, the pump for a tank under half. gas, fix: whether the shop
+// offers each job right now (the snapshot's garage flags; no repair while a machine is down).
+export const driveUpNeed = (c, gas, fix) => !!c && ((!!fix && wearOf(c) >= GARAGE.WEAR_MIN) || (!!gas && fuelOf(c) < DRIVEUP.FUEL));
+export const pumpDist = (x, z) => Math.hypot(x - GARAGE.AT.x, z - GARAGE.AT.z);
+export const inSpot = (x, z) => pumpDist(x, z) < DRIVEUP.R;
+
+// st: { cart, armed, still }. armed is false from climbing in, and from each time the shop opens by itself, until the
+// cart has been LEAVE metres from the pump: so a cart boarded in its bay opens nothing, and closing the shop (B / Esc)
+// leaves me seated with the shop shut until I have driven off and come back.
+export const driveUpState = () => ({ cart: -1, armed: false, still: 0 });
+// One frame for the driver. cart: the index I drive (-1 on foot), x, z, v: its pose, need: driveUpNeed, dt: seconds.
+// True on the frame the shop should open.
+export function driveUpStep(st, cart, x, z, v, need, dt) {
+  if (cart < 0) { st.cart = -1; st.armed = false; st.still = 0; return false; }
+  if (st.cart !== cart) { st.cart = cart; st.armed = false; st.still = 0; }
+  const d = pumpDist(x, z);
+  if (d > DRIVEUP.LEAVE) st.armed = true;
+  if (!st.armed || !need || d >= DRIVEUP.R || Math.abs(v) >= DRIVEUP.SLOW) { st.still = 0; return false; }
+  st.still += dt;
+  if (st.still < DRIVEUP.DWELL) return false;
+  st.armed = false; st.still = 0;
+  return true;
+}
+// The driver's prompt on the way in: only when stopping there would open something.
+export const driveUpHint = (st, x, z, need) => (st.armed && need && pumpDist(x, z) < DRIVEUP.NEAR ? 'Stop at the repair shed · it opens by itself' : null);
