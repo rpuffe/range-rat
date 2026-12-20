@@ -65,6 +65,7 @@ import washables from './washables.mjs';   // fb2-washables: muddy boots, and th
 import robot from './robot.mjs';   // fb4-robot: GERALD, the range robot (Stadium on)
 import shack from './shack.mjs';   // the Rat Shack: the inside of the Rat Cabin (web/js/shack/rules.js)
 import jobs from './jobs.mjs';   // shift jobs: the required errands and the optional ones that pay (web/js/jobs.js)
+import garypay from './garypay.mjs';   // Gary's review pays or fines in cash
 //
 
 export const MODULES = [
@@ -94,6 +95,7 @@ export const MODULES = [
   robot,
   shack,
   jobs,
+  garypay,
 ];
 
 export const HOOKS = ['init', 'startShift', 'tick', 'endShift', 'serve', 'ping', 'knockDown', 'input', 'launchMod', 'onRest',
