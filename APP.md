@@ -515,3 +515,16 @@ shared rng, and sends the seconds left as `double`. `concussview.js` copies
 the finished frame at half size onto a 2D canvas over the game and shifts
 it. It exists only while concussed and is off in a headset. Reduce Motion
 holds the second image still.
+
+## The closed pond and the last-minute clock
+
+The pond fills on Club day 2 (`clubdays.js`). Until then `terrain.js` shows
+its own `pond-closed` group (mud flat, tape, sign), switched by
+`terrain.setPond` from the snapshot's `pond.unlocked`. Do not put it back in
+the `dry` group: that group hides at the Club's first day, when the creek
+starts running, and the pond was bare grass for a day. The breeze's lily
+pads, ripples and fish follow the same flag.
+
+`web/js/lastminute.js` draws the big clock for the last 60 seconds of a
+shift. It is one HTML element, written once a second.
+

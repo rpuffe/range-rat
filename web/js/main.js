@@ -148,6 +148,7 @@ import { dizzyK, noSprint, speedMul, weave, sway, steerWobble } from './dizzyrul
 import { tickDizzy, tickMyStars } from './dizzyview.js';
 import { doubleK } from './concussrules.js';   // owner feedback: half of golf-ball knockdowns leave you seeing double
 import { createDoubleVision } from './concussview.js';
+import { createLastMinute } from './lastminute.js';   // owner feedback: a big clock for the last minute
 
 const EYE = 1.65;
 const $ = id => document.getElementById(id);
@@ -219,7 +220,7 @@ scene.add(ground);
 }
 // Dimple Creek: the creek, its crossings, the flags, Dimples Rock, the Old Tractor (map.js rules).
 const terrain = createTerrain({ scene, low: perf.low });
-let terrainVenue = -1;
+let terrainVenue = -1, terrainPond = null;
 const world = () => ({ venue: crew?.venue ?? 0, vday: worldVday(crew?.venue, crew?.venueDay, crew?.endless), ret: crew?.up?.returns ?? 0, amph: crew?.up?.amph ?? 0 });   // round 11: ret, the tube's posts   // round 11: the Club day (clubdays.js)
 const shopVday = () => worldVday(crew?.venue, SHOP_VDAY(crew?.phase, crew?.venueDay ?? 0), crew?.endless);   // the Club day the shop shops for (round 14 #0b: the lobby too)
 
@@ -2414,6 +2415,7 @@ function hud(dt = 0) {
   }
   const left = Math.max(0, crew.shiftSecs - crew.shiftT);
   H.text($('clock'), crew.phase === 'shift' ? `Day ${crew.day} · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : `Day ${crew.day}`);
+  lastMinuteClock.tick(crew.phase === 'shift' && playing() ? left : Infinity, !!SET.get().reduceMotion);
   const load = (mc?.load ?? 0) + pendingCart.size;
   if ((promptT -= dt) <= 0) { promptT = 0.1;
     const collecting = canCollect(me.hand);   // fb4-tools: is the ball-collection slot out?
@@ -2554,7 +2556,7 @@ let ambOn = false, ambT = 0;
 let stamina = sprintSecs(0), restT = 0, sprinting = false, padSprint = false, cartStam = CART.SPRINT_SECS, cartRest = 0;
 // fb4-dizzy: my dizziness this frame (dizzyrules.js): k 0..1, whether it is on (standing, dry), and the reused outputs.
 let dzK = 0, dzOn = false, dzTweetT = 0, dblK = 0, dblOn = false;
-const doubleVision = createDoubleVision(canvas);
+const doubleVision = createDoubleVision(canvas), lastMinuteClock = createLastMinute();
 const dzMove = { fx: 0, fz: 0 }, dzCam = { roll: 0, yaw: 0, pitch: 0 };
 // ---------------------------------------------------------------- the Deck Cam (council round 10 #4)
 // On a deckFall each client cuts its own camera to a fixed shot of the fall (deckcam.js: 2.6 s, 1.8 s for the shift's
@@ -2688,6 +2690,7 @@ function frameBody(now) {
   if (crew.phase === 'shift') crew.shiftT += dt;        // smooth between server ticks
 
   { const W = world(); for (const b of balls.values()) { if (b.drifting) stepDrift(b, dt); else advanceBall(b, dt, W); } }   // the perf lane: one world() a frame, not one per ball
+  if (terrainPond !== !!crew.pond?.unlocked) terrain.setPond(terrainPond = !!crew.pond?.unlocked);   // the CLOSED flat stays until the pond fills (Club day 2)
   if (terrainVenue !== (crew.venue ?? 0) && !r2?.revealing) {
     terrainVenue = crew.venue ?? 0; terrain.setVenue(terrainVenue);
     shedSign.sign.visible = signActive(SIGN_BY_ID['shed.sign'], terrainVenue);   // recs #5: from the Club the eave's KITCHEN board names it (one board, not two)
