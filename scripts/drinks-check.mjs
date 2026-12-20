@@ -61,7 +61,13 @@ try {
   const second = await b.waitFor(`(() => { const g = rr.crew.mods?.drinks?.g?.[0]; return g && g.to !== ${JSON.stringify(first)} ? g.to : null; })()`, 4);
   must('pickerMoves', !!second);
   await sleep(250); await shot(b, '07-give-picker-moved');
-  const who = [a, c].find(p => p.seat.p === second) ?? a;
+  // Two presses 110 ms apart: the strip and the server must end on the same name (a dropped press gave the wrong Rat the sip).
+  for (let i = 0; i < 2; i++) { await key(b, 'BracketRight', 'keydown'); await sleep(40); await key(b, 'BracketRight', 'keyup'); await sleep(70); }
+  await sleep(700);
+  const final = await b.ev(`(() => { const g = rr.crew.mods?.drinks?.g?.[0]; const on = document.querySelector('#drinkbar .chip.on')?.textContent; return g ? { to: g.to, shown: on, name: rr.crew.players.find(p => p.id === g.to)?.name } : null; })()`);
+  out.quick = final;
+  must('quickPressesAgree', !!final && final.shown === final.name);
+  const who = [a, c].find(p => p.seat.p === final?.to) ?? a;
   must('givenBannerOnTheirScreen', /TAKE A SIP/.test(await who.waitFor("document.getElementById('drinkbar').innerText.includes('TAKE A SIP') && document.getElementById('drinkbar').innerText", 12) ?? ''));
   out.given = await bar(who); out.giver = await bar(b);
   await sleep(300); await shot(who, '08-given-a-sip'); await shot(b, '09-giver-sees');

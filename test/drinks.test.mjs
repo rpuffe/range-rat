@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { Crew } from '../server/crew.mjs';
 import { MODULES, checkModule } from '../server/venues/index.mjs';
 import drinksMod from '../server/venues/drinks.mjs';
-import { LIMITS, RULES, RULE_BY_ID, WHY, SAFETY_LINE, cleanSaved, createState, toSaved, canDrink, take, takeAll, targets, offer, choose, resolve,
+import { LIMITS, RULES, RULE_BY_ID, WHY, SAFETY_LINE, cleanSaved, createState, toSaved, canDrink, take, takeAll, targets, offer, choose, hold, resolve,
   tally, cleanTally, setSitOut, sittingOut, stepPick, takeLine } from '../web/js/drinks/rules.js';
 
 const P = (id, name = id, online = true) => ({ id, name, online });
@@ -25,7 +25,7 @@ test('the words say sip or drink, never an amount, and the safety line is there'
   assert.doesNotMatch(all, /\bshots?\b|\bchug|\bfinish your|\bdown your|\bdouble\b|\boz\b|\bml\b|\bpint|\d/i);
   assert.match(SAFETY_LINE, /responsibly/i); assert.match(SAFETY_LINE, /water/i);
   assert.equal(takeLine('bonk', 'You'), 'You take a sip'); assert.equal(takeLine('bonk', 'Ann'), 'Ann takes a sip');
-  assert.equal(takeLine('ping', 'You', 'Bo'), 'Bo gives you a sip'); assert.equal(takeLine('ping', 'Cy', 'Bo'), 'Bo gives Cy a sip');
+  assert.equal(takeLine('ping', 'You', 'Bo'), 'Bo gives you a sip'); assert.equal(takeLine('ping', 'Alex', 'You'), 'You give Alex a sip'); assert.equal(takeLine('ping', 'Cy', 'Bo'), 'Bo gives Cy a sip');
 });
 test('the hidden place is never named', () => {
   for (const f of ['web/js/drinks/rules.js', 'web/js/views/drinks.js', 'server/venues/drinks.mjs'])
@@ -134,6 +134,21 @@ test('gives are paced: one in hand, a gap, a per-shift cap, and once-a-shift rul
   assert.ok(RULE_BY_ID.shack.once);
   assert.ok(offer(s2, 'shack', CREW3[0], CREW3, 100, () => 0));
   assert.equal(offer(s2, 'shack', CREW3[1], CREW3, 300, () => 0), null, 'first through the door only');
+});
+test('a giver who cannot pick yet holds the clock, but not for ever', () => {
+  const st = on();
+  offer(st, 'perfect', CREW3[0], CREW3, 100, () => 0);
+  for (let t = 100; t <= 120; t += 0.5) assert.equal(hold(st, 'a', t), true);
+  assert.deepEqual(resolve(st, CREW3, 120 + LIMITS.PICK_SECS - 0.1), [], 'the pick clock started over when they came back');
+  assert.equal(resolve(st, CREW3, 120 + LIMITS.PICK_SECS).length, 1);
+  const s2 = on();
+  offer(s2, 'perfect', CREW3[0], CREW3, 100, () => 0);
+  for (let t = 100; t <= 400; t += 0.5) hold(s2, 'a', t);
+  assert.equal(resolve(s2, CREW3, 100 + LIMITS.HOLD_MAX + LIMITS.PICK_SECS).length, 1, 'bounded');
+  assert.equal(hold(s2, 'a', 500), false, 'nothing in hand');
+  const s3 = on();
+  offer(s3, 'perfect', CREW3[0], CREW3.slice(0, 2), 100);
+  assert.equal(hold(s3, 'a', 100), false, 'a give with one taker has nothing to pick');
 });
 test('the bell hands over what is still in hand', () => {
   const st = on();
@@ -341,6 +356,20 @@ test('server: the snapshot lists who a give can go to, so the picker offers nobo
   assert.deepEqual(crew.snapshot().mods.drinks.g[0].ok, [rats[1].id, rats[2].id]);
   crew.knockDown(rats[1]);
   assert.deepEqual(crew.snapshot().mods.drinks.g[0].ok, [rats[2].id]);
+});
+test('server: two quick picker presses both land, and a wait holds the give', () => {
+  const { crew, rats, clock, run, st } = crewWith();
+  crew.input(rats[0], { a: [{ t: 'drinks', k: 'on', v: true }] }); crew.startShift(); st().rand = () => 0;
+  crew.mods.call('serve', rats[0], { item: 'fries', quality: 'perfect', n: 3 });   // aimed at Bo
+  crew.input(rats[0], { a: [{ t: 'drinks', k: 'to', id: rats[2].id }] });
+  clock.t += 110;
+  crew.input(rats[0], { a: [{ t: 'drinks', k: 'to', id: rats[1].id }] });
+  assert.equal(crew.snapshot().mods.drinks.g[0].to, rats[1].id, 'the second press 110 ms later is not dropped');
+  for (let i = 0; i < 24; i++) { clock.t += 500; crew.input(rats[0], { a: [{ t: 'drinks', k: 'wait' }] }); crew.tick(0.05); }
+  assert.equal(st().shift.pending.length, 1, 'twelve seconds in the kitchen: still in hand');
+  assert.ok(crew.snapshot().mods.drinks.g[0].left > LIMITS.PICK_SECS - 1);
+  run(LIMITS.PICK_SECS + 0.5);
+  assert.equal(st().shift.pending.length, 0);
 });
 test('server: junk actions are swallowed, and the game\'s own dice are never rolled', () => {
   const { crew, rats, act, st } = crewWith();

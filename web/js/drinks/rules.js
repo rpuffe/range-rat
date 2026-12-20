@@ -16,6 +16,7 @@ export const LIMITS = Object.freeze({
   GIVE_GAP: 30,   // seconds between two give-outs earned by one Rat
   GIVE_CAP: 6,    // give-outs one Rat can earn in a shift
   PICK_SECS: 8,   // how long the giver has to pick before the random draw stands
+  HOLD_MAX: 30,   // the longest a give waits for a giver who is on a card or in the kitchen before the pick clock runs
   MAX_OUT: 64,    // names kept on the sitting-out list
 });
 
@@ -41,6 +42,7 @@ export const SAFETY_LINE = 'Please drink responsibly. Water counts.';
 // What the banner says. who: the drinker's name ('You' on their own screen); by: the giver's name, if it was given.
 export function takeLine(ruleId, who, by = null) {
   const you = who === 'You';
+  if (by === 'You') return `You give ${who} a sip`;
   if (by) return `${by} gives ${you ? 'you' : who} a sip`;
   const r = RULE_BY_ID[ruleId];
   if (r?.crew) return 'Gary is not happy. Everyone takes a sip';
@@ -138,7 +140,7 @@ export function offer(st, ruleId, by, players, now, rand = Math.random) {
   sh.gives.set(by.id, (sh.gives.get(by.id) ?? 0) + 1);
   const to = pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))].id;
   const wait = pool.length > 1 ? LIMITS.PICK_SECS : 0;   // one Rat it could go to: nothing to pick, it goes now
-  const g = { n: ++st.seq, by: by.id, byName: by.name, to, rule: ruleId, until: now + wait };
+  const g = { n: ++st.seq, by: by.id, byName: by.name, to, rule: ruleId, born: now, pick: wait > 0, until: now + wait };
   sh.pending.push(g);
   return { k: 'give', n: g.n, by: g.by, to: g.to, rule: ruleId, secs: wait };
 }
@@ -152,6 +154,15 @@ export function choose(st, byId, toId, players, now) {
   g.to = toId;
   return true;
 }
+// The giver cannot pick right now (the kitchen, the chest or a card has their buttons): the pick clock starts over, so
+// the choice is real once they are back. Bounded: HOLD_MAX seconds after the give was earned, the clock runs regardless.
+export function hold(st, byId, now) {
+  const g = st.shift.pending.find(x => x.by === byId);
+  if (!g || !g.pick) return false;
+  g.until = Math.max(g.until, Math.min(now, g.born + LIMITS.HOLD_MAX) + LIMITS.PICK_SECS);
+  return true;
+}
+
 // Hand over every give whose time is up. Returns the moments ({ k: 'sip', rule, id, by, n }), or for a give nobody can
 // take any more (they left, sat out, or were just given one), { k: 'pass', by, n }: it is dropped and nobody drinks.
 // The giver's choice stands if that Rat can still drink; otherwise the draw is made again from who is left.

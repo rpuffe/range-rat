@@ -5,13 +5,15 @@
 //
 // Saved as save.mods.drinks: { on, out }. A save without the key loads with the mode off and nobody sitting out.
 // Actions are { t: 'drinks', k }: `on` (v: turn the mode on or off, crew-wide), `out` (v: I am sitting this out),
-// `to` (id: the Rat my give-out is aimed at). Events are { t: 'drinks', k }: `on`, `out`, `give` (an offer opened),
+// `to` (id: the Rat my give-out is aimed at), `wait` (I cannot pick yet: hold my give's clock). Events are { t: 'drinks', k }: `on`, `out`, `give` (an offer opened),
 // `sip` (somebody drinks: id or ids, by if it was given), `pass` (a give-out nobody could take).
-import { createState, freshShift, toSaved, take, takeAll, offer, choose, resolve, tally, targets, setSitOut, sittingOut } from '../../web/js/drinks/rules.js';
+import { createState, freshShift, toSaved, take, takeAll, offer, choose, hold, resolve, tally, targets, setSitOut, sittingOut } from '../../web/js/drinks/rules.js';
 
 const say = (crew, e) => crew.events.push({ t: 'drinks', ...e });
-const KINDS = new Set(['on', 'out', 'to']);
-const RATE = 0.4;   // seconds between two actions of one kind from one Rat
+const KINDS = new Set(['on', 'out', 'to', 'wait']);
+// The picker's aim is an absolute target sent on every press, so quick presses must all land: `to` is barely limited.
+// It changes one field and says nothing to the crew, so it costs nothing to take them all.
+const RATE = 0.4, RATE_BY = { to: 0 };   // seconds between two actions of one kind from one Rat
 // The Rats who can be in a moment: people, online. The hired help never drinks.
 const rats = crew => crew.online().map(p => ({ id: p.id, name: p.name, online: true }));
 const rat = p => ({ id: p.id, name: p.name, online: p.online > 0 });
@@ -60,7 +62,7 @@ function settle(crew, st, all = false) {
 }
 function rate(st, p, kind, now) {
   const k = `${kind}:${p.id}`;
-  if (now - (st.clock.get(k) ?? -Infinity) < RATE) return false;
+  if (now - (st.clock.get(k) ?? -Infinity) < (RATE_BY[kind] ?? RATE)) return false;
   st.clock.set(k, now);
   return true;
 }
@@ -121,6 +123,8 @@ export default {
       if (setSitOut(st, p.name, on)) { crew.dirty = true; say(crew, { k: 'out', id: p.id, v: on }); }
     } else if (a.k === 'to') {
       if (live(crew, st) && typeof a.id === 'string') choose(st, p.id, a.id, rats(crew), now);   // the snapshot's g[].to carries it
+    } else if (a.k === 'wait') {
+      if (live(crew, st)) hold(st, p.id, now);   // the giver's buttons are busy (an overlay, a card): the pick clock waits, bounded
     }
     return true;
   },

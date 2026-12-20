@@ -51,7 +51,7 @@ export default {
 
     let on = false, out = new Set(), gives = [], myGive = null, otherGive = null, phase = '', tallyKey = '', seen = false;
     let queue = [], showing = 0, barKey = '';
-    let aim = null, aimAt = -1e9, left = 0, mineN = 0, prevL = false, prevR = false;
+    let aim = null, want = null, sentAt = -1e9, waitAt = -1e9, held = false, left = 0, mineN = 0, prevL = false, prevR = false;
     const me = () => ctx.me.id;
     const crew = () => ctx.crew() ?? {};
     const rats = () => (crew().players ?? []).filter(p => p.online);
@@ -120,7 +120,7 @@ export default {
         const ids = e.ids ?? [e.id], mine = ids.includes(me());
         if (e.ids && !mine && !ids.length) return;
         const who = e.ids ? (mine ? 'You' : 'The crew') : name(e.id), by = e.by ? (e.by === me() ? 'You' : ctx.nameOf(e.by)) : null;
-        const line = by === 'You' ? `You give ${esc(ctx.nameOf(e.id))} a sip` : esc(takeLine(e.rule, who, by));
+        const line = esc(takeLine(e.rule, who, by));
         queue.push({ cls: mine ? 'show mine' : 'show', html: `<b>${mine ? 'TAKE A SIP' : line}</b><small>${mine && (by || e.ids) ? line + ' · ' : ''}${esc(WHY[e.rule] ?? '')}</small>`, sfx: mine ? 'glug' : by === 'You' ? 'clink' : null });
         ctx.feed(`${e.ids ? 'Everyone takes a sip' : takeLine(e.rule, who, by)} · ${WHY[e.rule] ?? ''}`);
       } else if (e.k === 'pass' && e.by === me()) queue.push({ cls: 'show', html: '<b>Nobody could take it</b><small>That one is on the house</small>' });
@@ -132,10 +132,10 @@ export default {
     let pN = 0, pAim = null, pSecs = -1, oN = 0;
     function drawBar(dt) {
       if (myGive && left > 0 && on) {
-        const n = Math.ceil(left);
+        const n = held ? 0 : Math.ceil(left);
         if (pN !== myGive.n || pAim !== aim || pSecs !== n) {
           pN = myGive.n; pAim = aim; pSecs = n;
-          put(`g${pN}:${aim}:${n}`, 'show give', `<b>GIVE A SIP</b><div class="chips">${chips(myGive)}</div><small><span class="gp">${PAD.DPAD} left and right</span><span class="kb">[ and ]</span> to choose · ${n}</small>`);
+          put(`g${pN}:${aim}:${n}`, 'show give', `<b>GIVE A SIP</b><div class="chips">${chips(myGive)}</div><small>${held ? 'Pick when you are back on the range' : `<span class="gp">${PAD.DPAD} left and right</span><span class="kb">[ and ]</span> to choose · ${n}`}</small>`);
         }
         showing = 0;
         return;
@@ -152,7 +152,7 @@ export default {
       const ids = choices(myGive).map(p => p.id);
       const to = stepPick(ids, aim, dir);
       if (!to || to === aim) return;
-      aim = to; aimAt = performance.now();
+      aim = want = to; sentAt = performance.now();   // the aim is absolute: every press sends where the strip now stands
       send({ k: 'to', id: to });
     }
 
@@ -179,8 +179,17 @@ export default {
         // The range opened (or shut) under an open card: put it away, so nobody is left on a card mid-shift.
         if (s.phase !== phase) { if (phase && isOpen()) close(); phase = s.phase; }
         // A give-out in hand is read from the snapshot, not the event: it shows even if this page joined a moment late.
-        if (g && g.n !== mineN) { mineN = g.n; aim = g.to; aimAt = -1e9; ctx.SFX.clink?.(); }
-        if (g) { left = g.left; if (performance.now() - aimAt > 700) aim = g.to; } else left = 0;
+        if (g && g.n !== mineN) { mineN = g.n; aim = g.to; want = null; ctx.SFX.clink?.(); }
+        if (!g) { left = 0; want = null; }
+        else {
+          left = g.left;
+          // My pick stands until the server agrees: if its copy differs, say it again (a dropped message), unless that
+          // Rat can no longer take it, in which case the strip follows the server.
+          if (want && g.to !== want) {
+            if (!g.ok || g.ok.includes(want)) { const t = performance.now(); if (t - sentAt > 250) { sentAt = t; send({ k: 'to', id: want }); } }
+            else { want = null; aim = g.to; }
+          } else if (!want) aim = g.to;
+        }
         if (on !== was || !seen) { seen = true; paint(); }
         const rows = cleanTally(mine?.t);
         drawTally(rows, on && s.phase === 'report' && rows.length > 0);
@@ -205,9 +214,13 @@ export default {
         const pad = ctx.pad();
         if (isOpen()) { if (pad?.pressed[BTN.B]) close(); return; }
         if (!on && !barKey && !queue.length) return;
+        // A give earned in the kitchen, at the chest or under a card: the buttons are not the picker's yet, so the server
+        // holds the pick clock (rules.js hold) and the strip says so instead of counting down.
+        held = !!myGive && !ctx.playing();
+        if (held) { const t = performance.now(); if (t - waitAt > 500) { waitAt = t; send({ k: 'wait' }); } }
         if (left > 0) {
-          left -= dt;
-          if (ctx.playing()) {
+          if (!held) left -= dt;
+          if (!held) {
             const l = !!pad?.down[BTN.LEFT] || ctx.keys.has(KEY_L), r = !!pad?.down[BTN.RIGHT] || ctx.keys.has(KEY_R);
             // Corporate CCTV steps its cameras with the same buttons: while it is open the pick stays put.
             if ((l && !prevL) || (r && !prevR)) { if (!doc.querySelector('.cctv.on')) pick(l && !prevL ? -1 : 1); }
