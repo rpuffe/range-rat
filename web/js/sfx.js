@@ -958,3 +958,18 @@ export function fanfare() {
     tone(c, { freq: f * 2, type: 'sine', t, dur: d * 0.7, vol: 0.03, attack: 0.02 });
   }
 }
+
+// The drinking game (views/drinks.js): two glasses touch when a sip is earned to give, and a glug when one is taken.
+export function clink() {
+  const c = live();
+  if (!c) return;
+  const j = 1 + (Math.random() - 0.5) * 0.02;
+  tone(c, { freq: 2093 * j, dur: 0.45, vol: 0.11 });
+  tone(c, { freq: 2794 * j, t: 0.05, dur: 0.4, vol: 0.09 });
+  burst(c, { dur: 0.015, vol: 0.05, type: 'highpass', f: 4000 });
+}
+export function glug() {
+  const c = live();
+  if (!c) return;
+  for (let i = 0; i < 3; i++) tone(c, { freq: 300 - i * 30, endFreq: 520 - i * 30, type: 'sine', t: i * 0.16, dur: 0.11, vol: 0.13 });
+}

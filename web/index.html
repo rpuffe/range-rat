@@ -17,6 +17,7 @@
   .card { position: fixed; inset: 0; z-index: 80; display: grid; place-content: center; text-align: center; gap: 0.9em; padding: 16px;
     background: linear-gradient(rgba(30, 28, 56, 0.35), rgba(30, 28, 56, 0.78)); }
   #pause, #settings, #controls { background: rgba(14, 12, 24, 0.86); }
+  #drinks { background: rgba(14, 12, 24, 0.96); padding: var(--safe-y) var(--safe-x); }
   #pause, #settings { padding: var(--safe-y) var(--safe-x); font-size: calc(var(--fit, 1) * 1em); }   /* fb2 qa: inside the TV safe area, and fitcard.js steps the text down at 150% text (main.js) */
   #title { font-size: min(1em, 2.4vh); }   /* fb2 qa: at 150% text the title card ran 847 px tall at 720p and scrolled; cap it by height */
   .card h1 { margin: 0; font-size: 3.2em; letter-spacing: 0.02em; text-shadow: 0 0.08em 0.3em #0008; }
@@ -338,6 +339,7 @@
 
 <div id="settings" class="card hidden"></div>
 <div id="controls" class="card hidden"></div>
+<div id="drinks" class="card hidden"></div>   <!-- the drinking game's card (web/js/views/drinks.js): off unless a crew turns it on -->
 
 <div id="memo" class="hidden" role="status" aria-live="polite">
   <div class="memo-head"><span class="dimples">●</span> FAIRWAY HOLDINGS INTERNATIONAL · INTEROFFICE MEMO</div>
