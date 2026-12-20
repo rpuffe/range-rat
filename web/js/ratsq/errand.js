@@ -9,7 +9,7 @@ import { HOLE } from './layout.js';
 import { CORNER } from '../cabin.js';
 
 export const ERRAND = {
-  FIRST: 16, EVERY: 46, JITTER: 13,   // s: the first run, a slot per run, and how late in its slot a run may start
+  FIRST: 8, EVERY: 36, JITTER: 8,     // s: the first run, a slot per run, and how late in its slot a run may start
   OUT: 3.3, BACK: 2.2,                // m/s: scurrying out, and waddling home under a ball
   GRAB: 1.2, GAP: 0.9, MAX: 3,        // s to pick a ball up; s between one mouse and the next; mice in the biggest run
   DOOR: 0.5,                          // m of path over which a mouse grows out of (and shrinks into) the hole
@@ -43,7 +43,7 @@ export function errandAt(t, day, out = {}) {
   const u = t - (ERRAND.FIRST + k * ERRAND.EVERY + hash(day, k) * ERRAND.JITTER);
   if (u < 0 || u > ERRAND_SECS) return null;
   out.k = k; out.u = u;
-  out.n = 1 + Math.floor(hash(day, k + 7919) * ERRAND.MAX);
+  out.n = 2 + Math.floor(hash(day, k + 7919) * (ERRAND.MAX - 1));   // owner feedback: never a lone mouse, it was too easy to miss
   out.spot = Math.floor(hash(day, k + 104729) * ROUTES.length);
   return out;
 }
