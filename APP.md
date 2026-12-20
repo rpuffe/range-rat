@@ -498,3 +498,36 @@ with the living world on and muted in the same page. `--day N` picks who is
 in. Run it through a symlink, as for the check script above.
 `rr.living.force(id, seconds)` holds a moment, `rr.living.mute(true)` turns
 everything off, and `?noliving` never builds it.
+
+## The drinking game
+
+An opt-in mode for adults playing together. It is off unless a crew turns it on, and off means off: no events, no
+snapshot key, no save key, and the pause menu is as it was. The switch is one checkbox in the lobby, a row in
+Settings, and (once on) a button on the pause menu that opens the rules card. It is crew-wide and saved with the crew.
+
+The rules and the pacing are `web/js/drinks/rules.js` (pure, `test/drinks.test.mjs`). A **take** is a sip for the Rat
+it happened to. A **give** is a sip to hand out: the giver steps a strip of names (the D-pad's left and right, or the
+bracket keys) and after `PICK_SECS` it goes to the name shown, which starts as a random other Rat. With one Rat to
+give to it goes at once, and a solo Rat is never offered one. Add a rule with a row in `RULES`, a line in `WHY`, and a
+trigger in the server module. Keep it to twelve rows: the card is one screen.
+
+`LIMITS` holds the caps: one sip per Rat every 45 seconds and eight a shift, one give-out earned every 30 seconds and
+six a shift. The words say "sip", never an amount (the test checks). "I'm sitting this out" keeps one Rat out of every
+moment without turning the mode off. It is kept by name in the save.
+
+`server/venues/drinks.mjs` is a venue module that only listens. It uses the `knockDown`, `ping` and `serve` hooks and
+reads everyone else's events from `crew.events` in its tick. That list is swapped at every flush, so the module
+finishes the old list before it starts the new one (`scan`). It never touches a ball, the cash, a goal or the game's
+seeded dice (the stand-in pick has its own). Actions are `{ t: 'drinks', k }` with `k` one of `on`, `out`, `to`.
+Events are `{ t: 'drinks', k }` with `k` one of `on`, `out`, `give`, `sip`, `pass`. The snapshot
+(`s.mods.drinks`, absent while off) is `{ on, out?, g?, t? }`: who sits out, the gives in hand, and at the report the tally.
+
+`web/js/views/drinks.js` is HTML only: the banner under the crew list (its own element, so it never pushes a memo or
+the PA out of the centre), the picker strip, the `#drinks` card, the lobby row and the report's tally. The picker is
+not a card on purpose: it must not take the controls from a Rat who is driving or underwater. The picker reads the
+give in hand from the snapshot, not the event. `main.js` knows only that `drinks` is a card (two lists).
+`settings.js` has `addRow` for a feature's own rows.
+
+`node scripts/drinks-check.mjs --shots <dir>` runs three seats through it on the real game (through a symlink from a
+worktree, as for `ratsq-check.mjs`). It serves from the kitchen without opening the overlay, so it ignores that one
+page error. The dev route `/api/dev/dizzy` is the knockdown.
