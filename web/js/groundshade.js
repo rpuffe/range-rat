@@ -59,16 +59,17 @@ export function groundShade(scene, map, capacity = 192) {
     vehicle(root, mower = false, reelWidth = 0, reelAhead = 0) {
       const { x, z } = root.position;
       const sin = Math.sin(root.rotation.y), cos = Math.cos(root.rotation.y);
-      const half = mower ? .99 : .72;
-      cast(x,z,0,mower ? 2.18 : 2.6,2);
-      stamp(x,z,0,half*2.3,2.74,sin,cos);
-      if (mower) stamp(x-1.34*sin,z-1.34*cos,0,2.65,1.16,sin,cos);
+      const k = mower ? root.scale.x : 1;   // the boss is drawn bigger than the pet (mowe.js FIGHT.SIZE)
+      const half = (mower ? .99 : .72)*k;
+      cast(x,z,0,(mower ? 2.18 : 2.6)*k,2*k);
+      stamp(x,z,0,half*2.3,2.74*k,sin,cos);
+      if (mower) stamp(x-1.34*k*sin,z-1.34*k*cos,0,2.65*k,1.16*k,sin,cos);
       if (reelWidth > 0) stamp(x-reelAhead*sin,z-reelAhead*cos,0,reelWidth*1.16,.68,sin,cos);
       if (root.position.y > .08) return;
       for (let i=0; i<4; i++) {
         const side = i%2 ? half : -half;
-        const axle = mower ? (i<2 ? -.698 : .698) : (i<2 ? -.8 : .85);
-        stamp(x+side*cos+axle*sin,z-side*sin+axle*cos,0,mower ? .61 : .44,.7,sin,cos);
+        const axle = (mower ? (i<2 ? -.698 : .698) : (i<2 ? -.8 : .85))*k;
+        stamp(x+side*cos+axle*sin,z-side*sin+axle*cos,0,(mower ? .61 : .44)*k,.7*k,sin,cos);
       }
     },
     washable(target) {
