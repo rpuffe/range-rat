@@ -6,7 +6,7 @@ import { Crew } from '../server/crew.mjs';
 import { MODULES, checkModule } from '../server/venues/index.mjs';
 import drinksMod from '../server/venues/drinks.mjs';
 import { LIMITS, RULES, RULE_BY_ID, WHY, SAFETY_LINE, cleanSaved, createState, toSaved, canDrink, take, takeAll, targets, offer, choose, hold, resolve,
-  tally, cleanTally, setSitOut, sittingOut, stepPick, takeLine } from '../web/js/drinks/rules.js';
+  tally, cleanTally, setSitOut, sittingOut, stepPick, takeLine, dragonStart, dragonEgg, dragonGone, dragonDone } from '../web/js/drinks/rules.js';
 
 const P = (id, name = id, online = true) => ({ id, name, online });
 const CREW3 = [P('a', 'Ann'), P('b', 'Bo'), P('c', 'Cy')];
@@ -15,17 +15,19 @@ const on = saved => createState({ on: true, ...saved });
 // ---------------------------------------------------------------- the rule table
 
 test('the rule set is short, mixed, and every rule has its words', () => {
-  assert.ok(RULES.length >= 8 && RULES.length <= 12, 'eight to twelve rules: it fits on one card');
+  assert.ok(RULES.length >= 6 && RULES.length <= 8, 'six to eight rules: a couch remembers them without the card');
   assert.equal(new Set(RULES.map(r => r.id)).size, RULES.length);
-  assert.ok(RULES.filter(r => r.kind === 'take').length >= 4 && RULES.filter(r => r.kind === 'give').length >= 4);
+  assert.ok(RULES.filter(r => r.kind === 'take').length >= 3 && RULES.filter(r => r.kind === 'give').length >= 2);
+  assert.ok(RULE_BY_ID.dragon, 'the dragon is a rule');
+  for (const gone of ['burnt', 'perfect', 'wash', 'shack', 'ping', 'mowe']) assert.equal(RULE_BY_ID[gone], undefined, `${gone}: nothing done in a corner is a rule`);
   for (const r of RULES) { assert.ok(['take', 'give'].includes(r.kind)); assert.ok(r.text.length <= 60, r.id); assert.ok(WHY[r.id], `${r.id} has a banner reason`); }
 });
 test('the words say sip or drink, never an amount, and the safety line is there', () => {
-  const all = [...RULES.map(r => r.text), ...Object.values(WHY), SAFETY_LINE, takeLine('bonk', 'You'), takeLine('bonk', 'Ann'), takeLine('ping', 'You', 'Bo'), takeLine('garyfail', 'You')].join(' | ');
+  const all = [...RULES.map(r => r.text), ...Object.values(WHY), SAFETY_LINE, takeLine('flat', 'You'), takeLine('flat', 'Ann'), takeLine('jackpot', 'You', 'Bo'), takeLine('garyfail', 'You')].join(' | ');
   assert.doesNotMatch(all, /\bshots?\b|\bchug|\bfinish your|\bdown your|\bdouble\b|\boz\b|\bml\b|\bpint|\d/i);
   assert.match(SAFETY_LINE, /responsibly/i); assert.match(SAFETY_LINE, /water/i);
-  assert.equal(takeLine('bonk', 'You'), 'You take a sip'); assert.equal(takeLine('bonk', 'Ann'), 'Ann takes a sip');
-  assert.equal(takeLine('ping', 'You', 'Bo'), 'Bo gives you a sip'); assert.equal(takeLine('ping', 'Alex', 'You'), 'You give Alex a sip'); assert.equal(takeLine('ping', 'Cy', 'Bo'), 'Bo gives Cy a sip');
+  assert.equal(takeLine('flat', 'You'), 'You take a sip'); assert.equal(takeLine('flat', 'Ann'), 'Ann takes a sip');
+  assert.equal(takeLine('jackpot', 'You', 'Bo'), 'Bo gives you a sip'); assert.equal(takeLine('jackpot', 'Alex', 'You'), 'You give Alex a sip'); assert.equal(takeLine('jackpot', 'Cy', 'Bo'), 'Bo gives Cy a sip');
 });
 test('the hidden place is never named', () => {
   for (const f of ['web/js/drinks/rules.js', 'web/js/views/drinks.js', 'server/venues/drinks.mjs'])
@@ -53,9 +55,9 @@ test('off by default: an old save (no key), junk, or anything but on: true loads
 });
 test('with the mode off no rule fires', () => {
   const st = createState();
-  assert.equal(take(st, 'bonk', CREW3[0], 100), null);
+  assert.equal(take(st, 'flat', CREW3[0], 100), null);
   assert.equal(takeAll(st, 'garyfail', CREW3, 100), null);
-  assert.equal(offer(st, 'ping', CREW3[0], CREW3, 100, () => 0), null);
+  assert.equal(offer(st, 'jackpot', CREW3[0], CREW3, 100, () => 0), null);
   assert.deepEqual(resolve(st, CREW3, 999), []); assert.deepEqual(tally(st), []);
 });
 
@@ -63,23 +65,23 @@ test('with the mode off no rule fires', () => {
 
 test('a take names the Rat, then holds them off for GAP seconds', () => {
   const st = on();
-  assert.deepEqual(take(st, 'bonk', CREW3[0], 100), { k: 'sip', rule: 'bonk', id: 'a' });
-  assert.equal(take(st, 'mowe', CREW3[0], 100 + LIMITS.GAP - 1), null, 'too soon');
-  assert.ok(take(st, 'bonk', CREW3[1], 101), 'another Rat is not held off');
-  assert.ok(take(st, 'mowe', CREW3[0], 100 + LIMITS.GAP));
-  assert.equal(take(st, 'ping', CREW3[2], 500), null, 'a give rule is not a take');
+  assert.deepEqual(take(st, 'flat', CREW3[0], 100), { k: 'sip', rule: 'flat', id: 'a' });
+  assert.equal(take(st, 'air', CREW3[0], 100 + LIMITS.GAP - 1), null, 'too soon');
+  assert.ok(take(st, 'flat', CREW3[1], 101), 'another Rat is not held off');
+  assert.ok(take(st, 'air', CREW3[0], 100 + LIMITS.GAP));
+  assert.equal(take(st, 'jackpot', CREW3[2], 500), null, 'a give rule is not a take');
   assert.equal(take(st, 'nope', CREW3[2], 500), null);
 });
 test('the per-shift cap stops the sips', () => {
   const st = on();
   let n = 0;
-  for (let t = 0; t < 100 * LIMITS.GAP; t += LIMITS.GAP) if (take(st, 'bonk', CREW3[0], t)) n++;
+  for (let t = 0; t < 100 * LIMITS.GAP; t += LIMITS.GAP) if (take(st, 'flat', CREW3[0], t)) n++;
   assert.equal(n, LIMITS.CAP);
   assert.equal(canDrink(st, CREW3[0], 1e9), false); assert.equal(canDrink(st, CREW3[1], 1e9), true);
 });
 test('a crew rule lands on everyone who can drink, in one moment', () => {
   const st = on({ out: ['Cy'] });
-  take(st, 'bonk', CREW3[0], 90);
+  take(st, 'flat', CREW3[0], 90);
   assert.deepEqual(takeAll(st, 'garyfail', CREW3, 100), { k: 'sip', rule: 'garyfail', ids: ['b'] }, 'Ann was just told, Cy sits out');
   assert.equal(takeAll(st, 'garyfail', CREW3, 101), null, 'nobody left: no moment');
 });
@@ -88,15 +90,15 @@ test('a crew rule lands on everyone who can drink, in one moment', () => {
 
 test('a give opens an offer aimed at a random other Rat; unpicked, that Rat drinks', () => {
   const st = on();
-  const o = offer(st, 'ping', CREW3[0], CREW3, 100, () => 0.99);
-  assert.deepEqual(o, { k: 'give', n: 1, by: 'a', to: 'c', rule: 'ping', secs: LIMITS.PICK_SECS });
+  const o = offer(st, 'jackpot', CREW3[0], CREW3, 100, () => 0.99);
+  assert.deepEqual(o, { k: 'give', n: 1, by: 'a', to: 'c', rule: 'jackpot', secs: LIMITS.PICK_SECS });
   assert.deepEqual(resolve(st, CREW3, 100 + LIMITS.PICK_SECS - 0.1), [], 'still picking');
-  assert.deepEqual(resolve(st, CREW3, 100 + LIMITS.PICK_SECS), [{ k: 'sip', rule: 'ping', id: 'c', by: 'a', n: 1 }]);
+  assert.deepEqual(resolve(st, CREW3, 100 + LIMITS.PICK_SECS), [{ k: 'sip', rule: 'jackpot', id: 'c', by: 'a', n: 1 }]);
   assert.deepEqual(tally(st), [{ name: 'Ann', took: 0, gave: 1 }, { name: 'Cy', took: 1, gave: 0 }]);
 });
 test('the giver can pick anyone else who can drink, never themselves', () => {
   const st = on();
-  offer(st, 'ping', CREW3[0], CREW3, 100, () => 0);
+  offer(st, 'jackpot', CREW3[0], CREW3, 100, () => 0);
   assert.equal(choose(st, 'a', 'a', CREW3, 101), false);
   assert.equal(choose(st, 'a', 'zz', CREW3, 101), false);
   assert.equal(choose(st, 'b', 'c', CREW3, 101), false, 'Bo has nothing in hand');
@@ -105,54 +107,50 @@ test('the giver can pick anyone else who can drink, never themselves', () => {
 });
 test('a pick who can no longer drink is drawn again; with nobody left the give is dropped', () => {
   const st = on();
-  offer(st, 'ping', CREW3[0], CREW3, 100, () => 0);   // aimed at Bo
-  take(st, 'bonk', CREW3[1], 101);                     // Bo is told to drink meanwhile
-  assert.deepEqual(resolve(st, CREW3, 108, () => 0), [{ k: 'sip', rule: 'ping', id: 'c', by: 'a', n: 1 }]);
+  offer(st, 'jackpot', CREW3[0], CREW3, 100, () => 0);   // aimed at Bo
+  take(st, 'flat', CREW3[1], 101);                     // Bo is told to drink meanwhile
+  assert.deepEqual(resolve(st, CREW3, 108, () => 0), [{ k: 'sip', rule: 'jackpot', id: 'c', by: 'a', n: 1 }]);
   const two = [CREW3[0], CREW3[1]], s2 = on();
-  offer(s2, 'ping', two[0], two, 100, () => 0);
-  take(s2, 'bonk', two[1], 100);
+  offer(s2, 'jackpot', two[0], two, 100, () => 0);
+  take(s2, 'flat', two[1], 100);
   assert.deepEqual(resolve(s2, two, 100), [{ k: 'pass', by: 'a', n: 1 }]);
   assert.deepEqual(tally(s2), [{ name: 'Bo', took: 1, gave: 0 }], 'a dropped give is not counted as given');
 });
 test('solo Rats never get a give-out, and a give to the only other Rat goes at once', () => {
   const st = on();
-  assert.equal(offer(st, 'ping', CREW3[0], [CREW3[0]], 100), null);
-  assert.equal(offer(st, 'ping', CREW3[0], [CREW3[0], P('b', 'Bo', false)], 100), null, 'an offline mate is nobody');
-  const o = offer(st, 'ping', CREW3[0], CREW3.slice(0, 2), 100);
+  assert.equal(offer(st, 'jackpot', CREW3[0], [CREW3[0]], 100), null);
+  assert.equal(offer(st, 'jackpot', CREW3[0], [CREW3[0], P('b', 'Bo', false)], 100), null, 'an offline mate is nobody');
+  const o = offer(st, 'jackpot', CREW3[0], CREW3.slice(0, 2), 100);
   assert.equal(o.secs, 0); assert.equal(resolve(st, CREW3.slice(0, 2), 100)[0].id, 'b');
 });
-test('gives are paced: one in hand, a gap, a per-shift cap, and once-a-shift rules', () => {
+test('gives are paced: one in hand, a gap and a per-shift cap', () => {
   const st = on();
-  assert.ok(offer(st, 'ping', CREW3[0], CREW3, 100, () => 0));
-  assert.equal(offer(st, 'wash', CREW3[0], CREW3, 100, () => 0), null, 'one in hand');
+  assert.ok(offer(st, 'jackpot', CREW3[0], CREW3, 100, () => 0));
+  assert.equal(offer(st, 'chest', CREW3[0], CREW3, 100, () => 0), null, 'one in hand');
   resolve(st, CREW3, 200);
-  assert.equal(offer(st, 'wash', CREW3[0], CREW3, 100 + LIMITS.GIVE_GAP - 1, () => 0), null, 'the gap');
+  assert.equal(offer(st, 'chest', CREW3[0], CREW3, 100 + LIMITS.GIVE_GAP - 1, () => 0), null, 'the gap');
   let n = 1;
-  for (let t = 1000; t < 1000 + 50 * 200; t += 200) { if (offer(st, 'wash', CREW3[0], CREW3, t, () => 0)) n++; resolve(st, CREW3, t + 50); st.shift.takes.clear(); }
+  for (let t = 1000; t < 1000 + 50 * 200; t += 200) { if (offer(st, 'chest', CREW3[0], CREW3, t, () => 0)) n++; resolve(st, CREW3, t + 50); st.shift.takes.clear(); }
   assert.equal(n, LIMITS.GIVE_CAP);
-  const s2 = on();
-  assert.ok(RULE_BY_ID.shack.once);
-  assert.ok(offer(s2, 'shack', CREW3[0], CREW3, 100, () => 0));
-  assert.equal(offer(s2, 'shack', CREW3[1], CREW3, 300, () => 0), null, 'first through the door only');
 });
 test('a giver who cannot pick yet holds the clock, but not for ever', () => {
   const st = on();
-  offer(st, 'perfect', CREW3[0], CREW3, 100, () => 0);
+  offer(st, 'jackpot', CREW3[0], CREW3, 100, () => 0);
   for (let t = 100; t <= 120; t += 0.5) assert.equal(hold(st, 'a', t), true);
   assert.deepEqual(resolve(st, CREW3, 120 + LIMITS.PICK_SECS - 0.1), [], 'the pick clock started over when they came back');
   assert.equal(resolve(st, CREW3, 120 + LIMITS.PICK_SECS).length, 1);
   const s2 = on();
-  offer(s2, 'perfect', CREW3[0], CREW3, 100, () => 0);
+  offer(s2, 'jackpot', CREW3[0], CREW3, 100, () => 0);
   for (let t = 100; t <= 400; t += 0.5) hold(s2, 'a', t);
   assert.equal(resolve(s2, CREW3, 100 + LIMITS.HOLD_MAX + LIMITS.PICK_SECS).length, 1, 'bounded');
   assert.equal(hold(s2, 'a', 500), false, 'nothing in hand');
   const s3 = on();
-  offer(s3, 'perfect', CREW3[0], CREW3.slice(0, 2), 100);
+  offer(s3, 'jackpot', CREW3[0], CREW3.slice(0, 2), 100);
   assert.equal(hold(s3, 'a', 100), false, 'a give with one taker has nothing to pick');
 });
 test('the bell hands over what is still in hand', () => {
   const st = on();
-  offer(st, 'ping', CREW3[0], CREW3, 100, () => 0);
+  offer(st, 'jackpot', CREW3[0], CREW3, 100, () => 0);
   assert.equal(resolve(st, CREW3, 100.5, () => 0, true)[0].id, 'b');
 });
 
@@ -161,23 +159,52 @@ test('the bell hands over what is still in hand', () => {
 test('a Rat sitting out is never named and never earns one, and the others play on', () => {
   const st = on();
   assert.equal(setSitOut(st, 'Bo', true), true); assert.equal(sittingOut(st, 'Bo'), true);
-  assert.equal(take(st, 'bonk', CREW3[1], 100), null);
-  assert.equal(offer(st, 'ping', CREW3[1], CREW3, 100), null);
+  assert.equal(take(st, 'flat', CREW3[1], 100), null);
+  assert.equal(offer(st, 'jackpot', CREW3[1], CREW3, 100), null);
   assert.deepEqual(targets(st, CREW3[0], CREW3, 100).map(p => p.id), ['c']);
-  for (let i = 0; i < 20; i++) { const s = on({ out: ['Bo'] }); offer(s, 'ping', CREW3[0], CREW3, 100, () => i / 20); assert.equal(resolve(s, CREW3, 200)[0].id, 'c'); }
-  assert.ok(take(st, 'bonk', CREW3[0], 100), 'the mode is still on for the rest');
-  assert.equal(setSitOut(st, 'Bo', false), true); assert.ok(take(st, 'bonk', CREW3[1], 100));
+  for (let i = 0; i < 20; i++) { const s = on({ out: ['Bo'] }); offer(s, 'jackpot', CREW3[0], CREW3, 100, () => i / 20); assert.equal(resolve(s, CREW3, 200)[0].id, 'c'); }
+  assert.ok(take(st, 'flat', CREW3[0], 100), 'the mode is still on for the rest');
+  assert.equal(setSitOut(st, 'Bo', false), true); assert.ok(take(st, 'flat', CREW3[1], 100));
   assert.equal(setSitOut(st, '__proto__', true), false);
 });
 test('sitting out with a give in hand drops it', () => {
   const st = on();
-  offer(st, 'ping', CREW3[0], CREW3, 100, () => 0);
+  offer(st, 'jackpot', CREW3[0], CREW3, 100, () => 0);
   setSitOut(st, 'Ann', true);
   assert.deepEqual(resolve(st, CREW3, 200), []);
 });
 
 // ---------------------------------------------------------------- the picker and the tally
 
+test('the dragon: no round while off, a pass with no eggs is nothing, a Rat sitting out is not asked', () => {
+  const off = createState(); dragonStart(off); assert.equal(off.shift.dragon, null);
+  const st = on({ out: ['Cy'] });
+  dragonStart(st);
+  assert.equal(dragonDone(st, CREW3, 100, true), null, 'still dropping');
+  assert.equal(dragonDone(st, CREW3, 100), null); assert.equal(st.shift.dragon, null, 'no eggs: closed, silent');
+  dragonStart(st); dragonEgg(st, 'e1'); dragonEgg(st, 'e2');
+  assert.equal(dragonGone(st, 'zz', 'a'), false, 'not an egg');
+  assert.equal(dragonGone(st, 'e1', 'a'), true);
+  assert.equal(dragonDone(st, CREW3, 100), null, 'Bo has none and an egg is still out');
+  dragonGone(st, 'e2');
+  assert.deepEqual(dragonDone(st, CREW3, 100), { k: 'sip', rule: 'dragon', ids: ['b'] }, 'Ann has one, Cy sits out');
+  assert.deepEqual(tally(st), [{ name: 'Bo', took: 1, gave: 0 }]);
+});
+test('the dragon: a Rat inside the gap is skipped, and one Rat hogging the eggs saves only themself', () => {
+  const st = on();
+  take(st, 'flat', CREW3[1], 90);
+  dragonStart(st); for (const e of ['e1', 'e2', 'e3']) { dragonEgg(st, e); dragonGone(st, e, 'a'); }
+  assert.deepEqual(dragonDone(st, CREW3, 100), { k: 'sip', rule: 'dragon', ids: ['c'] });
+});
+test('the banner names who drinks, you first', () => {
+  assert.equal(takeLine('dragon', ['You', 'Bo']), 'You and Bo take a sip');
+  assert.equal(takeLine('dragon', ['Ann', 'Bo', 'Cy']), 'Ann, Bo and Cy take a sip');
+  assert.equal(takeLine('dragon', ['Bo']), 'Bo takes a sip');
+  assert.equal(takeLine('flat', 'You'), 'You take a sip');
+  assert.equal(takeLine('garyfail', ['You', 'Bo']), 'Gary is not happy. Everyone takes a sip');
+  assert.equal(takeLine('jackpot', 'Bo', 'You'), 'You give Bo a sip');
+  assert.equal(takeLine('jackpot', 'You', 'Bo'), 'Bo gives you a sip');
+});
 test('the picker steps through the names and wraps', () => {
   assert.equal(stepPick(['b', 'c', 'd'], 'b', 1), 'c'); assert.equal(stepPick(['b', 'c', 'd'], 'd', 1), 'b');
   assert.equal(stepPick(['b', 'c', 'd'], 'b', -1), 'd'); assert.equal(stepPick(['b'], 'b', 1), 'b');
@@ -234,19 +261,30 @@ test('server: anyone can turn it on, everyone is told, and the snapshot says so'
   act(rats[0], { k: 'on', v: 'yes' });
   assert.equal(crew.snapshot().mods?.drinks, undefined, 'anything but true turns it off');
 });
-test('server: a knockdown by a ball is a sip, MOW-E is a sip, and a cart is the driver\'s', () => {
+test('server: flattened by a ball, MOW-E or Gary is your sip; by a crewmate\'s cart or knife it is theirs', () => {
   const { crew, rats, act, mine, clock } = crewWith();
   act(rats[0], { k: 'on', v: true }); crew.startShift(); crew.events.length = 0;
   crew.knockDown(rats[0]);
-  assert.deepEqual(mine().at(-1), { t: 'drinks', k: 'sip', rule: 'bonk', id: rats[0].id });
+  assert.deepEqual(mine().at(-1), { t: 'drinks', k: 'sip', rule: 'flat', id: rats[0].id });
   rats[0].down = 0; crew.knockDown(rats[0]);
   assert.equal(mine().length, 1, 'not twice inside the gap');
   crew.knockDown(rats[1], 'mower');
-  assert.equal(mine().at(-1).rule, 'mowe');
+  assert.deepEqual(mine().at(-1), { t: 'drinks', k: 'sip', rule: 'flat', id: rats[1].id });
+  clock.t += LIMITS.GAP * 1000; rats[1].down = 0;
+  crew.knockDown(rats[1], 'gary');
+  assert.equal(mine().at(-1).rule, 'flat'); assert.equal(mine().length, 3);
   crew.carts.push({ i: 0, driver: rats[2].id, x: rats[0].x, z: rats[0].z });
-  clock.t += LIMITS.GAP * 1000; rats[0].down = 0;
+  rats[0].down = 0;
   crew.knockDown(rats[0], 'cart');
-  assert.deepEqual(mine().at(-1), { t: 'drinks', k: 'sip', rule: 'roadkill', id: rats[2].id }, 'the driver drinks, not the Rat on the grass');
+  assert.deepEqual(mine().at(-1), { t: 'drinks', k: 'sip', rule: 'wreck', id: rats[2].id }, 'the driver drinks, not the Rat on the grass');
+  // The knife, through the game's own swing: the one who swung drinks.
+  clock.t += LIMITS.GAP * 1000;
+  for (const r of rats) r.down = 0;
+  crew.events.push({ t: 'knife', by: rats[1].id, id: rats[0].id }); crew.knockDown(rats[0], 'knife');
+  assert.deepEqual(mine().at(-1), { t: 'drinks', k: 'sip', rule: 'wreck', id: rats[1].id });
+  const n = mine().length; rats[2].down = 0;
+  crew.knockDown(rats[2], 'knife');
+  assert.equal(mine().length, n, 'a knockdown with no swing behind it names nobody');
 });
 test('server: events from the rest of the game are read once each, across flushes', () => {
   const { crew, rats, act, run, mine } = crewWith();
@@ -258,7 +296,7 @@ test('server: events from the rest of the game are read once each, across flushe
   assert.deepEqual(mine().filter(e => e.k === 'sip'), [{ t: 'drinks', k: 'sip', rule: 'air', id: rats[1].id }]);
   run(1);
   assert.equal(mine().filter(e => e.k === 'sip').length, 1, 'once');
-  crew.events.push({ t: 'washed', by: rats[0].id, n: 4, cash: 2 });   // a hopper batch: no item id
+  crew.events.push({ t: 'washed', by: rats[0].id, id: 'gnome' }, { t: 'shack', k: 'in', id: rats[0].id });   // rules once, not now
   run(0.1);
   assert.equal(mine().filter(e => e.k === 'give').length, 0);
 });
@@ -266,30 +304,67 @@ test('server: a give is offered, the pick is taken, and the picked Rat drinks wh
   const { crew, rats, act, run, mine, st } = crewWith();
   act(rats[0], { k: 'on', v: true }); crew.startShift(); crew.events.length = 0;
   st().rand = () => 0;
-  crew.events.push({ t: 'washed', id: 'gnome', by: rats[0].id, tip: 5 });
+  crew.events.push({ t: 'chest', by: rats[0].id, fee: 9 });
   run(0.1);
   const o = mine().find(e => e.k === 'give');
-  assert.deepEqual({ by: o.by, to: o.to, rule: o.rule, secs: o.secs }, { by: rats[0].id, to: rats[1].id, rule: 'wash', secs: LIMITS.PICK_SECS });
+  assert.deepEqual({ by: o.by, to: o.to, rule: o.rule, secs: o.secs }, { by: rats[0].id, to: rats[1].id, rule: 'chest', secs: LIMITS.PICK_SECS });
   assert.equal(crew.snapshot().mods.drinks.g[0].to, rats[1].id);
   act(rats[0], { k: 'to', id: rats[2].id });
   assert.equal(crew.snapshot().mods.drinks.g[0].to, rats[2].id);
   act(rats[1], { k: 'to', id: rats[0].id });           // not Bo's to aim
   run(LIMITS.PICK_SECS);
-  assert.deepEqual(mine().find(e => e.k === 'sip'), { t: 'drinks', k: 'sip', rule: 'wash', id: rats[2].id, by: rats[0].id, n: o.n });
+  assert.deepEqual(mine().find(e => e.k === 'sip'), { t: 'drinks', k: 'sip', rule: 'chest', id: rats[2].id, by: rats[0].id, n: o.n });
   assert.equal(crew.snapshot().mods.drinks.g, undefined);
 });
-test('server: a paid ping gives the shooter one, a jackpot gives the driver one, serves give and take', () => {
+test('server: only a jackpot gives the shooter one; a plain ping, the driver and the kitchen get nothing', () => {
   const { crew, rats, act, mine, st } = crewWith();
   act(rats[0], { k: 'on', v: true }); crew.startShift(); crew.events.length = 0;
+  crew.mods.call('ping', { by: rats[0].id }, { prize: 'boost', n: 0, cart: { driver: rats[1].id } });
+  assert.equal(mine().length, 0, 'a ping that is no jackpot');
   crew.mods.call('ping', { by: rats[0].id }, { prize: 'jackpot', n: 3, cart: { driver: rats[1].id } });
-  assert.deepEqual(mine().map(e => [e.k, e.rule, e.by]), [['give', 'ping', rats[0].id], ['give', 'jackpot', rats[1].id]]);
+  assert.deepEqual(mine().map(e => [e.k, e.rule, e.by]), [['give', 'jackpot', rats[0].id]]);
   crew.mods.call('serve', rats[2], { item: 'fries', quality: 'perfect', n: 3 });
-  assert.equal(mine().at(-1).rule, 'perfect');
   crew.mods.call('serve', rats[2], { item: 'fries', quality: 'burnt', n: 0 });
-  assert.deepEqual(mine().at(-1), { t: 'drinks', k: 'sip', rule: 'burnt', id: rats[2].id });
-  crew.mods.call('serve', rats[1], { item: 'fries', quality: 'good', n: 2 });
-  assert.equal(mine().length, 4);
-  assert.equal(st().shift.pending.length, 3);
+  assert.equal(mine().length, 1);
+  assert.equal(st().shift.pending.length, 1);
+});
+// The dragon, through the game's own events: the growl, the pass, each egg let go, taken or popped.
+test('server: the dragon is announced at the growl, and whoever grabs no egg drinks when the last egg is gone', () => {
+  const { crew, rats, act, run, mine } = crewWith();
+  act(rats[0], { k: 'on', v: true }); crew.startShift(); crew.events.length = 0;
+  const ev = (...e) => { crew.events.push(...e); run(0.1); };
+  ev({ t: 'dragonwarn', dir: 1, secs: 5 });
+  assert.deepEqual(mine(), [{ t: 'drinks', k: 'dragon' }]);
+  crew.eggDrop = { at: 0, drops: [{ t: 1e12 }] };   // the dragon still has an egg to let go
+  ev({ t: 'dragon', x: 0, z: 0, dir: 1, secs: 8 });
+  assert.equal(mine().length, 1, 'the growl already said it');
+  ev({ t: 'spawn', id: 'e1', kind: 'egg' }, { t: 'spawn', id: 'e2', kind: 'egg' }, { t: 'spawn', id: 'b9', kind: 'std' });
+  crew.eggDrop = null;
+  ev({ t: 'gone', id: 'e1', by: rats[1].id }, { t: 'gone', id: 'b9', by: rats[2].id });
+  assert.equal(mine().length, 1, 'an egg is still out, and an ordinary ball is no egg');
+  ev({ t: 'gone', id: 'e2', pop: 1 });
+  assert.deepEqual(mine().at(-1), { t: 'drinks', k: 'sip', rule: 'dragon', ids: [rats[0].id, rats[2].id] });
+  run(2); assert.equal(mine().length, 2, 'once');
+});
+test('server: everyone with an egg is nobody drinking, said at once; a forced pass with no growl is still announced', () => {
+  const { crew, rats, act, run, mine } = crewWith();
+  act(rats[0], { k: 'on', v: true }); crew.startShift(); crew.events.length = 0;
+  const ev = (...e) => { crew.events.push(...e); run(0.1); };
+  ev({ t: 'dragon', x: 0, z: 0, dir: 1, secs: 8 }, ...[1, 2, 3, 4].map(i => ({ t: 'spawn', id: `e${i}`, kind: 'egg' })));
+  assert.deepEqual(mine(), [{ t: 'drinks', k: 'dragon' }]);
+  ev(...rats.map((r, i) => ({ t: 'gone', id: `e${i + 1}`, by: r.id })));
+  assert.deepEqual(mine().at(-1), { t: 'drinks', k: 'safe' }, 'the fourth egg is still out, and it no longer matters');
+});
+test('server: the bell or turning the mode off drops a dragon round, and with the mode off the dragon is nothing', () => {
+  const { crew, rats, act, run, mine, st } = crewWith();
+  crew.startShift();
+  crew.events.push({ t: 'dragonwarn' }, { t: 'dragon' }, { t: 'spawn', id: 'e1', kind: 'egg' }, { t: 'gone', id: 'e1', pop: 1 }); run(0.2);
+  assert.deepEqual(mine(), [], 'off');
+  act(rats[0], { k: 'on', v: true });
+  crew.events.push({ t: 'dragon' }, { t: 'spawn', id: 'e1', kind: 'egg' }); run(0.1);
+  assert.ok(st().shift.dragon);
+  crew.endShift(); assert.equal(st().shift.dragon, null);
+  assert.equal(crew.events.filter(e => e.t === 'drinks' && e.rule === 'dragon').length, 0, 'nobody drinks for eggs the bell took');
 });
 test('server: a failed inspection is everyone; a pass is nobody', () => {
   const { crew, rats, act, run, mine } = crewWith();
@@ -310,7 +385,7 @@ test('server: a treasure banked is a give, like a chest', () => {
 test('server: solo, nothing is ever given; the hired help never drinks', () => {
   const { crew, rats, act, mine } = crewWith({}, ['Ann']);
   act(rats[0], { k: 'on', v: true }); crew.startShift(); crew.events.length = 0;
-  crew.mods.call('serve', rats[0], { item: 'fries', quality: 'perfect', n: 3 });
+  crew.mods.call('ping', { by: rats[0].id }, { prize: 'jackpot', n: 3, cart: {} });
   crew.mods.call('knockDown', { id: 'h0', name: 'Kev', helper: true, online: 1 }, null);
   assert.deepEqual(mine(), []);
   crew.knockDown(rats[0]);
@@ -320,7 +395,7 @@ test('server: the bell settles gives, the report carries the tally, and the next
   const { crew, rats, act, st } = crewWith();
   act(rats[0], { k: 'on', v: true }); crew.startShift(); st().rand = () => 0;
   crew.knockDown(rats[2]);
-  crew.mods.call('serve', rats[0], { item: 'fries', quality: 'perfect', n: 3 });
+  crew.mods.call('ping', { by: rats[0].id }, { prize: 'jackpot', n: 3, cart: {} });
   crew.endShift();
   assert.deepEqual(crew.snapshot().mods.drinks.t, [{ name: 'Ann', took: 0, gave: 1 }, { name: 'Bo', took: 1, gave: 0 }, { name: 'Cy', took: 1, gave: 0 }]);
   crew.startShift();
@@ -332,7 +407,7 @@ test('server: turning it off mid-shift drops what was in hand, and nothing fires
   crew.knockDown(rats[1]);                              // the lobby
   assert.equal(mine().filter(e => e.k === 'sip').length, 0);
   crew.startShift(); crew.events.length = 0;
-  crew.mods.call('serve', rats[0], { item: 'fries', quality: 'perfect', n: 3 });
+  crew.mods.call('ping', { by: rats[0].id }, { prize: 'jackpot', n: 3, cart: {} });
   act(rats[1], { k: 'on', v: false });
   run(LIMITS.PICK_SECS + 1);
   assert.equal(mine().filter(e => e.k === 'sip' || e.k === 'pass').length, 0);
@@ -352,7 +427,7 @@ test('server: off and on again is no way round the caps, and junk kinds do not g
 test('server: the snapshot lists who a give can go to, so the picker offers nobody the server would refuse', () => {
   const { crew, rats, act, st } = crewWith();
   act(rats[0], { k: 'on', v: true }); crew.startShift(); st().rand = () => 0.99;
-  crew.mods.call('serve', rats[0], { item: 'fries', quality: 'perfect', n: 3 });
+  crew.mods.call('ping', { by: rats[0].id }, { prize: 'jackpot', n: 3, cart: {} });
   assert.deepEqual(crew.snapshot().mods.drinks.g[0].ok, [rats[1].id, rats[2].id]);
   crew.knockDown(rats[1]);
   assert.deepEqual(crew.snapshot().mods.drinks.g[0].ok, [rats[2].id]);
@@ -360,7 +435,7 @@ test('server: the snapshot lists who a give can go to, so the picker offers nobo
 test('server: two quick picker presses both land, and a wait holds the give', () => {
   const { crew, rats, clock, run, st } = crewWith();
   crew.input(rats[0], { a: [{ t: 'drinks', k: 'on', v: true }] }); crew.startShift(); st().rand = () => 0;
-  crew.mods.call('serve', rats[0], { item: 'fries', quality: 'perfect', n: 3 });   // aimed at Bo
+  crew.mods.call('ping', { by: rats[0].id }, { prize: 'jackpot', n: 3, cart: {} });   // aimed at Bo
   crew.input(rats[0], { a: [{ t: 'drinks', k: 'to', id: rats[2].id }] });
   clock.t += 110;
   crew.input(rats[0], { a: [{ t: 'drinks', k: 'to', id: rats[1].id }] });
@@ -377,6 +452,6 @@ test('server: junk actions are swallowed, and the game\'s own dice are never rol
   assert.equal(st().on, false);
   const a = crewWith(), b = crewWith();
   a.act(a.rats[0], { k: 'on', v: true }); a.crew.startShift(); b.crew.startShift();
-  a.crew.mods.call('serve', a.rats[0], { item: 'fries', quality: 'perfect', n: 3 }); a.run(10); b.run(10);
+  a.crew.mods.call('ping', { by: a.rats[0].id }, { prize: 'jackpot', n: 3, cart: {} }); a.run(10); b.run(10);
   assert.equal(a.crew.rng(), b.crew.rng(), 'the seeded range is the same range with the mode on');
 });

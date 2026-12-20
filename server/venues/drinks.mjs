@@ -1,16 +1,18 @@
 // The drinking game, server side (web/js/drinks/rules.js has the rules and the pacing). A venue module, so crew.mjs is
-// untouched. It only listens: every trigger is something the game already does (a knockdown, a cart ping, a serve, an
-// event some other code pushed). It never changes a ball, the cash, a timer or a goal, so with the mode off (the
+// untouched. It only listens: every trigger is something the game already does (a knockdown, a cart jackpot, the
+// dragon's eggs, an event some other code pushed). It never changes a ball, the cash, a timer or a goal, so with the mode off (the
 // default) the game is exactly the game, and with it on the only thing added is `drinks` events and a small snapshot.
 //
 // Saved as save.mods.drinks: { on, out }. A save without the key loads with the mode off and nobody sitting out.
 // Actions are { t: 'drinks', k }: `on` (v: turn the mode on or off, crew-wide), `out` (v: I am sitting this out),
-// `to` (id: the Rat my give-out is aimed at), `wait` (I cannot pick yet: hold my give's clock). Events are { t: 'drinks', k }: `on`, `out`, `give` (an offer opened),
-// `sip` (somebody drinks: id or ids, by if it was given), `pass` (a give-out nobody could take).
-import { createState, freshShift, toSaved, take, takeAll, offer, choose, hold, resolve, tally, targets, setSitOut, sittingOut } from '../../web/js/drinks/rules.js';
+// `to` (id: the Rat my give-out is aimed at), `wait` (I cannot pick yet: hold my give's clock), and the dev-only `force`
+// (rule: that rule fires for me now; needs RR_DEV). Events are { t: 'drinks', k }: `on`, `out`, `give` (an offer
+// opened), `sip` (somebody drinks: id or ids, by if it was given), `pass` (a give-out nobody could take), `dragon` (the
+// dragon is coming: grab an egg) and `safe` (everyone got one, nobody drinks).
+import { RULE_BY_ID, createState, freshShift, toSaved, take, takeAll, offer, choose, hold, resolve, tally, targets, setSitOut, sittingOut, dragonStart, dragonEgg, dragonGone, dragonDone } from '../../web/js/drinks/rules.js';
 
 const say = (crew, e) => crew.events.push({ t: 'drinks', ...e });
-const KINDS = new Set(['on', 'out', 'to', 'wait']);
+const KINDS = new Set(['on', 'out', 'to', 'wait', 'force']);
 // The picker's aim is an absolute target sent on every press, so quick presses must all land: `to` is barely limited.
 // It changes one field and says nothing to the crew, so it costs nothing to take them all.
 const RATE = 0.4, RATE_BY = { to: 0 };   // seconds between two actions of one kind from one Rat
@@ -44,11 +46,21 @@ function read(crew, st, list) {
     const e = list[st.at];
     if (!live(crew, st) || !e || e.t === 'drinks') continue;
     if (e.t === 'gasp') took(crew, st, 'air', crew.players.get(e.id));
-    else if (e.t === 'washed' && e.id != null) gave(crew, st, 'wash', crew.players.get(e.by));   // a named thing, not a hopper batch
     else if (e.t === 'chest' || (e.t === 'treasure' && e.phase === 'banked')) gave(crew, st, 'chest', crew.players.get(e.by));
-    else if (e.t === 'shack' && e.k === 'in') gave(crew, st, 'shack', crew.players.get(e.id));
     else if (e.t === 'verdict' && e.fails > 1) { const m = takeAll(st, 'garyfail', rats(crew), secs(crew)); if (m) say(crew, m); }
+    // The dragon: the growl is the warning (a forced pass has none), the pass opens the round, and its eggs are
+    // followed by ball id from the moment each is let go to the moment a Rat takes it or it pops.
+    else if (e.t === 'dragonwarn') { st.warned = true; say(crew, { k: 'dragon' }); }
+    else if (e.t === 'dragon') { if (!st.warned) say(crew, { k: 'dragon' }); st.warned = false; dragonStart(st); }
+    else if (e.t === 'spawn' && e.kind === 'egg') dragonEgg(st, e.id);
+    else if (e.t === 'gone' && st.shift.dragon) { const p = crew.players.get(e.by); dragonGone(st, e.id, p && !p.helper ? p.id : null); }
   }
+}
+// The knife's swing is the event pushed just before its knockdown: it names who swung.
+function knifer(crew, p) {
+  const ev = crew.events;
+  for (let i = ev.length - 1; i >= 0 && i >= ev.length - 4; i--) if (ev[i].t === 'knife' && ev[i].id === p.id) return crew.players.get(ev[i].by);
+  return null;
 }
 // The knock event does not say who was driving: the nearest driven cart is the one that did it.
 function driverNear(crew, p) {
@@ -73,37 +85,36 @@ export default {
 
   init(crew, saved) { return { ...createState(saved), clock: new Map(), list: null, at: 0, last: null }; },
 
-  startShift(crew, st) { st.shift = freshShift(); st.last = null; st.clock.clear(); },
+  startShift(crew, st) { st.shift = freshShift(); st.last = null; st.warned = false; st.clock.clear(); },
 
   tick(crew, st) {
     scan(crew, st);
-    if (st.on) settle(crew, st);
+    if (!st.on) return;
+    settle(crew, st);
+    if (st.shift.dragon) { const m = dragonDone(st, rats(crew), secs(crew), !!crew.eggDrop); if (m) say(crew, m); }
   },
 
-  // The bell: gives still in hand are handed over, and the tally is kept for the report.
+  // The bell: gives still in hand are handed over, and the tally is kept for the report. An open dragon round is
+  // dropped: nobody drinks for eggs the bell took.
   endShift(crew, st) {
     scan(crew, st);
+    st.shift.dragon = null;
     if (!st.on) return;
     settle(crew, st, true);
     st.last = tally(st);
   },
 
+  // Flattened by anything but a crewmate: you drink. Flattened by a crewmate (their cart, their knife): they do.
   knockDown(crew, st, p, by) {
     if (!live(crew, st) || p.helper) return;
-    if (by == null) took(crew, st, 'bonk', p);
-    else if (by === 'mower') took(crew, st, 'mowe', p);
-    else if (by === 'cart') took(crew, st, 'roadkill', driverNear(crew, p));
+    if (by === 'cart') took(crew, st, 'wreck', driverNear(crew, p));
+    else if (by === 'knife') took(crew, st, 'wreck', knifer(crew, p));
+    else took(crew, st, 'flat', p);
   },
 
-  // A paid ping: the shooter earns one, and on a jackpot so does whoever is driving.
-  ping(crew, st, b, { prize, cart }) {
-    gave(crew, st, 'ping', crew.players.get(b.by));
-    if (prize === 'jackpot' && cart?.driver && cart.driver !== b.by) gave(crew, st, 'jackpot', crew.players.get(cart.driver));
-  },
-
-  serve(crew, st, p, { quality }) {
-    if (quality === 'perfect') gave(crew, st, 'perfect', p);
-    else if (quality === 'burnt') took(crew, st, 'burnt', p);
+  // A paid ping that comes up JACKPOT: the shooter earns one to hand out.
+  ping(crew, st, b, { prize }) {
+    if (prize === 'jackpot') gave(crew, st, 'jackpot', crew.players.get(b.by));
   },
 
   input(crew, st, p, a) {
@@ -114,7 +125,7 @@ export default {
       const on = a.v === true;
       if (on === st.on) return true;
       st.on = on;
-      if (!on) { st.shift.pending = []; st.last = null; }   // off is off at once: nothing in hand. The caps stay, so off-and-on is no way round them
+      if (!on) { st.shift.pending = []; st.shift.dragon = null; st.last = null; }   // off is off at once: nothing in hand. The caps stay, so off-and-on is no way round them
       crew.dirty = true;
       say(crew, { k: 'on', v: on, by: p.id });
     } else if (a.k === 'out') {
@@ -125,6 +136,10 @@ export default {
       if (live(crew, st) && typeof a.id === 'string') choose(st, p.id, a.id, rats(crew), now);   // the snapshot's g[].to carries it
     } else if (a.k === 'wait') {
       if (live(crew, st)) hold(st, p.id, now);   // the giver's buttons are busy (an overlay, a card): the pick clock waits, bounded
+    } else if (a.k === 'force') {
+      // Dev only (RR_DEV, never in the manifest): scripts/drinks-check.mjs fires a rule for the sender.
+      const r = process.env.RR_DEV ? RULE_BY_ID[a.rule] : null;
+      if (r?.kind === 'give') gave(crew, st, r.id, p); else if (r && !r.crew && r.id !== 'dragon') took(crew, st, r.id, p);
     }
     return true;
   },
