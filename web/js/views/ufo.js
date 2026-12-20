@@ -26,7 +26,7 @@ export default {
     let kit = null, loading = null, failed = false, inScene = false, shown = true;
     let v = null, ph = '', claim = null, goneT = 0;           // v: the visit as last heard, its clock run on between snapshots
     let sx = 0, sz = 0, have = false, spin = 0, stampT = 0, deskK = 0;
-    let fade = 0, veil = null, hum = null, chip = null, chipText = '';
+    let fade = 0, veil = null, hum = null, chip = null, chipText = '', heardT = 0;   // heardT: seconds since the server last spoke of the visit
     const pose = { x: 0, y: 0, z: 0, on: false };
 
     function load() {
@@ -60,7 +60,7 @@ export default {
       if (kit && inScene) { ctx.scene.remove(kit.group); inScene = false; }
       if (kit) for (const m of [kit.saucer, kit.beam, kit.shadow, kit.desk]) m.visible = false;
       hum?.set(0); setFade(0); setChip('');
-      v = null; ph = ''; claim = null; have = false; deskK = 0;
+      v = null; ph = ''; claim = null; have = false; deskK = 0; heardT = 0;
     }
     const mine = () => !!v && v.id === me.id;
     const riding = () => mine() && (ph === 'beam' || ph === 'carry' || ph === 'lower');
@@ -69,8 +69,9 @@ export default {
     // drop from that moment, so my own copy goes there too (as views/shack.js does at its door).
     function enter(next) {
       const was = ph; ph = next;
-      if (next === 'carry' && mine()) { me.x = UFO.DROP.x; me.z = UFO.DROP.z; }
-      if (next === 'lower' && mine() && was !== 'carry') { me.x = UFO.DROP.x; me.z = UFO.DROP.z; }
+      // (A stalled link can skip phases: whichever comes first after the beam does the move.)
+      const moved = was === 'carry' || was === 'lower' || was === 'claim' || was === 'done';
+      if (mine() && was !== '' && !moved && (next === 'carry' || next === 'lower' || next === 'claim')) { me.x = UFO.DROP.x; me.z = UFO.DROP.z; }
       if (next === 'beam') ctx.SFX?.boing?.();
       if (next === 'claim' && mine()) ctx.chevron?.(UFO.TABLE.x, UFO.TABLE.z, 10);
     }
@@ -79,7 +80,7 @@ export default {
       show(on) { shown = on; if (!on) clear(); },
       onSnapshot(s, m) {
         if (!m || !shown) { if (v && (goneT += 1) > 3) clear(); return; }   // a few quiet snapshots, not one dropped one
-        goneT = 0;
+        goneT = 0; heardT = 0;
         load();
         const first = !v;
         v ??= { ph: '', t: 0, ox: 0, oz: 0, id: null };
@@ -110,6 +111,8 @@ export default {
       tick(dt, t) {
         if (!v) { if (fade > 0) setFade(fade - dt / FADE); return; }
         v.t += dt;
+        // The link dropped mid-visit: never leave my Rat held by a visit nobody is running. The next snapshot rebuilds it.
+        if ((heardT += dt) > 4) { clear(); return; }
         const quiet = still();
         // The black, for a Rat whose view is never moved: down at the end of the beam, up again on the ground.
         if (riding() && quiet) setFade(ph === 'beam' ? (v.t - (UFO.BEAM - 0.7)) / 0.5 : ph === 'carry' ? 1 : 1 - (v.t - 0.2) / 0.6);

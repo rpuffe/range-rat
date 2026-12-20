@@ -44,6 +44,7 @@ export const UFO = Object.freeze({
   CAP: 250,           // m: the most mileage a claim pays
   RATE_BV: 0.1,       // ball values paid per metre walked (so a full claim is 25 balls' worth)
   WITNESS_BV: 3,      // ball values per witness statement
+  WITNESSES: 3,       // statements a claim takes (a full crew less the claimant: leaving and rejoining earns nothing more)
   STEP: 14,           // m/s: mileage never counts faster than this (a sprint in carbon spikes is about 13)
   CLAIM_NO: 417,      // the first claim's number
 });
@@ -172,7 +173,7 @@ export function stepClaim(c, p, dt) {
   return r;
 }
 export const canFile = (c, p) => !!c && !c.filed && c.paid == null && p.id === c.by && nearTable(p);
-export const canWitness = (c, p) => !!c && c.filed && c.paid == null && p.id !== c.by && !c.wit.includes(p.id) && nearTable(p);
+export const canWitness = (c, p) => !!c && c.filed && c.paid == null && p.id !== c.by && !c.wit.includes(p.id) && c.wit.length < UFO.WITNESSES && nearTable(p);
 
 // ---- where things are, for the view --------------------------------------------------------------------------------
 // The saucer's pose `out` = { x, y, z, on }. v: { ph, t, ox, oz }; (tx, tz): where the pick stands now (seek).

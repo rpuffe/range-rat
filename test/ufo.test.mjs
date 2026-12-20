@@ -189,7 +189,10 @@ test('only the claimant files, at the table; only others witness, once each, aft
   assert.ok(canWitness(c, { id: 'b', ...at }) && !canWitness(c, { id: 'a', ...at }));
   c.wit.push('b');
   assert.ok(!canWitness(c, { id: 'b', ...at }));
-  c.paid = 4;
+  assert.ok(canWitness(c, { id: 'c', ...at }));
+  c.wit.push('c', 'd');
+  assert.ok(!canWitness(c, { id: 'e', ...at }), 'three statements is a full crew: a rejoin earns nothing more');
+  c.wit.length = 1; c.paid = 4;
   assert.ok(!canWitness(c, { id: 'c', ...at }), 'closed');
 });
 
@@ -338,6 +341,38 @@ test('the bell mid-carry leaves the Rat on the ground at the back, and mid-claim
   assert.equal(paid.why, 'bell'); assert.equal(paid.cash, mileagePay(m, b.crew.valueNow().bv));
   assert.ok(b.crew.cash >= Math.round((cash + paid.cash) * 100) / 100 - 1e-9);
   assert.ok(b.crew.report, 'the report is dealt as on any day');
+});
+
+test('a pause that begins mid-carry never holds the Rat: they are still set down, and the claim waits', () => {
+  const { crew, rats: [p], st, run, due } = crewWith();
+  due(); run(UFO.ARRIVE + UFO.SEEK + UFO.BEAM + 1);
+  assert.equal(st().visit.ph, 'carry');
+  crew.lastBucket = { phase: 'huddle' };   // the Last Bucket begins: the clock holds from here
+  assert.equal(crew.paused(), true);
+  const tick = secs => { for (let i = 0; i < secs * 20; i++) ufoMod.tick(crew, st(), 0.05); };
+  tick(UFO.CARRY + UFO.LOWER + 1);
+  assert.equal(st().visit.ph, 'claim');
+  assert.equal(ufoMod.clamp(crew, st(), p), false, 'free to walk to the huddle');
+  const t = st().visit.t; tick(5);
+  assert.equal(st().visit.t, t, 'the claim itself waits with the clock');
+});
+
+test('while the saucer is over the range no customer ball flattens anyone, and the dragon waits', () => {
+  const { crew, st, run, due } = crewWith();
+  due(); run(UFO.ARRIVE + 1);
+  assert.ok(crew.lookUntil > crew.custT, 'everybody looks up');
+  assert.ok(crew.now() - crew.storyAt < 1000);
+});
+
+test('a claim paid at the bays still has its row on the report', () => {
+  const { crew, rats: [p], st, act, walk, toClaim } = crewWith();
+  toClaim();
+  walk(p, UFO.TABLE.x, UFO.TABLE.z + 1.5); act(p, { k: 'file' });
+  walk(p, UFO.DROP.x, UFO.HOME_Z + 1);
+  for (let i = 0; i < (UFO.DONE + 1) * 20; i++) crew.tick(0.05);
+  assert.equal(st().visit, null);
+  const rows = ufoMod.reportRows(crew, st());
+  assert.equal(rows.length, 1); assert.ok(rows[0].cash > 0); assert.match(rows[0].text, /^Claim 00417: mileage \d+ m$/);
 });
 
 test('it keeps off Gary, MOW-E and the finale, and waits out whatever is live', () => {

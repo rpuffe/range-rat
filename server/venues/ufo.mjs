@@ -14,6 +14,7 @@ const say = (crew, e) => crew.events.push({ t: 'ufo', ...e });
 const int = (v, d = 0) => (Number.isInteger(v) && v >= 0 ? v : d);
 const inShack = (crew, p) => !!crew.mods.state('shack')?.in?.has(p.id);
 const bv = crew => crew.valueNow().bv;
+const SKY = new Set(['arrive', 'seek', 'beam', 'carry', 'lower']);   // the saucer is over the range
 
 // Another module's event is on today (its whole day), or live right now.
 const eventDay = crew => !!crew.memoEvent || !!crew.mods.state('goldrush')?.which || !!crew.mods.state('tourney')?.on;
@@ -49,7 +50,6 @@ function begin(crew, st) {
   const on = crew.online(), x = on.length ? on.reduce((a, p) => a + p.x, 0) / on.length : 0;
   st.visit = newVisit(x, UFO.CLAIM_NO + st.n);
   st.last = crew.day; st.n++;
-  st.paid = 0;
   crew.dirty = true;
   say(crew, { k: 'warn' });
 }
@@ -60,8 +60,8 @@ function settle(crew, st, why) {
   const p = crew.players.get(c.by), amount = c.filed ? mileagePay(c.m, bv(crew)) : 0;
   c.paid = amount;
   pay(crew, p, amount);
-  st.paid = cents((st.paid ?? 0) + amount);
   say(crew, { k: 'paid', by: c.by, name: p?.name ?? 'A Rat', m: Math.round(c.m), cash: amount, why, filed: c.filed });
+  st.row = reportRow(c, amount);
   if (why === 'home') { v.ph = 'done'; v.t = 0; }
 }
 
@@ -92,17 +92,26 @@ export default {
 
   init(crew, saved) {
     const s = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
-    return { last: int(s.last), n: int(s.n), plan: null, visit: null, paid: 0, row: null, devPick: null };
+    return { last: int(s.last), n: int(s.n), plan: null, visit: null, row: null, devPick: null };
   },
 
   startShift(crew, st) {
-    st.visit = null; st.row = null; st.paid = 0; st.devPick = null;
+    st.visit = null; st.row = null; st.devPick = null;
     if (st.last > crew.day) st.last = 0;   // a save edited backwards: never hold the visits off for ever
     st.plan = visitDue(crew.todayKey, crew.day, st.last, dayFacts(crew)) ? { at: planAt(crew.todayKey, crew.day, crew.shiftSecs), done: false } : null;
   },
 
   tick(crew, st, dt) {
-    if (st.visit) { if (crew.working()) step(crew, st, dt); return; }
+    const v = st.visit;
+    if (v) {
+      // A Rat in the beam is always set down: a held phase runs on even while the clock holds (a venue reveal, the
+      // Last Bucket beginning mid-shift), or the hold would last as long as the pause and could stall the finale.
+      if (crew.phase === 'shift' && (crew.working() || HOLDS.has(v.ph))) step(crew, st, dt);
+      // Everybody looks up: until the Rat is on the ground no customer's ball flattens anyone (the Deck Cam's rule,
+      // crew.lookUntil), so the pick cannot be knocked flat while held. And the dragon waits its turn (it reads storyAt).
+      if (st.visit && SKY.has(st.visit.ph)) { crew.lookUntil = Math.max(crew.lookUntil ?? 0, (crew.custT ?? 0) + 1); crew.storyAt = crew.now(); }
+      return;
+    }
     if (st.plan && !st.plan.done && planStep(st.plan, momentFacts(crew)) === 'go') begin(crew, st);
   },
 
@@ -110,7 +119,7 @@ export default {
   endShift(crew, st) {
     const v = st.visit;
     if (!v) return;
-    if (v.claim) { settle(crew, st, 'bell'); st.row = reportRow(v.claim, v.claim.paid ?? 0); }
+    if (v.claim) settle(crew, st, 'bell');
     st.visit = null; crew.dirty = true;
     say(crew, { k: 'end' });
   },
@@ -136,7 +145,7 @@ export default {
       say(crew, { k: 'file', id: p.id, name: p.name, no: c.no });
     } else if (a.k === 'sign' && canWitness(c, p)) {
       const fee = witnessFee(bv(crew));
-      c.wit.push(p.id); pay(crew, p, fee); st.paid = cents((st.paid ?? 0) + fee);
+      c.wit.push(p.id); pay(crew, p, fee);
       say(crew, { k: 'sign', id: p.id, name: p.name, cash: fee });
     }
     return true;
