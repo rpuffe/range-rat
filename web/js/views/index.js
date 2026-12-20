@@ -65,6 +65,7 @@ import spraymarks from './spraymarks.js';   // fb4-spray: a drop over everything
 import secrets from './secrets.js';   // fb4 secrets: the hidden props for three finds (story.js FIND_SPOTS)
 import ratsq from './ratsq.js';   // Range Rat²: the mouse hole under the Rat Cabin (ratsq/layout.js)
 import shack from './shack.js';   // the Rat Shack: the inside of the Rat Cabin (shack/rules.js)
+import ufo from './ufo.js';   // the Visitors: the saucer, the beam and the claims desk (uforules.js)
 import living from './living.js';   // the Living World: wildlife, breeze, customers with personalities, little moments (living/)
 
 export const VIEWS = [
@@ -100,6 +101,7 @@ export const VIEWS = [
   upgrades,
   spraymarks,
   secrets,
+  ufo,
   living,
 ];
 

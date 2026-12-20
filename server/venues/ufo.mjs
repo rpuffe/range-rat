@@ -67,7 +67,8 @@ function settle(crew, st, why) {
 
 function step(crew, st, dt) {
   const v = st.visit;
-  for (const what of stepVisit(v, dt, { cands: cands(crew), key: crew.todayKey, day: crew.day })) {
+  const all = cands(crew);
+  for (const what of stepVisit(v, dt, { cands: st.devPick ? all.filter(c => c.id === st.devPick) : all, key: crew.todayKey, day: crew.day })) {
     const p = v.id ? crew.players.get(v.id) : null;
     if (what === 'pick') say(crew, { k: 'pick', id: v.id, name: p?.name ?? 'A Rat' });
     else if (what === 'lost') say(crew, { k: 'lost' });
@@ -91,11 +92,11 @@ export default {
 
   init(crew, saved) {
     const s = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
-    return { last: int(s.last), n: int(s.n), plan: null, visit: null, paid: 0, row: null };
+    return { last: int(s.last), n: int(s.n), plan: null, visit: null, paid: 0, row: null, devPick: null };
   },
 
   startShift(crew, st) {
-    st.visit = null; st.row = null; st.paid = 0;
+    st.visit = null; st.row = null; st.paid = 0; st.devPick = null;
     if (st.last > crew.day) st.last = 0;   // a save edited backwards: never hold the visits off for ever
     st.plan = visitDue(crew.todayKey, crew.day, st.last, dayFacts(crew)) ? { at: planAt(crew.todayKey, crew.day, crew.shiftSecs), done: false } : null;
   },
@@ -128,7 +129,7 @@ export default {
     if (now - (p.ufoAt ?? 0) < 400) return true;   // a held button cannot flood the events
     p.ufoAt = now;
     // Dev only (RR_DEV, never in the manifest): scripts/ufo-check.mjs starts a visit now.
-    if (a.k === 'force') { if (process.env.RR_DEV && !v && crew.phase === 'shift') { if (st.plan) st.plan.done = true; begin(crew, st); if (a.fast) st.visit.t = UFO.ARRIVE - 1.5; } return true; }
+    if (a.k === 'force') { if (process.env.RR_DEV && !v && crew.phase === 'shift') { if (st.plan) st.plan.done = true; begin(crew, st); st.devPick = typeof a.pick === 'string' ? a.pick : null; if (a.fast) st.visit.t = UFO.ARRIVE - 1.5; } return true; }
     if (!c || v.ph !== 'claim' || !(p.online > 0) || p.down > 0 || crew.driving(p)) return true;
     if (a.k === 'file' && canFile(c, p)) {
       c.filed = true; c.x = p.x; c.z = p.z; crew.dirty = true;

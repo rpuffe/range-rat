@@ -174,7 +174,7 @@ test('mileage counts walking only, stops at the cap, and pays by the metre', () 
   { const k = newClaim('k', 1); k.filed = true; k.x = 0; k.z = -100; for (let i = 1; i <= 40; i++) { stepClaim(k, { x: 0, z: -100 + i * 1.2, onFoot: true }, 0.05); for (let j = 0; j < 4; j++) stepClaim(k, { x: 0, z: -100 + i * 1.2, onFoot: true }, 0.05); } assert.ok(Math.abs(k.m - 48) < 1e-6, 'a sprint reported in steps counts in full'); }
   assert.equal(c.m, UFO.CAP); assert.equal(capped, 1);
   assert.equal(stepClaim(c, { x: 0, z: UFO.HOME_Z + 1, onFoot: true }, 0.05), 'home');
-  assert.equal(mileagePay(100, 1), 20); assert.equal(mileagePay(9999, 1), UFO.CAP * ratePerM(1)); assert.equal(mileagePay(-5, 1), 0);
+  assert.equal(mileagePay(100, 1), 10); assert.equal(mileagePay(9999, 1), UFO.CAP * ratePerM(1)); assert.equal(mileagePay(-5, 1), 0);
   assert.ok(witnessFee(0.01) >= 1 && ratePerM(0.001) >= 0.01, 'never nothing');
   assert.equal(claimNo(417), '00417');
 });

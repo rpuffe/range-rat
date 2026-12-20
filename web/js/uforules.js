@@ -42,8 +42,8 @@ export const UFO = Object.freeze({
   TABLE: Object.freeze({ x: 8, z: -181.5, r: 3.6 }),   // the adjuster's folding table, facing the bays
   HOME_Z: -12,        // the claim is paid once the claimant is this close to the bays
   CAP: 250,           // m: the most mileage a claim pays
-  RATE_BV: 0.2,       // ball values paid per metre walked (so a full claim is 50 balls' worth)
-  WITNESS_BV: 5,      // ball values per witness statement
+  RATE_BV: 0.1,       // ball values paid per metre walked (so a full claim is 25 balls' worth)
+  WITNESS_BV: 3,      // ball values per witness statement
   STEP: 14,           // m/s: mileage never counts faster than this (a sprint in carbon spikes is about 13)
   CLAIM_NO: 417,      // the first claim's number
 });
