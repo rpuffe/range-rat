@@ -580,7 +580,11 @@ crew does not finish ends at `SAFE_BY_N` or the bell: MOW-E shakes the rest
 off, is tame all the same, and `bossPayout` pays no bounty and no gold. A
 knockdown no armour saved puts `REGUNK` spray-seconds back on the meter.
 `GUNK_BY_N` is the spray the crew needs. MOW-E 2.0 wears `ENCORE_GUNK`
-times as much.
+times as much. The server washes with `capped`: the meter cannot empty
+faster than `MIN_SECS`, however many Rats spray and whatever the nozzle.
+The hired help draw no clumps and their knockdowns do not count against
+the clean bonus. The view builds `BEAMS_MAX` laser strips: raise it with
+`beamCount`.
 
 The boss is drawn `FIGHT.SIZE` times the pet (1.6, 1.75, 1.9). The lane's
 half width (`KNOCK_R`), the washer's extra reach (`BODY_R`) and the ground

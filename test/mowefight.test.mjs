@@ -4,6 +4,7 @@
 // scripts/bots/mowefight.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { BOSS, FIGHT, BOSS_LINES, newBoss, stepBoss, washGunk, regunk, bossSnap, bossBoard, bossPayout, stageOf, lobExtras, beamCount, beamOffsets,
   inSpin, inShot, gunkSecs, fightSecs, h01 } from '../web/js/mowe.js';
 import { bossBarSpec } from '../web/js/bossbar.js';
@@ -169,6 +170,18 @@ test('the pace: however many sprayers and whatever the nozzle, the meter cannot 
   assert.equal(s.shook, false); assert.ok(t >= FIGHT.MIN_SECS - FIGHT.ROOM - 0.2 && t <= FIGHT.MIN_SECS + 1, `${t.toFixed(1)} s`);
   assert.ok(Math.abs(s.by.r0 - s.by.r3) <= DT * 2 + 1e-6 && s.by.r0 > 20, 'every Rat is credited with all of their spray');
   const u = fight(4); washGunk(u, gunkSecs(4), 'a'); assert.equal(u.phase, 'tamed', 'uncapped (a test\'s own wash) is unchanged');
+});
+
+test('every beam the rules fire is one the view can draw; the hired help draw no clumps and cost no clean bonus', async () => {
+  const { BEAMS_MAX } = await import('../web/js/mowe.js');
+  for (let st = 1; st <= 3; st++) for (let n = 1; n <= 6; n++) assert.ok(beamCount(st, n) <= BEAMS_MAX && beamOffsets(beamCount(st, n)).length === beamCount(st, n));
+  assert.match(readFileSync(new URL('../web/js/mower.js', import.meta.url), 'utf8'), /beams = Array\.from\(\{ length: BEAMS_MAX \}/);
+  const s = fight(2); const rat = { id: 'a', x: s.x + 30, z: s.z, online: true }, help = { id: 'h', x: s.x - 30, z: s.z, online: true, helper: true };
+  let t = 0; while (!s.shots.length && t < 60) { stepBoss(s, DT, { rats: [rat, help] }); t += DT; }
+  assert.ok(s.shots.length, 'a volley flew'); assert.ok(s.shots.every(sh => Math.hypot(sh.x - help.x, sh.z - help.z) > FIGHT.LOB_R), 'none was aimed at the helper');
+  const u = fight(2); const k0 = u.knocks; let hits = 0;
+  for (let i = 0; i < 2400 && u.phase === 'hunt'; i++) hits += stepBoss(u, DT, { rats: [{ id: 'h', x: u.x + 1, z: u.z, online: true, helper: true }] }).hits.length;
+  assert.ok(hits > 5, 'a helper underfoot is flattened'); assert.equal(u.knocks, k0, 'and is not the crew\'s knockdown');
 });
 
 test('the snapshot, the Board and the boss bar say what it is doing and how far along it is', () => {

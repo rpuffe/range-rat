@@ -2,7 +2,7 @@
 import { mowerKit } from './mowekit.js';
 import * as SET from './settings.js';
 import * as THREE from 'three';
-import { BOSS, FIGHT, BOSS_LINES, WHISTLE } from './mowe.js';
+import { BOSS, FIGHT, BEAMS_MAX, BOSS_LINES, WHISTLE } from './mowe.js';
 import { bossBarTick } from './bossbar.js';
 import * as SFX from './sfx.js';
 
@@ -29,10 +29,10 @@ export function createMower({ scene, confetti = null, camera = null }) {
   { const m4 = new THREE.Matrix4(); BOSS.LANES.forEach((z, i) => { m4.makeTranslation((BOSS.X0 + BOSS.X1) / 2, 0.045, z); hazLanes.setMatrixAt(i, m4); }); }
   hazLanes.visible = false; hazLanes.renderOrder = 2; hazLanes.frustumCulled = false; hazLanes.name = 'mowe-hazard'; scene.add(hazLanes);
 
-  // The laser: up to three flat red strips along the ground (the real danger zone: BOSS.LASER_HALF each side), gold
-// while it aims, solid when the aim locks, white-hot when it fires. 3 meshes, hidden unless used.
+  // The laser: up to BEAMS_MAX flat red strips along the ground (the real danger zone: BOSS.LASER_HALF each side), gold
+// while it aims, solid when the aim locks, white-hot when it fires. One mesh a beam, hidden unless used (test/mowefight.test.mjs pins the count to the rules).
 const beamMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0.35, depthWrite: false });
-const beams = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 1), beamMat); m.visible = false; m.frustumCulled = false; m.renderOrder = 3; m.name = 'mowe-beam'; scene.add(m); return m; });
+const beams = Array.from({ length: BEAMS_MAX }, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 1), beamMat); m.visible = false; m.frustumCulled = false; m.renderOrder = 3; m.name = 'mowe-beam'; scene.add(m); return m; });
 // The charge uses the same yaw and half-width as the collision check. Show a
 // striped lane even to players who aren't the target. It stops tracking on lock.
 const stripe = document.createElement('canvas'); stripe.width = stripe.height = 64;
@@ -177,17 +177,19 @@ function beamsTick(t) {
       if (earAt && Math.hypot(earAt.x - cur.x, earAt.z - cur.z) <= sp.r) inZone = true;
     }
     for (const f of flying) f.seen = false;
+    if (!fight) for (const f of flying) f.id = 0;   // the fight is over: what was in the air just goes, no bursts over the jingle
+    let fired = false;
     if (shots) for (const sh of shots) {
       let f = slot(sh[0]);
-      if (!f) { f = slot(0); if (!f) continue; f.id = sh[0]; f.ox = cur.x; f.oz = cur.z; f.x = sh[1]; f.z = sh[2]; f.t = sh[3]; f.T = sh[4] || 1; SFX.lobFire?.(); }
+      if (!f) { f = slot(0); if (!f) continue; f.id = sh[0]; f.ox = cur.x; f.oz = cur.z; f.x = sh[1]; f.z = sh[2]; f.t = sh[3]; f.T = sh[4] || 1; if (!fired) { fired = true; SFX.lobFire?.(); } }
       else if (Math.abs(f.t - sh[3]) > 0.2) f.t = sh[3];
       f.seen = true;
     }
     let c = 0;
     for (const f of flying) {
       if (!f.id) continue;
-      f.t -= dt;
-      if (!f.seen || f.t <= -0.25) {   // it came down
+      f.t = Math.max(0, f.t - dt);
+      if (!f.seen) {   // the server says it came down (a clump still listed in a stalled snapshot waits on the ground)
         f.id = 0;
         confetti?.burst(f.x, 0.4, f.z, { n: 9, secs: 1.1, speed: 3.2, up: 4.5, tint: 0x66752a });
         const d = earAt ? Math.hypot(earAt.x - f.x, earAt.z - f.z) : 99;
@@ -347,7 +349,7 @@ function beamsTick(t) {
           if (tp) { a[0] = cur.x; a[1] = 1.4; a[2] = cur.z; a[3] = tp.x; a[4] = 1.0; a[5] = tp.z; scanGeo.attributes.position.needsUpdate = true; scanMat.opacity = 0.55 + 0.4 * Math.abs(Math.sin(t * 7)); }
           else scan.visible = false;
         }
-        { const on = hunted || inZone; if (edge && (on || lastEdge)) { lastEdge = on; edge.style.opacity = on ? String(0.55 + 0.45 * Math.abs(Math.sin(t * (inZone ? 11 : 6)))) : '0'; } }
+        { const on = hunted || inZone; if (edge && (on || lastEdge)) { lastEdge = on; edge.style.opacity = !on ? '0' : calm ? '0.8' : String(0.55 + 0.45 * Math.abs(Math.sin(t * (inZone ? 11 : 6)))); } }
         if (snap.phase === 'hunt') {
           if (snap.mode === 'charge' && snap.moving) kick(0.14, cur.x, cur.z, 10);
           if (snap.spin?.on) kick(0.3, cur.x, cur.z, 12);

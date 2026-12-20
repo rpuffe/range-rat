@@ -78,6 +78,7 @@ export const BOSS = {
 //   cough    it stands and splutters: the breather.
 // Every attack is locked by the server before it can hit, and shown for its whole warning. No RNG: the extra clumps are
 // placed by h01, a hash of the volley's number, so the shared rng and every seeded test are left alone.
+export const BEAMS_MAX = 5;   // the widest fan beamCount gives: the view builds this many strips
 export const FIGHT = {
   SIZE: [1.6, 1.75, 1.9],       // how big it is drawn, by stage (the pet is 1)
   STAGE_AT: [0.66, 0.33],       // gunk left: stage 2 at two thirds, stage 3 (enraged) at one third...
@@ -99,7 +100,7 @@ export const FIGHT = {
   SPIN_T: [1.55, 1.4, 1.3], SPIN_MIN: 1.25, SPIN_ON: 0.7,   // the disc shows for SPIN_T, then the blades are out for SPIN_ON
   RING: 2.4,                    // spinlob: its ring of clumps lands this far outside the disc
   REGUNK: 1.5,                  // a Rat knocked flat slings this many spray-seconds of gunk back on it
-  MIN_SECS: 45, ROOM: 0.6,      // however many sprayers and whatever the nozzle, the meter cannot empty faster than MIN_SECS (ROOM s of it may be saved up)
+  MIN_SECS: 40, ROOM: 0.6,      // however many sprayers and whatever the nozzle, the meter cannot empty faster than MIN_SECS (ROOM s of it may be saved up)
   ENCORE_GUNK: 1.5,             // MOW-E 2.0 wears this much more gunk (a Stadium crew's washer is twice the Club's)
 };
 const byStage = (s, a) => a[Math.max(0, Math.min(a.length - 1, (s.stage ?? 1) - 1))];
@@ -338,7 +339,7 @@ export const inShot = (sh, p, r = FIGHT.LOB_R) => Math.hypot(p.x - sh.x, p.z - s
 // A volley of clumps leaves: one at every Rat on foot, and `extra` more placed by the hash. ring: spinlob's volley, whose
 // extras land in a ring just outside the blades' disc. They hit FLY s later, whatever MOW-E does next.
 function fling(s, rats, ring = false) {
-  const prey = rats.filter(targetable), fly = Math.max(FIGHT.FLY_MIN, byStage(s, FIGHT.FLY) * s.tele), k = ++s.lobs;
+  const prey = rats.filter(r => targetable(r) && !r.helper), fly = Math.max(FIGHT.FLY_MIN, byStage(s, FIGHT.FLY) * s.tele), k = ++s.lobs;
   const put = (x, z) => { if (s.shots.length < FIGHT.LOB_MAX) s.shots.push({ id: ++s.shotN, x, z, t: fly, T: fly }); };
   for (const r of prey) put(r.x, r.z);
   const extra = lobExtras(s.stage, s.n);
@@ -422,7 +423,7 @@ export function stepBoss(s, dt, ctx = {}) {
   if (s.ft >= s.cap) { s.shook = true; setPhase(s, 'tamed', out); return out; }
   { const st = stageOf(s.gunk, s.ft); if (st > s.stage) { s.stage = st; s.roarDue = true; } }   // it roars when the attack in hand is over
   s.moving = false;
-  const hit = (p, by, x = s.x, z = s.z) => { out.knocked.push(p.id); out.hits.push({ id: p.id, by, x, z }); s.knocks++; s.immune[p.id] = s.clock + BOSS.IMMUNE; };
+  const hit = (p, by, x = s.x, z = s.z) => { out.knocked.push(p.id); out.hits.push({ id: p.id, by, x, z }); if (!p.helper) s.knocks++; s.immune[p.id] = s.clock + BOSS.IMMUNE; };
   // clumps in the air come down whatever it is doing now
   if (s.shots.length) {
     let landed = false;
