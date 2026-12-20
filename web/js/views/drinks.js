@@ -212,7 +212,7 @@ export default {
           paint();
           if (e.id !== me()) ctx.feed(`${ctx.nameOf(e.id)} is ${e.v ? 'sitting out of the drinks' : 'back in for drinks'}.`);
         } else if (on && !iAmOut()) moment(e);
-        else if (on && e.k === 'sip') ctx.feed(`${e.ids ? 'Everyone takes a sip' : takeLine(e.rule, ctx.nameOf(e.id), e.by ? ctx.nameOf(e.by) : null)}`);
+        else if (on && e.k === 'sip') ctx.feed(takeLine(e.rule, e.ids ? e.ids.map(i => ctx.nameOf(i)) : ctx.nameOf(e.id), e.by ? ctx.nameOf(e.by) : null));
       },
       tick(dt) {
         const pad = ctx.pad();

@@ -9,7 +9,8 @@
 // (rule: that rule fires for me now; needs RR_DEV). Events are { t: 'drinks', k }: `on`, `out`, `give` (an offer
 // opened), `sip` (somebody drinks: id or ids, by if it was given), `pass` (a give-out nobody could take), `dragon` (the
 // dragon is coming: grab an egg) and `safe` (everyone got one, nobody drinks).
-import { RULE_BY_ID, createState, freshShift, toSaved, take, takeAll, offer, choose, hold, resolve, tally, targets, setSitOut, sittingOut, dragonStart, dragonEgg, dragonGone, dragonDone } from '../../web/js/drinks/rules.js';
+import { SIM } from '../../web/js/sim.js';
+import { RULE_BY_ID, createState, freshShift, toSaved, take, takeAll, offer, choose, hold, resolve, tally, targets, setSitOut, sittingOut, dragonStart, dragonEgg, dragonGone, dragonDone, dragonTouch } from '../../web/js/drinks/rules.js';
 
 const say = (crew, e) => crew.events.push({ t: 'drinks', ...e });
 const KINDS = new Set(['on', 'out', 'to', 'wait', 'force']);
@@ -51,16 +52,27 @@ function read(crew, st, list) {
     // The dragon: the growl is the warning (a forced pass has none), the pass opens the round, and its eggs are
     // followed by ball id from the moment each is let go to the moment a Rat takes it or it pops.
     else if (e.t === 'dragonwarn') { st.warned = true; say(crew, { k: 'dragon' }); }
-    else if (e.t === 'dragon') { if (!st.warned) say(crew, { k: 'dragon' }); st.warned = false; dragonStart(st); }
+    else if (e.t === 'dragon') { if (!st.warned) say(crew, { k: 'dragon' }); st.warned = false; dragonStart(st, rats(crew)); }
     else if (e.t === 'spawn' && e.kind === 'egg') dragonEgg(st, e.id);
     else if (e.t === 'gone' && st.shift.dragon) { const p = crew.players.get(e.by); dragonGone(st, e.id, p && !p.helper ? p.id : null); }
   }
 }
-// The knife's swing is the event pushed just before its knockdown: it names who swung.
+// The knife's swing is pushed just before its knockdown, but the knockdown's own events (the knock, a spawn per spilled
+// ball, the grime) come between: the latest swing in the list is the one, if it names this Rat.
 function knifer(crew, p) {
   const ev = crew.events;
-  for (let i = ev.length - 1; i >= 0 && i >= ev.length - 4; i--) if (ev[i].t === 'knife' && ev[i].id === p.id) return crew.players.get(ev[i].by);
+  for (let i = ev.length - 1; i >= 0; i--) if (ev[i].t === 'knife') return ev[i].id === p.id ? crew.players.get(ev[i].by) : null;
   return null;
+}
+// A Rat on foot within reach of a landed egg has grabbed it for the round, whether or not the game let them pocket it
+// (a full pocket, the washer or the knife in hand refuse the pickup, and that is no reason to drink).
+function touchEggs(crew, st) {
+  const d = st.shift.dragon;
+  for (const id of d.eggs) {
+    const b = crew.balls.get(id);
+    if (!b || b.y > 0.4) continue;
+    for (const p of crew.players.values()) if (p.online > 0 && !(p.down > 0) && !d.got.has(p.id) && Math.hypot(b.x - p.x, b.z - p.z) <= SIM.REACH) dragonTouch(st, p.id);
+  }
 }
 // The knock event does not say who was driving: the nearest driven cart is the one that did it.
 function driverNear(crew, p) {
@@ -91,7 +103,7 @@ export default {
     scan(crew, st);
     if (!st.on) return;
     settle(crew, st);
-    if (st.shift.dragon) { const m = dragonDone(st, rats(crew), secs(crew), !!crew.eggDrop); if (m) say(crew, m); }
+    if (st.shift.dragon) { touchEggs(crew, st); const m = dragonDone(st, rats(crew), secs(crew), !!crew.eggDrop); if (m) say(crew, m); }
   },
 
   // The bell: gives still in hand are handed over, and the tally is kept for the report. An open dragon round is
@@ -109,7 +121,7 @@ export default {
     if (!live(crew, st) || p.helper) return;
     if (by === 'cart') took(crew, st, 'wreck', driverNear(crew, p));
     else if (by === 'knife') took(crew, st, 'wreck', knifer(crew, p));
-    else took(crew, st, 'flat', p);
+    else if (by !== 'customer') took(crew, st, 'flat', p);   // a lounger off the Upper Deck is not on the card
   },
 
   // A paid ping that comes up JACKPOT: the shooter earns one to hand out.

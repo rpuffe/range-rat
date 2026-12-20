@@ -6,7 +6,7 @@ import { Crew } from '../server/crew.mjs';
 import { MODULES, checkModule } from '../server/venues/index.mjs';
 import drinksMod from '../server/venues/drinks.mjs';
 import { LIMITS, RULES, RULE_BY_ID, WHY, SAFETY_LINE, cleanSaved, createState, toSaved, canDrink, take, takeAll, targets, offer, choose, hold, resolve,
-  tally, cleanTally, setSitOut, sittingOut, stepPick, takeLine, dragonStart, dragonEgg, dragonGone, dragonDone } from '../web/js/drinks/rules.js';
+  tally, cleanTally, setSitOut, sittingOut, stepPick, takeLine, dragonStart, dragonEgg, dragonGone, dragonDone, dragonTouch } from '../web/js/drinks/rules.js';
 
 const P = (id, name = id, online = true) => ({ id, name, online });
 const CREW3 = [P('a', 'Ann'), P('b', 'Bo'), P('c', 'Cy')];
@@ -179,10 +179,10 @@ test('sitting out with a give in hand drops it', () => {
 test('the dragon: no round while off, a pass with no eggs is nothing, a Rat sitting out is not asked', () => {
   const off = createState(); dragonStart(off); assert.equal(off.shift.dragon, null);
   const st = on({ out: ['Cy'] });
-  dragonStart(st);
+  dragonStart(st, CREW3);
   assert.equal(dragonDone(st, CREW3, 100, true), null, 'still dropping');
   assert.equal(dragonDone(st, CREW3, 100), null); assert.equal(st.shift.dragon, null, 'no eggs: closed, silent');
-  dragonStart(st); dragonEgg(st, 'e1'); dragonEgg(st, 'e2');
+  dragonStart(st, CREW3); dragonEgg(st, 'e1'); dragonEgg(st, 'e2');
   assert.equal(dragonGone(st, 'zz', 'a'), false, 'not an egg');
   assert.equal(dragonGone(st, 'e1', 'a'), true);
   assert.equal(dragonDone(st, CREW3, 100), null, 'Bo has none and an egg is still out');
@@ -193,8 +193,15 @@ test('the dragon: no round while off, a pass with no eggs is nothing, a Rat sitt
 test('the dragon: a Rat inside the gap is skipped, and one Rat hogging the eggs saves only themself', () => {
   const st = on();
   take(st, 'flat', CREW3[1], 90);
-  dragonStart(st); for (const e of ['e1', 'e2', 'e3']) { dragonEgg(st, e); dragonGone(st, e, 'a'); }
+  dragonStart(st, CREW3); for (const e of ['e1', 'e2', 'e3']) { dragonEgg(st, e); dragonGone(st, e, 'a'); }
   assert.deepEqual(dragonDone(st, CREW3, 100), { k: 'sip', rule: 'dragon', ids: ['c'] });
+});
+test('the dragon: a touch counts as an egg, and a Rat who joined after the pass is not judged', () => {
+  const st = on();
+  dragonStart(st, CREW3.slice(0, 2)); dragonEgg(st, 'e1');
+  dragonTouch(st, 'a');
+  dragonGone(st, 'e1');
+  assert.deepEqual(dragonDone(st, CREW3, 100), { k: 'sip', rule: 'dragon', ids: ['b'] }, 'Ann touched one; Cy came late');
 });
 test('the banner names who drinks, you first', () => {
   assert.equal(takeLine('dragon', ['You', 'Bo']), 'You and Bo take a sip');
@@ -277,11 +284,22 @@ test('server: flattened by a ball, MOW-E or Gary is your sip; by a crewmate\'s c
   rats[0].down = 0;
   crew.knockDown(rats[0], 'cart');
   assert.deepEqual(mine().at(-1), { t: 'drinks', k: 'sip', rule: 'wreck', id: rats[2].id }, 'the driver drinks, not the Rat on the grass');
-  // The knife, through the game's own swing: the one who swung drinks.
+  // The knife, through the game's own input, on a Rat whose pocket spills (the knock, the spawns and the grime all
+  // land between the swing and the hook).
   clock.t += LIMITS.GAP * 1000;
-  for (const r of rats) r.down = 0;
-  crew.events.push({ t: 'knife', by: rats[1].id, id: rats[0].id }); crew.knockDown(rats[0], 'knife');
+  for (const r of rats) { r.down = 0; r.hand = 'hands'; }
+  crew.perks.knife = true;
+  rats[0].pocket = 5; rats[0].pocketW = 5;
+  rats[0].x = rats[1].x + Math.sin(rats[1].yaw ?? 0) * 0.8; rats[0].z = rats[1].z + Math.cos(rats[1].yaw ?? 0) * 0.8;
+  rats[2].x = rats[1].x + 40;
+  const before = crew.events.length;
+  crew.input(rats[1], { a: [{ t: 'knife' }] });
+  const swing = crew.events.slice(before).find(e => e.t === 'knife');
+  if (swing?.id !== rats[0].id) { rats[0].x = rats[1].x - Math.sin(rats[1].yaw ?? 0) * 0.8; rats[0].z = rats[1].z - Math.cos(rats[1].yaw ?? 0) * 0.8; clock.t += 60000; crew.input(rats[1], { a: [{ t: 'knife' }] }); }
+  assert.ok(crew.events.filter(e => e.t === 'spawn').length >= 2, 'the pocket spilled');
   assert.deepEqual(mine().at(-1), { t: 'drinks', k: 'sip', rule: 'wreck', id: rats[1].id });
+  crew.knockDown(rats[2], 'customer');
+  assert.notEqual(mine().at(-1).id, rats[2].id, 'a lounger off the Upper Deck is no rule');
   const n = mine().length; rats[2].down = 0;
   crew.knockDown(rats[2], 'knife');
   assert.equal(mine().length, n, 'a knockdown with no swing behind it names nobody');
@@ -345,6 +363,17 @@ test('server: the dragon is announced at the growl, and whoever grabs no egg dri
   ev({ t: 'gone', id: 'e2', pop: 1 });
   assert.deepEqual(mine().at(-1), { t: 'drinks', k: 'sip', rule: 'dragon', ids: [rats[0].id, rats[2].id] });
   run(2); assert.equal(mine().length, 2, 'once');
+});
+test('server: standing on an egg the game will not let you pocket still saves you', () => {
+  const { crew, rats, act, run, mine } = crewWith();
+  act(rats[0], { k: 'on', v: true }); crew.startShift(); crew.events.length = 0;
+  for (const r of rats) { r.x = 0; r.z = 0; }
+  rats[2].x = 30; rats[0].hand = 'washer';
+  crew.events.push({ t: 'dragon' }, { t: 'spawn', id: 'e1', kind: 'egg' });
+  crew.balls.set('e1', { id: 'e1', kind: 'egg', x: 0.5, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rest: true, until: crew.now() + 600 });
+  crew.eggsOut = 1;
+  run(3);
+  assert.deepEqual(mine().at(-1), { t: 'drinks', k: 'sip', rule: 'dragon', ids: [rats[2].id] }, 'the two at the egg are safe, washer or not');
 });
 test('server: everyone with an egg is nobody drinking, said at once; a forced pass with no growl is still announced', () => {
   const { crew, rats, act, run, mine } = crewWith();

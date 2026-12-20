@@ -25,7 +25,7 @@ export const LIMITS = Object.freeze({
 // whole couch can see happen; nothing here is a chore done in a corner (the kitchen, the washer and the cabin door
 // were rules once, and read as random). `crew`: it lands on everyone who is playing (each still under their own cap).
 export const RULES = Object.freeze([
-  { id: 'flat', kind: 'take', text: "A ball, MOW-E or Gary's cart flattens you" },
+  { id: 'flat', kind: 'take', text: "A ball, MOW-E or Gary's cart flattens you" },   // not a customer off the Upper Deck
   { id: 'air', kind: 'take', text: 'You run out of air underwater' },
   { id: 'wreck', kind: 'take', text: 'You run over or knife a crewmate' },
   { id: 'dragon', kind: 'take', text: 'The dragon flies over and you grab no egg' },
@@ -184,7 +184,10 @@ export function resolve(st, players, now, rand = Math.random, all = false) {
 // ---- the dragon's round ---------------------------------------------------------------------------------------
 // The dragon drops a few eggs; a Rat who grabs one is safe, and once the last egg is gone (grabbed or popped), or
 // everyone playing has one, each Rat with no egg takes a sip. One round at a time; the bell drops it and nobody drinks.
-export function dragonStart(st) { if (st.on) st.shift.dragon = { eggs: new Set(), got: new Set(), seen: 0 }; }
+// players: who is on the range at the pass. A Rat who joins later is not judged in this round.
+export function dragonStart(st, players = []) { if (st.on) st.shift.dragon = { eggs: new Set(), got: new Set(), who: new Set(players.map(p => p.id)), seen: 0 }; }
+// A Rat reached an egg. It counts even if the game would not let them take it (a full pocket, the washer in hand).
+export function dragonTouch(st, byId) { st.shift.dragon?.got.add(byId); }
 export function dragonEgg(st, ballId) { const d = st.shift.dragon; if (d) { d.eggs.add(ballId); d.seen += 1; } }
 // An egg left the field. byId: the Rat who took it, if one did. True if it was one of the round's eggs.
 export function dragonGone(st, ballId, byId = null) {
@@ -198,7 +201,7 @@ export function dragonGone(st, ballId, byId = null) {
 export function dragonDone(st, players, now, dropping = false) {
   const d = st.shift.dragon;
   if (!d || dropping) return null;
-  const missed = players.filter(p => playing(st, p) && !d.got.has(p.id));
+  const missed = players.filter(p => playing(st, p) && d.who.has(p.id) && !d.got.has(p.id));
   if (d.seen && d.eggs.size && missed.length) return null;
   st.shift.dragon = null;
   if (!st.on || !d.seen) return null;   // a pass with no eggs is no round
