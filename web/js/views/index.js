@@ -66,6 +66,7 @@ import secrets from './secrets.js';   // fb4 secrets: the hidden props for three
 import ratsq from './ratsq.js';   // Range Rat²: the mouse hole under the Rat Cabin (ratsq/layout.js)
 import shack from './shack.js';   // the Rat Shack: the inside of the Rat Cabin (shack/rules.js)
 import living from './living.js';   // the Living World: wildlife, breeze, customers with personalities, little moments (living/)
+import jobs from './jobs.js';   // shift jobs: the required errands and the optional ones that pay (jobs.js)
 
 export const VIEWS = [
   tiered,
@@ -101,6 +102,7 @@ export const VIEWS = [
   spraymarks,
   secrets,
   living,
+  jobs,
 ];
 
 // main.js: createViews(ctx) runs the list above (views/registry.js has the runner; tests use it directly).
