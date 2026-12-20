@@ -10,7 +10,7 @@ import marketMod from '../server/venues/market.mjs';
 import ufoMod from '../server/venues/ufo.mjs';
 import { CONCUSS } from '../web/js/concussrules.js';
 import { MKT, MARKETS, BY_ID, COPY, THROW, textOf, unit, lotFor, fhiChance, fhiUp, pickWho, listFor, createState, toSaved, halted, openDay, bookOf, limitOf, priceOf, buy, resolve,
-  targetOdds, unresolved, openStake, audited, settle, quip, wire, fixPlan, fixTable } from '../web/js/market/rules.js';
+  targetOdds, recordOdds, recordStep, chanceOf, PRIOR, unresolved, openStake, audited, settle, quip, wire, fixPlan, fixTable } from '../web/js/market/rules.js';
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const FILES = ['web/js/market/rules.js', 'web/js/views/market.js', 'server/venues/market.mjs', 'scripts/market-check.mjs'];
@@ -127,7 +127,7 @@ test('limits: a side takes only so many lots from the whole crew, a Rat only so 
 
 test('the target market is priced from the crew\'s own record, so a crew that usually misses cannot just buy "misses"', () => {
   assert.deepEqual(targetOdds(0, 0), { yesP: 0.35, noP: 0.85 }, 'a new venue: one in four, plus the house\'s margin');
-  assert.deepEqual(targetOdds(10, 10), { yesP: BY_ID.target.yesP, noP: BY_ID.target.noP }, 'a crew that hits its targets gets the listed prices');
+  assert.deepEqual(targetOdds(10, 10), { yesP: BY_ID.target.yesP, noP: MKT.PMAX }, 'a crew that hits its targets gets the listed YES price, and next to nothing for betting on itself');
   const bad = targetOdds(10, 1);
   assert.ok(bad.yesP >= 0.85 && bad.noP === 0.55, JSON.stringify(bad));
   for (let n = 0; n <= 30; n++) for (let h = 0; h <= n; h++) {
@@ -213,21 +213,21 @@ test('Compliance: only a crowded winning insider book can be audited, about one 
 
 test('the fixing numbers: a tidy plan is a few percent of a shift ahead, a lazy one clearly loses, and none of it is real income', () => {
   const table = fixTable();
-  assert.deepEqual(table.map(r => r.id), ['target', 'gary', 'mowe', 'double', 'fries']);
+  assert.deepEqual(table.map(r => r.id), ['target', 'gary', 'garyLate', 'mowe', 'double', 'fries']);
   let best = 0, wins = 0;
   for (const r of table) {
     assert.ok(r.good >= 1.5 && r.good <= 4, `${r.id}: a tidy fix nets ${r.good}% of a shift (between +1.5 and +4)`);
     assert.ok(r.lazy <= -1.5, `${r.id}: a lazy fix nets ${r.lazy}%`);
     assert.ok(r.lazy < r.good - 1.5, `${r.id}: lazy is clearly worse than tidy`);
     assert.equal(r.bust, -r.lots, 'stake it and fail to throw it: the whole stake goes');
-    best += Math.max(0, r.good); wins += r.wins;
+    if (!r.id.endsWith('Late')) { best += Math.max(0, r.good); wins += r.wins; }
   }
-  assert.ok(best <= 12, `fixing every market tidily on one day nets ${best}% of a shift: never the best income in the game`);
+  assert.ok(best <= 13, `fixing every market tidily on one day nets ${best}% of a shift: never the best income in the game`);
   assert.ok(wins <= 55, `and the house can never owe more than ${wins}% of a shift in insider profit, before what the throws cost`);
   // Piling in pays less: the last lot of a full side pays far less than the first.
   for (const m of MARKETS.filter(x => x.kind === 'insider')) assert.ok(fixPlan(m.id, 1).profit > (fixPlan(m.id).profit / m.lots) * 1.15, m.id);
   // The table in the PR is this one.
-  assert.deepEqual(table.find(r => r.id === 'target'), { id: 'target', lots: 10, wins: 17.03, cost: 15, good: 2.03, lazy: -30.8, bust: -10 });
+  assert.deepEqual(table.find(r => r.id === 'target'), { id: 'target', lots: 10, wins: 19.72, cost: 16.5, good: 3.22, lazy: -29.56, bust: -10 });
 });
 
 // ---------------------------------------------------------------- saves
@@ -243,7 +243,7 @@ test('old saves load: no key, junk, and a real one; nothing is kept until someth
   assert.equal(createState({ d: 3, net: 0, od: 9 }).d, 3, 'no refund, no halt');
   assert.equal(createState({ k: 77 }).k, 77); assert.equal(createState({ k: 'x' }).k, null);
   resolve(st, 'fries', 'no'); voidRest(st); settle(st, KEY);
-  assert.deepEqual(toSaved(st), { d: 9, net: -200 });
+  assert.deepEqual(toSaved(st), { d: 9, net: -200, r: { fries: [1, 0] } });
   assert.equal(createState({ d: 9, net: -200 }).refund, 0);
 });
 
@@ -298,7 +298,8 @@ test('a plain Stadium day lists what can happen, and not Gary or MOW-E', () => {
   assert.ok(!have.includes('gary') && !have.includes('mowe'));
   assert.equal(s.o, 1); assert.equal(s.c, 105); assert.equal(s.lot, 2000);
   assert.ok(['Ann', 'Bo'].includes(s.m.find(m => m.id === 'double').a));
-  assert.equal(crew.toSave().mods?.market, undefined, 'nothing to keep until somebody trades');
+  assert.deepEqual(crew.toSave().mods.market, { d: 20, net: 0, k: crew.mods.state('market').k }, 'the shift has begun: the day is saved as settled');
+  assert.equal(crewWith({}, { start: false }).crew.toSave().mods?.market, undefined, 'in the lobby there is nothing to keep until somebody trades');
 });
 test('Gary\'s day lists Gary, the Orbital has no target, and a crew with no kitchen has no fries', () => {
   assert.ok(crewWith({ garyDay: 20 }).snap().m.some(m => m.id === 'gary'));
@@ -317,7 +318,7 @@ test('a buy takes one lot out of the bank at the listed price, the price moves, 
   assert.deepEqual(s.p.Ann.h.fries.slice(0, 2), [1, 0]); assert.equal(s.p.Bo.u, 1);
   const ev = crew.events.filter(e => e.t === 'market' && e.k === 'buy');
   assert.equal(ev.length, 2); assert.equal(ev[0].by, a.id); assert.equal(ev[0].c, was);
-  assert.deepEqual(crew.toSave().mods.market, { d: 0, net: 0, k: crew.mods.state('market').k, open: 4000, od: 20 });
+  assert.deepEqual(crew.toSave().mods.market, { d: 20, net: 0, k: crew.mods.state('market').k, open: 4000, od: 20 });
 });
 test('cash never goes below zero, and a refused buy says why to that Rat only', () => {
   const { crew, rats: [a], act } = crewWith({ cash: 3500 });
@@ -379,7 +380,7 @@ test('honest markets resolve from what the server saw: the dragon\'s side, the s
   const { crew, rats: [a], act, run, st } = crewWith({ mods: { ufo: { last: 10, n: 1 } } });
   assert.ok(bookOf(st(), 'saucer'), 'ten days since the last visit: it can come');
   act(a, 'dragon'); act(a, 'fhi'); act(a, 'saucer');
-  crew.dragon = { ...crew.dragon, dir: 1, done: true }; crew.dragonN = (crew.dragonN ?? 0) + 1;
+  crew.flyDragon(crew.online(), 1);   // a fly-by with no growl: read from its own event
   crew.mods.state('ufo').visit = { ph: 'arrive' };
   crew.shiftT = 420 * MKT.FHI_AT + 1;
   marketMod.tick(crew, st(), 0.05);
@@ -599,4 +600,114 @@ test('missing or invalid sides cannot spend the bank', () => {
     assert.equal(crew.cash, cash);
     assert.equal(crew.snapshot().mods.market.t, 0);
   }
+});
+
+// ---------------------------------------------------------------- the money holes a bot review found (PR after #33)
+
+// The best a crew can expect from a side it wins with chance `p`, in lots, at any size (the audit included).
+function bestEdge(id, side, odds, p) {
+  const d = BY_ID[id], b = { id, fy: 0, fn: 0, ...odds };
+  let pays = 0, best = 0;
+  for (let n = 1; n <= d.lots; n++) {
+    pays += 1 / priceOf(b, side, n - 1);
+    const a = n >= Math.ceil(d.lots * MKT.AUDIT_CROWD) ? 1 / MKT.AUDIT_IN : 0;
+    best = Math.max(best, p * ((1 - a) * (pays - n) - a) - (1 - p) * n);
+  }
+  return best;
+}
+const after = (results, rec) => results.reduce((r, yes) => recordStep(r, yes), rec);
+
+test('Gary\'s market follows the crew\'s own record: a crew that fails him anyway cannot buy "fails" cheap', () => {
+  assert.deepEqual(recordOdds('gary', undefined, 4), { yesP: BY_ID.gary.yesP, noP: MKT.PMAX }, 'a crew with no record gets the listed price');
+  assert.equal(recordOdds('gary', undefined, 4, 4).yesP, BY_ID.gary.late, 'from the County on the throw is cheaper, so YES costs more');
+  const solo = recordOdds('gary', undefined, 1);
+  assert.ok(solo.yesP >= 0.7, 'a Rat alone fails him most days: the house knows before there is a record');
+  // Measured: a Rat alone had 3+ problems on 76 of 76 Stadium Gary days. Buying YES every Gary day, with no throw:
+  let rec, total = 0;
+  for (let i = 0; i < 8; i++) { total += bestEdge('gary', 'y', recordOdds('gary', rec, 1), 1); rec = recordStep(rec, true); }
+  assert.ok(total / 8 <= 0.5, `a Rat alone who always fails nets ${(total / 8).toFixed(2)} lots a Gary day on YES (it was 22)`);
+  assert.equal(recordOdds('gary', rec, 1).yesP, MKT.PMAX);
+  // A crew that fails him three visits running pays for it on the fourth, whatever its size.
+  assert.ok(recordOdds('gary', after([true, true, true]), 4).yesP >= 0.7);
+  // And the record fades: a few clean visits bring the listed price back.
+  assert.equal(recordOdds('gary', after([true, false, false, false, false, false, false, false, false]), 4).yesP, BY_ID.gary.yesP);
+  for (const id of Object.keys(PRIOR)) for (const seats of [1, 4]) for (const rec of [undefined, [1, 0], [1, 1], [6.6, 0], [6.6, 6.6], [3, 1.5]]) {
+    const o = recordOdds(id, rec, seats), p = chanceOf(id, rec, seats);
+    assert.ok(o.yesP >= Math.min(MKT.PMAX, p + MKT.EDGE) - 1e-9 && o.yesP >= BY_ID[id].yesP, `${id}: YES is never cheaper than the record says`);
+    assert.ok(o.noP >= MKT.NO_FLOOR && o.yesP + o.noP >= 1.05, `${id}: the two sides cost over a dollar together`);
+  }
+});
+test('the record is kept from every settled book, staked on or not, and saved', () => {
+  const st = day();
+  resolve(st, 'gary', 'yes'); resolve(st, 'fries', 'no'); resolve(st, 'mowe', 'void'); voidRest(st); settle(st, KEY);
+  assert.deepEqual({ ...st.rec }, { gary: [1, 1], fries: [1, 0] }, 'a void and an honest market leave no mark');
+  settle(st, KEY); assert.deepEqual(st.rec.gary, [1, 1], 'a second settle does not count twice');
+  const back = createState(JSON.parse(JSON.stringify(toSaved(st))));
+  assert.deepEqual({ ...back.rec }, { gary: [1, 1], fries: [1, 0] });
+  openDay(back, 10, 100, listFor({ ...FULL, day: 10, rec: back.rec, seats: 4 }));
+  assert.ok(priceOf(bookOf(back, 'gary'), 'y') > BY_ID.gary.yesP, 'tomorrow\'s price has moved');
+  for (const junk of [{ r: 7 }, { r: { gary: 'x', fries: [NaN, 1], mowe: [-1, 5], double: [1e9, 1e9] } }]) { const s = createState(junk); assert.ok(!s.rec.gary && !s.rec.fries && !s.rec.mowe); assert.ok(!s.rec.double || s.rec.double[0] <= 7); }
+});
+test('MOW-E is priced by who is there: a crew he always flattens pays for YES, a Rat alone who dodges him gets no gift on NO', () => {
+  const crew = recordOdds('mowe', undefined, 4), solo = recordOdds('mowe', undefined, 1);
+  assert.ok(crew.yesP >= 0.9 && crew.noP === MKT.NO_FLOOR, JSON.stringify(crew));
+  assert.ok(solo.yesP === BY_ID.mowe.yesP && solo.noP === MKT.PMAX, JSON.stringify(solo));
+  // Measured: 2P+ flattened on 32 of 32 boss days, a Rat alone on 0 of 16.
+  assert.ok(bestEdge('mowe', 'y', crew, 1) <= 0.5, `a crew buying YES with no throw: ${bestEdge('mowe', 'y', crew, 1)}`);
+  assert.ok(bestEdge('mowe', 'n', solo, 1) <= 0.5, `a Rat alone buying NO: ${bestEdge('mowe', 'n', solo, 1)}`);
+});
+test('stepping out for the bell does not change the price: the seats are the most of now and yesterday\'s bell', () => {
+  const { crew, rats, st } = crewWith({ garyDay: 21 }, { names: ['Ann', 'Bo', 'Cy'] });
+  crew.endShift(); assert.equal(st().seats, 3);
+  const save = JSON.parse(JSON.stringify(crew.toSave())); assert.equal(save.mods.market.s, 3);
+  crew.disconnect(rats[1]); crew.disconnect(rats[2]);
+  crew.startShift();
+  assert.ok(bookOf(st(), 'gary'), 'his day');
+  assert.equal(priceOf(bookOf(st(), 'gary'), 'n'), MKT.PMAX, 'still priced as the crew it was at the last bell');
+});
+test('betting on the crew simply doing its job is worth under half a lot a shift', () => {
+  // Measured: 2 to 4 bots never missed a target (0 of 436), never had 3+ Gary problems (0 of 204), never burnt two
+  // orders (0 of 436), and the named Rat saw double on about one day in 17. Gary comes on under half the days.
+  const clean = id => recordOdds(id, after([false, false, false, false]), 4);
+  const total = bestEdge('target', 'n', targetOdds(4, 4), 1) + 0.5 * bestEdge('gary', 'n', clean('gary'), 1) + bestEdge('double', 'n', clean('double'), 0.94) + bestEdge('fries', 'n', clean('fries'), 1);
+  assert.ok(total <= 0.5, `${total.toFixed(2)} lots a shift`);
+  assert.ok(bestEdge('target', 'n', targetOdds(0, 0), 1) <= 1.2, 'a venue\'s first morning is the only soft one');
+});
+test('a day replayed after a restart sells nothing, staked on or not: its seeded outcomes were already seen', () => {
+  const { crew, rats: [a], run, st } = crewWith();
+  crew.shiftT = 420 * MKT.FHI_AT + 1; run(0.1);
+  assert.ok(bookOf(st(), 'fhi').res, 'nobody staked, and the share price is known');
+  const save = JSON.parse(JSON.stringify(crew.toSave()));
+  assert.equal(save.mods.market.d, 20);
+  assert.ok(!halted(st(), 20), 'the live board is not closed by saving');
+  const clock = { t: 5_000_000 };
+  const back = new Crew('BETS', save, { seed: 99, now: () => clock.t, modules: [marketMod, ufoMod] });
+  const p = back.join('Ann'); back.connect(p); back.tick(0.05);
+  assert.equal(back.day, 20, 'the same day again');
+  assert.equal(back.snapshot().mods.market.halt, 1);
+  const cash = back.cash;
+  for (const side of ['y', 'n']) { clock.t += 300; back.input(p, { a: [{ t: 'market', k: 'buy', id: 'fhi', side }] }); }
+  back.startShift(); clock.t += 300; back.input(p, { a: [{ t: 'market', k: 'buy', id: 'fhi', side: 'y' }] });
+  assert.equal(back.cash, cash, 'nothing was sold');
+  // A restart in the lobby, before the bell, has seen nothing and closes nothing.
+  const lobby = crewWith({}, { start: false });
+  lobby.run(0.1);
+  assert.equal(lobby.crew.toSave().mods?.market, undefined);
+});
+test('a fly-by forced with no growl settles on the side it flew, not the day\'s plan', () => {
+  for (const dir of [1, -1]) {
+    const { crew, st } = crewWith();
+    crew.dragon = { ...crew.dragon, dir: -dir };
+    crew.flyDragon(crew.online(), dir); marketMod.tick(crew, st(), 0.05);
+    assert.equal(bookOf(st(), 'dragon').res, dir === 1 ? 'yes' : 'no');
+  }
+  const { crew, st } = crewWith();
+  crew.dragonN = (crew.dragonN ?? 0) + 1; marketMod.tick(crew, st(), 0.05);
+  assert.equal(bookOf(st(), 'dragon').res, 'void', 'a pass the module cannot read is voided, never guessed');
+});
+test('a lot is 1% of the shift just finished, in the lobby too (it was the day before\'s, or half the record)', () => {
+  const { crew, run, st } = crewWith();
+  crew.stats.cash = 700000; crew.endShift();
+  crew.phase = 'lobby'; crew.day = 21; run(0.1);
+  assert.equal(st().day, 21); assert.equal(st().lot, 7000);
 });

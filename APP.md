@@ -777,23 +777,40 @@ can throw on purpose (miss the target, fail Gary, walk into MOW-E, a named Rat s
 them is the feature, not a bug. Four things keep it from being free money: the side you can throw is priced as if
 you will, the price climbs with each lot the crew buys (`slip`), each side takes only `lots` lots from the whole
 crew, and Compliance audits a crowded winning insider book one time in `AUDIT_IN`. `fixTable()` prints what a tidy
-and a lazy fix net, in percent of a shift. `THROW` holds the cost of each throw: those are estimates, so re-tune
-`yesP`, `lots` and `slip` if play shows a throw is cheaper. Add a market with a row in `MARKETS`, a line in
+and a lazy fix net, in lots. `THROW` holds the cost of each throw: the target's and Gary's were measured with bots,
+the other three are estimates, so re-tune `yesP`, `lots` and `slip` if play shows a throw is cheaper. Add a market with a row in `MARKETS`, a line in
 `listFor`, and its observation in the server module. An insider row also needs a `THROW` entry.
 
-A lot is 1% of a reference shift (`lotFor`: yesterday's income, or half the best shift ever). A Rat may stake
-`PLAYER_LOTS` lots a shift, counted by name, and the whole crew `CREW_LOTS`, so extra names do not raise the ceiling. The target market's prices follow the crew's own record at the venue
-(`targetOdds`), so a crew that usually misses cannot just buy "misses".
+A lot is 1% of a reference shift (`lotFor`: yesterday's income, or half the best shift ever, which is what a crew
+gets on the day it is reloaded). In the lobby yesterday's income is `crew.stats.cash`: `crew.lastShiftCash` is not set
+until the bell. A Rat may stake
+`PLAYER_LOTS` lots a shift, counted by name, and the whole crew `CREW_LOTS`, so extra names do not raise the ceiling. 
+
+Every insider price follows the crew's own record, so no side is a gift to a crew that ends up on it anyway. The
+target reads the venue's own count (`targetOdds`). Gary, MOW-E, seeing double and the fries keep a fading count of how
+each came out, staked on or not (`recordOdds`, saved as `r`). Before there is a record the house guesses from the
+seats (`PRIOR`: a Rat alone fails Gary and dodges MOW-E, a crew is the reverse), counted as the most of now and
+yesterday's bell (`s`), so stepping out for the bell changes nothing. YES never costs less than the listed price, and
+betting on the crew simply doing its job costs `PMAX`. A throw moves the record too: a crew that throws the same market
+every day finds it dearer each time. Gary's YES has a second listed price from the County on (`late`), because the
+Seal he withholds is worth far less of a shift there.
+
+What the bots measured (36 crews, 456 shifts, then 12 runs of each throw): with no throw, every insider side together
+is worth under half a lot a shift. A tidy target fix nets about nothing at the Stadium and +3.6% of the day at the
+County. A tidy Gary fix nets +1.7% and +2.4%. A lot is 1% of yesterday, and a Stadium crew earns a sixth more each
+day, so fixes are thinner there. The reviewer's harness is not in the repo: it was `scripts/bots/late11.mjs` with two
+policy files that record each book's prices and outcome.
 
 `server/venues/market.mjs` sits just before `ufo` in `MODULES` (`ufo` stays last). It polls crew state each tick and
-uses the `knockDown` and `serve` hooks. It never scans `crew.events`. It settles in `reportRows`, the one hook that
+uses the `knockDown` and `serve` hooks. It never scans `crew.events`, except to read the side of a fly-by forced with no growl (a dev route). It settles in `reportRows`, the one hook that
 runs after the review is judged, and returns no rows. Winnings go to `crew.cash` only, never `crew.stats.cash`.
 Trading is open in the lobby (the listings that do not wait on the morning) and for the first quarter of the shift.
 A market whose event never had its chance is voided and refunded. Actions are `{ t: 'market', k: 'buy', id, side }`.
 Events are `{ t: 'market', k }` with `k` one of `buy`, `res`, `no`, `boot`. The snapshot `s.mods.market` is rebuilt
 only when a book changes. The save is `save.mods.market` (`d`: the last day settled, so a replayed day lists
-nothing; `net`; `k`; `open` and `od`: the stakes a restart gives back and their day). A restart gives back open and
-winning stakes only, never a side that had already lost, and that day's books stay shut.
+nothing; `net`; `k`; `open` and `od`: the stakes a restart gives back and their day; `r` and `s`: the record and the seats). A restart gives back
+open and winning stakes only, never a side that had already lost. A day whose shift has begun is saved as settled,
+staked on or not: its honest outcomes are seeded by the day, so a restart must not sell them again.
 
 The share price, the named Rat and the audit are drawn from `k`, a secret the server makes for each crew and never
 sends. Do not draw them from `crew.todayKey`: it is a hash of the crew code, so a player could work them out. The
