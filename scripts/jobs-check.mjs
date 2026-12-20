@@ -11,7 +11,7 @@ import { SIM, BAYS } from '../web/js/sim.js';
 
 const args = process.argv.slice(2);
 const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
-const SHOTS = opt('--shots'), SECS = Number(opt('--secs', '120')), DAY = Number(opt('--day', '2'));
+const SHOTS = opt('--shots'), SECS = Number(opt('--secs', '150')), DAY = Number(opt('--day', '2'));
 const [W, H] = opt('--size', '1920x1080').split('x').map(Number);
 
 const srv = await startServer({ env: { SHIFT_SECS: String(SECS) } }), br = await startBrowser();
@@ -39,12 +39,15 @@ try {
 
   // Bank balls the way a Rat does: stand by a resting ball, pick it up, carry it to the return, deposit.
   const t0 = Date.now();
-  while (Date.now() - t0 < 60000) {
+  while (Date.now() - t0 < 90000) {
     const w = await jobs(), bank = w.r.find(r => r[0] === 'bank');
     if (bank[3]) break;
     const ball = await b.ev("(() => { let best = null; for (const [id, q] of rr.balls) if (q.rest && !q.sunk && !q.drifting && q.y < 0.4 && !q.hands && q.z > -90) { const d = Math.hypot(q.x - rr.me.x, q.z - rr.me.z); if (!best || d < best.d) best = { id, x: q.x, z: q.z, d }; } return best; })()");
     if (!ball) { await sleep(500); continue; }
-    await goto(ball.x + 0.4, ball.z); await b.ev(`rr.link.act({ t: 'pickup', ball: ${ball.id} }), true`); await sleep(150);
+    await goto(ball.x + 0.4, ball.z);
+    const near = await b.ev(`[...rr.balls].filter(([, q]) => q.rest && !q.sunk && !q.drifting && q.y < 0.4 && !q.hands && Math.hypot(q.x - rr.me.x, q.z - rr.me.z) < 1.8).map(([id]) => id).slice(0, 8)`);
+    for (const id of near) { await b.ev(`rr.link.act({ t: 'pickup', ball: ${id} }), true`); await sleep(60); }
+    await sleep(100);
     if ((await me()).pocket >= 16) { await goto(SIM.STAND.x, SIM.STAND.z); await b.ev("rr.link.act({ t: 'deposit' }), true"); await sleep(300); }
   }
   { const m = await me(); if (m.pocket > 0) { await goto(SIM.STAND.x, SIM.STAND.z); await b.ev("rr.link.act({ t: 'deposit' }), true"); await sleep(400); } }
