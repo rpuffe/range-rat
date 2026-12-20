@@ -1,0 +1,161 @@
+// Shift jobs: the small errands the crew is dealt every morning, on top of the venue's goal card. Pure: no THREE, no DOM.
+//   - REQUIRED jobs are easy and each points at one thing to do (bank some balls, hose a few things, serve a few fries).
+//     Nothing is blocked and no cash is taken when one is missed. Doing every required job by the bell raises a streak
+//     (at most 3); each streak day adds 10% to every optional payout on the next shift. A miss resets it.
+//   - OPTIONAL jobs each pay cash the moment they are done, a share of what a feature goal pays (goals.js rewardFor).
+//     Some of them are explore jobs: the first time one is unlocked it is dealt first, until the crew has done it once.
+// The server module (server/venues/jobs.mjs) keeps the counters and pays; the view (views/jobs.js) draws the list from
+// the small wire this file also reads. Everything dealt is a hash of the crew key and the day (hash32 from today.js,
+// never the crew's own rng), so a reload deals the same list and no seeded test shifts.
+//
+// To add a job: add one row to JOBS here, and its counter to READ in the server module.
+// Job text never names the hidden things in the range: the cabin's inside is "the Rat Cabin" and nothing else.
+import { crewScale, scaled, rewardFor } from './goals.js';
+import { hash32 } from './today.js';
+
+export const STREAK_MAX = 3, STREAK_STEP = 0.1;
+export const OPT_BY_DAY = [1, 1, 2, 3];   // optional jobs dealt on day 1, 2 and from day 3 (index: min(day, 3))
+const BANK_DAYS = [70, 140, 250], BANK_PER_VENUE = 50, BIG_BANK = 2.2;
+const pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const commas = n => Math.max(0, Math.round(n || 0)).toLocaleString('en-US');
+
+// kind: 'count' (a number to reach) or 'once' (one thing happens). n: the count for four Rats (a function of the facts
+// when it moves); fixed: the count does not scale with the crew. share: an optional job's fraction of rewardFor.
+// open(f): is it unlocked, from the morning's facts. text(need, venue): the row. explore: a first-visit job.
+// Facts f: { day, venue, endless, crew (1..6), shed, menu, washer, carts, pond, cabin }.
+export const JOBS = {
+  bank: { req: true, kind: 'count', n: f => BANK_DAYS[Math.min(f.day, 3) - 1] + BANK_PER_VENUE * f.venue, open: () => true, text: n => `Bank ${commas(n)} balls` },
+  hose: { req: true, kind: 'count', n: 5, open: () => true, text: n => `Hose ${pl(n, 'thing', 'things')} clean` },
+  fries: { req: true, kind: 'count', n: 4, open: f => f.shed, text: n => `Serve ${pl(n, 'fry', 'fries')}` },
+  hotdog: { req: true, kind: 'count', n: 4, open: f => f.shed && f.menu.includes('hotdog'), text: n => `Serve ${pl(n, 'hot dog', 'hot dogs')}` },
+  beer: { req: true, kind: 'count', n: 4, open: f => f.shed && f.menu.includes('beer'), text: n => `Pour ${pl(n, 'beer', 'beers')}` },
+  wash: { req: true, kind: 'count', n: 60, open: f => f.washer, text: n => `Wash ${commas(n)} balls` },
+
+  shack: { share: 0.30, explore: true, kind: 'once', open: f => f.cabin, text: () => 'Go inside the Rat Cabin' },
+  oddity: { share: 0.30, explore: true, kind: 'once', open: () => true, text: () => 'Wash a weird thing in the yard' },
+  bigbank: { share: 0.40, kind: 'count', n: f => Math.ceil(BIG_BANK * needOf('bank', f)), fixed: true, open: () => true, text: n => `Bank a big haul: ${commas(n)} balls` },
+  swing: { share: 0.20, kind: 'count', n: 6, open: () => true, text: n => `Hit ${pl(n, 'ball', 'balls')} from a crew bay` },
+  green: { share: 0.35, kind: 'once', open: f => f.venue < 2, text: () => 'Land a ball on a green' },
+  target: { share: 0.35, kind: 'once', open: f => f.venue >= 2, text: () => 'Land a TARGET' },
+  ping: { share: 0.30, kind: 'count', n: 3, fixed: true, open: f => f.carts > 0 && f.crew >= 2, text: n => `Ping the cart ${pl(n, 'time', 'times')}` },
+  cart: { share: 0.20, kind: 'count', n: 120, open: f => f.carts > 0, text: n => `Scoop ${commas(n)} balls with the cart` },
+  dive: { share: 0.30, kind: 'count', n: 10, open: f => f.pond, text: n => `Dive for ${commas(n)} pond balls` },
+  perfect: { share: 0.25, kind: 'count', n: 2, fixed: true, open: f => f.shed, text: n => `Serve ${pl(n, 'perfect order', 'perfect orders')}` },
+};
+export const JOB_IDS = Object.keys(JOBS);
+export const REQ_IDS = JOB_IDS.filter(id => JOBS[id].req);
+export const OPT_IDS = JOB_IDS.filter(id => !JOBS[id].req);
+export const EXPLORE_IDS = OPT_IDS.filter(id => JOBS[id].explore);
+
+// The facts, with the missing ones filled in. The Orbital has no jobs; the endless range deals like the County.
+function factsFor({ day = 1, venue = 0, endless = false, crew = 1, facts = {} } = {}) {
+  const f = { day, venue, endless, crew, shed: false, menu: ['fries'], washer: false, carts: 0, pond: false, cabin: false, ...facts };
+  f.day = Math.max(1, Math.floor(Number(f.day) || 1));
+  f.crew = Math.max(1, Math.min(6, Math.floor(Number(f.crew) || 1)));
+  f.venue = f.endless ? 4 : Math.max(0, Math.min(5, Math.floor(Number(f.venue) || 0)));
+  return f;
+}
+export const hasJobs = (venue, endless = false) => endless || (venue | 0) < 5;
+
+// How many a count job asks for: the four-Rat number scaled by the crew (solo is x0.4, rounded up), or fixed.
+export function needOf(id, facts) {
+  const d = JOBS[id], f = facts.crew ? facts : factsFor(facts);
+  if (!d || d.kind === 'once') return 1;
+  const base = typeof d.n === 'function' ? d.n(f) : d.n;
+  return d.fixed ? Math.max(1, Math.ceil(base)) : scaled(base, crewScale(f.crew));
+}
+
+const byHash = (ids, key, day, tag) => [...ids].sort((a, b) => hash32(key, day, tag, a) - hash32(key, day, tag, b) || (a < b ? -1 : 1));
+// The first required pick of a day (what the next morning avoids), walked from day 2 like todayFor walks its month.
+function firstPick(pool, key, day) {
+  let prev = null;
+  for (let d = Math.max(2, day - 30); d <= day; d++) prev = pickReq(pool, key, d, prev, 1)[0] ?? null;
+  return prev;
+}
+// The extra required picks of a day: never yesterday's first one while another is there to take.
+function pickReq(pool, key, day, yesterday, count) {
+  let from = pool.filter(id => id !== yesterday);
+  if (from.length < count) from = pool;
+  return byHash(from, key, day, 'req').slice(0, count);
+}
+
+// Today's list: { req: [{ id, need }], opt: [{ id, need }] }. Deterministic in (key, day) and the morning's facts.
+// seen: the explore jobs the crew has done once (they stop being forced into the first slot).
+export function dealJobs({ key = 0, day = 1, venue = 0, endless = false, crew = 1, facts = {}, seen = [] } = {}) {
+  const f = factsFor({ day, venue, endless, crew, facts });
+  if (!endless && (facts.venue ?? venue) >= 5) return { req: [], opt: [] };
+  const open = ids => ids.filter(id => JOBS[id].open(f));
+  const others = open(REQ_IDS).filter(id => id !== 'bank');
+  const picks = f.day < 2 ? ['hose'] : pickReq(others, key, f.day, firstPick(others, key, f.day - 1), others.length >= 3 ? 2 : 1);
+  const req = ['bank', ...picks];
+  const pool = open(OPT_IDS), forced = pool.find(id => JOBS[id].explore && !seen.includes(id));
+  const rest = byHash(pool.filter(id => id !== forced), key, f.day, 'opt');
+  const opt = [...(forced ? [forced] : []), ...rest].slice(0, OPT_BY_DAY[Math.min(f.day, 3)]);
+  const row = id => ({ id, need: needOf(id, f) });
+  return { req: req.map(row), opt: opt.map(row) };
+}
+
+// ---- money ----------------------------------------------------------------------------------------------------------
+export const streakBonus = streak => STREAK_STEP * Math.max(0, Math.min(STREAK_MAX, Math.floor(Number(streak) || 0)));
+const round2 = v => Math.round(v * 100) / 100;
+// What an optional job pays (cents): a share of a feature goal's reward, plus the streak's bonus. Required jobs pay nothing.
+export const payFor = (id, bv, venue = 0, crew = 4, streak = 0) =>
+  round2(rewardFor(bv, venue, crew) * (JOBS[id]?.share ?? 0) * (1 + streakBonus(streak)));
+
+// ---- the live state, the bell and the save ----------------------------------------------------------------------------
+// state: { day, crew, streak, rows: [{ id, req, need, have, done, paid }] }. At the bell: all required done raises the
+// streak, any missed resets it. A shift with no required jobs leaves it alone.
+export function settle(state) {
+  const req = (state?.rows ?? []).filter(r => r.req), missed = req.filter(r => !r.done).map(r => r.id), was = state?.streak ?? 0;
+  const streak = !req.length ? was : missed.length ? 0 : Math.min(STREAK_MAX, was + 1);
+  return { reqDone: req.length - missed.length, reqN: req.length, missed, streak };
+}
+// A save's jobs key, cleaned. Junk (or nothing) loads as no streak and nothing seen.
+export function cleanSave(saved) {
+  const o = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  const streak = Number.isFinite(o.streak) ? Math.max(0, Math.min(STREAK_MAX, Math.floor(o.streak))) : 0;
+  const seen = Array.isArray(o.seen) ? [...new Set(o.seen.filter(id => typeof id === 'string' && EXPLORE_IDS.includes(id)))] : [];
+  return { streak, seen };
+}
+
+// ---- the words, from the wire ------------------------------------------------------------------------------------------
+// The wire (s.mods.jobs): { k: the streak this shift pays at, r: [[id, have, need, done 0|1, pay (whole dollars)]],
+// end?: { rd, rn, paid, st (the new streak), miss: [ids] } }.
+export const rowText = (id, need) => JOBS[id]?.text(need) ?? '';
+const dollars = n => '$' + commas(n);
+
+// The rows, split into the two groups, each: { id, req, text, have, need, count, done, pay }.
+export function rowsOf(w) {
+  const rows = (w?.r ?? []).filter(r => Array.isArray(r) && JOBS[r[0]]).map(([id, have, need, done, pay]) => ({
+    id, req: !!JOBS[id].req, text: rowText(id, need), have, need, count: JOBS[id].kind === 'count' && need > 1, done: !!done, pay: pay || 0 }));
+  return { req: rows.filter(r => r.req), opt: rows.filter(r => !r.req) };
+}
+export const bonusPct = w => Math.round(streakBonus(w?.k) * 100);
+export const headings = w => ({ req: 'REQUIRED', opt: 'OPTIONAL · PAYS CASH' + (bonusPct(w) > 0 ? ` +${bonusPct(w)}%` : '') });
+// A row's right-hand side: the count while it is open, the pay for an optional job ("+$22", "+$14 paid").
+export function rowRight(r) {
+  const n = r.count && !r.done ? `${commas(r.have)} / ${commas(r.need)}` : '';
+  const pay = r.req ? '' : r.done ? `+${dollars(r.pay)} paid` : `+${dollars(r.pay)}`;
+  return [n, pay].filter(Boolean).join('  ');
+}
+export const rowLine = r => `${r.done ? '✓' : '○'} ${r.text}${rowRight(r) ? '  ' + rowRight(r) : ''}`;
+
+// The toast for a finished job: "Job done! Go inside the Rat Cabin. +$22" / "Required job done! Serve 2 fries."
+export function toastText(e) {
+  const t = rowText(e?.id, e?.need);
+  if (!t) return '';
+  return e.req ? `Required job done! ${t}.` : `Job done! ${t}.${e.pay > 0 ? ' +' + dollars(Math.round(e.pay)) : ''}`;
+}
+
+// The end-of-shift card's lines.
+export function reportLines(w) {
+  const e = w?.end;
+  if (!e || !(e.rn > 0 || w.r?.length)) return [];
+  const { opt } = rowsOf(w), od = opt.filter(r => r.done).length, out = [];
+  const miss = (e.miss ?? []).map(id => rowText(id, (w.r.find(r => r[0] === id) ?? [])[2])).filter(Boolean);
+  if (e.rn > 0) out.push(`Required jobs: ${e.rd} of ${e.rn} done.` + (miss.length ? ` Missed: ${miss.join(', ')}.` : ''));
+  if (opt.length) out.push(`Optional jobs: ${od} of ${opt.length} done` + (e.paid > 0 ? ` · +${dollars(Math.round(e.paid))}` : ''));
+  if (e.st > 0) out.push(`Optional jobs pay +${Math.round(streakBonus(e.st) * 100)}% tomorrow.`);
+  else if (w.k > 0) out.push(`Missed a required job: the +${bonusPct(w)}% bonus is gone.`);
+  return out;
+}
