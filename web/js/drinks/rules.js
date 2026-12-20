@@ -12,7 +12,7 @@
 
 export const LIMITS = Object.freeze({
   GAP: 45,        // seconds between two sips for one Rat
-  CAP: 8,         // sips one Rat can be told to take in a shift
+  CAP: 6,         // sips one Rat can be told to take in a shift
   GIVE_GAP: 30,   // seconds between two give-outs earned by one Rat
   GIVE_CAP: 6,    // give-outs one Rat can earn in a shift
   PICK_SECS: 8,   // how long the giver has to pick before the random draw stands
@@ -20,38 +20,35 @@ export const LIMITS = Object.freeze({
   MAX_OUT: 64,    // names kept on the sitting-out list
 });
 
-// The rules, in the order the card shows them. `once`: at most one moment from this rule per Rat per shift.
-// `crew`: it lands on everyone who is playing (each still under their own cap).
+// The rules, in the order the card shows them. Seven, on three ideas: you got wrecked, you wrecked a friend (takes),
+// a hero moment (a give), and the two things the whole crew sees (the dragon and Gary). Every one is a moment the
+// whole couch can see happen; nothing here is a chore done in a corner (the kitchen, the washer and the cabin door
+// were rules once, and read as random). `crew`: it lands on everyone who is playing (each still under their own cap).
 export const RULES = Object.freeze([
-  { id: 'bonk', kind: 'take', text: 'A golf ball knocks you down' },
-  { id: 'roadkill', kind: 'take', text: 'You run a crewmate over with the cart' },
-  { id: 'mowe', kind: 'take', text: 'MOW-E flattens you' },
+  { id: 'flat', kind: 'take', text: "A ball, MOW-E or Gary's cart flattens you" },   // not a customer off the Upper Deck
   { id: 'air', kind: 'take', text: 'You run out of air underwater' },
-  { id: 'burnt', kind: 'take', text: 'You burn the food' },
+  { id: 'wreck', kind: 'take', text: 'You run over or knife a crewmate' },
+  { id: 'dragon', kind: 'take', text: 'The dragon flies over and you grab no egg' },
   { id: 'garyfail', kind: 'take', crew: true, text: "The crew fails Gary's inspection: everyone" },
-  { id: 'ping', kind: 'give', text: 'You ring the cart with a ball from a crew bay' },
-  { id: 'perfect', kind: 'give', text: 'You serve a perfect order from the kitchen' },
-  { id: 'wash', kind: 'give', text: 'You wash one of the weird things clean' },
+  { id: 'jackpot', kind: 'give', text: 'You hit a JACKPOT on the cart from a crew bay' },
   { id: 'chest', kind: 'give', text: 'You open the pond chest or bank a sunken treasure' },
-  { id: 'jackpot', kind: 'give', text: 'A crewmate hits a jackpot on the cart you drive' },
-  { id: 'shack', kind: 'give', once: true, text: 'You are first through the Rat Cabin door today' },
 ]);
 export const RULE_BY_ID = Object.freeze(Object.fromEntries(RULES.map(r => [r.id, r])));
 export const SAFETY_LINE = 'Please drink responsibly. Water counts.';
 
-// What the banner says. who: the drinker's name ('You' on their own screen); by: the giver's name, if it was given.
+// What the banner says. who: the drinker's name, or a list of names ('You' on their own screen, first); by: the
+// giver's name, if it was given.
 export function takeLine(ruleId, who, by = null) {
-  const you = who === 'You';
-  if (by === 'You') return `You give ${who} a sip`;
-  if (by) return `${by} gives ${you ? 'you' : who} a sip`;
-  const r = RULE_BY_ID[ruleId];
-  if (r?.crew) return 'Gary is not happy. Everyone takes a sip';
-  return `${who} ${you ? 'take' : 'takes'} a sip`;
+  const names = Array.isArray(who) ? who : [who], you = names[0] === 'You';
+  if (by === 'You') return `You give ${names[0]} a sip`;
+  if (by) return `${by} gives ${you ? 'you' : names[0]} a sip`;
+  if (RULE_BY_ID[ruleId]?.crew) return 'Gary is not happy. Everyone takes a sip';
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  return `${list} ${you || names.length > 1 ? 'take' : 'takes'} a sip`;
 }
 export const WHY = Object.freeze({
-  bonk: 'Knocked down', roadkill: 'Ran a crewmate over', mowe: 'Flattened by MOW-E', air: 'Ran out of air', burnt: 'Burnt the food',
-  garyfail: 'Failed the inspection', ping: 'Rang the cart', perfect: 'A perfect order', wash: 'Washed it clean', chest: 'Pond treasure',
-  jackpot: 'Jackpot', shack: 'First through the door',
+  flat: 'Knocked flat', air: 'Ran out of air', wreck: 'Flattened a crewmate', dragon: 'No dragon egg',
+  garyfail: 'Failed the inspection', jackpot: 'Jackpot', chest: 'Pond treasure',
 });
 
 // ---- the saved part: { on, out } -------------------------------------------------------------------------------
@@ -69,7 +66,7 @@ export function createState(saved) {
   return { on: s.on, out: new Set(s.out), shift: freshShift(), seq: 0 };
 }
 export function freshShift() {
-  return { lastTake: new Map(), takes: new Map(), lastGive: new Map(), gives: new Map(), once: new Set(), pending: [], tally: new Map() };
+  return { lastTake: new Map(), takes: new Map(), lastGive: new Map(), gives: new Map(), pending: [], tally: new Map(), dragon: null };
 }
 export const toSaved = st => (st.on || st.out.size ? { on: st.on, out: [...st.out] } : undefined);
 
@@ -123,7 +120,7 @@ export function takeAll(st, ruleId, players, now) {
 export const targets = (st, by, players, now) => players.filter(p => p.id !== by.id && canDrink(st, p, now));
 
 // A give rule fired for Rat `by`. Returns the offer to announce ({ k: 'give', n, by, to, rule, secs }), or null: the
-// mode is off, they are sitting out or at their cap, the rule is spent, or there is nobody who could take it (a solo
+// mode is off, they are sitting out or at their cap, or there is nobody who could take it (a solo
 // Rat never gets a give-out they cannot use). rand: () => 0..1, for the stand-in pick.
 export function offer(st, ruleId, by, players, now, rand = Math.random) {
   const r = RULE_BY_ID[ruleId], sh = st.shift;
@@ -131,11 +128,8 @@ export function offer(st, ruleId, by, players, now, rand = Math.random) {
   if (sh.pending.some(g => g.by === by.id)) return null;   // one in hand at a time
   if ((sh.gives.get(by.id) ?? 0) >= LIMITS.GIVE_CAP) return null;
   if (now - (sh.lastGive.get(by.id) ?? -Infinity) < LIMITS.GIVE_GAP) return null;
-  const onceKey = r.once ? ruleId : null;
-  if (onceKey && sh.once.has(onceKey)) return null;
   const pool = targets(st, by, players, now);
   if (!pool.length) return null;
-  if (onceKey) sh.once.add(onceKey);
   sh.lastGive.set(by.id, now);
   sh.gives.set(by.id, (sh.gives.get(by.id) ?? 0) + 1);
   const to = pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))].id;
@@ -185,6 +179,35 @@ export function resolve(st, players, now, rand = Math.random, all = false) {
   }
   sh.pending = keep;
   return out;
+}
+
+// ---- the dragon's round ---------------------------------------------------------------------------------------
+// The dragon drops a few eggs; a Rat who grabs one is safe, and once the last egg is gone (grabbed or popped), or
+// everyone playing has one, each Rat with no egg takes a sip. One round at a time; the bell drops it and nobody drinks.
+// players: who is on the range at the pass. A Rat who joins later is not judged in this round.
+export function dragonStart(st, players = []) { if (st.on) st.shift.dragon = { eggs: new Set(), got: new Set(), who: new Set(players.map(p => p.id)), seen: 0 }; }
+// A Rat reached an egg. It counts even if the game would not let them take it (a full pocket, the washer in hand).
+export function dragonTouch(st, byId) { st.shift.dragon?.got.add(byId); }
+export function dragonEgg(st, ballId) { const d = st.shift.dragon; if (d) { d.eggs.add(ballId); d.seen += 1; } }
+// An egg left the field. byId: the Rat who took it, if one did. True if it was one of the round's eggs.
+export function dragonGone(st, ballId, byId = null) {
+  const d = st.shift.dragon;
+  if (!d || !d.eggs.delete(ballId)) return false;
+  if (byId != null) d.got.add(byId);
+  return true;
+}
+// Is the round over? dropping: the dragon still has eggs to let go. Returns null while it is open (or when it ends
+// with nothing to say), { k: 'safe' } when everyone playing has an egg, or the sip for those who have none.
+export function dragonDone(st, players, now, dropping = false) {
+  const d = st.shift.dragon;
+  if (!d || dropping) return null;
+  const missed = players.filter(p => playing(st, p) && d.who.has(p.id) && !d.got.has(p.id));
+  if (d.seen && d.eggs.size && missed.length) return null;
+  st.shift.dragon = null;
+  if (!st.on || !d.seen) return null;   // a pass with no eggs is no round
+  if (!missed.length) return { k: 'safe' };
+  const ids = missed.filter(p => canDrink(st, p, now)).map(p => { land(st, p, now); return p.id; });
+  return ids.length ? { k: 'sip', rule: 'dragon', ids } : null;
 }
 
 // The end-of-shift tally: [{ name, took, gave }], the busiest first; empty when nothing happened.

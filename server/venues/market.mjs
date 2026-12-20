@@ -143,6 +143,7 @@ export default {
     if (now - (st.clock.get(p.id) ?? -Infinity) < MKT.RATE) return true;
     st.clock.set(p.id, now);
     const side = a.side === 'n' ? 'n' : 'y';
+    this.tick(crew, st);   // look first: nothing is sold on an event the server has already seen
     const r = buy(st, p.name, a.id, side, crew.cash, trading(crew, st));
     if (!r.ok) { say(crew, { k: 'no', to: p.id, why: r.why }); return true; }
     crew.cash = cents(crew.cash - r.cost); crew.dirty = true;

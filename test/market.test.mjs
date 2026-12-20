@@ -223,7 +223,7 @@ test('the fixing numbers: a tidy plan is a few percent of a shift ahead, a lazy 
     best += Math.max(0, r.good); wins += r.wins;
   }
   assert.ok(best <= 12, `fixing every market tidily on one day nets ${best}% of a shift: never the best income in the game`);
-  assert.ok(wins <= 45, `and the house can never owe more than ${wins}% of a shift in insider profit`);
+  assert.ok(wins <= 55, `and the house can never owe more than ${wins}% of a shift in insider profit, before what the throws cost`);
   // Piling in pays less: the last lot of a full side pays far less than the first.
   for (const m of MARKETS.filter(x => x.kind === 'insider')) assert.ok(fixPlan(m.id, 1).profit > (fixPlan(m.id).profit / m.lots) * 1.15, m.id);
   // The table in the PR is this one.

@@ -51,13 +51,13 @@ export const MARKETS = Object.freeze([
   { id: 'fhi', kind: 'honest', q: 'Fairway Holdings (FHI) closes up?', yes: 'FHI closed up. Nobody knows why.', no: 'FHI closed down. Nobody is surprised.' },
   { id: 'target', kind: 'insider', q: 'The crew misses the daily target?', yesP: 0.22, noP: 0.85, lots: 10, slip: 0.28,
     yes: 'Target missed. Someone saw this coming.', no: 'Target hit. Regrettably professional.' },
-  { id: 'gary', kind: 'insider', q: 'Gary finds 3 or more problems?', yesP: 0.20, noP: 0.92, lots: 8, slip: 0.30,
+  { id: 'gary', kind: 'insider', q: 'Gary finds 3 or more problems?', yesP: 0.16, noP: 0.92, lots: 9, slip: 0.25,
     yes: 'Gary found plenty. Gary is thrilled.', no: 'Gary was satisfied. Nobody is happy about it.' },
   { id: 'mowe', kind: 'insider', q: 'MOW-E flattens a Rat?', yesP: 0.50, noP: 0.60, lots: 6, slip: 0.20,
     yes: 'A Rat met MOW-E. Recreationally.', no: 'MOW-E flattened nobody. A quiet day for the mower.' },
   { id: 'double', kind: 'insider', q: '{who} sees double?', yesP: 0.40, noP: 0.88, lots: 6, slip: 0.25,
     yes: '{who} is seeing two of everything.', no: '{who} kept a clear head.' },
-  { id: 'fries', kind: 'insider', q: 'Two or more burnt orders?', yesP: 0.45, noP: 0.80, lots: 5, slip: 0.25,
+  { id: 'fries', kind: 'insider', q: 'Two or more burnt orders?', yesP: 0.45, noP: 0.88, lots: 5, slip: 0.25,
     yes: 'The fries are burnt. Twice.', no: 'The kitchen held its nerve.' },
 ]);
 export const BY_ID = Object.freeze(Object.fromEntries(MARKETS.map(m => [m.id, m])));
@@ -300,14 +300,16 @@ export function fixPlan(id, lots, side = 'y') {
 // `lazy` is a sloppy one. These are estimates from the game's own rules, written down so the test can hold the prices
 // to them:
 //   target: the review bonus is 15% of the day's income. Lazy: the crew also stops working for the last quarter.
-//   gary  : no Seal (x1.25 a ball from his verdict to the bell, about half the shift). Lazy: the dirt that fails him
-//           also drags the day's Upkeep under the target, so the bonus goes too.
+//   gary  : no Seal (x1.25 a ball from his verdict to the bell, about half the shift), and his review in cash
+//           (garypay.js): a fine of a quarter of a goal's pay instead of the three quarters a good review pays, and
+//           a goal's pay is about 7.5% of a shift. Lazy: the dirt that fails him also drags the day's Upkeep under
+//           the target, so the bonus goes too, and the fine is the bigger one.
 //   mowe  : one Rat flat and dizzy, their pocket on the grass (about 25 s of one Rat in four). Lazy: three tries.
 //   double: a golf ball concusses one time in two, so about two knockdowns and the wait for them (45 s of one Rat).
 //           Lazy: a Rat stands on the tee line for two minutes with a full pocket.
 //   fries : two orders thrown away. Lazy: burnt at the rush, with the stock they used.
 export const THROW = Object.freeze({
-  target: { good: 15, lazy: 40 }, gary: { good: 12.5, lazy: 27.5 }, mowe: { good: 1.5, lazy: 4.5 }, double: { good: 2.7, lazy: 7 }, fries: { good: 1, lazy: 3 },
+  target: { good: 15, lazy: 40 }, gary: { good: 20, lazy: 37 }, mowe: { good: 1.5, lazy: 4.5 }, double: { good: 2.7, lazy: 7 }, fries: { good: 1, lazy: 3 },
 });
 // The plans, as numbers: good = the crew fills the limit early and throws it tidily (a few percent of a shift ahead).
 // lazy = a quarter of the limit, thrown sloppily. bust = staked in full and not thrown: the whole stake goes.

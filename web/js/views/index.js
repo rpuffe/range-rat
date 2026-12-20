@@ -67,6 +67,8 @@ import ratsq from './ratsq.js';   // Range Rat²: the mouse hole under the Rat C
 import shack from './shack.js';   // the Rat Shack: the inside of the Rat Cabin (shack/rules.js)
 import ufo from './ufo.js';   // the Visitors: the saucer, the beam and the claims desk (uforules.js)
 import living from './living.js';   // the Living World: wildlife, breeze, customers with personalities, little moments (living/)
+import jobs from './jobs.js';   // shift jobs: the required errands and the optional ones that pay (jobs.js)
+import garypay from './garypay.js';   // Gary's review pays or fines in cash
 import drinks from './drinks.js';   // the drinking game: opt-in, off by default (drinks/rules.js)
 import market from './market.js';   // Fairway Futures: the betting board, Stadium on (market/rules.js)
 
@@ -105,6 +107,8 @@ export const VIEWS = [
   secrets,
   ufo,
   living,
+  jobs,
+  garypay,
   drinks,
   market,
 ];
