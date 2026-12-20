@@ -17,7 +17,7 @@ export const SLOTS = {
   YAW: Math.PI,                // its front faces -z, down the plaza
   REACH: 2.6,                  // m: close enough to pull the lever
   WATCH: 9,                    // m: close enough to hear the reels and read the panel
-  LOAD: 30, SHOW: 46,          // m: fetch and build the model / keep it in the scene
+  LOAD: 26, SHOW: 40,          // m: fetch and build the model / keep it in the scene
   FROM: 1,                     // the Range Club
 };
 
@@ -95,7 +95,7 @@ export function stopsFor(id) {
 }
 
 // ---- stakes and limits ---------------------------------------------------------------------------------------
-export const LIMITS = { STAKE_X: [0.05, 0.15, 0.4], CAP_X: 6, SPINS: 30, COOL: 0.5 };
+export const LIMITS = { STAKE_X: [0.02, 0.05, 0.15], CAP_X: 6, SPINS: 30, COOL: 0.5 };
 // Round down to 1, 2 or 5 times a power of ten: a stake reads as a chip, not a sum.
 export function nice(v) {
   if (!(v >= 1)) return 1;

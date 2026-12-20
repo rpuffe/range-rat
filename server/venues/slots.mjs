@@ -117,7 +117,7 @@ export default {
   snapshot(crew, st) {
     const s = st.spin, l = st.last, p = {};
     if (st.by.size) for (const pl of crew.players.values()) { const r = st.by.get(pl.name); if (r && r.spins) p[pl.id] = [r.staked, r.spins]; }
-    return { k: today(crew, st), ...(s ? { s: { by: s.by, i: s.i, r: s.stops, t: +s.t.toFixed(2) } } : {}),
+    return { k: today(crew, st), ...(s ? { s: { by: s.by, i: s.i, r: s.stops, t: +s.t.toFixed(2), n: st.n } } : {}),
       ...(l ? { l } : {}), ...(Object.keys(p).length ? { p } : {}) };
   },
 
