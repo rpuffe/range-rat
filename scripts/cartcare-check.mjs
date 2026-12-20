@@ -63,6 +63,11 @@ for (const dev of ['pad', 'key']) {
     await shot('1-breakdown-popup');
     await sleep(1200);
     check(dev, 'boarded in the bay: the shop stays shut', !(await b.ev('rr.garage.isOpen')));
+    // out and back in: the same cart at the same stage says nothing more
+    await b.waitFor("getComputedStyle(document.getElementById('toast')).opacity < 0.1", 10, 100);
+    await b.ev("rr.link.act({ t: 'leave' }), true"); await b.waitFor(`${mine} < 0`, 5); await sleep(600);
+    await b.ev("rr.link.act({ t: 'board' }), true"); await b.waitFor(`${mine} >= 0`, 5); await sleep(1500);
+    check(dev, 'getting out and back in: no second popup', !(await b.ev(says(CARE_LINES.rough))), await popup(b));
     // out to the field (the tank goes low on the way: its own popup), and back
     await drive(b, FIELD.x, FIELD.z);
     const low = await b.waitFor(`document.getElementById('toast').textContent === ${JSON.stringify(CARE_LINES.low)}`, 60, 100);
@@ -115,5 +120,5 @@ for (const dev of ['pad', 'key']) {
   });
 }
 console.log(JSON.stringify(out, null, 1));
-await br.close?.(); await srv.close?.();
+await br.kill(); srv.kill();
 process.exit(process.exitCode ?? 0);

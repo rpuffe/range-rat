@@ -17,62 +17,81 @@ test('the stages are the existing wear tones and tank states, not a new scale', 
   assert.equal(C.fuelStage({ fuel: 0 }, { repair: true }), 0, 'electric carts: the tank is never news');
 });
 
-test('one popup the moment a stage gets worse, and never again while it stays there', () => {
-  const st = C.careState(), c = { wear: 0, fuel: 1 };
-  const frames = n => { const out = []; for (let i = 0; i < n; i++) { const k = C.careStep(st, 0, c, ON); if (k) out.push(k); } return out; };
-  assert.deepEqual(frames(100), [], 'a sound cart says nothing');
+// A driver's frames: careStep, and (as main.js does once the popup has been on screen) careMark.
+const told = (st, cart, carts, n = 50) => { const out = []; for (let i = 0; i < n; i++) { const k = C.careStep(st, cart, carts, ON); if (k) { out.push(k); C.careMark(st, cart, k); } } return out; };
+
+test('a first dent is no popup; going rough is one, once', () => {
+  const st = C.careState(), c = { wear: 0, fuel: 1 }, carts = [c];
+  assert.deepEqual(told(st, 0, carts), [], 'a sound cart says nothing');
   c.wear = GARAGE.CRASH_WEAR;
-  assert.deepEqual(frames(100), ['worn'], 'the first dent: once');
-  c.wear = 0.3;
-  assert.deepEqual(frames(100), [], 'more dents inside the same stage: nothing');
+  assert.deepEqual(told(st, 0, carts), [], 'one crash raises no alert');
+  c.wear = 0.49;
+  assert.deepEqual(told(st, 0, carts), [], 'still only dented');
   c.wear = 0.5;
-  assert.deepEqual(frames(100), ['rough'], 'the worse stage: once more');
+  assert.deepEqual(told(st, 0, carts), ['rough'], 'breaking down: once');
   c.wear = 1;
-  assert.deepEqual(frames(100), []);
+  assert.deepEqual(told(st, 0, carts), []);
+  assert.equal(C.CARE_LINES.worn, undefined);
 });
 
 test('a repair forgets the stage, so the next breakdown is news again', () => {
-  const st = C.careState(), c = { wear: 0.6, fuel: 1 };
-  assert.equal(C.careStep(st, 0, c, ON), 'rough');
+  const st = C.careState(), c = { wear: 0.6, fuel: 1 }, carts = [c];
+  assert.deepEqual(told(st, 0, carts), ['rough']);
   c.wear = 0.2;   // half repaired
-  assert.equal(C.careStep(st, 0, c, ON), null, 'getting better is not a popup');
+  assert.deepEqual(told(st, 0, carts), [], 'getting better is not a popup');
   c.wear = 0.55;
-  assert.equal(C.careStep(st, 0, c, ON), 'rough');
-  c.wear = 0; C.careStep(st, 0, c, ON);
-  c.wear = 0.08;
-  assert.equal(C.careStep(st, 0, c, ON), 'worn');
+  assert.deepEqual(told(st, 0, carts), ['rough']);
 });
 
 test('the tank: low once, dry once, and again after a fill', () => {
-  const st = C.careState(), c = { wear: 0, fuel: 0.6 };
-  const seen = [];
-  for (; c.fuel > 0; c.fuel = Math.max(0, c.fuel - 0.01)) { const k = C.careStep(st, 0, c, ON); if (k) seen.push(k); }
-  c.fuel = 0; for (let i = 0; i < 10; i++) { const k = C.careStep(st, 0, c, ON); if (k) seen.push(k); }
+  const st = C.careState(), c = { wear: 0, fuel: 0.6 }, carts = [c], seen = [];
+  for (; c.fuel > 0; c.fuel = Math.max(0, c.fuel - 0.01)) seen.push(...told(st, 0, carts, 1));
+  c.fuel = 0; seen.push(...told(st, 0, carts, 10));
   assert.deepEqual(seen, ['low', 'empty']);
-  c.fuel = 1; assert.equal(C.careStep(st, 0, c, ON), null);
-  c.fuel = 0.2; assert.equal(C.careStep(st, 0, c, ON), 'low');
+  c.fuel = 1; assert.deepEqual(told(st, 0, carts), []);
+  c.fuel = 0.2; assert.deepEqual(told(st, 0, carts), ['low']);
 });
 
 test('climbing into a cart that is already bad says so at once: wear first, then the tank', () => {
-  const st = C.careState(), c = { wear: 0.7, fuel: 0.1 };
-  assert.equal(C.careStep(st, -1, null, ON), null, 'on foot: nothing');
-  assert.equal(C.careStep(st, 1, c, ON), 'rough');
-  assert.equal(C.careStep(st, 1, c, ON), 'low');
-  assert.equal(C.careStep(st, 1, c, ON), null);
-  C.careStep(st, -1, null, ON);   // got out
-  assert.equal(C.careStep(st, 1, c, ON), 'rough', 'and again the next time I climb in');
-  // swapping straight to another cart counts as climbing in
-  const st2 = C.careState();
-  C.careStep(st2, 0, { wear: 0.6 }, ON);
-  assert.equal(C.careStep(st2, 1, { wear: 0.6 }, ON), 'rough');
+  const st = C.careState(), carts = [{ wear: 0, fuel: 1 }, { wear: 0.7, fuel: 0.1 }];
+  assert.deepEqual(told(st, -1, carts), [], 'on foot: nothing');
+  assert.deepEqual(told(st, 1, carts), ['rough', 'low']);
 });
 
-test('only the serious popups put the arrow over the shed; a dry cart cannot drive there', () => {
-  assert.deepEqual(['worn', 'rough', 'low', 'empty'].map(C.carePoints), [false, true, true, false]);
+test('review: getting out and back into the same cart at the same stage says nothing; a worse stage still does', () => {
+  const st = C.careState(), c = { wear: 0.7, fuel: 0.2 }, carts = [c, { wear: 0.8, fuel: 1 }];
+  assert.deepEqual(told(st, 0, carts), ['rough', 'low']);
+  for (let n = 0; n < 3; n++) { told(st, -1, carts); assert.deepEqual(told(st, 0, carts), [], `boarding ${n + 2}: nothing new`); }
+  told(st, -1, carts); c.fuel = 0;
+  assert.deepEqual(told(st, 0, carts), ['empty'], 'it ran dry meanwhile: that is news');
+  assert.deepEqual(told(st, 1, carts), ['rough'], 'another cart is its own news');
+  told(st, 0, carts);
+  assert.deepEqual(told(st, 1, carts), [], 'and it too is told once');
+  // a mate repaired mine while I was on foot, and it broke down again: news
+  told(st, -1, carts); c.wear = 0; told(st, -1, carts, 1); c.wear = 0.6;
+  assert.deepEqual(told(st, 0, carts), ['rough']);
+  // the shift ended: the next shift starts fresh
+  C.careReset(st); c.fuel = 0.2;
+  assert.deepEqual(told(st, 0, carts), ['rough', 'low']);
+});
+
+test('review: a popup the queue dropped is not lost: careStep keeps asking until it is marked', () => {
+  const st = C.careState(), carts = [{ wear: 0.7, fuel: 1 }];
+  for (let i = 0; i < 100; i++) assert.equal(C.careStep(st, 0, carts, ON), 'rough', 'not marked: still due');
+  C.careMark(st, 0, 'rough');
+  assert.equal(C.careStep(st, 0, carts, ON), null);
+  // marking a tank line never lowers what was told, and a bad index is ignored
+  C.careMark(st, 0, 'empty'); C.careMark(st, 0, 'low'); C.careMark(st, -1, 'rough'); C.careMark(st, 99, 'rough');
+  carts[0].fuel = 0;
+  assert.equal(C.careStep(st, 0, carts, ON), null);
+});
+
+test('the serious popups put the arrow over the shed; a dry cart cannot drive there', () => {
+  assert.deepEqual(['rough', 'low', 'empty'].map(C.carePoints), [true, true, false]);
 });
 
 test('the lines fit the centre slot and say where to go', () => {
-  for (const k of ['worn', 'rough', 'low', 'empty']) { assert.ok(wordCount(C.CARE_LINES[k]) <= 8, k); assert.match(C.CARE_LINES[k], /shed/); }
+  for (const k of ['rough', 'low', 'empty']) { assert.ok(wordCount(C.CARE_LINES[k]) <= 8, k); assert.match(C.CARE_LINES[k], /shed/); }
   assert.match(C.CARE_LINES.rough, /breaking down/);
   assert.ok(wordCount(C.CARE_LINES.mate('Pip')) <= 8);
 });

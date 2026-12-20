@@ -3,9 +3,10 @@
 // calls careStep, matesStep and driveUpStep once a frame; none of them allocates. test/cartcare.test.mjs pins them.
 //
 //   The warnings: the cart I drive has a wear stage (garagerules wearTone: ok, worn, rough) and a tank stage (fuelState:
-//     ok, low, empty). The driver gets one popup each time a stage gets worse, and at once on climbing into a cart that
-//     is already in a bad stage. A stage that gets better (a repair, a fill) is forgotten, so the next time it goes bad
-//     says so again. Mates hear one feed line, only when somebody else's cart goes rough.
+//     ok, low, empty). The driver gets one popup when it goes rough, one when the tank goes low and one when it runs
+//     dry, and at once on first climbing into a cart that is already there. Each cart tells me a stage once a shift:
+//     a stage that gets better (a repair, a fill) is forgotten, so the next time it goes bad says so again. Mates hear
+//     one feed line, only when somebody else's cart goes rough.
 //   The drive-up: stop a cart that needs the shop inside the service spot and the shop opens, driver still seated. In
 //     the seat the Interact button is "Get out" (bindings.js), which is the only reason the driver had to step out. The
 //     server already takes pump and repair reports from the driver of a cart at the pump (crew.mjs gasInput, fixInput).
@@ -16,9 +17,9 @@ export const FUEL_STAGES = ['ok', 'low', 'empty'];    // fuelState's own words
 export const wearStage = (c, g) => (g?.repair ? WEAR_STAGES.indexOf(wearTone(wearOf(c))) : 0);
 export const fuelStage = (c, g) => (g?.gas ? FUEL_STAGES.indexOf(fuelState(fuelOf(c))) : 0);
 
-// The popups (centre lines: 8 words or fewer). The dry cart cannot drive, so its line sends a Rat for a can.
+// The popups (centre lines: 8 words or fewer). The dry cart cannot drive, so its line sends a Rat for a can. A first
+// dent ('worn') is not a popup: one crash should not raise an alert (the dents on the cart and the shop's card say it).
 export const CARE_LINES = {
-  worn: 'Cart is damaged. The repair shed fixes it.',
   rough: 'Cart is breaking down! Drive to the shed.',
   low: 'Low on gas! Drive to the shed pump.',
   empty: 'No gas! Fill a can at the shed.',
@@ -26,27 +27,39 @@ export const CARE_LINES = {
 };
 export const CARE = {
   POINT_SECS: 6,     // the screen-edge chevron toward the shed after a popup
-  ARROW_SECS: 25,    // the bobbing arrow over the shed after a serious one (rough, low)
+  ARROW_SECS: 25,    // the bobbing arrow over the shed after rough or low
   SHOW_SECS: 4,
 };
 
 // ---- the driver's warnings ------------------------------------------------------------
-// st: { cart, wear, fuel } (the cart I drove last frame and the stages already announced).
-export const careState = () => ({ cart: -1, wear: 0, fuel: 0 });
-// One frame. cart: the index of the cart I drive in a shift (-1: on foot, or no shift), c: that cart, g: the snapshot's
-// garage flags. Returns 'worn' | 'rough' | 'low' | 'empty' when a popup is due, else null. Wear goes first; a tank
-// line due in the same frame comes on the next call.
-export function careStep(st, cart, c, g) {
-  if (cart < 0 || !c) { st.cart = -1; return null; }
-  if (st.cart !== cart) { st.cart = cart; st.wear = 0; st.fuel = 0; }   // climbed in: whatever is wrong is news
-  const w = wearStage(c, g), f = fuelStage(c, g);
-  if (w < st.wear) st.wear = w;
-  if (f < st.fuel) st.fuel = f;
-  if (w > st.wear) { st.wear = w; return WEAR_STAGES[w]; }
-  if (f > st.fuel) { st.fuel = f; return FUEL_STAGES[f]; }
-  return null;
+// st: what the crew's carts have already told ME this shift, a cart: rough[i] (0 / 1) and fuel[i] (the tank stage).
+// It is kept by cart, not by boarding: getting out and back into the same cart at the same stage says nothing.
+export const careState = (n = 8) => ({ rough: new Uint8Array(n), fuel: new Uint8Array(n) });
+export const careReset = st => { st.rough.fill(0); st.fuel.fill(0); };   // the shift ended
+// One frame. cart: the index of the cart I drive in a shift (-1: on foot), carts: the snapshot's list, g: its garage
+// flags. Returns 'rough' | 'low' | 'empty' when a popup is due for my cart, else null: wear first. It does not mark
+// the popup as told: call careMark once it has really been shown (the centre queue can drop a line that waited too
+// long behind a story card), and until then careStep keeps returning it.
+// A cart that got better (a repair, a fill, by anyone, while I was anywhere) is forgotten, so its next breakdown is news.
+export function careStep(st, cart, carts, g) {
+  for (let i = 0; i < st.rough.length; i++) {
+    const c = carts?.[i];
+    if (!c) { st.rough[i] = 0; st.fuel[i] = 0; continue; }
+    if (wearStage(c, g) < 2) st.rough[i] = 0;
+    const f = fuelStage(c, g); if (f < st.fuel[i]) st.fuel[i] = f;
+  }
+  const c = cart >= 0 && cart < st.rough.length ? carts?.[cart] : null;
+  if (!c) return null;
+  if (!st.rough[cart] && wearStage(c, g) === 2) return 'rough';
+  const f = fuelStage(c, g);
+  return f > st.fuel[cart] ? FUEL_STAGES[f] : null;
 }
-// Does this popup also put the arrow over the shed? The dry cart cannot get there, and a dent is not urgent.
+export function careMark(st, cart, kind) {
+  if (cart < 0 || cart >= st.rough.length) return;
+  if (kind === 'rough') st.rough[cart] = 1;
+  else st.fuel[cart] = Math.max(st.fuel[cart], FUEL_STAGES.indexOf(kind));
+}
+// Does this popup also put the arrow over the shed? The dry cart cannot get there.
 export const carePoints = kind => kind === 'rough' || kind === 'low';
 
 // ---- the mates' feed line -----------------------------------------------------------------
