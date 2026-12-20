@@ -8,7 +8,7 @@ test('boss bar: hidden outside the fight, shows MOW-E and the gunk during it', (
   assert.equal(bossBarSpec({ kind: 'boss', phase: 'warn', gunk: 1 }).on, false);
   assert.equal(bossBarSpec({ kind: 'boss', phase: 'tamed', gunk: 0 }).on, false);
   const s = bossBarSpec({ kind: 'boss', phase: 'hunt', gunk: 1 });
-  assert.deepEqual(s, { on: true, name: 'MOW-E', pct: 100, cough: false, side: 'GUNK 100%' });
+  assert.deepEqual(s, { on: true, name: 'MOW-E', pct: 100, cough: false, side: 'GUNK 100%', stage: 1 });
   assert.equal(bossBarSpec({ kind: 'boss', phase: 'hunt', gunk: 0.5, encore: true }).name, 'MOW-E 2.0');
   const c = bossBarSpec({ kind: 'boss', phase: 'hunt', gunk: 0.5, cough: true });
   assert.equal(c.cough, true); assert.equal(c.side, 'COUGHING · SPRAY!');

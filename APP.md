@@ -125,6 +125,7 @@ charge lane and its swept collision on the same path in `mowe.js`.
 An unprotected hit sends the landing position and a flight origin in
 the downed player's snapshot. Interpolate the camera and crew models
 only. The existing armor saves, recovery and wash timers still apply.
+The fight itself is under "The MOW-E fight" below.
 
 The first-person gear lives in `web/js/equipment.js` and `pocketmuni.js`.
 Keep camera-local collectors and the washer cached across hand changes.
@@ -549,6 +550,57 @@ shared rng, and sends the seconds left as `double`. `concussview.js` copies
 the finished frame at half size onto a 2D canvas over the game and shifts
 it. It exists only while concussed and is off in a headset. Reduce Motion
 holds the second image still.
+
+## The MOW-E fight
+
+The rules are pure and live in `web/js/mowe.js`: `BOSS` holds the numbers and
+`FIGHT` the three stages. `server/crew.mjs` (`stepBossFight`) runs them and
+`web/js/mower.js` draws the snapshot. The stage follows the gunk left (two
+thirds, one third) or the fight's clock (40 s, 80 s), whichever is further
+on, so a crew that only watches still meets all of it. Each stage loops its
+own `SCRIPT` of attacks and starts with a roar.
+
+- Charge: tracks one Rat, locks, then dashes down the striped lane. One,
+  two, then three in a row.
+- Clippings (`lob`): one clump at every Rat on foot and a few beside them.
+  Each lands on its marked circle. `spinlob` at stage 3 puts a ring of
+  them just outside the blades.
+- Blades (`spin`): a marked disc `SPIN_R` wide, then everyone inside is hit.
+  It only spins when a Rat is within `SPIN_NEAR`. Otherwise it charges.
+- Laser: 1, 3, then 5 lines (1, 2, 3 for a crew of one or two).
+- Cough: the breather, shorter each stage.
+
+Keep every attack decided and locked on the server and shown for its whole
+warning. New draws use `h01`, a hash, never the crew's shared `rng`: the
+seeded goldens in `test/seam.test.mjs` play this fight with an idle crew
+and move whenever the fight's timing does.
+
+There is still no fail state (the owner: "we shouldn't fail"). A fight the
+crew does not finish ends at `SAFE_BY_N` or the bell: MOW-E shakes the rest
+off, is tame all the same, and `bossPayout` pays no bounty and no gold. A
+knockdown no armour saved puts `REGUNK` spray-seconds back on the meter.
+`GUNK_BY_N` is the spray the crew needs. MOW-E 2.0 wears `ENCORE_GUNK`
+times as much.
+
+The boss is drawn `FIGHT.SIZE` times the pet (1.6, 1.75, 1.9). The lane's
+half width (`KNOCK_R`), the washer's extra reach (`BODY_R`) and the ground
+shadow follow that. The teeth, bull bar, stacks and horns are one merged
+mesh and the blades another (`mowekit.js`), shown only in the fight. Every
+round warning on the grass is an instance of one disc (`mowe-marks`) and
+the clumps are one instanced mesh (`mowe-clumps`), so the fight adds four
+draw calls at most. `mower.js` exposes `shake`. `main.js` moves the eye by
+it, and skips it in a headset and with Reduce Motion on.
+
+`node scripts/bots/mowefight.mjs` plays scripted fights on the pure rules
+and prints who wins, how long it takes and what hit them.
+`test/mowefight.test.mjs` uses the same bots: a Rat who watches is almost
+never hit, a competent crew wins inside the clock, and an idle one gets no
+bounty. Retune against that table.
+
+`node scripts/mowe-check.mjs --shots <dir>` pictures every stage and attack
+on the real game (`--crew 4 --spray` for a crew that wins). `--perf` reports
+the draw calls and triangles of the frame and of MOW-E's own objects on
+Xbox Auto. Run it through a symlink, as for `ratsq-check.mjs`.
 
 ## The closed pond and the last-minute clock
 

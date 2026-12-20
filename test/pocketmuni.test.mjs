@@ -588,13 +588,17 @@ test('crew deposits, yard washes and fountain arrivals trigger one bounded scene
 test('MOW-E reuses its shell, wheels and expressions across wash, rage and tame states', async () => {
   const { mowerKit } = await import('../web/js/mowekit.js');
   const kit = mowerKit(), parts = kit.body.children.map(o=>o.geometry);
-  for (const state of [{gunk:1},{gunk:.5,cough:true},{gunk:.23,enraged:true},{kind:'tame',blocked:true}]) {
+  for (const state of [{gunk:1},{gunk:.5,cough:true},{gunk:.23,enraged:true},{kind:'tame',blocked:true},
+    {phase:'hunt',gunk:1,size:1.6,stage:1},{phase:'hunt',gunk:.2,size:1.9,stage:3,enraged:true,spin:{r:5.5,on:true,k:1}}]) {
     const snap = {kind:'boss',x:0,z:0,yaw:0,...state};
     kit.update(snap,'#00aaff');
     kit.animate(snap,.05,1,null,true,false);
-    const visible = kit.body.children.filter(o=>o.visible);
-    assert.ok(visible.length <= 9);
-    assert.ok(visible.reduce((n,o)=>n+o.geometry.index.count/3,0)<10500);
+    const visible = kit.body.children.filter(o=>o.visible), fight = snap.phase === 'hunt' && snap.kind === 'boss';
+    // The fight adds two draws to the pet's nine: the teeth, bar, stacks and horns in one mesh, and the blades.
+    assert.equal(kit.menace.visible,fight); assert.equal(kit.blades.visible,fight);
+    assert.ok(visible.length <= (fight ? 11 : 9));
+    assert.ok(visible.reduce((n,o)=>n+o.geometry.index.count/3,0)<(fight ? 11200 : 10500));
+    if (fight) assert.ok((kit.menace.geometry.index.count+kit.blades.geometry.index.count)/3 < 700, 'the boss-only parts are under 700 triangles');
     for (const o of visible) {
       assert.ok(parts.includes(o.geometry));
       assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));

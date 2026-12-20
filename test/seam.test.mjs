@@ -129,24 +129,27 @@ test('GOLDEN: a whole seeded crew plays out identically at the Muni and the Club
   // Pocket Muni: 55f4ed6 with only mowe.js changed reproduces both Club hashes.
   // The new entrance and locked attack paths give this idle crew 6 hits instead of 8.
   // The old rules give 4090ab26 / 5efb2704. The Muni fingerprints stay unchanged.
-  assert.equal(fnv(crewRun(CLUB_SAVE)), '79e1c441');
+  // The bigger fight (the owner: "more dangerous and bigger/scarier"): the Club pair re-recorded for one cause, the staged
+  // fight in mowe.js (clippings, the blades, faster charges), which flattens this idle crew more often. They were
+  // 79e1c441 / ad1a0efd. The Muni fingerprints stay unchanged.
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '51b40de3');
 });
 
 test('GOLDEN: with the dragon eggs off, the crew runs are the pre-egg fingerprints', (t) => {
   EGGS.ON = 0; t.after(() => { EGGS.ON = 1; });
   assert.equal(fnv(crewRun(null)), '39024192');
-  assert.equal(fnv(crewRun(CLUB_SAVE)), '79e1c441');
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '51b40de3');
 });
 
 test('GOLDEN: with the creek snags off, the Club run is the pre-round-10 fingerprint', (t) => {
   SNAG.ON = 0; EGGS.ON = 0; t.after(() => { SNAG.ON = 1; EGGS.ON = 1; });   // fb4 eggs: and no eggs
-  assert.equal(fnv(crewRun(CLUB_SAVE)), 'ad1a0efd');   // layout + fb2-washer + fb3-rev's runOver + fb4-auto's teenagers (as above; was 3b4a45c5)
+  assert.equal(fnv(crewRun(CLUB_SAVE)), '476e876d');   // layout + fb2-washer + fb3-rev's runOver + fb4-auto's teenagers + the bigger fight (as above; was ad1a0efd)
 });
 
 test('GOLDEN: a module that lives at venue 2+ changes nothing at venues 0-1', () => {
   const noisy = { id: 'noisy', venue: 2, kpi: () => 0, launchMod: (c, st, shot) => ({ ...shot, vx: shot.vx + 9 }), tick: c => { c.cash += 1000; } };
   assert.equal(fnv(crewRun(null, { modules: [noisy] })), 'b523272c');
-  assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), '79e1c441');
+  assert.equal(fnv(crewRun(CLUB_SAVE, { modules: [noisy] })), '51b40de3');
 });
 
 // ---- the fourth gauge ------------------------------------------------------------------------------------------------
