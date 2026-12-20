@@ -15,7 +15,7 @@
 //              3. Each side of each market takes only `lots` lots from the whole crew (a position limit).
 //              4. Compliance audits a crowded winning insider book one time in AUDIT_IN and takes the profit and a fee.
 //            The throw itself costs what it always cost in the game (the bonus, the Seal, a Rat on the floor).
-//            `fixPlan` and THROW below are the numbers; test/market.test.mjs holds them to "about break-even".
+//            `fixPlan` and THROW below are the numbers; test/market.test.mjs holds a tidy fix to a few percent of a shift.
 //
 // Money: a lot is 1% of a reference shift (`lotFor`), a Rat may stake PLAYER_LOTS lots a shift, and a buy the bank
 // cannot cover is refused, so cash never goes below zero. Winnings never count as shift income (no record, no bonus).
@@ -48,13 +48,13 @@ export const MARKETS = Object.freeze([
   { id: 'fhi', kind: 'honest', q: 'Fairway Holdings (FHI) closes up?', yes: 'FHI closed up. Nobody knows why.', no: 'FHI closed down. Nobody is surprised.' },
   { id: 'target', kind: 'insider', q: 'The crew misses the daily target?', yesP: 0.22, noP: 0.85, lots: 10, slip: 0.28,
     yes: 'Target missed. Someone saw this coming.', no: 'Target hit. Regrettably professional.' },
-  { id: 'gary', kind: 'insider', q: 'Gary finds 3 or more problems?', yesP: 0.20, noP: 0.92, lots: 6, slip: 0.30,
+  { id: 'gary', kind: 'insider', q: 'Gary finds 3 or more problems?', yesP: 0.20, noP: 0.92, lots: 8, slip: 0.30,
     yes: 'Gary found plenty. Gary is thrilled.', no: 'Gary was satisfied. Nobody is happy about it.' },
-  { id: 'mowe', kind: 'insider', q: 'MOW-E flattens a Rat?', yesP: 0.70, noP: 0.60, lots: 5, slip: 0.20,
+  { id: 'mowe', kind: 'insider', q: 'MOW-E flattens a Rat?', yesP: 0.50, noP: 0.60, lots: 6, slip: 0.20,
     yes: 'A Rat met MOW-E. Recreationally.', no: 'MOW-E flattened nobody. A quiet day for the mower.' },
-  { id: 'double', kind: 'insider', q: '{who} sees double?', yesP: 0.45, noP: 0.88, lots: 4, slip: 0.25,
+  { id: 'double', kind: 'insider', q: '{who} sees double?', yesP: 0.40, noP: 0.88, lots: 6, slip: 0.25,
     yes: '{who} is seeing two of everything.', no: '{who} kept a clear head.' },
-  { id: 'fries', kind: 'insider', q: 'Two or more burnt orders?', yesP: 0.60, noP: 0.80, lots: 3, slip: 0.25,
+  { id: 'fries', kind: 'insider', q: 'Two or more burnt orders?', yesP: 0.45, noP: 0.80, lots: 5, slip: 0.25,
     yes: 'The fries are burnt. Twice.', no: 'The kitchen held its nerve.' },
 ]);
 export const BY_ID = Object.freeze(Object.fromEntries(MARKETS.map(m => [m.id, m])));
@@ -112,6 +112,15 @@ export function pickWho(names, key, day) {
   return list.length ? list[Math.min(list.length - 1, Math.floor(unit(key, day, SALT.who) * list.length))] : null;
 }
 
+// The target market's prices follow the crew's own record at this venue, so a crew that misses most days cannot
+// simply buy "misses" every morning. days: shifts already played here; hits: targets hit here. A crew that hits its
+// targets gets the listed prices (the ones the fixing numbers are worked out for); YES only ever costs more.
+export function targetOdds(days, hits) {
+  const n = Math.max(0, Math.floor(Number(days) || 0)), h = Math.max(0, Math.min(n, Math.floor(Number(hits) || 0)));
+  const miss = (n - h + 0.5) / (n + 2);   // a new venue starts at one in four
+  return { yesP: clampP(Math.max(BY_ID.target.yesP, miss + 0.1)), noP: clampP(Math.max(0.55, Math.min(BY_ID.target.noP, 1 - miss + 0.1))) };
+}
+
 // Which markets list. f: the facts the server knows.
 //   stage 'lobby': before the bell, only what does not depend on the morning (the rest list when the range opens).
 //   stage 'shift': the morning is known.
@@ -125,7 +134,7 @@ export function listFor(f) {
   if (shift && f.saucer > 0) add('saucer', { p: f.saucer });
   add('dragon', { p: 0.5 });
   add('fhi', { p: fhiChance(f.key, f.day) });
-  if (f.target) add('target');
+  if (f.target) add('target', f.record ? targetOdds(f.record.days, f.record.hits) : {});
   if (shift && f.gary) add('gary');
   if (shift && f.mowe && !f.suit) add('mowe');
   if (shift && f.who && !f.suit) add('double', { who: f.who });
@@ -135,7 +144,7 @@ export function listFor(f) {
 
 // ---- one day's books ---------------------------------------------------------------------------------------------
 // st: { d (the last day settled), net (lifetime, cents kept as dollars), day, lot, books, used, result, v }.
-// A book: { id, p?, who?, fy, fn (lots filled per side), res: null | 'yes' | 'no' | 'void', pos: { name: { y: [lots, pays], n: [lots, pays] } } }.
+// A book: { id, p?, yesP?, noP? (the target's own prices), who?, fy, fn (lots filled per side), res: null | 'yes' | 'no' | 'void', pos: { name: { y: [lots, pays], n: [lots, pays] } } }.
 const int = (v, hi = 1e9) => (Number.isFinite(+v) ? Math.max(0, Math.min(hi, Math.floor(+v))) : 0);
 export function createState(saved) {
   const s = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
@@ -159,7 +168,7 @@ export function openDay(st, day, lot, listing) {
     const def = BY_ID[l.id]; if (!def) continue;
     const have = bookOf(st, l.id);
     if (have) { if (l.p != null) have.p = l.p; continue; }
-    st.books.push({ id: l.id, ...(l.p != null ? { p: l.p } : {}), ...(l.who ? { who: l.who } : {}), fy: 0, fn: 0, res: null, pos: {} });
+    st.books.push({ id: l.id, ...(l.p != null ? { p: l.p } : {}), ...(l.yesP ? { yesP: l.yesP, noP: l.noP } : {}), ...(l.who ? { who: l.who } : {}), fy: 0, fn: 0, res: null, pos: {} });
   }
   st.books.sort((a, b) => MARKETS.indexOf(BY_ID[a.id]) - MARKETS.indexOf(BY_ID[b.id]));
   st.v++;
@@ -167,7 +176,7 @@ export function openDay(st, day, lot, listing) {
 }
 
 export const limitOf = b => (BY_ID[b.id].kind === 'insider' ? BY_ID[b.id].lots : MKT.HONEST_LOTS);
-const baseOf = (b, side) => { const d = BY_ID[b.id]; return d.kind === 'insider' ? (side === 'y' ? d.yesP : d.noP) : (side === 'y' ? b.p : 1 - b.p) + MKT.VIG; };
+const baseOf = (b, side) => { const d = BY_ID[b.id]; return d.kind === 'insider' ? (side === 'y' ? b.yesP ?? d.yesP : b.noP ?? d.noP) : (side === 'y' ? b.p : 1 - b.p) + MKT.VIG; };
 // What one more lot of this side costs per $1 of payout, given what the crew already holds on it.
 export function priceOf(b, side, filled = side === 'y' ? b.fy : b.fn) {
   const d = BY_ID[b.id], slip = d.kind === 'insider' ? d.slip : MKT.HONEST_SLIP;
@@ -264,7 +273,7 @@ export function wire(st, open, closeAt, names) {
     for (const b of st.books) { const q = b.pos[name]; if (q && q.y[0] + q.n[0] > 0) h[b.id] = [q.y[0], q.n[0], r2(q.y[1]), r2(q.n[1])]; }
     if (st.used[name]) p[name] = { u: st.used[name], h };
   }
-  return { lot: st.lot, o: open ? 1 : 0, ...(closeAt != null ? { c: closeAt } : {}), ...(halted(st, st.day) && !st.result ? { halt: 1 } : {}), m, p, net: st.net, ...(st.result ? { r: st.result } : {}) };
+  return { v: st.v, lot: st.lot, o: open ? 1 : 0, ...(closeAt != null ? { c: closeAt } : {}), ...(halted(st, st.day) && !st.result ? { halt: 1 } : {}), m, p, net: st.net, ...(st.result ? { r: st.result } : {}) };
 }
 
 // ---- the fixing numbers --------------------------------------------------------------------------------------------
@@ -290,10 +299,11 @@ export function fixPlan(id, lots, side = 'y') {
 export const THROW = Object.freeze({
   target: { good: 15, lazy: 40 }, gary: { good: 12.5, lazy: 27.5 }, mowe: { good: 1.5, lazy: 4.5 }, double: { good: 2.7, lazy: 7 }, fries: { good: 1, lazy: 3 },
 });
-// The plans, as numbers: good = fill the limit, throw it tidily. lazy = buy a third of the limit, throw it sloppily.
+// The plans, as numbers: good = the crew fills the limit early and throws it tidily (a few percent of a shift ahead).
+// lazy = a quarter of the limit, thrown sloppily. bust = staked in full and not thrown: the whole stake goes.
 export function fixTable() {
   return MARKETS.filter(m => m.kind === 'insider').map(m => {
-    const full = fixPlan(m.id), few = fixPlan(m.id, Math.max(1, Math.round(m.lots / 3))), t = THROW[m.id];
+    const full = fixPlan(m.id), few = fixPlan(m.id, Math.max(1, Math.round(m.lots / 4))), t = THROW[m.id];
     return { id: m.id, lots: full.lots, wins: full.expected, cost: t.good, good: r2(full.expected - t.good), lazy: r2(few.expected - t.lazy), bust: -full.lots };
   });
 }

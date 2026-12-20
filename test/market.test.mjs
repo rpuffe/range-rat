@@ -10,7 +10,7 @@ import marketMod from '../server/venues/market.mjs';
 import ufoMod from '../server/venues/ufo.mjs';
 import { CONCUSS } from '../web/js/concussrules.js';
 import { MKT, MARKETS, BY_ID, COPY, THROW, textOf, unit, lotFor, fhiChance, fhiUp, pickWho, listFor, createState, toSaved, halted, openDay, bookOf, limitOf, priceOf, buy, resolve,
-  unresolved, openStake, audited, settle, quip, wire, fixPlan, fixTable } from '../web/js/market/rules.js';
+  targetOdds, unresolved, openStake, audited, settle, quip, wire, fixPlan, fixTable } from '../web/js/market/rules.js';
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const FILES = ['web/js/market/rules.js', 'web/js/views/market.js', 'server/venues/market.mjs', 'scripts/market-check.mjs'];
@@ -125,6 +125,21 @@ test('limits: a side takes only so many lots from the whole crew, a Rat only so 
   assert.ok(MKT.PLAYER_LOTS * MKT.LOT <= 0.1 + 1e-9, 'a Rat can stake a tenth of a shift at most');
 });
 
+test('the target market is priced from the crew\'s own record, so a crew that usually misses cannot just buy "misses"', () => {
+  assert.deepEqual(targetOdds(0, 0), { yesP: 0.35, noP: 0.85 }, 'a new venue: one in four, plus the house\'s margin');
+  assert.deepEqual(targetOdds(10, 10), { yesP: BY_ID.target.yesP, noP: BY_ID.target.noP }, 'a crew that hits its targets gets the listed prices');
+  const bad = targetOdds(10, 1);
+  assert.ok(bad.yesP >= 0.85 && bad.noP === 0.55, JSON.stringify(bad));
+  for (let n = 0; n <= 30; n++) for (let h = 0; h <= n; h++) {
+    const o = targetOdds(n, h), miss = (n - h + 0.5) / (n + 2);
+    assert.ok(o.yesP >= Math.min(MKT.PMAX, miss + 0.1) - 1e-9 && o.yesP >= BY_ID.target.yesP, `${n}/${h}: YES is never cheaper than the record says`);
+    assert.ok(o.yesP + o.noP >= 1.05, `${n}/${h}: the two sides cost over a dollar together`);
+  }
+  const st = createState(); openDay(st, 9, 100, listFor({ ...FULL, record: { days: 10, hits: 1 } }));
+  assert.ok(priceOf(bookOf(st, 'target'), 'y') >= 0.85);
+  assert.equal(priceOf(bookOf(day(), 'target'), 'y'), BY_ID.target.yesP, 'no record given: the listed price');
+});
+
 // ---------------------------------------------------------------- settlement
 
 test('the bell: winners are paid at the price they bought at, losers lose the stake, a voided market gives it back', () => {
@@ -196,19 +211,19 @@ test('Compliance: only a crowded winning insider book can be audited, about one 
 
 // ---------------------------------------------------------------- what fixing is worth
 
-test('the fixing numbers: a tidy plan is about break-even, a lazy one clearly loses, and none of it is real income', () => {
+test('the fixing numbers: a tidy plan is a few percent of a shift ahead, a lazy one clearly loses, and none of it is real income', () => {
   const table = fixTable();
   assert.deepEqual(table.map(r => r.id), ['target', 'gary', 'mowe', 'double', 'fries']);
   let best = 0, wins = 0;
   for (const r of table) {
-    assert.ok(r.good >= -3 && r.good <= 4, `${r.id}: a tidy fix nets ${r.good}% of a shift (between -3 and +4)`);
-    assert.ok(r.lazy <= -2, `${r.id}: a lazy fix nets ${r.lazy}%`);
+    assert.ok(r.good >= 1.5 && r.good <= 4, `${r.id}: a tidy fix nets ${r.good}% of a shift (between +1.5 and +4)`);
+    assert.ok(r.lazy <= -1.5, `${r.id}: a lazy fix nets ${r.lazy}%`);
     assert.ok(r.lazy < r.good - 1.5, `${r.id}: lazy is clearly worse than tidy`);
     assert.equal(r.bust, -r.lots, 'stake it and fail to throw it: the whole stake goes');
     best += Math.max(0, r.good); wins += r.wins;
   }
-  assert.ok(best <= 8, `fixing every market tidily on one day nets ${best}% of a shift: never the best income in the game`);
-  assert.ok(wins <= 40, `and the house can never owe more than ${wins}% of a shift in insider profit`);
+  assert.ok(best <= 12, `fixing every market tidily on one day nets ${best}% of a shift: never the best income in the game`);
+  assert.ok(wins <= 45, `and the house can never owe more than ${wins}% of a shift in insider profit`);
   // Piling in pays less: the last lot of a full side pays far less than the first.
   for (const m of MARKETS.filter(x => x.kind === 'insider')) assert.ok(fixPlan(m.id, 1).profit > (fixPlan(m.id).profit / m.lots) * 1.15, m.id);
   // The table in the PR is this one.

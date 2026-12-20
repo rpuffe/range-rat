@@ -16,7 +16,7 @@
 //
 // Saved as save.mods.market: { d, net, open? }. A save without the key has never traded.
 // Actions: { t: 'market', k: 'buy', id, side: 'y' | 'n' }. Events: { t: 'market', k } with k one of `buy` (by, id, side,
-// c: the price in cents), `res` (id, r: 'yes' | 'no' | 'void', a: the named Rat), `no` (to, why: a refused buy), `boot`.
+// c: the price in cents), `res` (id, r: 'yes' | 'no' | 'void', a: the named Rat, bell: settled by the bell), `no` (to, why: a refused buy), `boot`.
 import { MKT, createState, toSaved, openDay, listFor, lotFor, buy, resolve, settle, bookOf, wire, halted, fhiUp, pickWho } from '../../web/js/market/rules.js';
 import { UFO, dayBlock } from '../../web/js/uforules.js';
 import { isPromotionDay } from '../../web/js/promoday.js';
@@ -42,14 +42,16 @@ function facts(crew, stage) {
   return { stage, key: crew.todayKey, day: crew.day,
     target: !crew.endless && crew.venue !== 5,   // the daily review (crew.mjs: no review at the Orbital or in endless)
     kitchen: !!crew.perks?.shed,
+    record: { days: Math.max(0, (crew.venueDay ?? 0) - (stage === 'shift' ? 1 : 0)), hits: crew.reviews ?? 0 },   // startShift has already counted today
     ...(stage === 'shift' ? { saucer: saucerChance(crew), gary: !!crew.garyToday(), mowe: !!crew.bossToday(), suit: !!(ar.suit && ar.mattress && ar.hat), who: pickWho(names(crew), crew.todayKey, crew.day) } : {}) };
 }
 const lot = crew => lotFor(crew.lastShiftCash, crew.records?.cash);
 const trading = (crew, st) => !halted(st, crew.day) && st.day === crew.day && !st.result && (crew.phase === 'lobby' || (crew.phase === 'shift' && crew.shiftT < st.closeAt));
 
-function done(crew, st, id, res) {
+// bell: it was settled by the bell itself (the settlement card shows those, so the ticker stays quiet).
+function done(crew, st, id, res, bell = false) {
   const b = bookOf(st, id);
-  if (resolve(st, id, res)) { crew.dirty = true; say(crew, { k: 'res', id, r: res, ...(b.who ? { a: b.who } : {}) }); }
+  if (resolve(st, id, res)) { crew.dirty = true; say(crew, { k: 'res', id, r: res, ...(b.who ? { a: b.who } : {}), ...(bell ? { bell: 1 } : {}) }); }
 }
 const live = (st, id) => { const b = bookOf(st, id); return b && !b.res ? b : null; };
 
@@ -110,14 +112,14 @@ export default {
     if (st.day !== crew.day || st.result || halted(st, crew.day)) return [];
     const w = st.w ?? { ending: true }, cut = w.ending || !!crew.earlyBell;   // cut short: an honest market that had not resolved is void
     const open = id => !!live(st, id);
-    if (open('saucer')) done(crew, st, 'saucer', cut ? 'void' : 'no');
-    if (open('dragon')) done(crew, st, 'dragon', 'void');
-    if (open('fhi')) done(crew, st, 'fhi', 'void');
-    if (open('target')) done(crew, st, 'target', w.quota ? (crew.reviews > w.reviews ? 'no' : 'yes') : 'void');
-    if (open('gary')) done(crew, st, 'gary', 'void');
-    if (open('mowe')) done(crew, st, 'mowe', w.mowe && !w.ending ? 'no' : 'void');
-    if (open('double')) done(crew, st, 'double', !w.ending && names(crew).includes(bookOf(st, 'double').who) ? 'no' : 'void');
-    if (open('fries')) done(crew, st, 'fries', w.ending ? 'void' : 'no');
+    if (open('saucer')) done(crew, st, 'saucer', cut ? 'void' : 'no', true);
+    if (open('dragon')) done(crew, st, 'dragon', 'void', true);
+    if (open('fhi')) done(crew, st, 'fhi', 'void', true);
+    if (open('target')) done(crew, st, 'target', w.quota ? (crew.reviews > w.reviews ? 'no' : 'yes') : 'void', true);
+    if (open('gary')) done(crew, st, 'gary', 'void', true);
+    if (open('mowe')) done(crew, st, 'mowe', w.mowe && !w.ending ? 'no' : 'void', true);
+    if (open('double')) done(crew, st, 'double', !w.ending && names(crew).includes(bookOf(st, 'double').who) ? 'no' : 'void', true);
+    if (open('fries')) done(crew, st, 'fries', w.ending ? 'void' : 'no', true);
     const r = settle(st, crew.todayKey);
     if (r.pay > 0) crew.cash = cents(crew.cash + r.pay);
     crew.dirty = true;

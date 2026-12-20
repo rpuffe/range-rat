@@ -68,6 +68,7 @@ import shack from './shack.js';   // the Rat Shack: the inside of the Rat Cabin 
 import ufo from './ufo.js';   // the Visitors: the saucer, the beam and the claims desk (uforules.js)
 import living from './living.js';   // the Living World: wildlife, breeze, customers with personalities, little moments (living/)
 import drinks from './drinks.js';   // the drinking game: opt-in, off by default (drinks/rules.js)
+import market from './market.js';   // Fairway Futures: the betting board, Stadium on (market/rules.js)
 
 export const VIEWS = [
   tiered,
@@ -105,6 +106,7 @@ export const VIEWS = [
   ufo,
   living,
   drinks,
+  market,
 ];
 
 // main.js: createViews(ctx) runs the list above (views/registry.js has the runner; tests use it directly).

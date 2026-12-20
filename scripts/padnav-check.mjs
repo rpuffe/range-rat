@@ -33,7 +33,7 @@ const FAKE_PAD = `(() => { const btn = () => ({ pressed: false, touched: false, 
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.__pad, null, null, null] }); })();`;
 // What a player sees of the menus, and the focus graph of the card on top.
 const VIEW = `(async () => { const { navTargets, navPick } = await import('/js/pad.js'); const $ = id => document.getElementById(id), up = id => !!$(id) && !$(id).classList.contains('hidden');
-  const root = $('endcard') ?? document.getElementById('recapcard') ?? ['controls', 'settings', 'pause', 'store', 'report', 'lobby', 'title'].map($).find(el => el && !el.classList.contains('hidden')) ?? null;
+  const root = $('endcard') ?? document.getElementById('recapcard') ?? ['market', 'controls', 'settings', 'pause', 'store', 'report', 'lobby', 'title'].map($).find(el => el && !el.classList.contains('hidden')) ?? null;
   const a = document.activeElement, name = el => !el || el === document.body ? null : el.id || (el.dataset.buy ? 'buy:' + el.dataset.buy : el.dataset.toggle ? 'toggle:' + el.dataset.toggle : el.dataset.set ? 'set:' + el.dataset.set : el.dataset.tab ? 'tab:' + el.dataset.tab : el.dataset.page ? 'page:' + el.dataset.page : el.className || el.tagName);
   const out = { root: root?.id ?? null, focus: name(a), inRoot: !!root && root.contains(a) && a !== root, phase: window.rr?.crew?.phase ?? null, beats: !!$('daybeats') && !$('daybeats').classList.contains('hidden'), story: !!document.querySelector('#story-card.on'),
     padClass: document.body.classList.contains('pad'), value: a?.value ?? null, text: a?.textContent?.trim().slice(0, 40) ?? null, tab: document.querySelector('#store .tab.on')?.dataset.tab ?? null,
@@ -181,6 +181,26 @@ async function pass(mode, port, base) {
   check('report', 'confirm on Next shift starts the next day', (await d.view()).phase !== 'report', J(await d.view()));
   const errs = await b.ev('__sw.errors'); check('page', 'no script errors', !errs.length && !b.ev0.length, JSON.stringify([...errs, ...b.ev0]).slice(0, 400));
   await b.close();
+
+  // ---- a crew at the Stadium: the betting board (web/js/views/market.js), from the lobby
+  { const m = await openPage(port, base, { preset: 'stadium1', xbox, tier: 'auto' }); if (mode === 'pad') await m.ev(FAKE_PAD);
+    const e = driver(m, mode); await e.settle();
+    let w = await e.view();
+    check('lobby (Stadium)', 'is up', w.root === 'lobby', J(w)); graph('lobby (Stadium)', w);
+    for (const dir of ['UP', 'UP', 'RIGHT', 'LEFT', 'DOWN']) { if (w.focus === 'market-open-lobby') break; await e.press(dir); w = await e.view(); }
+    check('lobby (Stadium)', 'focus reaches Fairway Futures', w.focus === 'market-open-lobby', J(w));
+    await e.press('A'); await e.settle(); w = await e.view();
+    check('market', 'confirm opens the board with focus on a market', w.root === 'market' && /^mk-\w+-y$/.test(w.focus ?? ''), J(w)); graph('market', w);
+    if (xbox) check('market', 'the focused button has a visible ring', w.ring);
+    const m0 = w.focus; await e.press('RIGHT'); const m1 = (await e.view()).focus; await e.press('DOWN'); const m2 = (await e.view()).focus;
+    check('market', 'focus moves across a row and down the board', /-n$/.test(m1 ?? '') && m2 !== m1 && m2 !== m0, `${m0} ${m1} ${m2}`);
+    const used = () => m.ev("Object.values(rr.crew.mods?.market?.p ?? {}).reduce((s, p) => s + p.u, 0)");
+    const u0 = await used(); await e.press('A'); await e.settle(); w = await e.view();
+    check('market', 'confirm buys one lot and focus stays on that button', (await used()) === u0 + 1 && w.focus === m2 && w.inRoot, `${u0} -> ${await used()} ${J(w)}`);
+    await e.press('B'); await e.settle(); w = await e.view();
+    check('market', 'back closes it and returns focus to its button', w.root === 'lobby' && w.focus === 'market-open-lobby', J(w));
+    const errs2 = await m.ev('__sw.errors'); check('page (Stadium)', 'no script errors', !errs2.length && !m.ev0.length, JSON.stringify([...errs2, ...m.ev0]).slice(0, 400));
+    await m.close(); }
   return rows;
 }
 
