@@ -31,7 +31,7 @@ export const MKT = Object.freeze({
   PLAYER_LOTS: 10,   // lots one Rat may stake in a shift (10% of a shift), counted by name so leaving does not reset it
   CREW_LOTS: 30,     // lots the whole crew may stake in a shift, however many names are on the roster
   CLOSE: 0.25,       // trading shuts this far into the shift
-  PMIN: 0.05, PMAX: 0.96,
+  PMIN: 0.05, PMAX: 0.97,
   VIG: 0.03,         // the house's edge on each side of an honest market
   HONEST_LOTS: 6, HONEST_SLIP: 0.08,
   AUDIT_IN: 6,       // a crowded winning insider book is audited one time in this many
@@ -42,8 +42,8 @@ export const MKT = Object.freeze({
   GARY_FAILS: 3,
   RATE: 0.12,        // s between two buys from one Rat
   // The crew's record on an insider market: each result fades the older ones by KEEP, the prior counts as W results,
-  // a side costs its measured chance plus EDGE, and NO never costs less than NO_FLOOR.
-  KEEP: 0.85, W: 2, EDGE: 0.1, NO_FLOOR: 0.55,
+  // YES costs its measured chance plus EDGE, and at least HOT[n] for n listings after it last came out YES.
+  KEEP: 0.85, W: 1, EDGE: 0.1, HOT: Object.freeze([0.97, 0.75, 0.6, 0.5]),
 });
 
 // The board, in the order it is shown. `q` is the question (a name goes in for {who}). Insider rows carry their own
@@ -52,17 +52,17 @@ export const MARKETS = Object.freeze([
   { id: 'saucer', kind: 'honest', q: 'A saucer visits today?', yes: 'A saucer came.', no: 'The saucer had other plans.' },
   { id: 'dragon', kind: 'honest', q: 'The dragon arrives from the left?', yes: 'The dragon came from the left.', no: 'The dragon came from the right.' },
   { id: 'fhi', kind: 'honest', q: 'Fairway Holdings (FHI) closes up?', yes: 'FHI closed up. Nobody knows why.', no: 'FHI closed down. Nobody is surprised.' },
-  { id: 'target', kind: 'insider', q: 'The crew misses the daily target?', yesP: 0.20, noP: 0.85, lots: 10, slip: 0.25,
+  { id: 'target', kind: 'insider', q: 'The crew misses the daily target?', yesP: 0.20, lots: 10, slip: 0.25,
     yes: 'Target missed. Someone saw this coming.', no: 'Target hit. Regrettably professional.' },
   // Gary's Seal is worth far more of a Stadium shift than of a later one, so failing him costs more there: `late` is
   // the YES price from the County on.
-  { id: 'gary', kind: 'insider', q: 'Gary finds 3 or more problems?', yesP: 0.20, late: 0.36, noP: 0.96, lots: 9, slip: 0.25,
+  { id: 'gary', kind: 'insider', q: 'Gary finds 3 or more problems?', yesP: 0.20, late: 0.36, lots: 9, slip: 0.25,
     yes: 'Gary found plenty. Gary is thrilled.', no: 'Gary was satisfied. Nobody is happy about it.' },
-  { id: 'mowe', kind: 'insider', q: 'MOW-E flattens a Rat?', yesP: 0.50, noP: 0.60, lots: 6, slip: 0.20,
+  { id: 'mowe', kind: 'insider', q: 'MOW-E flattens a Rat?', yesP: 0.50, lots: 6, slip: 0.20,
     yes: 'A Rat met MOW-E. Recreationally.', no: 'MOW-E flattened nobody. A quiet day for the mower.' },
-  { id: 'double', kind: 'insider', q: '{who} sees double?', yesP: 0.40, noP: 0.88, lots: 6, slip: 0.25,
+  { id: 'double', kind: 'insider', q: '{who} sees double?', yesP: 0.40, lots: 6, slip: 0.25,
     yes: '{who} is seeing two of everything.', no: '{who} kept a clear head.' },
-  { id: 'fries', kind: 'insider', q: 'Two or more burnt orders?', yesP: 0.45, noP: 0.88, lots: 5, slip: 0.25,
+  { id: 'fries', kind: 'insider', q: 'Two or more burnt orders?', yesP: 0.45, lots: 5, slip: 0.25,
     yes: 'The fries are burnt. Twice.', no: 'The kitchen held its nerve.' },
 ]);
 export const BY_ID = Object.freeze(Object.fromEntries(MARKETS.map(m => [m.id, m])));
@@ -120,33 +120,32 @@ export function pickWho(names, key, day) {
   return list.length ? list[Math.min(list.length - 1, Math.floor(unit(key, day, SALT.who) * list.length))] : null;
 }
 
-// The target market's prices follow the crew's own record at this venue, so a crew that misses most days cannot
-// simply buy "misses" every morning. days: shifts already played here; hits: targets hit here. A crew that hits its
-// targets gets the listed prices (the ones the fixing numbers are worked out for); YES only ever costs more.
-export function targetOdds(days, hits) {
-  const n = Math.max(0, Math.floor(Number(days) || 0)), h = Math.max(0, Math.min(n, Math.floor(Number(hits) || 0)));
-  const miss = (n - h + 0.5) / (n + 2);   // a new venue starts at one in four
-  return { yesP: clampP(Math.max(BY_ID.target.yesP, miss + MKT.EDGE)), noP: clampP(Math.max(MKT.NO_FLOOR, 1 - miss + MKT.EDGE)) };
-}
-
-// The other insider markets follow the crew's own record the same way: how often each has come out YES for this crew.
-// rec: [results, yeses], both faded (`recordStep`). Before there is a record the house guesses from how many Rats are
-// on the range (the most of today and yesterday's bell, so nobody steps out to change the price): [a crew, a Rat
-// alone]. Measured with bots: a Rat alone fails Gary most days and dodges MOW-E, a crew
-// passes Gary and is flattened by MOW-E; nobody burns two orders by accident.
-export const PRIOR = Object.freeze({ gary: [0.1, 0.7], mowe: [0.8, 0.1], double: [0.08, 0.08], fries: [0.05, 0.05] });
+// Every insider price follows the crew's own record, so no side is a gift to a crew that ends up on it anyway.
+// rec: [results, yeses, results since the last YES], the first two faded (`recordStep`). YES costs the most of:
+//   - the listed price (the one the fixing numbers are worked out for): it never costs less;
+//   - how often it has come out YES for this crew, plus EDGE;
+//   - HOT: a market that has just come out YES is dear for the next few listings, whoever made it happen. A crew
+//     that fails the target day after day, or throws the same market on a rota, is buying at these.
+// NO always costs PMAX. It is the side a crew delivers by simply doing its job, at no cost, on any day it likes, so
+// any cheaper price is free money to a crew that throws one day and plays straight the next.
+// Before there is a record the house assumes the dear side of each market, the same for every crew: Gary finds
+// plenty and MOW-E flattens someone (bots: true of a Rat alone for Gary and of any crew for MOW-E), the target is
+// usually hit, and nobody burns two orders by accident. It is not guessed from who is connected or who worked: a
+// first build did that, and a second name online for the last second before the bell bought Gary YES at 20c
+// instead of 80c. So the Gary and MOW-E fixes open only once the crew has shown the house a few clean days.
+export const PRIOR = Object.freeze({ target: 0.15, gary: 0.7, mowe: 0.8, double: 0.08, fries: 0.05 });
 export const RECORDED = Object.freeze(Object.keys(PRIOR));
-export function chanceOf(id, rec, seats = 2) {
-  const n = Math.max(0, Number(rec?.[0]) || 0), y = Math.max(0, Math.min(n, Number(rec?.[1]) || 0)), p0 = PRIOR[id][seats > 1 ? 0 : 1];
-  return (y + p0 * MKT.W) / (n + MKT.W);
+export function chanceOf(id, rec) {
+  const n = Math.max(0, Number(rec?.[0]) || 0), y = Math.max(0, Math.min(n, Number(rec?.[1]) || 0));
+  return (y + PRIOR[id] * MKT.W) / (n + MKT.W);
 }
-// A crew that usually ends up on one side pays for that side: YES never costs less than the listed price (the one the
-// fixing numbers are worked out for), and betting on the crew simply doing its job pays next to nothing.
-export function recordOdds(id, rec, seats, venue = MKT.VENUE) {
-  const d = BY_ID[id], p = chanceOf(id, rec, seats), base = venue > MKT.VENUE && d.late ? d.late : d.yesP;
-  return { yesP: clampP(Math.max(base, p + MKT.EDGE)), noP: clampP(Math.max(MKT.NO_FLOOR, 1 - p + MKT.EDGE)) };
+export function recordOdds(id, rec, venue = MKT.VENUE) {
+  const d = BY_ID[id], p = chanceOf(id, rec), base = venue > MKT.VENUE && d.late ? d.late : d.yesP;
+  const since = rec && rec[0] > 0 ? rec[2] : null, hot = Number.isInteger(since) && since < MKT.HOT.length ? MKT.HOT[since] : 0;
+  return { yesP: clampP(Math.max(base, p + MKT.EDGE, hot)), noP: MKT.PMAX };
 }
-export const recordStep = (rec, yes) => [r2((Number(rec?.[0]) || 0) * MKT.KEEP + 1), r2((Number(rec?.[1]) || 0) * MKT.KEEP + (yes ? 1 : 0))];
+// One more result. `since` stops counting at 99: all that matters is whether it is still inside HOT.
+export const recordStep = (rec, yes) => [r2((Number(rec?.[0]) || 0) * MKT.KEEP + 1), r2((Number(rec?.[1]) || 0) * MKT.KEEP + (yes ? 1 : 0)), yes ? 0 : Math.min(99, (Number.isInteger(rec?.[2]) ? rec[2] : 98) + 1)];
 
 // Which markets list. f: the facts the server knows.
 //   stage 'lobby': before the bell, only what does not depend on the morning (the rest list when the range opens).
@@ -155,15 +154,15 @@ export const recordStep = (rec, yes) => [r2((Number(rec?.[0]) || 0) * MKT.KEEP +
 //   saucer: f.saucer = the real chance today (0 or missing: it cannot come) · dragon: a daily fly-by · fhi: always
 //   target: f.target (there is a review today) · gary: f.gary (his day) · mowe: f.mowe (boss day) and no knight suit
 //   double: f.who (a Rat to name) and no knight suit (a suit never falls) · fries: f.kitchen
-// f.rec (the crew's record by market), f.seats and f.venue price the insider rows.
+// f.rec (the crew's record by market) and f.venue price the insider rows.
 export function listFor(f) {
   const shift = f.stage === 'shift', out = [];
-  const odds = id => recordOdds(id, f.rec?.[id], f.seats, f.venue);
+  const odds = id => recordOdds(id, f.rec?.[id], f.venue);
   const add = (id, extra) => out.push({ id, ...extra });
   if (shift && f.saucer > 0) add('saucer', { p: f.saucer });
   add('dragon', { p: 0.5 });
   add('fhi', { p: fhiChance(f.key, f.day) });
-  if (f.target) add('target', f.record ? targetOdds(f.record.days, f.record.hits) : {});
+  if (f.target) add('target', odds('target'));
   if (shift && f.gary) add('gary', odds('gary'));
   if (shift && f.mowe && !f.suit) add('mowe', odds('mowe'));
   if (shift && f.who && !f.suit) add('double', { who: f.who, ...odds('double') });
@@ -173,7 +172,7 @@ export function listFor(f) {
 
 // ---- one day's books ---------------------------------------------------------------------------------------------
 // st: { d (the last day settled), net (lifetime, cents kept as dollars), day, lot, books, used, result, v }.
-// A book: { id, p?, yesP?, noP? (the target's own prices), who?, fy, fn (lots filled per side), res: null | 'yes' | 'no' | 'void', pos: { name: { y: [lots, pays], n: [lots, pays] } } }.
+// A book: { id, p?, yesP?, noP? (this crew's prices), who?, fy, fn (lots filled per side), res: null | 'yes' | 'no' | 'void', pos: { name: { y: [lots, pays], n: [lots, pays] } } }.
 // Books are keyed by a Rat's name, and a name can be any text ("__proto__" included): these maps have no prototype.
 const bag = () => Object.create(null);
 const int = (v, hi = 1e9) => (Number.isFinite(+v) ? Math.max(0, Math.min(hi, Math.floor(+v))) : 0);
@@ -183,8 +182,10 @@ export function createState(saved) {
   // An outage with stakes down closes that day's books: the refund is not a second go at the same day.
   const d = Math.max(int(s.d, 1e6), open ? int(s.od, 1e6) : 0);
   const rec = bag();
-  for (const id of RECORDED) { const r = s.r?.[id]; if (Array.isArray(r) && r[0] > 0 && Number.isFinite(+r[0]) && Number.isFinite(+r[1])) rec[id] = [Math.min(+r[0], 1 / (1 - MKT.KEEP)), Math.max(0, Math.min(+r[0], +r[1]))]; }
-  return { rec, seats: int(s.s, 6), shift: 0, d, net: Number.isFinite(+s.net) ? r2(+s.net) : 0, k: Number.isInteger(s.k) ? s.k : null, refund: open, day: 0, lot: 0, books: [], used: bag(), total: 0, result: null, v: 0 };
+  for (const id of RECORDED) { const r = s.r?.[id]; if (!Array.isArray(r) || !(+r[0] > 0) || !Number.isFinite(+r[0]) || !Number.isFinite(+r[1])) continue;
+    const n = Math.min(+r[0], 1 / (1 - MKT.KEEP));   // the most a faded count can reach: clamp it first, then the yeses to it
+    rec[id] = [n, Math.max(0, Math.min(n, +r[1])), int(r[2] ?? 99, 99)]; }
+  return { rec, shift: 0, d, net: Number.isFinite(+s.net) ? r2(+s.net) : 0, k: Number.isInteger(s.k) ? s.k : null, refund: open, day: 0, lot: 0, books: [], used: bag(), total: 0, result: null, v: 0 };
 }
 // What the save keeps: the last day settled (no double pay), the lifetime net, the crew's secret key, its record on
 // the insider markets (`r`), and the cash a restart must give back (`open`, with `od` the day it was staked on: that
@@ -196,7 +197,7 @@ export function toSaved(st) {
   // in the save without closing the live board before the bell.
   const d = Math.max(st.d, st.total && !open ? st.day : 0, st.shift || 0);
   const r = Object.keys(st.rec ?? {}).length ? { r: { ...st.rec } } : {};
-  return d || st.net || open || r.r ? { d, net: st.net, ...(st.k != null ? { k: st.k } : {}), ...r, ...(st.seats > 1 ? { s: st.seats } : {}), ...(open ? { open, od: st.day } : {}) } : undefined;
+  return d || st.net || open || r.r ? { d, net: st.net, ...(st.k != null ? { k: st.k } : {}), ...r, ...(open ? { open, od: st.day } : {}) } : undefined;
 }
 export const halted = (st, day) => day <= st.d;
 export const bookOf = (st, id) => st.books.find(b => b.id === id) ?? null;
@@ -217,7 +218,7 @@ export function openDay(st, day, lot, listing) {
 }
 
 export const limitOf = b => (BY_ID[b.id].kind === 'insider' ? BY_ID[b.id].lots : MKT.HONEST_LOTS);
-const baseOf = (b, side) => { const d = BY_ID[b.id]; return d.kind === 'insider' ? (side === 'y' ? b.yesP ?? d.yesP : b.noP ?? d.noP) : (side === 'y' ? b.p : 1 - b.p) + MKT.VIG; };
+const baseOf = (b, side) => { const d = BY_ID[b.id]; return d.kind === 'insider' ? (side === 'y' ? b.yesP ?? d.yesP : b.noP ?? MKT.PMAX) : (side === 'y' ? b.p : 1 - b.p) + MKT.VIG; };
 // What one more lot of this side costs per $1 of payout, given what the crew already holds on it.
 export function priceOf(b, side, filled = side === 'y' ? b.fy : b.fn) {
   const d = BY_ID[b.id], slip = d.kind === 'insider' ? d.slip : MKT.HONEST_SLIP;
@@ -341,16 +342,16 @@ export function fixPlan(id, lots, side = 'y', base) {
 //           warning on: 27% and 22% of the day.
 //   A lot is 1% of YESTERDAY: at the Stadium, where a crew earns about a sixth more each day, a lot is worth about
 //   0.85% of today, so the same fix nets less there (target: about break-even at the Stadium, +3.6% at the County;
-//   Gary: +1.7% and +2.4%).
+//   Gary: +2.4% at the County, and his Stadium price takes about thirteen clean visits to earn).
 //   mowe, double, fries: ESTIMATES from the rules, not measured. (The bot's fries throw cost nothing at the Stadium
 //   and 8% of a County day, which no rule explains: unexplained, so the estimate stands.)
 //   mowe  : one Rat flat and dizzy, their pocket on the grass (about 25 s of one Rat in four). Lazy: three tries.
 //   double: a golf ball concusses one time in two, so about two knockdowns and the wait for them (45 s of one Rat).
 //           Lazy: a Rat stands on the tee line for two minutes with a full pocket.
 //   fries : two orders thrown away. Lazy: burnt at the rush, with the stock they used.
-// The rows are for a crew whose record says it does not usually end up on the YES side: the listed prices. A crew
-// that does pays more (`recordOdds`), and every throw moves the record, so a crew that throws the same market day
-// after day finds it dearer each time and has to play a few days straight to get the price back.
+// The rows are for a crew whose record has earned the listed prices. Every YES makes the next few listings dear
+// (`recordOdds`, HOT), so a fix is an occasional thing: the best rota on all five markets together is worth about
+// two lots a shift after the throws' costs (test/market.test.mjs).
 export const THROW = Object.freeze({
   target: { good: 16.5, lazy: 40 }, gary: { good: 15.5, lazy: 31 }, garyLate: { good: 6.1, lazy: 23.6 }, mowe: { good: 1.5, lazy: 4.5 }, double: { good: 2.7, lazy: 7 }, fries: { good: 1, lazy: 3 },
 });

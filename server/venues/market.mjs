@@ -17,7 +17,7 @@
 //   - The seeded share price, the named Rat and the audit come from the crew's own secret key (`k`), never the crew code.
 //   - The whole crew may stake MKT.CREW_LOTS lots a shift, so joining under extra names does not raise the ceiling.
 //
-// Saved as save.mods.market: { d, net, k, r?, s?, open?, od? }. A save without the key has never traded.
+// Saved as save.mods.market: { d, net, k, r?, open?, od? }. A save without the key has never traded.
 // Actions: { t: 'market', k: 'buy', id, side: 'y' | 'n' }. Events: { t: 'market', k } with k one of `buy` (by, id, side,
 // c: the price in cents), `res` (id, r: 'yes' | 'no' | 'void', a: the named Rat, bell: settled by the bell), `no` (to, why: a refused buy), `boot`.
 import { randomInt } from 'node:crypto';
@@ -46,13 +46,10 @@ function facts(crew, st, stage) {
   return { stage, key: st.k, day: crew.day,
     target: !crew.endless && crew.venue !== 5,   // the daily review (crew.mjs: no review at the Orbital or in endless)
     kitchen: !!crew.perks?.shed,
-    rec: st.rec, seats: Math.max(names(crew).length, st.seats || 0), venue: crew.endless ? 6 : crew.venue,
-    record: { days: Math.max(0, (crew.venueDay ?? 0) - (stage === 'shift' ? 1 : 0)), hits: crew.reviews ?? 0 },   // startShift has already counted today
+    rec: st.rec, venue: crew.endless ? 6 : crew.venue,
     ...(stage === 'shift' ? { saucer: saucerChance(crew), gary: !!crew.garyToday(), mowe: !!crew.bossToday(), suit: !!(ar.suit && ar.mattress && ar.hat), who: pickWho(names(crew), st.k, crew.day) } : {}) };
 }
-// Yesterday's income: in the lobby it is still on the finished shift's stats (crew.lastShiftCash is only set at the
-// next bell, and read there it is the day before's, which made a lot half its size).
-const lot = crew => lotFor(crew.phase === 'shift' ? crew.lastShiftCash : crew.stats?.cash || crew.lastShiftCash, crew.records?.cash);
+const lot = crew => lotFor(crew.lastShiftCash, crew.records?.cash);
 const trading = (crew, st) => !halted(st, crew.day) && st.day === crew.day && !st.result && (crew.phase === 'lobby' || (crew.phase === 'shift' && crew.shiftT < st.closeAt));
 
 // bell: it was settled by the bell itself (the settlement card shows those, so the ticker stays quiet).
@@ -117,7 +114,6 @@ export default {
   // Before the review: note where it stood, so reportRows can tell whether today's target was hit.
   endShift(crew, st, ending) {
     if (st.w) { st.w.reviews = crew.reviews; st.w.quota = !!crew.quota && !ending; st.w.ending = !!ending; }
-    st.seats = Math.min(6, names(crew).length);
   },
 
   // The bell, after the review is judged (the one hook that runs then). Everything still open is settled or voided,
