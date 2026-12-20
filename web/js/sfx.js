@@ -713,8 +713,8 @@ export function moweEngine() {
 // 96 BPM drone in the build-up, 128 in the wash fight. Gain 0.03 on
 // the SFX bus (so the PA ducks it, audiomix). stop(fade): dead on a win, a 1.5 s fade on a loss. A look-ahead
 // scheduler on a 50 ms timer (it keeps time with no rAF, so a background tab doesn't stutter it).
-// 'warn' is the build-up's low drone (no hats, no bass line).
-export const BOSS_LOOP = Object.freeze({ BPM: { warn: 96, harvest: 112, hunt: 128 }, BASS: [110, 130.81, 164.81, 196], GAIN: 0.03, AHEAD: 0.2 });
+// 'warn' is the build-up's low drone (no hats, no bass line). 'hunt2' and 'hunt3' are the fight's later stages: faster.
+export const BOSS_LOOP = Object.freeze({ BPM: { warn: 96, harvest: 112, hunt: 128, hunt2: 144, hunt3: 164 }, BASS: [110, 130.81, 164.81, 196], GAIN: 0.03, AHEAD: 0.2 });
 export const bossTempo = phase => BOSS_LOOP.BPM[phase] ?? BOSS_LOOP.BPM.harvest;
 export function bossLoop() {
   let phase = 'harvest', step = 0, next = 0, timer = null, bus = null, stopped = false;
@@ -731,6 +731,7 @@ export function bossLoop() {
       const t = next - c.currentTime, bar = Math.floor(step / 8) % 4, beat = step % 8;
       if (phase === 'warn') { if (beat === 0) tone(c, { freq: 55, endFreq: 52, type: 'sawtooth', t, dur: eighth * 8, vol: 0.12, attack: eighth * 2, dest: bus }); next += eighth; step++; continue; }
       burst(c, { t, dur: 0.035, vol: beat % 2 ? 0.05 : 0.08, type: 'highpass', f: 7000, q: 0.7, dest: bus });
+      if (phase === 'hunt3' && beat % 2 === 0) tone(c, { freq: 120, endFreq: 45, t, dur: 0.12, vol: 0.3, attack: 0.002, dest: bus });   // enraged: a kick on every beat
       tone(c, { freq: BOSS_LOOP.BASS[bar] * (beat === 3 || beat === 7 ? 2 : 1), type: 'square', t, dur: eighth * 0.8, vol: 0.2, dest: bus });
       next += eighth; step++;
     }
@@ -772,6 +773,34 @@ export function zap() {
   if (!c) return;
   tone(c, { freq: 1800, endFreq: 240, type: 'sawtooth', dur: 0.4, vol: 0.12, attack: 0.002 });
   burst(c, { dur: 0.35, vol: 0.1, type: 'bandpass', f: 3200, fEnd: 900, q: 3, attack: 0.001 });
+}
+// The bigger fight: the roar at a new stage (a falling growl over a rumble and a horn), the blades winding up (a rising
+// saw) and swinging out (a slicing sweep), and a clump of clippings leaving the chute (a hollow thump).
+export function moweRoar(k = 1) {
+  const c = live();
+  if (!c) return;
+  tone(c, { freq: 170 * k, endFreq: 48, type: 'sawtooth', dur: 1.3, vol: 0.2, attack: 0.03 });
+  tone(c, { freq: 255 * k, endFreq: 70, type: 'square', dur: 1.1, vol: 0.07, attack: 0.05 });
+  burst(c, { dur: 1.3, vol: 0.22, type: 'lowpass', f: 900, fEnd: 160, q: 1, attack: 0.02 });
+  tone(c, { freq: 392, endFreq: 370, type: 'square', t: 0.9, dur: 0.5, vol: 0.09, attack: 0.01 });
+}
+export function bladeUp(k = 1) {
+  const c = live();
+  if (!c) return;
+  tone(c, { freq: 180, endFreq: 1250 * k, type: 'sawtooth', dur: 1.25, vol: 0.1, attack: 0.05 });
+  burst(c, { dur: 1.25, vol: 0.07, type: 'bandpass', f: 700, fEnd: 4200, q: 3, attack: 0.05 });
+}
+export function bladeOut() {
+  const c = live();
+  if (!c) return;
+  [0, 0.17, 0.34, 0.51].forEach(t => burst(c, { t, dur: 0.15, vol: 0.2, type: 'bandpass', f: 4800, fEnd: 1300, q: 2, attack: 0.004 }));
+  tone(c, { freq: 1250, endFreq: 420, type: 'sawtooth', dur: 0.7, vol: 0.09, attack: 0.005 });
+}
+export function lobFire() {
+  const c = live();
+  if (!c) return;
+  tone(c, { freq: 150, endFreq: 60, dur: 0.22, vol: 0.2, attack: 0.002 });
+  burst(c, { dur: 0.16, vol: 0.1, type: 'lowpass', f: 700, attack: 0.002 });
 }
 // fb2-washer: spray that lands on MOW-E's gunk (a wet slap, one per chunk that comes off) and the clean jingle.
 export function gunkSplat() {

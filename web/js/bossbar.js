@@ -10,22 +10,30 @@ export function bossBarSpec(snap) {
   const on = !!snap && snap.kind === 'boss' && snap.phase === 'hunt';
   if (!on) return { on: false, name: '', pct: 0, cough: false, side: '' };
   const cough = !!snap.cough, pct = gunkPct(snap.gunk);
-  const name = (snap.encore ? 'MOW-E 2.0' : 'MOW-E') + (snap.enraged ? ' · ENRAGED' : '');
+  const stage = snap.stage ?? 1;
+  const name = (snap.encore ? 'MOW-E 2.0' : 'MOW-E') + (snap.enraged ? ' · ENRAGED' : stage === 2 ? ' · ANGRY' : '');
+  // the one thing to do about what it is doing now; clumps in the air are the last thing named
   const tell = snap.lane ? (snap.lane.locked ? 'DODGE!' : 'CHARGE') :
-    snap.laser ? (snap.laser.lock ? 'STEP OUT!' : 'LASER') : '';
-  const side = cough ? 'COUGHING · SPRAY!' : tell ? `${tell} · ${pct}%` : `GUNK ${pct}%`;
-  return { on, name, pct, cough, side };
+    snap.laser ? (snap.laser.lock ? 'STEP OUT!' : 'LASER') :
+    snap.spin ? (snap.spin.on ? 'BLADES!' : 'BLADES · BACK OFF!') :
+    snap.shots?.length || snap.lob ? 'INCOMING · MOVE!' : '';
+  const left = snap.shakeIn ?? 0, clock = left > 0 && left <= 30 ? ` · 0:${String(left).padStart(2, '0')}` : '';   // the last half minute: it is about to shake the rest off (no bounty)
+  const side = (cough ? 'COUGHING · SPRAY!' : tell ? `${tell} · ${pct}%` : `GUNK ${pct}%`) + clock;
+  return { on, name, pct, cough, side, stage };
 }
 
 const CSS = `
-#mowe-bar{position:fixed;left:50%;top:clamp(54px,7vh,92px);transform:translateX(-50%);width:min(49vw,780px);z-index:28;pointer-events:none;opacity:0;transition:opacity .2s;
+#mowe-bar{position:fixed;left:50%;top:clamp(54px,7vh,92px);transform:translateX(-50%);width:min(58vw,920px);z-index:28;pointer-events:none;opacity:0;transition:opacity .2s;
   font:900 clamp(12px,1.54vw,25px)/1.1 system-ui,sans-serif;letter-spacing:.025em;color:#fff4d1;
   padding:.36em .69em .46em;border:.12em solid #ffe3a0;background:#113f38;border-radius:.86em;box-shadow:0 .21em #092b29}
 #mowe-bar.on{opacity:1}
 #mowe-bar .hd{display:flex;justify-content:space-between;align-items:center;margin:0 .18em .3em}
 #mowe-bar .nm{color:#ffcf56}
-#mowe-bar.hot{background:#762721;border-color:#ff9d51}
-#mowe-bar .fr{position:relative;height:clamp(14px,1.6vw,27px);border-radius:99px;overflow:hidden;background:#092b29}
+#mowe-bar.s2{background:#5a3a14;border-color:#ffb84a}
+#mowe-bar.hot{background:#8a1d18;border-color:#ff6a3a;box-shadow:0 .21em #3a0a08,0 0 1.2em rgba(255,60,30,.75)}
+#mowe-bar.hot .nm{color:#fff}
+#mowe-bar .mk{position:absolute;top:0;bottom:0;width:.22em;margin-left:-.11em;background:#fff4d1;opacity:.9}
+#mowe-bar .fr{position:relative;height:clamp(18px,2vw,34px);border-radius:99px;overflow:hidden;background:#092b29}
 #mowe-bar .tr,#mowe-bar .fl{position:absolute;inset:3px;transform-origin:0 50%}
 #mowe-bar .tr{background:#fff1a8;transition:transform .55s ease-in .35s}
 #mowe-bar .fl{background:linear-gradient(#ffcc58,#ef8231 60%,#cf5522);transition:transform .12s}
@@ -36,13 +44,13 @@ const CSS = `
 `;
 
 let el = null, fill = null, trail = null, nameEl = null, sideEl = null;
-let hot = false, shown = false, lastPct = -1, lastSide = '', lastName = '', lastCough = false, lastLo = false;
+let hot = false, angry = false, shown = false, lastPct = -1, lastSide = '', lastName = '', lastCough = false, lastLo = false;
 
 function dom() {
   if (el || typeof document === 'undefined') return el;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   el = document.createElement('div'); el.id = 'mowe-bar';
-  el.innerHTML = '<div class="hd"><span class="nm"></span><span class="sd"></span></div><div class="fr"><div class="tr"></div><div class="fl"></div><div class="tk"></div></div>';
+  el.innerHTML = '<div class="hd"><span class="nm"></span><span class="sd"></span></div><div class="fr"><div class="tr"></div><div class="fl"></div><div class="tk"></div><div class="mk" style="left:66%"></div><div class="mk" style="left:33%"></div></div>';
   nameEl = el.querySelector('.nm'); sideEl = el.querySelector('.sd'); fill = el.querySelector('.fl'); trail = el.querySelector('.tr');
   document.body.appendChild(el);
   return el;
@@ -54,6 +62,7 @@ export function bossBarTick(snap) {
   if (!s.on) { if (shown) { shown = false; el.classList.remove('on'); lastPct = -1; } return; }
   if (!dom()) return;
   if (hot !== !!snap.enraged) { hot = !!snap.enraged; el.classList.toggle('hot',hot); }
+  if (angry !== (s.stage === 2)) { angry = s.stage === 2; el.classList.toggle('s2',angry); }
   if (s.name !== lastName) { lastName = s.name; nameEl.textContent = s.name; }
   if (s.side !== lastSide) { lastSide = s.side; sideEl.textContent = s.side; }
   if (s.pct !== lastPct) {

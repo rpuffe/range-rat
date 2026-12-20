@@ -1,7 +1,7 @@
 // Council round 11 #1 (builder 1): MOW-E Goes Rogue (the boss), the tame pet, MOW-E 2.0 (design/council-round11.md §2).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fightSecs, powerDown, nextTarget, beamCount, beamOffsets, laserYaws, inBeam, tidy } from '../web/js/mowe.js';
+import { fightSecs, powerDown, nextTarget, beamCount, beamOffsets, laserYaws, inBeam, tidy, washGunk, FIGHT } from '../web/js/mowe.js';
 import { BOSS, TAME, BOSS_LINES, bossDay, bossDue, newBoss, stepBoss, ringOf,
   bossPayout, bossBoard, bossSnap, bossLive, richest, tameDue, newTame, stepTame, tameBoard, moweSnap, moweBoard, cleanMowe, eatable,
   updateSnap, updateBoard, WHISTLE, atPost, whistleOpen, tameRun,
@@ -70,8 +70,9 @@ test('round 12 #5b: the catcher bursts at the ring (MOW-E balls ×2 within 8 m, 
   for (const m of crew.mats) m.next = 1e9;   // no customers
   crew.shiftT = 126; crew.tick(0.05);
   const m = crew.mower;
-  m.phase = 'hunt'; m.x = 10; m.z = -30; m.eaten = 12; m.eatenW = 15; m.ft = m.cap - 0.1;   // fb-mowe: the clock runs out
+  m.phase = 'hunt'; m.x = 10; m.z = -30; m.eaten = 12; m.eatenW = 15;
   const ring = ringOf(m); Object.assign(p, { x: ring.x, z: ring.z });
+  crew.moweFightPhase(washGunk(m, 1e6, p.id).phase);   // the crew washes the last of it off (a fight it shakes off itself has no gold)
   let tamedAt = null, pondAt = null;
   for (let i = 0; i < 15 * 20; i++) {
     clock.t += 50; crew.tick(0.05);
@@ -107,9 +108,9 @@ test('a win pays the bounty and a commendation', () => {
   assert.equal(crew.mower?.kind, 'boss');
   assert.ok(crew.events.some(e => e.t === 'pa' && e.id === 'rogue'));
   const m = crew.mower;
-  m.phase = 'hunt'; m.eaten = 10; m.eatenW = 10; m.ft = m.cap - 0.05;
+  m.phase = 'hunt'; m.eaten = 10; m.eatenW = 10;
   const cash = crew.cash, comm = crew.commendations, n0 = crew.balls.size;
-  for (let i = 0; i < 70 && m.phase === 'hunt'; i++) { clock.t += 50; crew.tick(0.05); }   // the clock runs out
+  crew.moweFightPhase(washGunk(m, 1e6, p.id).phase);   // washed clean
   assert.equal(m.phase, 'tamed');
   assert.ok(crew.events.some(e => e.t === 'mower' && e.phase === 'tamed' && e.n === 10), 'n: the MOW-E balls in the fountain');
   assert.ok(crew.cash > cash, 'the bounty'); assert.equal(crew.commendations, Math.min(10, comm + 1));
@@ -119,6 +120,26 @@ test('a win pays the bounty and a commendation', () => {
   assert.deepEqual(cleanMowe({ tame: true, beat: true }), { tame: true, encore: false, pack: true, beat: true }, 'the beat flag survives a save');
   // recs #6: there is no loss path (no moweLose, no 'fled'): a second fight on the same crew is just the fight again
   assert.equal(typeof crew.moweLose, 'undefined');
+});
+
+test('the stakes: a fight MOW-E has to finish itself still tames it, with no bounty, no gold and no commendation', () => {
+  assert.deepEqual(bossPayout({ eaten: 30, eatenW: 33, n: 4, knocks: 0, shook: true }), { n: 45, w: 49.5, gold: 0, bounty: 0, tidy: false });
+  const clock = { t: 1e6 };
+  const crew = new Crew('BOSS', { venue: 1, day: 7, venueDay: 2, up: { cart: 1, wand: 1 } }, { shiftSecs: 420, seed: 3, now: () => clock.t });
+  const p = crew.join('A'); crew.connect(p);
+  crew.startShift(); crew.shiftT = 126; crew.tick(0.05);
+  const m = crew.mower;
+  m.phase = 'hunt'; m.eaten = 10; m.eatenW = 10; m.ft = m.cap - 0.05; m.x = p.x + 4; m.z = p.z;
+  const cash = crew.cash, comm = crew.commendations, grime = p.grime;
+  let ev = null;
+  for (let i = 0; i < 70 && m.phase === 'hunt'; i++) { clock.t += 50; crew.tick(0.05); ev ??= crew.events.find(e => e.t === 'mower' && e.phase === 'tamed'); }   // the clock runs out
+  assert.equal(m.phase, 'tamed'); assert.equal(m.shook, true);
+  assert.ok(ev && ev.shook === true && ev.bounty === 0 && ev.gold === 0 && ev.n === 10, 'the catcher still coughs up what it ate');
+  assert.equal(crew.cash, cash, 'no bounty'); assert.equal(crew.commendations, comm, 'no commendation');
+  assert.equal([...crew.balls.values()].filter(b => b.kind === 'gold').length, 0, 'no gold');
+  assert.ok(p.grime > grime, 'what it shakes off lands on a Rat standing by');
+  assert.deepEqual(crew.toSave().mowe, { tame: true, encore: false, pack: true, beat: true, memo: BOSS_LINES.regards }, 'it is tame all the same: nothing downstream is held back');
+  assert.equal(stampText({ shook: true }), 'MOW-E SHOOK IT OFF');
 });
 
 test('the bell mid-fight is a WIN (it powers down: never stuck, never lost), and a fight on a short shift ends before the bell', () => {
@@ -337,7 +358,8 @@ test('round 13 #3a (fb-mowe): the bell beating the fight still writes the report
   assert.equal(crew.mower?.kind, 'boss');
   crew.endShift();
   assert.equal(crew.report.mowe?.won, true); assert.equal(crew.moweSt.lost, undefined);   // fb-mowe: no fail state (recs #6: no loss count)
-  assert.equal(moweRow(crew.report.mowe), `MOW-E: washed clean · ${crew.report.mowe.n} balls coughed up · ${crew.report.mowe.gold} gold`);
+  assert.equal(crew.report.mowe.shook, true);
+  assert.equal(moweRow(crew.report.mowe), `MOW-E: shook it off himself · ${crew.report.mowe.n} balls coughed up · no bounty`);
   assert.equal(moweRow({ won: true, n: 18, gold: 4 }), 'MOW-E: washed clean · 18 balls coughed up · 4 gold');
   assert.equal(stampText(), 'MOW-E CLEAN'); assert.equal(stampText({ encore: true }), 'MOW-E 2.0 CLEAN');
 });
@@ -525,7 +547,7 @@ test('round 14 #4e: Employee of the Shift needs > 0 banked', () => {
 // =====================================================================================================================
 const SPREAD = () => [{ id: 'a', x: 0, z: -20 }, { id: 'b', x: 20, z: -30 }, { id: 'c', x: 40, z: -22 }, { id: 'd', x: 10, z: -44 }];
 // Park it at the start of an aim (as if a charge just ended): returns the first aim tick's output.
-const toAim = (s, rats) => { s.burst = false; s.mode = 'charge'; s.cd = 0; s.run = 0; s.chg = 1; s.mt = 0; return stepBoss(s, 0.05, { rats }); };
+const toAim = (s, rats) => { s.burst = false; s.mode = 'charge'; s.cd = 0; s.run = 0; s.step = FIGHT.SCRIPT[s.stage - 1].indexOf('laser'); s.mt = 0; return stepBoss(s, 0.05, { rats }); };
 
 test('fb-mowe: it attacks EVERYONE: the charges and the lasers take the crew in turn', () => {
   const rats = SPREAD();

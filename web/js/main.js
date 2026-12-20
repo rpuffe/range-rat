@@ -869,7 +869,7 @@ function onEvent(e) {
       mowe.event(e); moweEvent(e);   // council round 11 #1 (builder 1): the boss's phases (one centre line each, once a fight)
       break;
     case 'moweHit': case 'moweShove': case 'moweTarget': case 'moweYank': mowe.event(e); break;
-    case 'moweLaser': case 'moweCough': case 'moweHalf': mowe.event(e); moweEvent(e); break;   // the laser's beep and zap, the cough's line, the half-clean line
+    case 'moweLaser': case 'moweCough': case 'moweHalf': case 'moweStage': mowe.event(e); moweEvent(e); break;   // the laser's beep and zap, the cough's line, the half-clean line
     case 'moweWhistle': mowe.event(e); moweEvent(e); break;   // round 13 #5c: the whistle's sound and its feed line
     case 'moweBank': SFX.scoop(); moweEvent(e); break;   // the tame pet banks at a return: THUNK (the Board said BRINGING n HOME)
     case 'rake':
@@ -1527,16 +1527,18 @@ function moweEvent(e) {
   const once = (k, text) => { if (!moweSaid.has(k)) { moweSaid.add(k); say('ALERT', text, { key: 'mowe' }); } };   // one key: a new phase's line replaces the last
   if (e.t === 'moweCough') { once('cough', BOSS_LINES.cough); return; }   // the first splutter teaches the safe window; later ones are just the splutter
   if (e.t === 'moweHalf') { once('half', BOSS_LINES.half); return; }
+  if (e.t === 'moweStage') { if (e.n === 2) once('stage2', BOSS_LINES.stage2); else if (e.n >= 3) once('stage3', BOSS_LINES.stage3); return; }   // a new stage: its roar's one line
   if (!e.boss) return;
   if (e.phase === 'warn') { moweSaid = new Set(); moweMowed.n = 0; }
   if (e.phase === 'tamed') sayer.forget('mowe');   // the stamp never shares the screen with a phase line
   if (e.phase === 'hunt') once('start', BOSS_LINES.wash);   // the one start line: what to do
   else if (e.phase === 'tamed') {
     if (e.tidy) feed(BOSS_LINES.tidy);
-    const text = moweStampText({ encore: !!e.crash });
+    const text = moweStampText({ encore: !!e.crash, shook: !!e.shook });
     say('STAMP', text, { secs: 3, data: { show: () => { mowe.stamp(true, text); SFX.jackpot(); }, hide: () => mowe.stamp(false) } });
     for (const dx of [-2.5, 2.5]) confetti.burst(SIM.STAND.x + dx, 1.2, SIM.STAND.z, { n: confettiCount(140, perf.low, 70), secs: 2.5, speed: 5, up: 11 });
     feed(e.shook ? BOSS_LINES.shook : BOSS_LINES.thanks);
+    if (e.shook) feed(BOSS_LINES.noBounty);
     if (e.n) feed(BOSS_LINES.coughed(e.n));   // they're on the grass behind it
   }
 }
@@ -2549,7 +2551,7 @@ function updateSpray(dt, now) {
     for (const [id, o] of others) if (!o.helper && o.g.visible) consider('p:' + id, o.g.position.x, 1.0, o.g.position.z, 0.6);   // Hose a Friend
     for (const fx of FIXTURES) if (fixtureBuilt(fx.id, crew?.nMats ?? 10)) consider(fx.id, fx.x, fx.id === 'sign' ? 2.0 : fx.id === 'stand' ? 0.6 : 0.1, fx.z, fx.r);   // round 11: no unbuilt bay
     if (crew?.venue === 4) for (const b of balls.values()) if (b.rest && (b.kind === 'hazard' || b.kind === 'hazwet')) consider('h:' + b.id, b.x, 0.1, b.z, 0.7);   // round 11: County hazards
-    if (bossFighting(crew?.mower)) consider('mower', crew.mower.x, 0.9, crew.mower.z, 1.5);
+    if (bossFighting(crew?.mower)) consider('mower', crew.mower.x, 0.9 * mowe.size, crew.mower.z, 1.5 * mowe.size);   // the boss is drawn bigger than the pet
     for (const w of WASH_TARGETS) if (w.dirt > 0) consider('w:' + w.id, w.x, w.y, w.z, w.r);   // fb2-washables: this venue's weird things (the server checks the reach)
     if (me.pitch < BOOTS.LOOK_DOWN && (me.grime ?? 0) > 0) best = 'self';   // looking down at your boots: the server rinses a layer every 1.5 s (washrules BOOTS.LOOK_DOWN)
     if (best) { if (washTarget !== best) { flushWash(now); washTarget = best; } washSecs += dt; }
@@ -2877,6 +2879,10 @@ function frameBody(now) {
     { const tilt = SET.get().reduceMotion ? 0.3 : 1; sway(dzK * tilt, sceneT, dzCam);   // fb4-dizzy: a gentle sway that fades
       camera.rotation.set(me.pitch + fall * 1.1 * tilt + dzCam.pitch, me.yaw + dzCam.yaw, fall * 0.6 * tilt + dzCam.roll, 'YXZ'); }
   }
+  // MOW-E shakes the ground (mower.js: a charge going by, the blades, a clump landing, the roar). The eye only, and never
+  // in a headset or with Reduce Motion on.
+  { const k = mowe.shake;
+    if (k > 0 && !vr.presenting && !SET.get().reduceMotion) { camera.position.x += Math.sin(sceneT * 71) * k * 0.3; camera.position.y += Math.sin(sceneT * 93 + 1) * k * 0.4; camera.rotation.z += Math.sin(sceneT * 57) * k * 0.03; } }
 
   funSt.x = me.x; funSt.z = me.z; funSt.sprinting = sprinting; funSt.driving = drivingNow; funSt.turbo = drivingNow && (crewCarts()[myCartIdx()]?.boost ?? 0) > 0;
   funSt.foot = !drivingNow && !!playing() && me.down <= 0 && !me.diving && !wetPond(me) && !creekDiving(me); funSt.block = !!r2?.cctvOn || !!r2?.revealing || deckCam.on;
