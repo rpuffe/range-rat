@@ -63,7 +63,12 @@ export const CART = {
   CAGE_R: 1.3,          // m, how close a ball must pass to ring the cage
   CAGE_H: 2.3,          // m
   RUN_OVER_SPEED: 3,    // m/s, faster than this and people on foot go flying
+  TURN: 2,              // rad/s at full lock (owner feedback: "sharper turning radius"; it was 1.25). 4.5 m at the first cart's top speed
+  BRAKE: 24, COAST: 5,  // m/s² on the brake and off the pedal (owner feedback: "make the braking faster"; they were 12 and 3.5)
   BOOST: 1.6,           // speed multiplier during a ping boost
+  SPRINT: 1.5,          // owner feedback: floor it. A short burst, faster than any Rat on foot (13.5 m/s against 10.7 in carbon spikes). A ping boost is faster still: they do not stack
+  SPRINT_SECS: 2.5,     // s of it on a full bar; the bar refills like the one on foot (SPRINT.REGEN_DELAY, then 3 s)
+  SPRINT_ACCEL: 14,     // m/s² while it lasts (5 otherwise), so the burst is felt at once
   WATER_MUL: 0.6,       // carts-lane: an ATV / duck cart afloat (creek or pond) paddles at 60% speed
   BOOST_SECS: 20,
   JACKPOT_R: 15,        // m, a jackpot hoovers every resting ball this close (until the hopper is full)
@@ -104,14 +109,16 @@ export function ballHitsCart(x0, y0, z0, b, cart) {
 }
 
 // The cart's driving model, shared so the server can sanity-check the driver.
-export function stepCart(c, throttle, steer, dt, vmax, world) {
+// The top speed's multiplier: a ping boost, or the driver's own sprint, whichever is on (never both).
+export const cartBurst = (boosted, sprinting) => (boosted ? CART.BOOST : sprinting ? CART.SPRINT : 1);
+export function stepCart(c, throttle, steer, dt, vmax, world, kick = 5) {
   const ox = c.x, oz = c.z;
-  const accel = throttle > 0 ? 5 : throttle < 0 ? (c.v > 0.3 ? 12 : 3) : 0;
+  const accel = throttle > 0 ? kick : throttle < 0 ? (c.v > 0.3 ? CART.BRAKE : 3) : 0;
   c.v += throttle * accel * dt;
-  if (!throttle) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 3.5 * dt);   // rolls to a stop
+  if (!throttle) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), CART.COAST * dt);   // rolls to a stop
   if (cartAfloat(c.x, c.z, world)) vmax *= CART.WATER_MUL;   // carts lane: afloat, it paddles
   c.v = Math.max(-3, Math.min(vmax, c.v));
-  c.yaw -= steer * Math.max(-1, Math.min(1, c.v / 3)) * 1.25 * dt;
+  c.yaw -= steer * Math.max(-1, Math.min(1, c.v / 3)) * CART.TURN * dt;
   c.x += -Math.sin(c.yaw) * c.v * dt;
   c.z += -Math.cos(c.yaw) * c.v * dt;
   if (keepInField(c, 6)) c.v *= 0.3;
@@ -236,9 +243,9 @@ export const SHOP = [
   { id: 'cart', title: 'Picker cart', minDay: 3, tiers: [
     { name: 'No cart', desc: 'Everything on foot.' },
     { name: 'Caged picker cart', cost: 600, desc: 'Drive over balls to scoop them up. Holds 150, unloads itself at the ball return, and the cage keeps the driver safe. Hit it from a crew bay for prizes.' },
-    { name: 'Wide gang reels', cost: 1500, desc: 'Scoops a lane almost twice as wide, holds 300, a bit faster.' },
+    { name: 'Obnoxious gang reels', cost: 1500, desc: 'Reels seven and a half metres wide. They do not fit anywhere. Holds 300, a bit faster.' },
     // Owner feedback (carts lane): the second cart opens at the Range Club (level 2), priced for the Club's cash, not the Stadium's.
-    { name: 'A second cart', cost: 15000, minVenue: 1, desc: 'Another caged cart with wide reels, parked beside the first. Each one pings on its own.' },
+    { name: 'A second cart', cost: 15000, minVenue: 1, desc: 'Another caged cart with the same enormous reels, parked beside the first. Each one pings on its own.' },
     // Council round 10 §D, fb4-auto: an undriven cart harvests the thickest patch by itself (or laps the Ping Track, held
     // LB / F). Sold as "WayMow", a robotaxi parody (no real names or logos): web/js/waymow.js, design/fb4-auto.md.
     { name: 'WayMow', cost: 250000, minVenue: 3, desc: "Corporate has licensed self-driving from a company it won't name. Empty carts drive to the thickest balls, split the range, and stop for anyone on foot. Ping one from a bay. Hold Interact at one to lap the Ping Track. Way more balls." },
@@ -422,7 +429,7 @@ export function perks(up = {}) {
     cart: up.cart ?? 0,
     carts: [0, 1, 1, 2, 2][up.cart ?? 0],               // how many carts the crew owns (tier 3: the fleet)
     cartCap: [0, 150, 300, 300, 300][up.cart ?? 0],   // owner playtest 3 §5.3: half the hopper, a fast unload
-    cartReel: [0, 2.4, 4.2, 4.2, 4.2][up.cart ?? 0],
+    cartReel: [0, 4.2, 7.5, 7.5, 7.5][up.cart ?? 0],   // owner feedback: the first cart has the old wide reels; the upgrade is "almost obnoxiously large"
     cartSpeed: [0, 9, 11, 11, 11][up.cart ?? 0],
     amph: Math.max(0, Math.min(2, up.amph ?? 0)),    // carts lane: 1 = ATV tyres (the creek), 2 = duck floats (the pond too)
     service: (up.service ?? 0) >= 1,                // the Service plan: no breakdowns

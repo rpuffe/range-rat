@@ -20,7 +20,7 @@ import { shelfOf } from '../trophyrules.js';
 import { animatePerson } from '../people.js';
 import { PAD, KEY } from '../bindings.js';
 import { ROOM, DOOR, AT, SEATS, SEAT_DROP, CHOICE, CHOICE_NAME, ITEM_BY_ID, shackOpen, eyesOnDoor, nearDoor, toRoom, toWorld, solidsOf, clampRoom, spotsOf, focusOf,
-  lookOf, isOn, nextIn, buyBlock, priceOf, optionsOf, optionId } from '../shack/rules.js';
+  lookOf, isOn, nextIn, buyBlock, priceOf, optionsOf, optionId, pushOut, inDoorway, atInnerDoor, DOOR_HOLD, headingIn, atDoorstep, nearInnerDoor, latchStep } from '../shack/rules.js';
 import { lockerNames, lockerCard, cabinetOf, photosOf, bookKey, CABINET_SLOTS } from '../shack/history.js';
 import { PROMPT, LINES, ARCADE, lineAt } from '../shack/words.js';
 import { DARTS, dartScore, sway, throwAt, puttPower, puttResult } from '../shack/games.js';
@@ -87,7 +87,15 @@ export default {
       if (veil) { veil.style.opacity = String(Math.max(0, Math.min(1, v))); veil.style.display = v > 0.001 ? '' : 'none'; }
     }
     const open = () => shackOpen(snap?.up) && snap?.phase === 'shift' && !bossLive(snap?.mower);
-    const canEnter = () => shown && state === 'idle' && open() && ctx.playing() && !ctx.driving() && !(me.down > 0) && !me.diving && !me.one && eyesOnDoor(me);
+    const mayEnter = () => shown && state === 'idle' && open() && ctx.playing() && !ctx.driving() && !(me.down > 0) && !me.diving && !me.one;
+    const canEnter = () => mayEnter() && eyesOnDoor(me);
+    let doorT = 0, doorPush = false;   // the inner door: how long I have walked into it
+    // Each side of the door is latched shut to me after it lets me through or refuses me (rules.js latchStep). last*:
+    // where I stood after the last step, to tell a step at the door from a slide along the wall; NaN: not known
+    // (just out of a cart, just put somewhere), which never counts as walking in.
+    const outL = { on: false, t: 0 }, inL = { on: false, t: 0 };
+    let lastX = NaN, lastZ = NaN, towardOut = 0, lastRX = NaN, towardIn = 0;
+    const latchOut = () => { outL.on = true; outL.t = 0; lastX = NaN; };
     function enter() { state = 'in'; waitT = 0; load(); act({ k: 'in' }); ctx.SFX?.clonk?.(); }
     function leave() { if (state === 'inside') { state = 'out'; wasIn = true; act({ k: 'out' }); ctx.SFX?.clonk?.(); } else if (state === 'in') { state = 'out'; wasIn = false; } }
     function arrive() {
@@ -95,7 +103,7 @@ export default {
       me.x = DOOR.IN.x; me.z = DOOR.IN.z; me.yaw = DOOR.IN.yaw; me.pitch = 0;
       stage.enter(ctx.camera.aspect, calm());
       if (!warm) { warm = true; try { ctx.renderer?.compile?.(stage.scene, stage.camera); } catch { /* compiled on first draw instead */ } }   // behind the black
-      state = 'inside'; seat = -1; insp = null; armed = null; focus = null; focusT = 0;
+      state = 'inside'; seat = -1; insp = null; armed = null; focus = null; focusT = 0; inL.on = true; inL.t = 0; lastRX = NaN; doorT = 0;
       act({ k: 'book' });
       if (!told) { told = true; say('first', 0); }
     }
@@ -103,7 +111,7 @@ export default {
     function depart() {
       if (stage) { stage.inspect(null); stage.exit(); }
       state = 'idle'; seat = -1; insp = null; armed = null; focus = null;
-      me.x = DOOR.OUT.x; me.z = DOOR.OUT.z; me.yaw = DOOR.OUT.yaw; me.pitch = 0;
+      me.x = DOOR.OUT.x; me.z = DOOR.OUT.z; me.yaw = DOOR.OUT.yaw; me.pitch = 0; doorT = 0; latchOut();
     }
 
     // Crewmates inside: out of the range's scene, into the room at the scaled spot (a holder carries the shift, so
@@ -241,6 +249,7 @@ export default {
         if (state === 'idle') {
           if (fade > 0) setFade(Math.max(0, fade - dt / FADE));
           if (amIn()) { if ((healT += dt) > 1) { healT = 0; act({ k: 'out' }); } } else healT = 0;   // the server thinks I am still in (a lost message): tell it again
+          latchStep(outL, towardOut, !atDoorstep(me), dt); towardOut = 0;
           if ((nearT -= dt) <= 0) { nearT = 0.5; if (shackOpen(snap?.up) && nearDoor(me, NEAR)) load(); }   // fetch and build it before they reach the door
           return;
         }
@@ -249,7 +258,7 @@ export default {
           setFade(Math.min(1, fade + k));
           // The server said no, or the room failed to load: the black lifts. A room still downloading (a first visit on
           // a slow line) gets longer, as long as the server has let us in.
-          if (failed || (waitT += dt) > (amIn() && !stage ? 15 : 2.5)) { state = 'idle'; return; }
+          if (failed || (waitT += dt) > (amIn() && !stage ? 15 : 2.5)) { state = 'idle'; latchOut(); return; }   // and no walking straight back into a door that just said no
           if (fade >= 1 && stage && amIn()) arrive();
           return;
         }
@@ -265,6 +274,10 @@ export default {
           focus = f;
         }
         if (armed && (armed.t -= dt) <= 0) armed = null;
+        // Walking into the door steps you out (held a moment, so brushing past it does not).
+        const shut = latchStep(inL, towardIn, !nearInnerDoor(r), dt); towardIn = 0;
+        doorT = doorPush && !shut && !insp && !sitting ? doorT + dt : 0; doorPush = false;
+        if (doorT > DOOR_HOLD) { doorT = 0; leave(); return; }
         // The server's idea of my chair has drifted from mine (a sit lost to the rate limit): say it again.
         if ((mine?.in?.[me.id] ?? -1) !== seat) { if ((healT += dt) > 0.4) { healT = 0; act({ k: 'sit', n: seat }); } } else healT = 0;
         // The darts ring follows your eye (plus your hand's sway); the putting needle swings.
@@ -282,9 +295,22 @@ export default {
       // Inside you walk the cabin's real footprint at 1/S speed, held to the room and out of its furniture.
       speedMul() { return inside() ? 1 / ROOM.S : null; },
       clamp(m) {
-        if (!inside()) return null;
+        if (!inside()) {
+          // Outside: the cabin's walls are solid, and walking into the open doorway steps you in. Returning null
+          // leaves the field's own clamp to run after this.
+          if (state !== 'idle' || !shackOpen(snap?.up) || ctx.driving() || m.down > 0) { lastX = NaN; return null; }
+          const dx = m.x - lastX, dz = m.z - lastZ, into = headingIn(dx, dz);   // NaN (no last step): false
+          if (dx > 0) towardOut = dx;
+          const openNow = !outL.on && mayEnter() && (!!stage || !failed);
+          if (openNow && into && inDoorway(m)) enter(); else pushOut(m, openNow, into);
+          lastX = m.x; lastZ = m.z;
+          return null;
+        }
         if (seat >= 0) return true;
-        const r = clampRoom(toRoom(m.x, m.z), solids), w = toWorld(r.x, r.z);
+        const want = toRoom(m.x, m.z); doorPush = atInnerDoor(want);
+        if (lastRX - want.x > 0) towardIn = lastRX - want.x;
+        const r = clampRoom(want, solids), w = toWorld(r.x, r.z);
+        lastRX = r.x;
         m.x = w.x; m.z = w.z;
         return true;
       },

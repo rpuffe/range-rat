@@ -12,7 +12,7 @@ export const CABIN = { HATS: 1, RADIO: 2, MASCOT: 3, FLAG: 4 };
 export const CABIN_ROW = {
   id: 'cabin', title: 'Rat Cabin', minDay: 3, tiers: [
     { name: 'No cabin', desc: 'The break room is a tarp and a bucket.' },
-    { name: 'Hat stand', cost: 120, minDay: 3, desc: 'Plank walls for the Rat Cabin, and a stand of silly hats by the door. Interact at it tosses one.' },
+    { name: 'Hat stand', cost: 120, minDay: 3, desc: 'Plank walls for the Rat Cabin, and a stand of silly hats by the door. Interact at it tosses one. Walk in the door: the Rat Shack is inside.' },
     { name: 'Radio', cost: 300, minDay: 3, desc: 'A tin roof, a lit window and a tinny radio under it. Interact at it plays a tune.' },
     { name: 'Mascot', cost: 800, minDay: 4, desc: 'A porch with string lights, and Dimples the foam gopher by the door. High-five him.' },
     { name: 'Flag pole', cost: 2_500, minVenue: 1, desc: 'A side deck, a RAT CABIN sign and a flag pole. Interact at it runs the pennant up.' },

@@ -36,7 +36,10 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   root.name = 'terrain';
   const dry = new THREE.Group(); dry.name = 'terrain-dry';     // the Muni: gravel, the mud flat, the sign
   const wet = new THREE.Group(); wet.name = 'terrain-wet';     // the Club and up: the water is on
-  root.add(dry, wet);
+  // The closed pond (mud flat, CLOSED tape, sign) is its own group: the creek runs from the Club's first day, but the pond
+  // fills on Club day 2 (clubdays.js). Hidden with `dry`, the pond was bare grass for that day.
+  const pondDry = new THREE.Group(); pondDry.name = 'pond-closed';
+  root.add(dry, wet, pondDry);
   scene?.add(root);
   let venue = 0;
 
@@ -210,9 +213,9 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   // ---- the drained pond (Muni): a mud flat behind CLOSED tape, and its sign ----------------------------------
   {
     const { x, z, r } = MAP.POND;
-    const mud = new THREE.Mesh(flatCircle(r, 32), TEX.mat('dirt', 0x5b4630, { world: 1, mode: 'top', ...decal(5) })); mud.position.set(x, 0.05, z); dry.add(mud);
-    const dark = new THREE.Mesh(flatCircle(r * 0.55, 20), TEX.mat('dirt', 0x4b3a26, { world: 1, mode: 'top', ...decal(6) })); dark.position.set(x - 0.6, 0.055, z + 0.4); dry.add(dark);
-    const crack = new THREE.Mesh(new THREE.RingGeometry(r * 0.78, r * 0.84, 28).rotateX(-Math.PI / 2), lambert(0x6e5a3e, decal(6))); crack.position.set(x, 0.056, z); dry.add(crack);
+    const mud = new THREE.Mesh(flatCircle(r, 32), TEX.mat('dirt', 0x5b4630, { world: 1, mode: 'top', ...decal(5) })); mud.position.set(x, 0.05, z); pondDry.add(mud);
+    const dark = new THREE.Mesh(flatCircle(r * 0.55, 20), TEX.mat('dirt', 0x4b3a26, { world: 1, mode: 'top', ...decal(6) })); dark.position.set(x - 0.6, 0.055, z + 0.4); pondDry.add(dark);
+    const crack = new THREE.Mesh(new THREE.RingGeometry(r * 0.78, r * 0.84, 28).rotateX(-Math.PI / 2), lambert(0x6e5a3e, decal(6))); crack.position.set(x, 0.056, z); pondDry.add(crack);
     // tape: posts on a ring with a yellow band between them
     const b = new Bake(), n = 14, tr = r + 0.8;
     const chord = 2 * tr * Math.sin(Math.PI / n);
@@ -222,7 +225,7 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
       b.box(chord, 0.1, 0.02, 0xf2c230, [x + Math.cos(a2) * tr * Math.cos(Math.PI / n), 0.95, z + Math.sin(a2) * tr * Math.cos(Math.PI / n)], [0, -a2 + Math.PI / 2, 0]);
       b.box(chord, 0.1, 0.02, 0xf2c230, [x + Math.cos(a2) * tr * Math.cos(Math.PI / n), 0.7, z + Math.sin(a2) * tr * Math.cos(Math.PI / n)], [0, -a2 + Math.PI / 2, 0]);
     }
-    const tape = b.build(); tape.name = 'closed-tape'; dry.add(tape);
+    const tape = b.build(); tape.name = 'closed-tape'; pondDry.add(tape);
     // the FHI sign: "POND" over "CLOSED FOR SYNERGY", on two posts, facing the mats
     const [l1, l2] = MAP.SIGN.text.split(' · ');
     let tex = null;
@@ -245,7 +248,7 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
     const postGeo = new THREE.CylinderGeometry(0.07, 0.07, 2.6, 6), postMat = TEX.mat('wood', 0x6b5a45, { repeat: [1, 3] });
     for (const px of [-1.5, 1.5]) { const p = new THREE.Mesh(postGeo, postMat); p.position.set(px, 1.3, -0.04); sign.add(p); }
     sign.position.set(MAP.SIGN.x, 0, MAP.SIGN.z);
-    dry.add(sign);
+    pondDry.add(sign);
   }
 
   // ---- bridges --------------------------------------------------------------------------------------------------
@@ -405,5 +408,6 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   }
   setVenue(0);
 
-  return { setVenue, tick, landmarkLabels, setFlags, root, meshes: [root], get venue() { return venue; }, groups: { dry, wet } };
+  const setPond = open => { pondDry.visible = !open; };
+  return { setVenue, setPond, tick, landmarkLabels, setFlags, root, meshes: [root], get venue() { return venue; }, groups: { dry, wet, pondDry } };
 }

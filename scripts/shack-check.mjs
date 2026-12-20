@@ -11,7 +11,7 @@
 // It walks a Rat to the door and presses the real Interact key, so the prompt path is tested too.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { startServer, startBrowser, openPage, presetSave, joinSeat, sleep, tap, pct, clearCards } from './cdpkit.mjs';
+import { startServer, startBrowser, openPage, presetSave, joinSeat, sleep, tap, down, up, pct, clearCards } from './cdpkit.mjs';
 import { DOOR, ITEMS, AT, WALL, SEATS, toWorld, lockerZ } from '../web/js/shack/rules.js';
 
 const args = process.argv.slice(2);
@@ -54,7 +54,33 @@ try {
   out.builtFarAway = await b.ev('!!rr.shack.stage');
   out.outside = await info(b);
 
-  if (SHOTS) {
+  if (flag('--walk')) {
+    // Solid walls and the walk-in door, with no button pressed: a Rat put in the wall is pushed out; a Rat who walks
+    // into the doorway is stepped inside; inside, walking into the door steps them out onto the porch.
+    const w = out.walk = {}, pos = () => b.ev('({ x: +rr.me.x.toFixed(2), z: +rr.me.z.toFixed(2) })');
+    await atDoor(b); await b.waitFor('!!rr.shack.stage', 20); await serverAt(b, DOOR.OUT.x, DOOR.OUT.z);
+    await b.ev(`rr.me.x = ${DOOR.OUT.x - 2.6}, rr.me.z = ${DOOR.OUT.z + 0.9}, rr.me.yaw = ${-Math.PI / 2 - 0.3}, true`); await sleep(600); await shot('70-open-door');
+    await atDoor(b); await serverAt(b, DOOR.OUT.x, DOOR.OUT.z);
+    await b.ev(`rr.me.x = ${DOOR.OUT.x + 0.75 + 0.4}, rr.me.z = ${DOOR.OUT.z + 2.5}, true`); await sleep(300);
+    w.pushedOutOfWall = await pos(); w.stillOutside = (await b.ev('rr.shack.state')) === 'idle';
+    await b.ev(`rr.me.x = ${DOOR.OUT.x}, rr.me.z = ${DOOR.OUT.z}, true`); await sleep(1200);
+    // Count every change of state from here on: a held key must take a Rat through the door once, not back and forth.
+    await b.ev("(() => { window.__shackLog = [rr.shack.state]; setInterval(() => { const s = rr.shack.state, L = window.__shackLog; if (L[L.length - 1] !== s) L.push(s); }, 16); })()");
+    const log = () => b.ev('window.__shackLog.join(",")');
+    await b.ev(`rr.me.yaw = ${-Math.PI / 2}, true`);
+    await down(b, 'KeyW'); w.walkedIn = !!(await b.waitFor("rr.shack.state === 'inside'", 8));
+    await sleep(5000); await up(b, 'KeyW');                       // W held on: walks on into the room, and stays
+    w.heldForwardIn = await log(); w.stayedIn = (await b.ev('rr.shack.state')) === 'inside';
+    await stand(b, WALL.W + 0.9, DOOR.z, 2, DOOR.z, 0); await sleep(600);
+    await down(b, 'KeyS'); w.walkedOut = !!(await b.waitFor("rr.shack.state === 'idle'", 8));
+    await sleep(8000);                                            // S held on for eight more seconds: out once, not a loop
+    w.heldBackOut = await log(); w.stillOutWhileHolding = (await b.ev('rr.shack.state')) === 'idle';
+    await up(b, 'KeyS'); await sleep(700);
+    await down(b, 'KeyS'); w.inAgainAfterLettingGo = !!(await b.waitFor("rr.shack.state === 'inside'", 6)); await up(b, 'KeyS');
+    w.log = await log(); w.passes = (w.log.match(/inside/g) ?? []).length;
+    await goOut(b); await sleep(600); w.onPorch = await pos();
+  }
+  if (SHOTS && !flag('--walk')) {
     await atDoor(b); await b.ev(`rr.me.x = ${DOOR.OUT.x - 3.2}, rr.me.z = ${DOOR.OUT.z + 1.2}, rr.me.yaw = ${-Math.PI / 2 - 0.25}, true`); await sleep(900); await shot('00-outside');
     out.entered = await goIn(b); await sleep(700);
     out.prompt = await b.ev("document.getElementById('prompt')?.textContent ?? ''");

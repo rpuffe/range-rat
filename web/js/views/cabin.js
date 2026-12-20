@@ -49,8 +49,15 @@ function cabinParts(L, low) {
     zbox(S.z0, Dr.z0, 0, H, C.wood); zbox(Dr.z0, Dr.z1, Dr.h, H, C.wood);
     if (L.window) { zbox(Dr.z1, Wn.z0, 0, H, C.wood); zbox(Wn.z0, Wn.z1, 0, Wn.y0, C.wood); zbox(Wn.z0, Wn.z1, Wn.y1, H, C.wood); zbox(Wn.z1, S.z1, 0, H, C.wood); }
     else zbox(Dr.z1, S.z1, 0, H, C.wood);
-    box(0.05, Dr.h, Dr.z1 - Dr.z0, L.shutters ? C.paint : C.door, S.x0 + 0.04, Dr.h / 2, (Dr.z0 + Dr.z1) / 2);   // the door
-    parts.push([new THREE.SphereGeometry(0.045, 6, 4), 0xc9a13a, T(S.x0 - 0.02, 1.0, Dr.z1 - 0.12)]);
+    // The door stands open, swung out over the porch on its south jamb (you walk in: views/shack.js). The doorway
+    // is a dark opening with a dim warm glow low in it.
+    const dw = Dr.z1 - Dr.z0;
+    box(0.05, Dr.h, dw, 0x1c130c, S.x0 + 0.04, Dr.h / 2, (Dr.z0 + Dr.z1) / 2);
+    box(0.02, Dr.h - 0.04, dw - 0.04, 0x3a2513, S.x0 - 0.002, Dr.h / 2, (Dr.z0 + Dr.z1) / 2, 0, 0, 0, glow);   // lamplight, a long way in
+    box(0.024, 0.2, dw - 0.04, 0x8a5626, S.x0 - 0.004, 0.12, (Dr.z0 + Dr.z1) / 2, 0, 0, 0, glow);                // and on the threshold
+    const da = 0.16, dcx = S.x0 - dw / 2 * Math.cos(da), dcz = Dr.z0 - 0.03 - dw / 2 * Math.sin(da);
+    box(dw, Dr.h, 0.05, L.shutters ? C.paint : C.door, dcx, Dr.h / 2, dcz, 0, -da, 0);
+    parts.push([new THREE.SphereGeometry(0.045, 6, 4), 0xc9a13a, T(S.x0 - (dw - 0.1) * Math.cos(da), 1.0, Dr.z0 - (dw - 0.1) * Math.sin(da) + 0.03)]);
     if (!low) {   // shabby: plank seams down the front and sides, and one odd board nailed on crooked
       for (let z = S.z0 + 0.45; z < S.z1 - 0.2; z += 0.5) if ((z < Dr.z0 - 0.05 || z > Dr.z1 + 0.05) && !(L.window && z > Wn.z0 - 0.05 && z < Wn.z1 + 0.05)) box(0.02, H, 0.03, C.woodDark, S.x0 - 0.005, H / 2, z);
       for (let x = S.x0 + 0.5; x < S.x1 - 0.2; x += 0.5) for (const z of [S.z0 - 0.005, S.z1 + 0.005]) box(0.03, H, 0.02, C.woodDark, x, H / 2, z);
