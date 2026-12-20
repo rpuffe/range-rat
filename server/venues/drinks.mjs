@@ -7,9 +7,10 @@
 // Actions are { t: 'drinks', k }: `on` (v: turn the mode on or off, crew-wide), `out` (v: I am sitting this out),
 // `to` (id: the Rat my give-out is aimed at). Events are { t: 'drinks', k }: `on`, `out`, `give` (an offer opened),
 // `sip` (somebody drinks: id or ids, by if it was given), `pass` (a give-out nobody could take).
-import { createState, freshShift, toSaved, take, takeAll, offer, choose, resolve, tally, setSitOut, sittingOut } from '../../web/js/drinks/rules.js';
+import { createState, freshShift, toSaved, take, takeAll, offer, choose, resolve, tally, targets, setSitOut, sittingOut } from '../../web/js/drinks/rules.js';
 
 const say = (crew, e) => crew.events.push({ t: 'drinks', ...e });
+const KINDS = new Set(['on', 'out', 'to']);
 const RATE = 0.4;   // seconds between two actions of one kind from one Rat
 // The Rats who can be in a moment: people, online. The hired help never drinks.
 const rats = crew => crew.online().map(p => ({ id: p.id, name: p.name, online: true }));
@@ -106,12 +107,12 @@ export default {
   input(crew, st, p, a) {
     if (a.t !== 'drinks') return false;
     const now = secs(crew);
-    if (typeof a.k !== 'string' || !rate(st, p, a.k, now)) return true;
+    if (!KINDS.has(a.k) || !rate(st, p, a.k, now)) return true;   // known kinds only: the clock's keys are ours, not the sender's
     if (a.k === 'on') {
       const on = a.v === true;
       if (on === st.on) return true;
       st.on = on;
-      if (!on) { st.shift = freshShift(); st.last = null; }   // off is off at once: nothing in hand, nothing owed
+      if (!on) { st.shift.pending = []; st.last = null; }   // off is off at once: nothing in hand. The caps stay, so off-and-on is no way round them
       crew.dirty = true;
       say(crew, { k: 'on', v: on, by: p.id });
     } else if (a.k === 'out') {
@@ -129,7 +130,9 @@ export default {
     if (!st.on) return undefined;
     const out = crew.online().filter(p => st.out.has(p.name)).map(p => p.id);
     const now = secs(crew);
-    const g = st.shift.pending.map(x => ({ n: x.n, by: x.by, to: x.to, left: Math.max(0, +(x.until - now).toFixed(1)) }));
+    // ok: who this give could go to right now, so the picker only offers names the server will take.
+    const all = g0 => targets(st, { id: g0.by }, rats(crew), now).map(p => p.id);
+    const g = st.shift.pending.map(x => ({ n: x.n, by: x.by, to: x.to, left: Math.max(0, +(x.until - now).toFixed(1)), ok: all(x) }));
     return { on: 1, ...(out.length ? { out } : {}), ...(g.length ? { g } : {}), ...(crew.phase === 'report' && st.last?.length ? { t: st.last } : {}) };
   },
 

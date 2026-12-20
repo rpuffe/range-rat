@@ -317,6 +317,25 @@ test('server: turning it off mid-shift drops what was in hand, and nothing fires
   assert.equal(mine().filter(e => e.k === 'sip' || e.k === 'pass').length, 0);
   assert.equal(st().shift.pending.length, 0);
 });
+test('server: off and on again is no way round the caps, and junk kinds do not grow the clock', () => {
+  const { crew, rats, act, mine, st, clock } = crewWith();
+  act(rats[0], { k: 'on', v: true }); crew.startShift(); crew.events.length = 0;
+  crew.knockDown(rats[0]);
+  act(rats[1], { k: 'on', v: false }); act(rats[1], { k: 'on', v: true });
+  rats[0].down = 0; crew.knockDown(rats[0]);
+  assert.equal(mine().filter(e => e.k === 'sip').length, 1, 'still inside the gap');
+  const before = st().clock.size;
+  for (let i = 0; i < 50; i++) act(rats[0], { k: 'junk' + i });
+  assert.equal(st().clock.size, before);
+});
+test('server: the snapshot lists who a give can go to, so the picker offers nobody the server would refuse', () => {
+  const { crew, rats, act, st } = crewWith();
+  act(rats[0], { k: 'on', v: true }); crew.startShift(); st().rand = () => 0.99;
+  crew.mods.call('serve', rats[0], { item: 'fries', quality: 'perfect', n: 3 });
+  assert.deepEqual(crew.snapshot().mods.drinks.g[0].ok, [rats[1].id, rats[2].id]);
+  crew.knockDown(rats[1]);
+  assert.deepEqual(crew.snapshot().mods.drinks.g[0].ok, [rats[2].id]);
+});
 test('server: junk actions are swallowed, and the game\'s own dice are never rolled', () => {
   const { crew, rats, act, st } = crewWith();
   for (const a of [{}, { k: 7 }, { k: 'to' }, { k: 'to', id: {} }, { k: 'out' }, { k: 'nope', v: true }]) act(rats[0], a);

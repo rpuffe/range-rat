@@ -25,7 +25,9 @@ const CSS = `
 #drinkbar .chip { padding: 0.2em 0.8em; border-radius: 1em; border: 0.14em solid var(--c, #fff8ec); opacity: 0.6; }
 #drinkbar .chip.on { opacity: 1; background: var(--c, #fff8ec); color: #1a1426; font-weight: 700; }
 body.report-open #drinkbar { top: 2%; }
-.dcheck::before { content: ''; display: inline-grid; place-content: center; width: 1.15em; height: 1.15em; margin-right: 0.5em; vertical-align: -0.2em; border: 0.14em solid currentColor; border-radius: 0.22em; box-sizing: border-box; font-size: 0.9em; font-weight: 900; line-height: 1; }
+.dcheck { display: inline-flex; align-items: center; justify-content: center; }
+.dcheck.hidden { display: none; }
+.dcheck::before { content: ''; display: grid; place-content: center; flex: none; width: 1.15em; height: 1.15em; margin-right: 0.5em; border: 0.14em solid currentColor; border-radius: 0.22em; box-sizing: border-box; font-size: 0.9em; font-weight: 900; line-height: 1; }
 .dcheck.on::before { content: '\\2713'; background: #6fcf7c; border-color: #6fcf7c; color: #1a1426; }
 #drinks .cols { display: flex; gap: 1em; justify-content: center; flex-wrap: wrap; text-align: left; }
 #drinks .sheet { min-width: min(calc(100vw - 32px), 19em); max-width: 24em; padding: 0.9em 1.4em; }
@@ -47,7 +49,7 @@ export default {
     const bar = doc.createElement('div'); bar.id = 'drinkbar'; bar.setAttribute('role', 'status'); bar.setAttribute('aria-live', 'polite'); doc.body.append(bar);
     const card = $('drinks');
 
-    let on = false, out = new Set(), gives = [], tallyKey = '', seen = false;
+    let on = false, out = new Set(), gives = [], myGive = null, otherGive = null, phase = '', tallyKey = '', seen = false;
     let queue = [], showing = 0, barKey = '';
     let aim = null, aimAt = -1e9, left = 0, mineN = 0, prevL = false, prevR = false;
     const me = () => ctx.me.id;
@@ -123,27 +125,31 @@ export default {
         ctx.feed(`${e.ids ? 'Everyone takes a sip' : takeLine(e.rule, who, by)} · ${WHY[e.rule] ?? ''}`);
       } else if (e.k === 'pass' && e.by === me()) queue.push({ cls: 'show', html: '<b>Nobody could take it</b><small>That one is on the house</small>' });
     }
-    function chips(g) {
-      const ids = rats().filter(p => p.id !== me() && !out.has(p.id));
-      return ids.map(p => `<span class="chip${p.id === aim ? ' on' : ''}" style="--c:${esc(p.color)}">${esc(p.name)}</span>`).join('');
-    }
+    // The Rats a give in hand can go to: the server's list (g.ok), in roster order.
+    const choices = g => rats().filter(p => p.id !== me() && (g.ok ? g.ok.includes(p.id) : !out.has(p.id)));
+    const chips = g => choices(g).map(p => `<span class="chip${p.id === aim ? ' on' : ''}" style="--c:${esc(p.color)}">${esc(p.name)}</span>`).join('');
+    // Drawn only when something on it changed (the give, the aim, the whole seconds left): no strings per frame.
+    let pN = 0, pAim = null, pSecs = -1, oN = 0;
     function drawBar(dt) {
-      const mine = gives.find(g => g.by === me());
-      if (mine && left > 0 && on) {
+      if (myGive && left > 0 && on) {
         const n = Math.ceil(left);
-        put(`g${mine.n}:${aim}:${n}:${rats().length}`, 'show give', `<b>GIVE A SIP</b><div class="chips">${chips(mine)}</div><small><span class="gp">${PAD.DPAD} left and right</span><span class="kb">[ and ]</span> to choose · ${n}</small>`);
+        if (pN !== myGive.n || pAim !== aim || pSecs !== n) {
+          pN = myGive.n; pAim = aim; pSecs = n;
+          put(`g${pN}:${aim}:${n}`, 'show give', `<b>GIVE A SIP</b><div class="chips">${chips(myGive)}</div><small><span class="gp">${PAD.DPAD} left and right</span><span class="kb">[ and ]</span> to choose · ${n}</small>`);
+        }
         showing = 0;
         return;
       }
+      pN = 0;
       if (showing > 0) { if ((showing -= dt) <= 0) hide(); return; }
       const next = queue.shift();
-      if (next) { put('m' + performance.now(), next.cls, next.html); showing = SHOW_SECS; if (next.sfx) ctx.SFX[next.sfx]?.(); return; }
-      const other = on ? gives.find(g => g.by !== me()) : null;
-      if (other) put(`o${other.n}`, 'show', `<b>${esc(ctx.nameOf(other.by))} is choosing</b><small>Somebody is about to take a sip</small>`);
-      else hide();
+      if (next) { oN = 0; put('m' + performance.now(), next.cls, next.html); showing = SHOW_SECS; if (next.sfx) ctx.SFX[next.sfx]?.(); return; }
+      if (on && otherGive) { if (oN !== otherGive.n) { oN = otherGive.n; put(`o${oN}`, 'show', `<b>${esc(ctx.nameOf(otherGive.by))} is choosing</b><small>Somebody is about to take a sip</small>`); } }
+      else { oN = 0; hide(); }
     }
     function pick(dir) {
-      const ids = rats().filter(p => p.id !== me() && !out.has(p.id)).map(p => p.id);
+      if (!myGive) return;
+      const ids = choices(myGive).map(p => p.id);
       const to = stepPick(ids, aim, dir);
       if (!to || to === aim) return;
       aim = to; aimAt = performance.now();
@@ -168,7 +174,10 @@ export default {
         on = !!mine?.on;
         out = new Set(mine?.out ?? []);
         gives = mine?.g ?? [];
-        const g = gives.find(x => x.by === me());
+        const g = myGive = gives.find(x => x.by === me()) ?? null;
+        otherGive = gives.find(x => x.by !== me()) ?? null;
+        // The range opened (or shut) under an open card: put it away, so nobody is left on a card mid-shift.
+        if (s.phase !== phase) { if (phase && isOpen()) close(); phase = s.phase; }
         // A give-out in hand is read from the snapshot, not the event: it shows even if this page joined a moment late.
         if (g && g.n !== mineN) { mineN = g.n; aim = g.to; aimAt = -1e9; ctx.SFX.clink?.(); }
         if (g) { left = g.left; if (performance.now() - aimAt > 700) aim = g.to; } else left = 0;
@@ -184,7 +193,7 @@ export default {
           if (!on) { ctx.feed('Drinking game off.'); return; }
           ctx.feed(`${e.by === me() ? 'You' : ctx.nameOf(e.by)} turned the drinking game on.`);
           // The rules, once, when it goes on: at once for whoever flipped it and anyone on a card; a Rat mid-shift gets a line.
-          if (e.by === me() || !ctx.playing()) open(); else ctx.toast('Drinking game on. Rules: pause menu.', 4);
+          if (e.by === me() || crew().phase !== 'shift') open(); else ctx.toast('Drinking game on. Rules: pause menu.', 4);   // never over a shift, a kitchen or a garage
         } else if (e.k === 'out') {
           if (e.v) out.add(e.id); else out.delete(e.id);
           paint();
