@@ -214,7 +214,9 @@ worktree under `.claude/` run it through a symlink:
 ## The Rat Shack (inside the Rat Cabin)
 
 Walk in the cabin's open front door (cabin tier 1 on) to step inside a crew clubhouse. Interact at the door does the
-same. Inside, walk into the door, press Interact at it, or press Back to step out.
+same. Inside, walk into the door, press Interact at it, or press Back to step out. Each side of the door latches shut
+to a Rat it has just let through or refused, until they stop walking at it or step clear (`latchStep`), and only a step
+mostly toward the door counts as walking in (`headingIn`), so a held key or a slide along the wall cannot loop them.
 
 The cabin's walls are solid to a Rat on foot (`pushOut` in `web/js/shack/rules.js`, applied in the view's `clamp`). The
 doorway is the one gap, and it is wall too while the Shack is shut (the bell, MOW-E's fight). This is client side only:
