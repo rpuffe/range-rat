@@ -211,6 +211,37 @@ worktree under `.claude/` run it through a symlink:
 `ln -s "$PWD" /tmp/rr`, then
 `NODE_OPTIONS="--preserve-symlinks --preserve-symlinks-main" node /tmp/rr/scripts/ratsq-check.mjs ...`.
 
+## Shift jobs
+
+Every shift the crew is dealt two or three easy REQUIRED jobs (bank some balls, hose a few things, serve a few fries) and one
+to three OPTIONAL jobs that pay cash the moment they are done. Nothing is blocked and no cash is taken for a miss. Doing every
+required job by the bell raises a streak (at most 3); each streak day adds 10% to every optional payout on the next shift, and
+one miss resets it.
+
+The table is `JOBS` in `web/js/jobs.js` (pure, no THREE, no DOM): one row per kind with its count, its unlock test `open(f)`,
+its words and, for an optional job, its `share`. `dealJobs` deals from `hash32` of the crew key and the day, never the crew's
+rng, so a reload deals the same list and no seeded test shifts. To add a job, add one row to `JOBS` and its counter to `READ`
+in `server/venues/jobs.mjs` (a stat the crew already keeps, or a `st.hits` bump from the `serve` or `ping` hook or from an event
+`scan` reads). Unlocks and the crew size are read once at the morning; a purchase or a late joiner mid-shift does not change
+today's list. The Orbital has no jobs and the endless range deals like the County.
+
+An optional job pays `payFor` = `rewardFor(bv, venue, crew) * share * (1 + 0.1 * min(3, streak))`, paid through
+`crew.payCash`, with `crew.stats.jobCash` and one `job` event (required jobs push the same event with pay 0). Three typical
+optional jobs come to about 5 to 12 percent of a shift's income; tune a `share` if a measurement says otherwise.
+
+The server module is `server/venues/jobs.mjs` (a venue module: `crew.mjs` is untouched). It is saved as `save.mods.jobs`
+`{ streak, seen }` and only when one of them is not empty, so an untouched save is byte-identical. `seen` lists the explore
+jobs the crew has done once: an unseen explore job is dealt first, so "Go inside the Rat Cabin" shows up the shift after the
+crew buys the cabin. The view is `web/js/views/jobs.js`: a HUD list low on the left, a panel on the pause card (no focusable
+controls), a toast per finished job, and the end-of-shift lines. It does nothing per frame. The report card is drawn a moment
+before the views hear a snapshot, so the view puts its lines in once if the card did not print them.
+
+`node scripts/jobs-check.mjs --shots <dir> [--size 1280x720]` plays a short shift on the real game and takes the three pictures.
+It fails if the list covers another HUD piece. Run it through a symlink from a worktree, as for `ratsq-check.mjs`.
+
+Job text never names the mouse hole. The cabin's inside is "the Rat Cabin" and nothing else, in every row, toast and report
+line (`test/jobs.test.mjs` reads them all).
+
 ## The Rat Shack (inside the Rat Cabin)
 
 Interact at the cabin's front door (cabin tier 1 on) steps inside a crew clubhouse. Only the door prompt names it.

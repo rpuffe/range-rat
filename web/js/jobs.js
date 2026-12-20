@@ -133,11 +133,12 @@ export function rowsOf(w) {
 export const bonusPct = w => Math.round(streakBonus(w?.k) * 100);
 export const headings = w => ({ req: 'REQUIRED', opt: 'OPTIONAL · PAYS CASH' + (bonusPct(w) > 0 ? ` +${bonusPct(w)}%` : '') });
 // A row's right-hand side: the count while it is open, the pay for an optional job ("+$22", "+$14 paid").
-export function rowRight(r) {
+export function rowParts(r) {
   const n = r.count && !r.done ? `${commas(r.have)} / ${commas(r.need)}` : '';
   const pay = r.req ? '' : r.done ? `+${dollars(r.pay)} paid` : `+${dollars(r.pay)}`;
-  return [n, pay].filter(Boolean).join('  ');
+  return [n, pay];
 }
+export const rowRight = r => rowParts(r).filter(Boolean).join('  ');
 export const rowLine = r => `${r.done ? '✓' : '○'} ${r.text}${rowRight(r) ? '  ' + rowRight(r) : ''}`;
 
 // The toast for a finished job: "Job done! Go inside the Rat Cabin. +$22" / "Required job done! Serve 2 fries."
