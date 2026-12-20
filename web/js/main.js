@@ -2415,7 +2415,8 @@ function hud(dt = 0) {
   }
   const left = Math.max(0, crew.shiftSecs - crew.shiftT);
   H.text($('clock'), crew.phase === 'shift' ? `Day ${crew.day} · ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : `Day ${crew.day}`);
-  lastMinuteClock.tick(crew.phase === 'shift' && playing() ? left : Infinity, !!SET.get().reduceMotion);
+  lastMinuteClock.tick(crew.phase === 'shift' && playing() && !crew.lastBucket && $('memo').classList.contains('hidden') ? left : Infinity,   // not over a memo, nor frozen through the Last Bucket
+     !!SET.get().reduceMotion);
   const load = (mc?.load ?? 0) + pendingCart.size;
   if ((promptT -= dt) <= 0) { promptT = 0.1;
     const collecting = canCollect(me.hand);   // fb4-tools: is the ball-collection slot out?
