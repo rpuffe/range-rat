@@ -196,7 +196,7 @@ a row to `BITS` and a script to `BIT_SCRIPTS` in `bits.js`. The cast's
 budget (12 draws, 9k triangles, 5k on Low) is pinned in
 `test/ratsq-show.test.mjs`. Xbox Auto builds the Low set.
 
-The ball run is the moving clue. Every 46 seconds or so, one to three mice
+The ball run is the moving clue. Every 36 seconds or so, two or three mice
 leave the hole, fetch a ball each from the near fairway and carry it home.
 `errand.js` (pure) places them from the shift clock and the day, so the crew
 sees the same mice and nothing is sent. The balls are the mice's own: no
@@ -498,3 +498,20 @@ with the living world on and muted in the same page. `--day N` picks who is
 in. Run it through a symlink, as for the check script above.
 `rr.living.force(id, seconds)` holds a moment, `rr.living.mute(true)` turns
 everything off, and `?noliving` never builds it.
+
+## Cart feel and seeing double
+
+The cart's handling numbers are in `CART` in `web/js/sim.js`: `TURN`,
+`BRAKE`, `COAST`, and the sprint (`SPRINT`, `SPRINT_SECS`, `SPRINT_ACCEL`).
+The sprint is the driver's own bar in `main.js`, as on foot: the server only
+leaves room for it in `driveTo`. A ping boost and the sprint never stack
+(`cartBurst`). The first cart has the 4.2 m reels and the reel upgrade has
+7.5 m ones (`cartReel` in `perks`). The reel model is drawn from that width,
+so change the number only.
+
+Half of golf-ball knockdowns leave a Rat seeing double
+(`web/js/concussrules.js`). The server draws it from its own hash, never the
+shared rng, and sends the seconds left as `double`. `concussview.js` copies
+the finished frame at half size onto a 2D canvas over the game and shifts
+it. It exists only while concussed and is off in a headset. Reduce Motion
+holds the second image still.

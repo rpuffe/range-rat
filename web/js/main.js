@@ -146,6 +146,8 @@ import * as TEX from './textures.js';                      // the shared texture
 import { prewarm } from './prewarm.js';                    // and every shader compiled behind it (Textures and preloading)
 import { dizzyK, noSprint, speedMul, weave, sway, steerWobble } from './dizzyrules.js';   // fb4-dizzy: a golf ball leaves you seeing stars
 import { tickDizzy, tickMyStars } from './dizzyview.js';
+import { doubleK } from './concussrules.js';   // owner feedback: half of golf-ball knockdowns leave you seeing double
+import { createDoubleVision } from './concussview.js';
 
 const EYE = 1.65;
 const $ = id => document.getElementById(id);
@@ -1205,7 +1207,7 @@ function applySnapshot(s) {
       if (p.launch || me.launch) { me.x = p.x; me.z = p.z; }
       me.flight = p.launch ? Math.max(me.launch ? me.flight : 0, p.launch.left - p.down) : 0;
       me.launch = p.launch;
-      me.pocket = p.pocket; me.down = p.down; me.dizzy = p.dizzy ?? 0; continue;
+      me.pocket = p.pocket; me.down = p.down; me.dizzy = p.dizzy ?? 0; me.double = p.double ?? 0; continue;
     }
     if (others.has(p.id) && others.get(p.id).lookKey !== lookKeyOf(p)) removeMate(p.id);   // round 11: they changed hats overnight
     if (!others.has(p.id)) addMate(p);
@@ -2551,7 +2553,8 @@ const skyAt = new THREE.Vector3(), sprayJit = new THREE.Vector3(), cartRel = new
 let ambOn = false, ambT = 0;
 let stamina = sprintSecs(0), restT = 0, sprinting = false, padSprint = false, cartStam = CART.SPRINT_SECS, cartRest = 0;
 // fb4-dizzy: my dizziness this frame (dizzyrules.js): k 0..1, whether it is on (standing, dry), and the reused outputs.
-let dzK = 0, dzOn = false, dzTweetT = 0;
+let dzK = 0, dzOn = false, dzTweetT = 0, dblK = 0, dblOn = false;
+const doubleVision = createDoubleVision(canvas);
 const dzMove = { fx: 0, fz: 0 }, dzCam = { roll: 0, yaw: 0, pitch: 0 };
 // ---------------------------------------------------------------- the Deck Cam (council round 10 #4)
 // On a deckFall each client cuts its own camera to a fixed shot of the fall (deckcam.js: 2.6 s, 1.8 s for the shift's
@@ -2637,6 +2640,10 @@ function frameBody(now) {
     if (on && !dzOn) { feed('Seeing stars. Walk it off.', '#ffe14a'); SFX.tweet?.(1); dzTweetT = 4.5; }
     else if (on && (dzTweetT -= dt) <= 0 && dzK > 0.25) { SFX.tweet?.(dzK); dzTweetT = 4.5; }
     dzOn = on;
+    if (me.double > 0 && !(me.down > 0)) me.double = Math.max(0, me.double - dt);   // seeing double: the server's seconds, counted down between snapshots
+    const dbl = playing() && me.double > 0 && !(me.down > 0);
+    if (dbl && !dblOn) feed('Concussed. There are two of everything.', '#ffe14a');
+    dblOn = dbl; dblK = dbl ? doubleK(me.double) : 0;
   }
   if (drivingNow && playing()) driveCart(dt, px, py, pad?.lt ?? 0, pad?.rt ?? 0);
   else if (engine) engine.set(0);
@@ -2955,6 +2962,7 @@ function frameBody(now) {
   vr.place();
   const stage = views?.stage();   // Range Rat²: a view may show its own scene instead of the range (views/ratsq.js)
   if (!chestCheck.isOpen || vr.presenting) renderer.render(stage?.scene ?? scene, stage ? vr.stageCam(stage.camera) ?? stage.camera : camera);   // fb4 chest: the check's overlay covers the whole screen; skip the 3D frame under it
+  doubleVision.tick(vr.presenting || chestCheck.isOpen || stage ? 0 : dblK, sceneT, !!SET.get().reduceMotion);   // seeing double: a shifted copy of the frame just drawn (concussview.js); never in a headset
 }
 // The perf lane (glguard.js): the next frame is asked for first, so one throw can never freeze the picture for good.
 const frame = guardFrame(frameBody, { render: () => renderer.render(scene, camera), raf: vr.on ? () => {} : undefined });   // ?vr: three.js drives the loop, so a headset's frames reach it

@@ -8,6 +8,7 @@
 // grime, Ready Up, the ledger, records, the venues, the Last Bucket).
 
 import { armourHit, saveRemaining } from '../web/js/armourrules.js';
+import { CONCUSS, concusses } from '../web/js/concussrules.js';   // owner feedback: half of golf-ball knockdowns leave you seeing double
 import { DIZZY, dizzies } from '../web/js/dizzyrules.js';   // fb4-dizzy: a golf ball to the head leaves you seeing stars   // fb2-armour: what a hit costs (hats, mattresses), for every source of hits
 import { JUMP } from '../web/js/jump.js';   // fb2 input: the hop's height ceiling
 import { atFieldReturn } from '../web/js/layout.js';   // council round 10 §C: the field ball returns
@@ -189,6 +190,7 @@ export class Crew {
     this.shiftSecs = shiftSecs ?? SIM.SHIFT_SECS;
     this.now = now;
     this.rng = mulberry32(seed ?? crypto.randomBytes(4).readUInt32LE());
+    this.concussSeed = (seed ?? crypto.randomBytes(4).readUInt32LE()) | 0;   // seeing double's own draw (concussrules.js): it never touches the game's rng
     this.bdSeed = ((seed ?? 12345) ^ 0xb0de) >>> 0;   // the breakdown's own stream: it never touches the game's rng
     this.bd = null; this.bdDone = false; this.bdRollAt = null; this.bdPick = 0; this.lastShiftCash = 0;
     this.players = new Map();
@@ -2804,7 +2806,8 @@ export class Crew {
 
     for (const p of this.players.values()) {
       if (p.down > 0) p.down = Math.max(0, p.down - dt);
-      else if (p.dizzy > 0) p.dizzy = Math.max(0, p.dizzy - dt);   // fb4-dizzy
+      else { if (p.dizzy > 0) p.dizzy = Math.max(0, p.dizzy - dt);   // fb4-dizzy
+        if (p.double > 0) p.double = Math.max(0, p.double - dt); }   // seeing double: the same clock
       if (p.launch && p.down <= 0) p.launch = null;
       if (p.online === 0 && now - p.seenAt > GRACE_MS) this.removePlayer(p);
     }
@@ -2853,6 +2856,7 @@ export class Crew {
     }
     p.down = hit.downSecs;
     if (!p.helper && dizzies(by, hit.downSecs)) p.dizzy = by === 'mower' ? Math.max(p.dizzy ?? 0, DIZZY.MOWER) : DIZZY.SECS;
+    if (!p.helper && by === null && hit.downSecs > 0 && concusses(this.concussSeed, this.concussN = (this.concussN ?? 0) + 1)) p.double = CONCUSS.SECS;   // a golf ball: one in two
     if (p.helper) p.target = null;
     this.stats.knockdowns++; this.dirty = true;
     if (p.shift) p.shift.knockdowns++;
@@ -3084,7 +3088,7 @@ export class Crew {
       players: [...this.players.values()].map(p => ({
         id: p.id, name: p.name, color: p.color, x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +p.yaw.toFixed(3), ...(p.jy > 0.005 && p.down <= 0 ? { jy: +p.jy.toFixed(2) } : {}),
         ...(p.launch && p.down > 0 ? { launch: p.launch } : {}),
-        pocket: p.pocket, down: +p.down.toFixed(2), ...(p.dizzy > 0 ? { dizzy: +p.dizzy.toFixed(1) } : {}), online: p.online > 0, gear: p.gear, wand: p.wand, hand: p.hand, ...(p.can ? { can: 1 } : {}),
+        pocket: p.pocket, down: +p.down.toFixed(2), ...(p.dizzy > 0 ? { dizzy: +p.dizzy.toFixed(1) } : {}), ...(p.double > 0 ? { double: +p.double.toFixed(1) } : {}), online: p.online > 0, gear: p.gear, wand: p.wand, hand: p.hand, ...(p.can ? { can: 1 } : {}),
         ...(this.perks.armour?.mattress ? { saveSecs: saveRemaining(this.perks.armour, p.matSaveT, now / 1000) } : {}),
         spray: !!p.wand && now - p.washAt < 400,   // owner notes: mates see your spray (wash acts land every 250 ms)
         diving: p.diving, ...(p.creekDiving ? { creek: true } : {}), air: +p.air.toFixed(1), bag: p.bag, dive: p.dive, treasure: p.treasure, grime: p.grime, one: p.one,
