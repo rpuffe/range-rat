@@ -21,12 +21,15 @@
 // cannot cover is refused, so cash never goes below zero. Winnings never count as shift income (no record, no bonus).
 //
 // Fair and safe: the client only ever sends "buy one lot of this side". Outcomes are observed by the server. Draws use
-// `unit` below (a hash of the crew's key and the day), never the game's shared rng.
+// `unit` below (a hash of a key and the day), never the game's shared rng. The key is the crew's own secret (`k`, made
+// by the server, saved, never sent), so nobody can work out the share price, the named Rat or an audit from the crew
+// code. The dragon's side and the saucer are the game's own seeded events and stay as the game draws them.
 
 export const MKT = Object.freeze({
   VENUE: 3,          // the Stadium: the first venue with a jumbotron to run a ticker on, and late enough that a lot matters
   LOT: 0.01,         // a lot is this share of the reference shift
   PLAYER_LOTS: 10,   // lots one Rat may stake in a shift (10% of a shift), counted by name so leaving does not reset it
+  CREW_LOTS: 30,     // lots the whole crew may stake in a shift, however many names are on the roster
   CLOSE: 0.25,       // trading shuts this far into the shift
   PMIN: 0.05, PMAX: 0.95,
   VIG: 0.03,         // the house's edge on each side of an honest market
@@ -81,7 +84,7 @@ export const COPY = Object.freeze({
   audit: 'AUDIT: Derek looked up. Profits forfeited and a processing fee applied.',
   auditThanks: 'Fairway Holdings thanks you for your contribution to market integrity.',
   why: Object.freeze({ shut: 'Trading is closed.', done: 'That market has resolved.', full: 'Position limit reached. The house has had enough.',
-    cap: 'You have reached your personal limit for today.', cash: 'The crew cannot cover that.', none: 'No such market.' }),
+    cap: 'You have reached your personal limit for today.', crew: 'The crew has reached its limit for today.', cash: 'The crew cannot cover that.', none: 'No such market.' }),
 });
 
 // A seeded 0..1 of its own (the crew's rng, and every seeded test, is untouched).
@@ -151,21 +154,23 @@ const int = (v, hi = 1e9) => (Number.isFinite(+v) ? Math.max(0, Math.min(hi, Mat
 export function createState(saved) {
   const s = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
   const open = Number.isFinite(+s.open) && +s.open > 0 ? r2(Math.min(+s.open, 1e12)) : 0;
-  return { d: int(s.d, 1e6), net: Number.isFinite(+s.net) ? r2(+s.net) : 0, refund: open, day: 0, lot: 0, books: [], used: bag(), result: null, v: 0 };
+  // An outage with stakes down closes that day's books: the refund is not a second go at the same day.
+  const d = Math.max(int(s.d, 1e6), open ? int(s.od, 1e6) : 0);
+  return { d, net: Number.isFinite(+s.net) ? r2(+s.net) : 0, k: Number.isInteger(s.k) ? s.k : null, refund: open, day: 0, lot: 0, books: [], used: bag(), total: 0, result: null, v: 0 };
 }
-// What the save keeps: the last day settled (no double pay), the lifetime net (the board shows it), and the cash
-// staked on books that have not settled (a restart refunds it: nothing of an open book is kept).
+// What the save keeps: the last day settled (no double pay), the lifetime net, the crew's secret key, and the cash a
+// restart must give back (`open`, with `od` the day it was staked on: that day's books stay shut afterwards).
 export function toSaved(st) {
   const open = openStake(st);
-  return st.d || st.net || open ? { d: st.d, net: st.net, ...(open ? { open } : {}) } : undefined;
+  return st.d || st.net || open ? { d: st.d, net: st.net, ...(st.k != null ? { k: st.k } : {}), ...(open ? { open, od: st.day } : {}) } : undefined;
 }
 export const halted = (st, day) => day <= st.d;
 export const bookOf = (st, id) => st.books.find(b => b.id === id) ?? null;
 
 // List today's markets. Books already open today (bought in the lobby) are kept with their positions.
 export function openDay(st, day, lot, listing) {
-  if (halted(st, day)) { st.day = day; st.books = []; st.used = bag(); st.result = null; st.v++; return false; }
-  if (st.day !== day) { st.day = day; st.lot = lot; st.books = []; st.used = bag(); st.result = null; }
+  if (halted(st, day)) { st.day = day; st.books = []; st.used = bag(); st.total = 0; st.result = null; st.v++; return false; }
+  if (st.day !== day) { st.day = day; st.lot = lot; st.books = []; st.used = bag(); st.total = 0; st.result = null; }
   for (const l of listing) {
     const def = BY_ID[l.id]; if (!def) continue;
     const have = bookOf(st, l.id);
@@ -195,12 +200,13 @@ export function buy(st, name, id, side, cash, open = true) {
   const filled = s === 'y' ? b.fy : b.fn;
   if (filled >= limitOf(b)) return { ok: false, why: 'full' };
   if ((st.used[name] ?? 0) >= MKT.PLAYER_LOTS) return { ok: false, why: 'cap' };
+  if (st.total >= MKT.CREW_LOTS) return { ok: false, why: 'crew' };
   if (!(cash >= st.lot)) return { ok: false, why: 'cash' };
   const price = priceOf(b, s);
   const mine = b.pos[name] ??= { y: [0, 0], n: [0, 0] };
   mine[s][0]++; mine[s][1] = r2(mine[s][1] + st.lot / price);
   if (s === 'y') b.fy++; else b.fn++;
-  st.used[name] = (st.used[name] ?? 0) + 1;
+  st.used[name] = (st.used[name] ?? 0) + 1; st.total++;
   st.v++;
   return { ok: true, cost: st.lot, price };
 }
@@ -213,10 +219,12 @@ export function resolve(st, id, res) {
   return true;
 }
 export const unresolved = st => st.books.filter(b => !b.res).map(b => b.id);
+// The cash a restart gives back: every stake on a book still open or voided, and the stake (not the winnings) of a
+// side that has already won. A side that has already lost stays lost, so walking away does not undo a bad bet.
 export function openStake(st) {
   if (st.result) return 0;
   let lots = 0;
-  for (const b of st.books) lots += b.fy + b.fn;
+  for (const b of st.books) lots += b.res === 'yes' ? b.fy : b.res === 'no' ? b.fn : b.fy + b.fn;
   return r2(lots * st.lot);
 }
 
@@ -275,7 +283,7 @@ export function wire(st, open, closeAt, names) {
     for (const b of st.books) { const q = b.pos[name]; if (q && q.y[0] + q.n[0] > 0) h[b.id] = [q.y[0], q.n[0], r2(q.y[1]), r2(q.n[1])]; }
     if (st.used[name]) p[name] = { u: st.used[name], h };
   }
-  return { v: st.v, lot: st.lot, o: open ? 1 : 0, ...(closeAt != null ? { c: closeAt } : {}), ...(halted(st, st.day) && !st.result ? { halt: 1 } : {}), m, p, net: st.net, ...(st.result ? { r: st.result } : {}) };
+  return { v: st.v, lot: st.lot, t: st.total, o: open ? 1 : 0, ...(closeAt != null ? { c: closeAt } : {}), ...(halted(st, st.day) && !st.result ? { halt: 1 } : {}), m, p, net: st.net, ...(st.result ? { r: st.result } : {}) };
 }
 
 // ---- the fixing numbers --------------------------------------------------------------------------------------------

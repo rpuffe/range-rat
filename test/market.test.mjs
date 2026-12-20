@@ -149,7 +149,7 @@ test('the bell: winners are paid at the price they bought at, losers lose the st
   fill(st, 'saucer', 'y', 3, 'Cy');    // void
   const want = 100 / priceOf({ id: 'dragon', p: 0.5, fy: 0 }, 'y', 0) + 100 / priceOf({ id: 'dragon', p: 0.5, fy: 1 }, 'y', 1);
   resolve(st, 'dragon', 'yes'); resolve(st, 'fhi', 'yes'); voidRest(st);
-  assert.equal(openStake(st), 600);
+  assert.equal(openStake(st), 500, 'what a restart would give back: not the stake that has already lost');
   const r = settle(st, KEY);
   assert.equal(r.staked, 600);
   assert.ok(Math.abs(r.pay - (want + 300)) < 0.02, `paid ${r.pay}`);
@@ -236,9 +236,12 @@ test('old saves load: no key, junk, and a real one; nothing is kept until someth
   for (const raw of [undefined, null, 7, 'x', [], {}, { d: 'no', net: 'x', open: -4 }]) { const s = createState(raw); assert.equal(s.d, 0); assert.equal(s.net, 0); assert.equal(s.refund, 0); }
   assert.equal(toSaved(createState()), undefined);
   const st = day(); fill(st, 'fries', 'y', 2);
-  assert.deepEqual(toSaved(st), { d: 0, net: 0, open: 200 }, 'mid-shift: the stakes on open books');
+  assert.deepEqual(toSaved(st), { d: 0, net: 0, open: 200, od: 9 }, 'mid-shift: the stakes on open books, and their day');
   const back = createState(toSaved(st));
   assert.equal(back.refund, 200); assert.deepEqual(back.books, []);
+  assert.ok(halted(back, 9) && !halted(back, 10), 'the refund closes that day\'s books: it is not a second go at the same day');
+  assert.equal(createState({ d: 3, net: 0, od: 9 }).d, 3, 'no refund, no halt');
+  assert.equal(createState({ k: 77 }).k, 77); assert.equal(createState({ k: 'x' }).k, null);
   resolve(st, 'fries', 'no'); voidRest(st); settle(st, KEY);
   assert.deepEqual(toSaved(st), { d: 9, net: -200 });
   assert.equal(createState({ d: 9, net: -200 }).refund, 0);
@@ -314,7 +317,7 @@ test('a buy takes one lot out of the bank at the listed price, the price moves, 
   assert.deepEqual(s.p.Ann.h.fries.slice(0, 2), [1, 0]); assert.equal(s.p.Bo.u, 1);
   const ev = crew.events.filter(e => e.t === 'market' && e.k === 'buy');
   assert.equal(ev.length, 2); assert.equal(ev[0].by, a.id); assert.equal(ev[0].c, was);
-  assert.deepEqual(crew.toSave().mods.market, { d: 0, net: 0, open: 4000 });
+  assert.deepEqual(crew.toSave().mods.market, { d: 0, net: 0, k: crew.mods.state('market').k, open: 4000, od: 20 });
 });
 test('cash never goes below zero, and a refused buy says why to that Rat only', () => {
   const { crew, rats: [a], act } = crewWith({ cash: 3500 });
@@ -381,7 +384,7 @@ test('honest markets resolve from what the server saw: the dragon\'s side, the s
   crew.shiftT = 420 * MKT.FHI_AT + 1;
   marketMod.tick(crew, st(), 0.05);
   assert.equal(bookOf(st(), 'dragon').res, 'yes'); assert.equal(bookOf(st(), 'saucer').res, 'yes');
-  assert.equal(bookOf(st(), 'fhi').res, fhiUp(crew.todayKey, 20) ? 'yes' : 'no');
+  assert.equal(bookOf(st(), 'fhi').res, fhiUp(st().k, 20) ? 'yes' : 'no');
   crew.mods.state('ufo').visit = null;
 });
 test('the dragon market resolves on the growl, before anyone can buy the side it announced', () => {
@@ -456,13 +459,13 @@ test('a Rat who leaves keeps their positions, and their limit does not reset whe
   crew.endShift();
   assert.ok(st().result.by.find(x => x.name === 'Ann').paid > 6000);
 });
-test('the named Rat leaving voids their market', () => {
+test('the named Rat walking out is NO, not a refund', () => {
   const { crew, rats, act, st } = crewWith();
   const who = bookOf(st(), 'double').who, p = rats.find(r => r.name === who), other = rats.find(r => r.name !== who);
   act(other, 'double', 'n');
   crew.removePlayer(p);
   crew.endShift();
-  assert.equal(st().result.rows.find(r => r.id === 'double').res, 'void');
+  assert.equal(st().result.rows.find(r => r.id === 'double').res, 'no');
 });
 test('clocking out early voids an honest market that had not resolved, so leaving early cannot win one', () => {
   const { crew, rats: [a], act, st } = crewWith({ mods: { ufo: { last: 10, n: 1 } } });
@@ -474,6 +477,52 @@ test('clocking out early voids an honest market that had not resolved, so leavin
   assert.equal(rows.find(r => r.id === 'fries').res, 'no', 'an insider market still settles: the crew chose the bell');
 });
 
+test('once the saucer\'s window has passed, an early bell settles it NO', () => {
+  const { crew, rats: [a], act, st } = crewWith({ mods: { ufo: { last: 10, n: 1 } } });
+  act(a, 'saucer', 'y');
+  crew.shiftT = 420 * 0.6; crew.earlyBell = 100;
+  crew.endShift();
+  assert.equal(st().result.rows.find(r => r.id === 'saucer').res, 'no');
+});
+test('a knight suit bought mid-shift voids the markets nobody could lose after it', () => {
+  const { crew, st, rats: [a], act } = crewWith();
+  openDay(st(), 20, 2000, [{ id: 'mowe' }]);
+  act(a, 'mowe', 'n'); act(a, 'double', 'n');
+  crew.mower = { kind: 'boss', phase: 'warn' }; marketMod.tick(crew, st(), 0.05); crew.mower = null;
+  crew.perks.armour = { hat: true, mattress: true, suit: true };
+  crew.endShift();
+  for (const id of ['mowe', 'double']) assert.equal(st().result.rows.find(r => r.id === id).res, 'void', id);
+});
+test('the whole crew has a limit too, so extra names on the roster do not raise the ceiling', () => {
+  const st = day();
+  let n = 0;
+  for (let r = 0; r < 6; r++) for (const [id, side] of [['target', 'y'], ['gary', 'y'], ['dragon', 'y'], ['fhi', 'y'], ['saucer', 'y'], ['mowe', 'y'], ['double', 'y'], ['target', 'n'], ['gary', 'n'], ['fries', 'n']]) if (buy(st, 'Alt' + r, id, side, 1e9).ok) n++;
+  assert.equal(n, MKT.CREW_LOTS);
+  assert.deepEqual(buy(st, 'Fresh', 'fhi', 'n', 1e9), { ok: false, why: 'crew' });
+  assert.ok(MKT.CREW_LOTS * MKT.LOT <= 0.3 + 1e-9);
+});
+test('the seeded draws use the crew\'s own secret, which is saved and never sent', () => {
+  const a = crewWith().st().k, b = crewWith().st().k;
+  assert.ok(Number.isInteger(a) && Number.isInteger(b)); assert.notEqual(a, b, 'two crews with the same code and seed still differ');
+  const { crew, rats: [p], act, snap } = crewWith();
+  act(p, 'fhi');
+  const k = crew.mods.state('market').k;
+  assert.doesNotMatch(JSON.stringify(snap()), new RegExp(String(k)));
+  const back = new Crew('BETS', JSON.parse(JSON.stringify(crew.toSave())), { seed: 7, modules: [marketMod, ufoMod] });
+  assert.equal(back.mods.state('market').k, k, 'a reload keeps it');
+  assert.doesNotMatch(read('server/venues/market.mjs'), /todayKey/, 'nothing of the market is drawn from the crew code');
+});
+test('a restart does not undo a bet that had already lost, and that day\'s books stay shut', () => {
+  const { crew, rats: [a], act, st } = crewWith();
+  act(a, 'fhi', 'y'); act(a, 'fhi', 'n'); act(a, 'dragon', 'y');
+  crew.shiftT = 420 * MKT.FHI_AT + 1; marketMod.tick(crew, st(), 0.05);
+  const save = JSON.parse(JSON.stringify(crew.toSave()));
+  assert.equal(save.mods.market.open, 4000, 'the open dragon stake and the winning side\'s stake: not the side that lost');
+  const back = new Crew('BETS', save, { seed: 7, modules: [marketMod, ufoMod] });
+  assert.equal(back.cash, 98000);
+  const p = back.join('Ann'); back.connect(p); back.tick(0.05);
+  assert.equal(back.snapshot().mods.market.halt, 1);
+});
 test('a reload after the bell does not pay again, and a replayed day lists nothing', () => {
   const { crew, rats: [a], act } = crewWith();
   act(a, 'target', 'y');

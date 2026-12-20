@@ -71,7 +71,8 @@ export default {
       if (!mine) return '';
       const used = mine.p?.[myName()]?.u ?? 0, left = leftSecs();
       const state = mine.halt ? COPY.halted : !mine.o ? COPY.closed : left >= 0 ? `Trading closes in ${clock(left)}.` : COPY.premarket;
-      return `One lot is ${money(mine.lot)}. You have ${MKT.PLAYER_LOTS - used} of ${MKT.PLAYER_LOTS} lots left today. ${state}`;
+      const left0 = Math.max(0, Math.min(MKT.PLAYER_LOTS - used, MKT.CREW_LOTS - (mine.t ?? 0)));
+      return `One lot is ${money(mine.lot)}. You have ${left0} of ${MKT.PLAYER_LOTS} lots left today. ${state}`;
     };
     function rowHtml(m) {
       const d = BY_ID[m.id]; if (!d) return '';
