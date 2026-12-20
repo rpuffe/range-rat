@@ -127,3 +127,32 @@ test('the kit look: tyres from level 1, floats and the duck from level 2, bobbin
   assert.equal(bobAt(0.3, false), 0);
   assert.ok(Math.abs(bobAt(0.1, true)) <= AMPH.BOB.amp + 1e-9 && bobAt(0.1, true) !== 0);
 });
+
+// Owner feedback: "the golf cart should have sprint, short but a sprint, to make it faster than sprinting".
+test('the cart sprints: a short burst that outruns any Rat on foot, and never stacks with a ping boost', async () => {
+  const { SPRINT, sprintSecs, cartBurst } = await import('../web/js/sim.js');
+  const foot = perks({ shoes: 3 }).walk * SPRINT.SPEED;                       // carbon spikes, sprinting
+  for (const tier of [1, 2]) assert.ok(perks({ cart: tier }).cartSpeed * CART.SPRINT > foot, `cart tier ${tier} beats ${foot.toFixed(1)} m/s`);
+  assert.ok(perks({ cart: 1 }).cartSpeed < foot, 'without it the first cart is slower than a sprint (why it was asked for)');
+  assert.ok(CART.SPRINT_SECS <= sprintSecs(1), 'short');
+  assert.equal(cartBurst(false, false), 1); assert.equal(cartBurst(false, true), CART.SPRINT);
+  assert.equal(cartBurst(true, true), CART.BOOST); assert.equal(cartBurst(true, false), CART.BOOST);
+  // Driven for the length of the bar from top speed, the sprint covers more ground and gets there at once.
+  const w = {}, vmax = perks({ cart: 1 }).cartSpeed, a = { x: 0, z: -40, yaw: 0, v: vmax }, b = { ...a };
+  for (let t = 0; t < CART.SPRINT_SECS; t += 0.02) { stepCart(a, 1, 0, 0.02, vmax, w); stepCart(b, 1, 0, 0.02, vmax * CART.SPRINT, w, CART.SPRINT_ACCEL); }
+  assert.ok(Math.abs(b.v - vmax * CART.SPRINT) < 1e-6 && a.v === vmax);
+  assert.ok(a.z - b.z > 8, `the sprint gains ${(a.z - b.z).toFixed(1)} m`);
+});
+
+// Owner feedback: "cart should have sharper turning radius" and "make the braking faster".
+test('the cart turns inside five metres at top speed and stops from it in about four', () => {
+  const w = {}, vmax = perks({ cart: 1 }).cartSpeed;
+  assert.ok(vmax / CART.TURN <= 5, `radius ${(vmax / CART.TURN).toFixed(1)} m`);
+  const c = { x: 0, z: -40, yaw: 0, v: vmax }; let t = 0;
+  while (c.v > 0.3 && t < 5) { stepCart(c, -1, 0, 0.02, vmax, w); t += 0.02; }
+  assert.ok(t < 0.5, `braked in ${t.toFixed(2)} s`);
+  assert.ok(-40 - c.z < 4, `in ${(-40 - c.z).toFixed(1)} m`);
+  const d = { x: 0, z: -40, yaw: 0, v: vmax }; t = 0;
+  while (d.v > 0 && t < 5) { stepCart(d, 0, 0, 0.02, vmax, w); t += 0.02; }
+  assert.ok(t < 2 && t > 1, `coasts to a stop in ${t.toFixed(2)} s`);
+});

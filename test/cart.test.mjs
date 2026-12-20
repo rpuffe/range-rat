@@ -182,7 +182,7 @@ test('the reported cart pose is clamped: a teleport moves it only a little', () 
   crew.input(a, { cart: { x: -100, z: -200, yaw: 1.25 } });
   const moved = dist(crew.cart, CART.PARK);
   assert.ok(moved > 0, 'it did move toward the target');
-  assert.ok(moved <= 1.3, `moved ${moved.toFixed(2)} m in 50 ms`);
+  assert.ok(moved <= 1.5, `moved ${moved.toFixed(2)} m in 50 ms`);   // the slack leaves room for the cart's sprint (CART.SPRINT)
   assert.ok(crew.cart.x < CART.PARK.x && crew.cart.z < CART.PARK.z, 'toward the reported pose');
   assert.equal(crew.cart.yaw, 1.25);
 });

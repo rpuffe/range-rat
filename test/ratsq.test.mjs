@@ -154,7 +154,8 @@ test('ball run: the same clock and day give every screen the same mice; another 
   const sig = day => [0, 1, 2, 3, 4, 5].map(k => { const e = errandAt(ERRAND.FIRST + k * ERRAND.EVERY + ERRAND.JITTER + 1, day); return `${e.n}${e.spot}`; }).join(' ');
   assert.notEqual(sig(1), sig(2));
   const sizes = new Set(); for (let d = 1; d < 30; d++) for (const p of runsOf(d, 200, 1)) sizes.add(p.i);
-  assert.deepEqual([...sizes].sort(), [0, 1, 2]);   // sometimes one mouse, sometimes three
+  assert.deepEqual([...sizes].sort(), [0, 1, 2]);   // sometimes two mice, sometimes three
+  for (let d = 1; d < 30; d++) for (let k = 0; k < 8; k++) assert.ok(errandAt(ERRAND.FIRST + k * ERRAND.EVERY + ERRAND.JITTER + 1, d).n >= 2, 'never a lone mouse');
 });
 
 test('ball run: every mouse starts and ends at the hole, runs out empty-handed and comes home with a ball', () => {
