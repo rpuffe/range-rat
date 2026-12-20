@@ -65,6 +65,7 @@ import washables from './washables.mjs';   // fb2-washables: muddy boots, and th
 import robot from './robot.mjs';   // fb4-robot: GERALD, the range robot (Stadium on)
 import shack from './shack.mjs';   // the Rat Shack: the inside of the Rat Cabin (web/js/shack/rules.js)
 import drinks from './drinks.mjs';   // the drinking game: opt-in, off by default, listens only (web/js/drinks/rules.js)
+import market from './market.mjs';   // Fairway Futures: the betting board, Stadium on (web/js/market/rules.js)
 import ufo from './ufo.mjs';   // the Visitors: a saucer every few days, and the mileage claim after (web/js/uforules.js)
 //
 
@@ -95,6 +96,7 @@ export const MODULES = [
   robot,
   shack,
   drinks,
+  market,
   ufo,   // last: its morning reads the other modules' event days
 ];
 
