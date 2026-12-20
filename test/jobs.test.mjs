@@ -1,7 +1,7 @@
-// Shift jobs (web/js/jobs.js): the deal, the counts, the pay, the streak, the save and the words. Pure.
+// Shift jobs (web/js/jobs.js): the deal, the counts, the pay, the save and the words. Pure.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { JOBS, JOB_IDS, REQ_IDS, OPT_IDS, dealJobs, needOf, payFor, streakBonus, settle, cleanSave, rowsOf, headings, rowLine, toastText, reportLines, STREAK_MAX } from '../web/js/jobs.js';
+import { JOBS, JOB_IDS, REQ_IDS, OPT_IDS, dealJobs, needOf, payFor, settle, cleanSave, rowsOf, headings, rowLine, toastText, reportLines } from '../web/js/jobs.js';
 import { rewardFor, crewScale, scaled } from '../web/js/goals.js';
 
 const MUNI = { shed: false, menu: ['fries'], washer: false, carts: 0, pond: false, cabin: false };
@@ -128,15 +128,11 @@ test('an unseen explore job is forced into the first slot until it has been done
   assert.ok(!deal({ day: 3 }).opt.some(r => r.id === 'shack'), 'no cabin walls, no cabin job');
 });
 
-test('payFor is a share of rewardFor, plus ten percent a streak day', () => {
+test('payFor is a share of rewardFor', () => {
   const bv = 1.7;
-  for (const id of OPT_IDS) {
-    const base = rewardFor(bv, 1, 4) * JOBS[id].share;
-    for (const streak of [0, 1, 2, 3]) assert.equal(payFor(id, bv, 1, 4, streak), Math.round(base * (1 + 0.1 * streak) * 100) / 100, `${id} at streak ${streak}`);
-  }
-  assert.equal(payFor('bank', bv, 0, 4, 3), 0, 'a required job pays nothing');
-  assert.deepEqual([0, 1, 2, 3, 9, -2].map(s => +streakBonus(s).toFixed(2)), [0, 0.1, 0.2, 0.3, 0.3, 0]);
-  assert.ok(payFor('swing', bv, 0, 1, 0) < payFor('swing', bv, 0, 6, 0), 'a bigger crew pays more');
+  for (const id of OPT_IDS) assert.equal(payFor(id, bv, 1, 4), Math.round(rewardFor(bv, 1, 4) * JOBS[id].share * 100) / 100, id);
+  assert.equal(payFor('bank', bv, 0, 4), 0, 'a required job pays nothing');
+  assert.ok(payFor('swing', bv, 0, 1) < payFor('swing', bv, 0, 6), 'a bigger crew pays more');
 });
 
 test('every optional job has a share, every required one has none', () => {
@@ -144,23 +140,16 @@ test('every optional job has a share, every required one has none', () => {
   for (const id of OPT_IDS) assert.ok(JOBS[id].share > 0 && JOBS[id].share <= 0.6, id);
 });
 
-test('the bell: every required job done raises the streak to a cap of 3, one missed resets it', () => {
+test('the bell: the required jobs are counted and a miss is named', () => {
   const rows = done => [{ id: 'bank', req: true, done: true }, { id: 'hose', req: true, done }, { id: 'swing', req: false, done: false }];
-  let s = settle({ streak: 0, rows: rows(true) });
-  assert.deepEqual([s.reqDone, s.reqN, s.missed, s.streak], [2, 2, [], 1]);
-  assert.equal(settle({ streak: 2, rows: rows(true) }).streak, 3);
-  assert.equal(settle({ streak: 3, rows: rows(true) }).streak, STREAK_MAX, 'capped');
-  s = settle({ streak: 3, rows: rows(false) });
-  assert.deepEqual([s.reqDone, s.missed, s.streak], [1, ['hose'], 0]);
-  assert.equal(settle({ streak: 2, rows: [] }).streak, 2, 'no required jobs: nothing to judge');
+  assert.deepEqual(settle({ rows: rows(true) }), { reqDone: 2, reqN: 2, missed: [] });
+  assert.deepEqual(settle({ rows: rows(false) }), { reqDone: 1, reqN: 2, missed: ['hose'] });
+  assert.deepEqual(settle({ rows: [] }), { reqDone: 0, reqN: 0, missed: [] });
 });
 
-test('cleanSave loads nothing and junk as no streak and nothing seen', () => {
-  const empty = { streak: 0, seen: [] };
-  for (const junk of [undefined, null, 7, 'x', [], { streak: 'a', seen: 4 }, { streak: NaN }, { seen: [1, {}, null] }]) assert.deepEqual(cleanSave(junk), empty, JSON.stringify(junk));
-  assert.deepEqual(cleanSave({ streak: 2, seen: ['shack', 'oddity', 'shack'] }), { streak: 2, seen: ['shack', 'oddity'] });
-  assert.equal(cleanSave({ streak: 99 }).streak, STREAK_MAX);
-  assert.equal(cleanSave({ streak: -4 }).streak, 0);
+test('cleanSave loads nothing and junk as nothing seen', () => {
+  for (const junk of [undefined, null, 7, 'x', [], { streak: 'a', seen: 4 }, { streak: 2 }, { seen: [1, {}, null] }]) assert.deepEqual(cleanSave(junk), { seen: [] }, JSON.stringify(junk));
+  assert.deepEqual(cleanSave({ streak: 2, seen: ['shack', 'oddity', 'shack'] }), { seen: ['shack', 'oddity'] });
   assert.deepEqual(cleanSave({ seen: ['bank', 'nope', 'shack'] }).seen, ['shack'], 'only the explore jobs are remembered');
 });
 
@@ -184,24 +173,21 @@ test('the words are plain, short, and never name what the range keeps hidden', (
 });
 
 test('the HUD rows read as the brief says', () => {
-  const w = { k: 1, r: [['bank', 12, 28, 0, 0], ['fries', 2, 2, 1, 0], ['shack', 0, 1, 0, 22], ['swing', 3, 3, 1, 14], ['swing', 1, 6, 0, 14]] };
+  const w = { r: [['bank', 12, 28, 0, 0], ['fries', 2, 2, 1, 0], ['shack', 0, 1, 0, 22], ['swing', 3, 3, 1, 14], ['swing', 1, 6, 0, 14]] };
   const g = rowsOf(w);
   assert.deepEqual(g.req.map(rowLine), ['○ Bank 28 balls  12 / 28', '✓ Serve 2 fries']);
   assert.deepEqual(g.opt.map(rowLine), ['○ Go inside the Rat Cabin  +$22', '✓ Hit 3 balls from a crew bay  +$14 paid', '○ Hit 6 balls from a crew bay  1 / 6  +$14']);
-  assert.deepEqual(headings(w), { req: 'REQUIRED', opt: 'OPTIONAL · PAYS CASH +10%' });
-  assert.equal(headings({ k: 0, r: [] }).opt, 'OPTIONAL · PAYS CASH');
+  assert.deepEqual(headings(), { req: 'REQUIRED', opt: 'OPTIONAL · PAYS CASH' });
   assert.deepEqual(rowsOf({ r: [['made-up', 1, 1, 0, 0], 'junk', null] }), { req: [], opt: [] }, 'an unknown row is dropped');
 });
 
-test('the report lines say what was done, what was missed and what tomorrow pays', () => {
+test('the report lines say what was done and what was missed', () => {
   const rows = [['bank', 28, 28, 1, 0], ['hose', 1, 2, 0, 0], ['swing', 3, 3, 1, 14], ['dive', 0, 10, 0, 20]];
-  const miss = reportLines({ k: 0, r: rows, end: { rd: 1, rn: 2, paid: 14, st: 0, miss: ['hose'] } });
+  const miss = reportLines({ r: rows, end: { rd: 1, rn: 2, paid: 14, miss: ['hose'] } });
   assert.deepEqual(miss, ['Required jobs: 1 of 2 done. Missed: Hose 2 things clean.', 'Optional jobs: 1 of 2 done · +$14']);
-  const lost = reportLines({ k: 2, r: rows, end: { rd: 1, rn: 2, paid: 0, st: 0, miss: ['hose'] } });
-  assert.equal(lost.at(-1), 'Missed a required job: the +20% bonus is gone.');
-  const won = reportLines({ k: 1, r: [rows[0], rows[2]], end: { rd: 1, rn: 1, paid: 14, st: 2, miss: [] } });
-  assert.deepEqual(won, ['Required jobs: 1 of 1 done.', 'Optional jobs: 1 of 1 done · +$14', 'Optional jobs pay +20% tomorrow.']);
-  assert.deepEqual(reportLines({ k: 0, r: rows }), [], 'nothing before the bell');
+  const won = reportLines({ r: [rows[0], rows[2]], end: { rd: 1, rn: 1, paid: 14, miss: [] } });
+  assert.deepEqual(won, ['Required jobs: 1 of 1 done.', 'Optional jobs: 1 of 1 done · +$14']);
+  assert.deepEqual(reportLines({ r: rows }), [], 'nothing before the bell');
   assert.deepEqual(reportLines(null), []);
-  for (const l of [...miss, ...lost, ...won]) assert.ok(l.length < 70, l);
+  for (const l of [...miss, ...won]) assert.ok(l.length < 70, l);
 });

@@ -1,7 +1,6 @@
 // Shift jobs: the small errands the crew is dealt every morning, on top of the venue's goal card. Pure: no THREE, no DOM.
 //   - REQUIRED jobs are easy and each points at one thing to do (bank some balls, hose a few things, serve a few fries).
-//     Nothing is blocked and no cash is taken when one is missed. Doing every required job by the bell raises a streak
-//     (at most 3); each streak day adds 10% to every optional payout on the next shift. A miss resets it.
+//     Nothing is blocked and no cash is taken when one is missed: the report names it and that is all.
 //   - OPTIONAL jobs each pay cash the moment they are done, a share of what a feature goal pays (goals.js rewardFor).
 //     Some of them are explore jobs: the first time one is unlocked it is dealt first, until the crew has done it once.
 // The server module (server/venues/jobs.mjs) keeps the counters and pays; the view (views/jobs.js) draws the list from
@@ -15,7 +14,6 @@
 import { crewScale, scaled, rewardFor } from './goals.js';
 import { hash32 } from './today.js';
 
-export const STREAK_MAX = 3, STREAK_STEP = 0.1;
 export const OPT_BY_DAY = [1, 1, 2, 3];   // optional jobs dealt on day 1, 2 and from day 3 (index: min(day, 3))
 const BANK_DAYS = [70, 140, 250], BANK_PER_VENUE = 50, BIG_BANK = 2.2;
 const pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -98,31 +96,25 @@ export function dealJobs({ key = 0, day = 1, venue = 0, endless = false, crew = 
 }
 
 // ---- money ----------------------------------------------------------------------------------------------------------
-export const streakBonus = streak => STREAK_STEP * Math.max(0, Math.min(STREAK_MAX, Math.floor(Number(streak) || 0)));
 const round2 = v => Math.round(v * 100) / 100;
-// What an optional job pays (cents): a share of a feature goal's reward, plus the streak's bonus. Required jobs pay nothing.
-export const payFor = (id, bv, venue = 0, crew = 4, streak = 0) =>
-  round2(rewardFor(bv, venue, crew) * (JOBS[id]?.share ?? 0) * (1 + streakBonus(streak)));
+// What an optional job pays (cents): a share of a feature goal's reward. Required jobs pay nothing.
+export const payFor = (id, bv, venue = 0, crew = 4) => round2(rewardFor(bv, venue, crew) * (JOBS[id]?.share ?? 0));
 
 // ---- the live state, the bell and the save ----------------------------------------------------------------------------
-// state: { day, crew, streak, rows: [{ id, req, need, have, done, paid }] }. At the bell: all required done raises the
-// streak, any missed resets it. A shift with no required jobs leaves it alone.
+// state: { day, crew, rows: [{ id, req, need, have, done, paid }] }. At the bell: which required jobs were missed.
 export function settle(state) {
-  const req = (state?.rows ?? []).filter(r => r.req), missed = req.filter(r => !r.done).map(r => r.id), was = state?.streak ?? 0;
-  const streak = !req.length ? was : missed.length ? 0 : Math.min(STREAK_MAX, was + 1);
-  return { reqDone: req.length - missed.length, reqN: req.length, missed, streak };
+  const req = (state?.rows ?? []).filter(r => r.req), missed = req.filter(r => !r.done).map(r => r.id);
+  return { reqDone: req.length - missed.length, reqN: req.length, missed };
 }
-// A save's jobs key, cleaned. Junk (or nothing) loads as no streak and nothing seen.
+// A save's jobs key, cleaned. Junk (or nothing) loads as nothing seen. A streak an older build saved is dropped.
 export function cleanSave(saved) {
   const o = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
-  const streak = Number.isFinite(o.streak) ? Math.max(0, Math.min(STREAK_MAX, Math.floor(o.streak))) : 0;
   const seen = Array.isArray(o.seen) ? [...new Set(o.seen.filter(id => typeof id === 'string' && EXPLORE_IDS.includes(id)))] : [];
-  return { streak, seen };
+  return { seen };
 }
 
 // ---- the words, from the wire ------------------------------------------------------------------------------------------
-// The wire (s.mods.jobs): { k: the streak this shift pays at, r: [[id, have, need, done 0|1, pay (whole dollars)]],
-// end?: { rd, rn, paid, st (the new streak), miss: [ids] } }.
+// The wire (s.mods.jobs): { r: [[id, have, need, done 0|1, pay (whole dollars)]], end?: { rd, rn, paid, miss: [ids] } }.
 export const rowText = (id, need) => JOBS[id]?.text(need) ?? '';
 const dollars = n => '$' + commas(n);
 
@@ -132,8 +124,7 @@ export function rowsOf(w) {
     id, req: !!JOBS[id].req, text: rowText(id, need), have, need, count: JOBS[id].kind === 'count' && need > 1, done: !!done, pay: pay || 0 }));
   return { req: rows.filter(r => r.req), opt: rows.filter(r => !r.req) };
 }
-export const bonusPct = w => Math.round(streakBonus(w?.k) * 100);
-export const headings = w => ({ req: 'REQUIRED', opt: 'OPTIONAL · PAYS CASH' + (bonusPct(w) > 0 ? ` +${bonusPct(w)}%` : '') });
+export const headings = () => ({ req: 'REQUIRED', opt: 'OPTIONAL · PAYS CASH' });
 // A row's right-hand side: the count while it is open, the pay for an optional job ("+$22", "+$14 paid").
 export function rowParts(r) {
   const n = r.count && !r.done ? `${commas(r.have)} / ${commas(r.need)}` : '';
@@ -158,7 +149,5 @@ export function reportLines(w) {
   const miss = (e.miss ?? []).map(id => rowText(id, (w.r.find(r => r[0] === id) ?? [])[2])).filter(Boolean);
   if (e.rn > 0) out.push(`Required jobs: ${e.rd} of ${e.rn} done.` + (miss.length ? ` Missed: ${miss.join(', ')}.` : ''));
   if (opt.length) out.push(`Optional jobs: ${od} of ${opt.length} done` + (e.paid > 0 ? ` · +${dollars(Math.round(e.paid))}` : ''));
-  if (e.st > 0) out.push(`Optional jobs pay +${Math.round(streakBonus(e.st) * 100)}% tomorrow.`);
-  else if (w.k > 0) out.push(`Missed a required job: the +${bonusPct(w)}% bonus is gone.`);
   return out;
 }

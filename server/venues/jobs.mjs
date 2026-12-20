@@ -4,9 +4,9 @@
 // Each morning the deal is made from the facts of that moment (what is unlocked, how many Rats are here) and then held:
 // a purchase or a late joiner mid-shift does not change today's list. A counter is read each tick from the crew's own
 // stats, from the serve and ping hooks, or from the events other code already pushes (each scanned once). An optional job
-// pays the moment it completes. At the bell the required jobs settle the streak, and the finished rows stay on the
+// pays the moment it completes. At the bell the missed required jobs are named, and the finished rows stay on the
 // snapshot through the report so the card can say what was done.
-// Saved as save.mods.jobs: { streak, seen }, or nothing at all while both are empty, so an untouched save stays byte-identical.
+// Saved as save.mods.jobs: { seen }, or nothing at all while it is empty, so an untouched save stays byte-identical.
 import { menuFor } from '../../web/js/menu.js';
 import { shackOpen } from '../../web/js/shack/rules.js';
 import { JOBS, dealJobs, payFor, settle, cleanSave, hasJobs } from '../../web/js/jobs.js';
@@ -43,7 +43,7 @@ function factsOf(crew) {
 // What each open optional job would pay now, for the HUD. The Ball Value moves a little, so it is read once a second.
 function refreshPay(crew, st) {
   const bv = crew.valueNow().bv;
-  for (const r of st.live.rows) if (!r.req && !r.done) st.pay[r.id] = payFor(r.id, bv, crew.venue, st.live.crew, st.live.streak);
+  for (const r of st.live.rows) if (!r.req && !r.done) st.pay[r.id] = payFor(r.id, bv, crew.venue, st.live.crew);
 }
 const bump = (st, k) => { st.hits[k] = (st.hits[k] ?? 0) + 1; };
 const pending = st => st.live?.rows.some(r => !r.done);
@@ -53,7 +53,7 @@ function complete(crew, st, r) {
   r.done = true; crew.dirty = true;
   let pay = 0;
   if (!r.req) {
-    pay = payFor(r.id, crew.valueNow().bv, crew.venue, st.live.crew, st.live.streak);
+    pay = payFor(r.id, crew.valueNow().bv, crew.venue, st.live.crew);
     pay = crew.payCash(pay);
     const who = crew.online();
     for (const q of who) q.shift.cash = cents(q.shift.cash + pay / Math.max(1, who.length));   // the night's rows show everyone's share
@@ -90,7 +90,7 @@ export default {
 
   init(crew, saved) {
     const s = cleanSave(saved);
-    return { streak: s.streak, seen: s.seen, live: null, end: null, hits: {}, scanned: new WeakSet(), pay: {}, payT: 0 };
+    return { seen: s.seen, live: null, end: null, hits: {}, scanned: new WeakSet(), pay: {}, payT: 0 };
   },
 
   startShift(crew, st) {
@@ -98,7 +98,7 @@ export default {
     if (!hasJobs(crew.venue, crew.endless)) return;
     const f = factsOf(crew), deal = dealJobs({ key: crew.todayKey, day: crew.day, venue: crew.venue, endless: crew.endless, crew: f.crew, facts: f, seen: st.seen });
     const row = req => ({ id: req.id, req: req.req, need: req.need, have: 0, done: false, paid: 0 });
-    st.live = { day: crew.day, crew: f.crew, streak: st.streak,
+    st.live = { day: crew.day, crew: f.crew,
       rows: [...deal.req.map(r => row({ ...r, req: true })), ...deal.opt.map(r => row({ ...r, req: false }))] };
     refreshPay(crew, st);
     crew.dirty = true;
@@ -124,25 +124,24 @@ export default {
 
   ping(crew, st) { if (st.live) bump(st, 'ping'); },
 
-  // The bell: one last read (the carriers have banked), then the streak. The rows stay for the report.
+  // The bell: one last read (the carriers have banked), then the tally. The rows stay for the report.
   endShift(crew, st) {
     if (!st.live || st.end) return;
     scan(crew, st);
     read(crew, st);
     const s = settle(st.live);
-    st.end = { rd: s.reqDone, rn: s.reqN, paid: cents(st.live.rows.reduce((n, r) => n + (r.paid || 0), 0)), st: s.streak, miss: s.missed };
-    st.streak = s.streak;
+    st.end = { rd: s.reqDone, rn: s.reqN, paid: cents(st.live.rows.reduce((n, r) => n + (r.paid || 0), 0)), miss: s.missed };
     crew.dirty = true;
   },
 
-  // Small: the streak this shift pays at, one row per job, and the bell's summary once it has rung.
+  // Small: one row per job, and the bell's summary once it has rung.
   snapshot(crew, st) {
     if (!st.live) return undefined;
-    return { k: st.live.streak, r: st.live.rows.map(r => [r.id, r.have, r.need, r.done ? 1 : 0, r.req ? 0 : wirePay(st, r)]),
-      ...(st.end ? { end: { rd: st.end.rd, rn: st.end.rn, paid: Math.round(st.end.paid), st: st.end.st, miss: st.end.miss } } : {}) };
+    return { r: st.live.rows.map(r => [r.id, r.have, r.need, r.done ? 1 : 0, r.req ? 0 : wirePay(st, r)]),
+      ...(st.end ? { end: { rd: st.end.rd, rn: st.end.rn, paid: Math.round(st.end.paid), miss: st.end.miss } } : {}) };
   },
 
   toSave(crew, st) {
-    return st.streak > 0 || st.seen.length ? { streak: st.streak, seen: [...st.seen] } : undefined;
+    return st.seen.length ? { seen: [...st.seen] } : undefined;
   },
 };

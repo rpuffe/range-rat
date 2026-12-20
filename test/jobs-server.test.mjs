@@ -36,7 +36,6 @@ test('the jobs module is on the production list', () => {
 test('a shift deals its rows: the bank and the hose, and one optional job on day 1', () => {
   const m = make();
   const w = m.wire();
-  assert.equal(w.k, 0);
   assert.deepEqual(w.r.map(r => r[0]).slice(0, 2), ['bank', 'hose']);
   assert.equal(w.r.length, 3);
   assert.equal(m.rows().bank.need, 28, 'solo, day 1');
@@ -125,34 +124,31 @@ function finishRequired(m) {
   m.run(0.1);
 }
 
-test('the bell with every required job done raises the streak; a miss resets it', () => {
+test('the bell counts the required jobs and names a miss; nothing carries to tomorrow', () => {
   const m = make();
   finishRequired(m);
   m.crew.endShift();
   let w = m.wire();
-  assert.deepEqual([w.end.rd, w.end.rn, w.end.st], [2, 2, 1]);
+  assert.deepEqual([w.end.rd, w.end.rn, w.end.miss], [2, 2, []]);
   assert.equal(w.r.length, 3, 'the finished rows stay for the report');
-  assert.equal(m.crew.toSave().mods.jobs.streak, 1);
   m.crew.startShift();
-  assert.equal(m.wire().k, 1, 'tomorrow pays at the streak');
   assert.equal(m.wire().end, undefined);
-  finishRequired(m); m.crew.endShift();
-  assert.equal(m.wire().end.st, 2);
-  m.crew.startShift();
+  const cash = m.crew.cash;
   m.crew.bank(1000, m.p.id); m.run(0.1);   // the hose is not done
+  const banked = m.crew.cash;
   m.crew.endShift();
   w = m.wire();
-  assert.deepEqual([w.end.rd, w.end.rn, w.end.st], [1, 2, 0]);
+  assert.deepEqual([w.end.rd, w.end.rn], [1, 2]);
   assert.deepEqual(w.end.miss, ['hose']);
-  assert.equal(m.crew.toSave().mods?.jobs, undefined, 'a streak of nothing and nothing seen is not saved');
+  assert.ok(banked > cash && m.crew.cash >= banked, 'a miss takes no cash');
+  assert.equal(m.crew.toSave().mods?.jobs, undefined, 'nothing seen is not saved');
 });
 
-test('the streak raises tomorrow\'s optional pay by ten percent a day', () => {
+test('a streak an older build saved is dropped and changes no pay', () => {
   const m = make({ ...{ day: 3 }, mods: { jobs: { streak: 2, seen: [] } } });
   const pay = m.rows().oddity.pay, bv = m.crew.valueNow().bv;
-  assert.equal(m.wire().k, 2);
-  assert.equal(pay, Math.max(1, Math.round(payFor('oddity', bv, 0, 1, 2))));
-  assert.ok(Math.abs(payFor('oddity', bv, 0, 1, 2) - payFor('oddity', bv, 0, 1, 0) * 1.2) < 0.011, 'twenty percent more than with no streak');
+  assert.equal(pay, Math.max(1, Math.round(payFor('oddity', bv, 0, 1))));
+  assert.equal(m.crew.toSave().mods?.jobs, undefined);
 });
 
 test('the deal is held for the shift: a late joiner does not change today\'s counts', () => {
@@ -163,18 +159,17 @@ test('the deal is held for the shift: a late joiner does not change today\'s cou
   assert.equal(m.rows().bank.need, need);
 });
 
-test('a save without a jobs key loads and plays with no streak', () => {
+test('a save without a jobs key loads and plays', () => {
   const m = make({ day: 4, cash: 50 });
-  assert.equal(m.wire().k, 0);
+  assert.ok(m.wire().r.length > 0);
   assert.equal(m.crew.toSave().mods?.jobs, undefined, 'and saves without one until something is earned');
 });
 
-test('a save keeps its streak and the jobs it has seen', () => {
-  const saved = { day: 5, cash: 10, mods: { jobs: { streak: 3, seen: ['shack', 'oddity'] } } };
+test('a save keeps the jobs it has seen', () => {
+  const saved = { day: 5, cash: 10, mods: { jobs: { seen: ['shack', 'oddity'] } } };
   const m = make(saved);
-  assert.equal(m.wire().k, 3);
   const out = m.crew.toSave().mods.jobs;
-  assert.deepEqual(out, { streak: 3, seen: ['shack', 'oddity'] });
+  assert.deepEqual(out, { seen: ['shack', 'oddity'] });
   assert.deepEqual(cleanSave(JSON.parse(JSON.stringify(out))), out);
   const again = make({ ...saved, mods: { jobs: out } });
   assert.deepEqual(again.crew.toSave().mods.jobs, out);

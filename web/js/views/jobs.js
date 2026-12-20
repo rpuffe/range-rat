@@ -64,7 +64,7 @@ export default {
       show(on) { box.classList.toggle('hidden', !on || !hudKey); },
       onSnapshot(s, mine) {
         wire = mine ?? null;
-        const live = s?.phase === 'shift' && !!mine?.r?.length, k = live ? JSON.stringify([mine.k, mine.r]) : '';
+        const live = s?.phase === 'shift' && !!mine?.r?.length, k = live ? JSON.stringify(mine.r) : '';
         if (k !== hudKey) { hudKey = k; box.innerHTML = live ? listHtml(mine) : ''; box.classList.toggle('hidden', !live); }
         const paused = !doc.getElementById('pause')?.classList.contains('hidden');
         if (paused || panelOn) panel(paused);
