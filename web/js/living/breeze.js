@@ -63,14 +63,15 @@ export function buildBreeze({ scene, low, ctx }) {
       prop.done(); sky.done();
     }
     leaves.mesh.visible = true;
-    rings.mesh.visible = venue >= 1 || U.uDust.value > 0.02;
-    lilies.pool.mesh.visible = venue >= 1;
+    const pondOn = venue >= 1 && F.crew?.pond?.unlocked !== false;   // no pads, ripples or fish on the closed pond's mud (Club day 1)
+    rings.mesh.visible = pondOn || U.uDust.value > 0.02;
+    lilies.pool.mesh.visible = pondOn;
     const nearPond = dist(cam, POND.x, 0, POND.z) < 130;
     rings.mesh.visible = rings.mesh.visible && nearPond; lilies.pool.mesh.visible = lilies.pool.mesh.visible && nearPond;
     spray.mesh.visible = venue === 1 && dist(cam, 0, 0, -105) < 170;
 
     // fish: a one-second arc and its splash (the ring is in the rings mesh, from the same numbers)
-    if (venue >= 1 && !F.calm && nearPond) {
+    if (pondOn && !F.calm && nearPond) {
       if (due('fish', dt, dist(cam, POND.x, 0, POND.z), F.low)) {
         for (let f = 0; f < FISH; f++) { fishAt(f, F.t, day, fo); if (fo.on) fish.put(f, fo.x, fo.y - 0.05, fo.z, fo.yaw, 1, fo.pitch); else fish.off(f); }
         fish.done();

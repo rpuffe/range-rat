@@ -46,7 +46,7 @@ export default {
       const e = shown && clock >= 0 ? errandAt(clock, c?.day ?? 1, errand) : null;
       if (!e) { if (runners.group.visible) runners.hide(); return; }
       runners.place(e, calm());
-      if (e.k !== lastRun) { lastRun = e.k; if (nearHole(me, 10)) ctx.SFX?.squeak?.(); }
+      if (e.k !== lastRun) { lastRun = e.k; if (nearHole(me, 45)) ctx.SFX?.squeak?.(); }   // owner feedback: heard from the near bays and fairway, not only at the cabin
     }
     function setFade(v) {
       fade = v;

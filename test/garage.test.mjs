@@ -352,3 +352,18 @@ test('fixing a cart makes it shiny: the mud goes too', () => {
   for (let i = 0; i < 10 && crew.cart.wear > 0; i++) { run(0.5); crew.fixInput(p, { cart: 0, spot: 0, q: 'good' }); }
   assert.equal(crew.cart.wear, 0); assert.equal(crew.cart.mud, 0);
 });
+
+// Owner feedback: the cart sprints (sim.js CART.SPRINT). The server must not rubber-band a sprinting driver.
+test('the server keeps up with a sprinting driver', async () => {
+  const { CART } = await import('../web/js/sim.js');
+  const { crew, p, run } = makeCrew({ up: { cart: 1 }, day: 3 });
+  p.x = crew.cart.x; p.z = crew.cart.z; act(crew, p, { t: 'board' });
+  const c = crew.cart, P = { x: c.x, z: c.z, yaw: Math.PI / 2, v: crew.perks.cartSpeed }, vmax = crew.perks.cartSpeed * CART.SPRINT;   // west, down the open yard
+  for (let i = 0; i < CART.SPRINT_SECS * 20; i++) {
+    stepCart(P, 1, 0, 0.05, vmax, crew.world(), CART.SPRINT_ACCEL);
+    if (i % 2) crew.input(p, { cart: { x: P.x, z: P.z, yaw: P.yaw } });
+    run(0.05);
+  }
+  assert.ok(Math.abs(c.x - P.x) < 1.5 && Math.abs(c.z - P.z) < 0.5, `the server's cart is ${Math.hypot(c.x - P.x, c.z - P.z).toFixed(2)} m behind`);
+  assert.ok(Math.hypot(P.x - CART.PARK.x, P.z - CART.PARK.z) > crew.perks.cartSpeed * CART.SPRINT_SECS * 1.2, 'and it went further than top speed allows');
+});

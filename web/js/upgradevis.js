@@ -101,7 +101,7 @@ export const VIS = {
   // ---- Carts
   cart: { kind: 'map', tiers: [null,
     T('The caged picker cart at the cart park', true, () => P(CART.PARK.x, CART.PARK.z, 2.8)),
-    T('Wider gang reels on the cart', true, () => P(CART.PARK.x, CART.PARK.z, 2.8), 'Wider reels on the picker cart.'),
+    T('Enormous gang reels on the cart', true, () => P(CART.PARK.x, CART.PARK.z, 2.8), 'Enormous reels on the picker cart.'),
     T('A second cart beside the first', true, () => P(CART.PARK2.x, CART.PARK2.z, 2.8), 'A second cart, parked beside the first.'),
     T('WayMow: a spinning sensor on every cart; empty carts drive themselves', true)] },
   amph: { kind: 'map', tiers: [null,

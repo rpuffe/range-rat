@@ -37,6 +37,12 @@ test('the view is HTML only: no three, so no meshes and no draw calls', () => {
   assert.doesNotMatch(src, /from ['"]three['"]|THREE\.|ctx\.scene/);
 });
 
+test('the picker stands still while Corporate CCTV is open (it steps its cameras with the same buttons)', () => {
+  const src = readFileSync(new URL('../web/js/views/drinks.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(!doc\.querySelector\('\.cctv\.on'\)\) pick\(/);
+  assert.match(readFileSync(new URL('../web/js/cctv.js', import.meta.url), 'utf8'), /el\.className = 'cctv'[\s\S]*classList\.add\('on'\)/, 'cctv.js still marks itself this way');
+});
+
 // ---------------------------------------------------------------- off, and old saves
 
 test('off by default: an old save (no key), junk, or anything but on: true loads off', () => {

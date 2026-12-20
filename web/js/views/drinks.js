@@ -209,7 +209,8 @@ export default {
           left -= dt;
           if (ctx.playing()) {
             const l = !!pad?.down[BTN.LEFT] || ctx.keys.has(KEY_L), r = !!pad?.down[BTN.RIGHT] || ctx.keys.has(KEY_R);
-            if (l && !prevL) pick(-1); else if (r && !prevR) pick(1);
+            // Corporate CCTV steps its cameras with the same buttons: while it is open the pick stays put.
+            if ((l && !prevL) || (r && !prevR)) { if (!doc.querySelector('.cctv.on')) pick(l && !prevL ? -1 : 1); }
             prevL = l; prevR = r;
           }
         }
