@@ -125,6 +125,7 @@ charge lane and its swept collision on the same path in `mowe.js`.
 An unprotected hit sends the landing position and a flight origin in
 the downed player's snapshot. Interpolate the camera and crew models
 only. The existing armor saves, recovery and wash timers still apply.
+The fight itself is under "The MOW-E fight" below.
 
 The first-person gear lives in `web/js/equipment.js` and `pocketmuni.js`.
 Keep camera-local collectors and the washer cached across hand changes.
@@ -599,6 +600,61 @@ the finished frame at half size onto a 2D canvas over the game and shifts
 it. It exists only while concussed and is off in a headset. Reduce Motion
 holds the second image still.
 
+## The MOW-E fight
+
+The rules are pure and live in `web/js/mowe.js`: `BOSS` holds the numbers and
+`FIGHT` the three stages. `server/crew.mjs` (`stepBossFight`) runs them and
+`web/js/mower.js` draws the snapshot. The stage follows the gunk left (two
+thirds, one third) or the fight's clock (40 s, 80 s), whichever is further
+on, so a crew that only watches still meets all of it. Each stage loops its
+own `SCRIPT` of attacks and starts with a roar.
+
+- Charge: tracks one Rat, locks, then dashes down the striped lane. One,
+  two, then three in a row.
+- Clippings (`lob`): one clump at every Rat on foot and a few beside them.
+  Each lands on its marked circle. `spinlob` at stage 3 puts a ring of
+  them just outside the blades.
+- Blades (`spin`): a marked disc `SPIN_R` wide, then everyone inside is hit.
+  It only spins when a Rat is within `SPIN_NEAR`. Otherwise it charges.
+- Laser: 1, 3, then 5 lines (1, 2, 3 for a crew of one or two).
+- Cough: the breather, shorter each stage.
+
+Keep every attack decided and locked on the server and shown for its whole
+warning. New draws use `h01`, a hash, never the crew's shared `rng`: the
+seeded goldens in `test/seam.test.mjs` play this fight with an idle crew
+and move whenever the fight's timing does.
+
+There is still no fail state (the owner: "we shouldn't fail"). A fight the
+crew does not finish ends at `SAFE_BY_N` or the bell: MOW-E shakes the rest
+off, is tame all the same, and `bossPayout` pays no bounty and no gold. A
+knockdown no armour saved puts `REGUNK` spray-seconds back on the meter.
+`GUNK_BY_N` is the spray the crew needs. MOW-E 2.0 wears `ENCORE_GUNK`
+times as much. The server washes with `capped`: the meter cannot empty
+faster than `MIN_SECS`, however many Rats spray and whatever the nozzle.
+The hired help draw no clumps and their knockdowns do not count against
+the clean bonus. The view builds `BEAMS_MAX` laser strips: raise it with
+`beamCount`.
+
+The boss is drawn `FIGHT.SIZE` times the pet (1.6, 1.75, 1.9). The lane's
+half width (`KNOCK_R`), the washer's extra reach (`BODY_R`) and the ground
+shadow follow that. The teeth, bull bar, stacks and horns are one merged
+mesh and the blades another (`mowekit.js`), shown only in the fight. Every
+round warning on the grass is an instance of one disc (`mowe-marks`) and
+the clumps are one instanced mesh (`mowe-clumps`), so the fight adds four
+draw calls at most. `mower.js` exposes `shake`. `main.js` moves the eye by
+it, and skips it in a headset and with Reduce Motion on.
+
+`node scripts/bots/mowefight.mjs` plays scripted fights on the pure rules
+and prints who wins, how long it takes and what hit them.
+`test/mowefight.test.mjs` uses the same bots: a Rat who watches is almost
+never hit, a competent crew wins inside the clock, and an idle one gets no
+bounty. Retune against that table.
+
+`node scripts/mowe-check.mjs --shots <dir>` pictures every stage and attack
+on the real game (`--crew 4 --spray` for a crew that wins). `--perf` reports
+the draw calls and triangles of the frame and of MOW-E's own objects on
+Xbox Auto. Run it through a symlink, as for `ratsq-check.mjs`.
+
 ## The closed pond and the last-minute clock
 
 The pond fills on Club day 2 (`clubdays.js`). Until then `terrain.js` shows
@@ -753,3 +809,60 @@ stays quiet for markets the bell itself settles.
 `node scripts/market-check.mjs --shots <dir>` runs two seats through it on the real game and throws the fries
 market (through a symlink from a worktree, as for `ratsq-check.mjs`). `scripts/padnav-check.mjs` drives the board
 with a controller at the end of each pass.
+
+## Golf Ball Slots
+
+A one-armed bandit on Rat Corner's paving, from the Range Club on, played with the crew's in-game cash. It stands
+outside on purpose: the clubhouse is behind the fence and cannot be walked to, and the Rat Shack keeps its rule that
+nothing inside pays. The Shack's `ITEMS` and its tests are untouched.
+
+The rules, the pay table and the safety list are at the top of `web/js/slots/rules.js` (pure, `test/slots.test.mjs`).
+All three reels carry the same strip of 20 stops (`STRIP`), so there are 8,000 equally likely results and the return
+is an exact number: 92.075%, with a win of some size on 36% of pulls and the jackpot (three gold balls, 200 chips)
+on 1 pull in 8,000. `returnOf()` computes it. The test fails if an edit to `STRIP` or `PAYS` leaves 90% to 94%, and
+it pins the exact figure, so change the table and that line together.
+
+The three chips are sized from the venue's ball rate times its goal reward (`stakesFor`), rounded down to 1, 2 or 5
+times a power of ten, and fixed at the opening bell. The top chip is capped so the jackpot is never more than half
+the fee of the next promotion (`topChipMax`; the Orbital and the endless range use the last fee). Sized from the
+ball rate alone, the late venues' chips ran away: a $10M jackpot against a $3M fee. Each Rat may stake six top chips and pull 30 times a shift
+(`LIMITS`), counted by name so leaving and rejoining does not reset it. The crew as a whole may stake one Rat's
+limit for each Rat clocked in (`houseCap`, six at most), so a new name or a second screen is not a new limit.
+
+The server side is one venue module, `server/venues/slots.mjs`, placed before `ufo` (which must stay last).
+`crew.mjs`, `sim.js` and `main.js` are untouched. A live crew's result comes from `node:crypto` (`draw`), never
+`crew.rng`. Keep it that way: the snapshot shows every result, and a seeded stream could be worked out from a few
+pulls and played with the big chip only on winners. `drawStops` is the seeded draw, used when a test sets `st.salt`. The stake leaves `crew.cash` at the pull and the prize is paid
+when the reels stop, or at the bell if that comes first. One spin runs at a time. A pull carries the Rat's pull
+count as their screen knew it, so a message sent twice is stale. A win is cash in the bank only: it is not in
+`crew.stats`, a Rat's career, a goal or the quota. The report card gets one line, "Golf Ball Slots: $X in, $Y
+out.", through the view's `reportLines` from the `day` event. It is not a module report row: only two of those show,
+and the machine must not push out an event's.
+
+Actions are `{ t: 'slots', k }` with `k` one of `spin` and the dev-only `rig` (needs `RR_DEV`). Events are
+`{ t: 'slots', k }` with `k` one of `spin`, `end`, `no`, `day`. The snapshot `s.mods.slots` is `{ k, s?, l?, p? }`: the
+chips, the spin in progress (who, the stops, its clock), the line it left, and what each Rat has staked today. The
+save is `save.mods.slots` (`n`, `jp`: pulls and jackpots ever). A save without it has never pulled.
+
+`web/js/views/slots.js` draws from the snapshot, so every Rat round the machine sees the same reels. The model
+(`web/js/slots/kit.js`) is a dynamic import inside `SLOTS.LOAD` metres and in the scene only inside `SLOTS.SHOW`:
+five draws at rest (cabinet, lever, the three drums as one InstancedMesh, the two signs on one canvas, the bulbs),
+a sixth while gold balls pour out. On Xbox Auto that is 784 triangles at rest. The budgets are pinned in
+`test/slotskit.test.mjs`. The drums are real: `rotation.x = stop × REEL.STEP`, and the rows above and below the line
+are what is next on the strip. The timing (`TIMING`, `reelAt`) is shared with the server, which pays `SETTLE`
+seconds after the last drum stops. When the first two drums match, the third runs `TEASE` longer.
+
+Only Interact pulls. The use button is the hand's (a click or the trigger picks up, sprays and swings), so it must
+never spend cash: do not give the view a `use()`. Interact pulls only while a pull would go through: at a limit,
+short of cash or while a mate spins, the prompt goes and the button is the game's again. The cabinet is solid to a
+Rat on foot (`pushOut` in the view's `clamp`, client side like the Rat Cabin's walls). It never pushes north, where
+the fence is, so a Rat who lands inside it is stood beside it. The pad's left and right, or the bracket keys,
+step the chip. The panel on the
+right is one HTML element with no buttons, so it is not a card and takes no focus. Reduce Motion keeps the bulbs
+steady, pours no balls and never washes the screen gold. In a headset the machine, the prompt and the pull work,
+but the HTML panel is not shown (the pay table is painted on the cabinet) and the chip cannot be stepped.
+
+`node scripts/slots-check.mjs --shots <dir>` plays a loss, a returned stake, a win and the jackpot with two seats
+through the real Interact key, checks the bank after each and prints the cost. `--calm` runs it with Reduce Motion.
+Run it through a symlink, as for the check scripts above. `rr.slots.rig('jackpot')` sets the next result on a dev
+server.

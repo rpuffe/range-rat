@@ -91,12 +91,41 @@ export function mowerKit() {
   mount(new THREE.CylinderGeometry(.143,.173,.132,12),new THREE.MeshLambertMaterial({color:ink}),0,2.091,.145);
   const beacon = mount(new THREE.CapsuleGeometry(.119,.109,3,12),leds,0,2.243,.145);
 
-  let dirt = -1, roll = 0, lastX, lastZ, look = 0;
+  // The boss's own parts (the fight only): teeth along the deck, a bull bar, a scowling brow, two smoke stacks and a row of
+  // horns: one merged mesh. And the blades under the deck: one mesh that turns, and swings out to the disc's edge for the
+  // spin (web/js/mowe.js FIGHT.SPIN_R). The pet has neither.
+  const steel = 0xc9ccd2, red = 0xe53324;
+  const cone = (color,x,y,z,r,h,rx=0,rz=0) => ({color,x,y,z,rx,rz,g:new THREE.ConeGeometry(r,h,6)});
+  const stack = (color,x,y,z,r,h) => ({color,x,y,z,g:new THREE.CylinderGeometry(r,r*1.15,h,8)});
+  const teeth = [];
+  for (let i=-4;i<=4;i++) teeth.push(cone(cream,i*.26,.63,-2.0,.12,.38,Math.PI*.9), cone(cream,i*.26+.13,.3,-1.93,.1,.3,Math.PI*.12));   // fangs down from the bar, up from the deck
+  const menace = mount(mergeParts([
+    ...teeth,
+    box(ink,0,.86,-2.02,2.62,.13,.13), ...both(d=>[box(ink,d*1.2,.62,-1.96,.13,.6,.13), box(ink,d*.4,.62,-1.99,.1,.5,.1)]),
+    ...both(d=>[
+      box(ink,d*.42,1.86,-1.02,.95,.2,.3,d*.3),
+      stack(ink,d*.72,2.55,.62,.13,1.25), stack(gold,d*.72,3.2,.62,.17,.12),
+      cone(red,d*.62,2.2,-.55,.11,.42,0,-d*.35), cone(red,d*.7,2.18,-.1,.1,.36,0,-d*.42), cone(red,d*.66,2.14,.3,.09,.3,0,-d*.42),
+    ]),
+  ]),paint);
+  menace.visible = false; menace.name = 'mower-menace';
+  const BLADE = 1.25;   // a blade's own reach (m, at scale 1)
+  const blades = mount(mergeParts([
+    {color:ink,x:0,y:0,z:0,g:new THREE.CylinderGeometry(.34,.34,.14,10)},
+    ...[0,1,2].flatMap(i=>{ const a=i*Math.PI*2/3, cx=Math.cos(a), sz=-Math.sin(a); return [
+      {...box(steel,cx*BLADE*.52,0,sz*BLADE*.52,BLADE*.96,.05,.3),ry:a},
+      {...box(red,cx*BLADE*.94,.005,sz*BLADE*.94,BLADE*.14,.06,.32),ry:a},
+    ]; }),
+  ]),paint,0,.27,-.2);
+  blades.visible = false; blades.name = 'mower-blades';
+
+  let dirt = -1, roll = 0, lastX, lastZ, look = 0, whirl = 0, reach = 1;
   function update(s,crewColor) {
     const friendly = s.kind === 'tame' || s.phase === 'tamed';
     const mud = friendly ? 0 : s.gunk ?? 1;
     if (dirt !== mud) { coat.setDirt(mud*.78); dirt = mud; }
     bag.visible = !friendly || s.load > 0;
+    menace.visible = blades.visible = s.kind === 'boss' && s.phase === 'hunt';
     const load = Math.min(1,(s.load ?? s.eaten ?? 0)/BOSS.CATCHER);
     bag.scale.set(1,.59+.41*load,.45+.65*load);
     angry.visible = !friendly && !s.cough;
@@ -117,12 +146,20 @@ export function mowerKit() {
     angry.position.x = look;
     const greeting = smile.visible && (near || s.blocked || s.out === 'happy');
     smile.position.x = look;
-    const wobble = calm ? 0 : s.cough ? .062*Math.sin(t*24) : greeting ? .094*Math.sin(t*7) : 0;
+    const wobble = calm ? 0 : s.cough ? .062*Math.sin(t*24) : s.roar ? .05*Math.sin(t*38) : s.spin && !s.spin.on ? .03*(s.spin.k ?? 0)*Math.sin(t*31) : greeting ? .094*Math.sin(t*7) : 0;
     body.rotation.z = wobble;
     body.position.y = Math.abs(wobble)*.89;
-    body.rotation.x = calm ? 0 : s.mode === 'rev' ? -.063 : s.mode === 'charge' ? .05 : 0;
+    body.rotation.x = calm ? 0 : s.mode === 'rev' || s.lob ? -.063 : s.mode === 'charge' ? .05 : s.roar ? -.12 : 0;
     beacon.scale.y = calm || !s.rage ? 1 : 1.15+.24*Math.sin(t*14);
     trim.position.y = calm || !greeting ? 0 : .033*Math.sin(t*10);
+    if (blades.visible) {   // the blades idle under the deck, wind up with the disc's warning and swing out to its edge
+      const out = s.spin ? (s.spin.on ? 1 : .25+.5*(s.spin.k ?? 0)) : 0;
+      const want = 1 + out*Math.max(0,(s.spin?.r ?? 0)/((s.size ?? 1)*BLADE) - 1);
+      reach += (want-reach)*Math.min(1,dt*(want>reach ? 10 : 5));
+      blades.scale.set(reach,1,reach);
+      whirl += dt*(calm ? 2 : s.spin ? 9+22*out : s.enraged ? 7 : 4);
+      blades.rotation.y = whirl;
+    }
   }
-  return {body,shell,update,animate};
+  return {body,shell,menace,blades,update,animate};
 }

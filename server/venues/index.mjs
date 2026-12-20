@@ -67,6 +67,7 @@ import shack from './shack.mjs';   // the Rat Shack: the inside of the Rat Cabin
 import jobs from './jobs.mjs';   // shift jobs: the required errands and the optional ones that pay (web/js/jobs.js)
 import garypay from './garypay.mjs';   // Gary's review pays or fines in cash
 import drinks from './drinks.mjs';   // the drinking game: opt-in, off by default, listens only (web/js/drinks/rules.js)
+import slots from './slots.mjs';   // Golf Ball Slots: the one-armed bandit in Rat Corner, Range Club on (web/js/slots/rules.js)
 import market from './market.mjs';   // Fairway Futures: the betting board, Stadium on (web/js/market/rules.js)
 import ufo from './ufo.mjs';   // the Visitors: a saucer every few days, and the mileage claim after (web/js/uforules.js)
 //
@@ -100,6 +101,7 @@ export const MODULES = [
   jobs,
   garypay,
   drinks,
+  slots,
   market,
   ufo,   // last: its morning reads the other modules' event days
 ];

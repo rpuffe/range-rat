@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KNIFE, HANDS, nextHand, cycleSlots, knifeToggle, handSlots, slotKey, cleanHand, canCollect, knifeOut, handSpeedMul, handShows, handLine, knifeReaches, knifeVictim, HAND_LINES } from '../web/js/hand.js';
 import { createWashables } from '../web/js/washables.js';
-import { BOSS, BOSS_LINES, newBoss, stepBoss, washGunk, gunkSecs, gunkPct, bossBoard, bossSnap, bossAt, bossDue, updateSnap, cleanMowe, powerDown, bossFighting, bossPayout, fightSecs } from '../web/js/mowe.js';
+import { BOSS, BOSS_LINES, newBoss, stepBoss, washGunk, gunkSecs, gunkPct, bossBoard, bossSnap, bossAt, bossDue, updateSnap, cleanMowe, powerDown, bossFighting, bossPayout, fightSecs, FIGHT } from '../web/js/mowe.js';
 import { PA_LINES } from '../web/js/pa.js';
 import { wordCount } from '../web/js/say.js';
 import { MAP } from '../web/js/map.js';
@@ -85,7 +85,7 @@ test('washables: a registry of things the backpack washer can clean (the hook fo
 });
 
 test('the fight: you wash MOW-E clean by spraying; the meter is the whole goal and empties with spray-seconds', () => {
-  for (const n of [1, 2, 3, 4, 5, 6]) assert.ok(gunkSecs(n) > 0 && fightSecs(n) > gunkSecs(n), 'the safety cap is longer than the wash');
+  for (const n of [1, 2, 3, 4, 5, 6]) assert.ok(gunkSecs(n) > 0 && fightSecs(n) * n > gunkSecs(n) * 2, 'a crew that sprays half the time is done before the safety cap');
   assert.ok(gunkSecs(4) > gunkSecs(2) && gunkSecs(2) >= gunkSecs(1), 'a bigger crew has more to wash');
   const s = newBoss({ n: 4 });
   assert.equal(washGunk(s, 5), null, 'no washing in the build-up'); assert.equal(s.gunk, 1);
@@ -265,10 +265,11 @@ test('crew: spraying MOW-E washes it; the half line, the clean win, and the nigh
   assert.equal(m.gunk, 1);
   const g0 = gunkSecs(1);
   let halfEvents = 0, n = 0;
+  m.room = 1e9;
   while (bossFighting(m) && n++ < 400) {
     Object.assign(p, { x: m.x + 2, z: m.z }); clock.t += 500;
     crew.wash(p, 0.5, 'mower'); halfEvents += crew.events.filter(e => e.t === 'moweHalf').length; crew.events.length = 0;
-    m.immune[p.id] = 1e9;   // this test is about the washing, not the laser
+    m.immune[p.id] = 1e9; m.room = 1e9;   // this test is about the washing, not the laser or the fight's pace (FIGHT.MIN_SECS)
   }
   assert.ok(m.gunk <= 0 && m.phase === 'tamed', 'washed clean in ' + n + ' sprays');
   assert.ok(n * 0.5 * crew.perks.washRate >= g0 - 1 && n * 0.5 < g0 / crew.perks.washRate + 2, 'about gunkSecs of spray');
@@ -279,7 +280,7 @@ test('crew: spraying MOW-E washes it; the half line, the clean win, and the nigh
 test('MOW-E locks the marked route and the charge stops at its advertised endpoint', () => {
   for (const n of [1,4]) for (const encore of [false,true]) {
     const s = newBoss({n,encore});
-    Object.assign(s,{phase:'hunt',mode:'intro',burst:false,mt:2,x:52,z:-18,yaw:Math.PI/2,gunk:.2,ft:65});
+    Object.assign(s,{phase:'hunt',mode:'intro',burst:false,mt:2,x:52,z:-18,yaw:Math.PI/2,gunk:.2,ft:65,stage:3});
     const prey = {id:1,x:63,z:-18};
     const tick = () => stepBoss(s,.05,{rats:[prey]});
     tick();
@@ -289,7 +290,8 @@ test('MOW-E locks the marked route and the charge stops at its advertised endpoi
     assert.ok(s.revT-s.mt >= BOSS.REV_LOCK-.051);
     assert.ok(Math.abs(lane.length-4)<.01);
     prey.z -= 8;
-    while (s.mode === 'rev' || s.mode === 'charge') {
+    for (let charged = false; (s.mode === 'rev' && !charged) || s.mode === 'charge'; ) {   // this one charge (stage 3 goes straight into another)
+      charged ||= s.mode === 'charge';
       assert.deepEqual(tick().knocked,[]);
       assert.equal(s.yaw,yaw);
     }
@@ -299,27 +301,29 @@ test('MOW-E locks the marked route and the charge stops at its advertised endpoi
 });
 
 test('the last quarter accelerates new attacks without stealing the warning already in progress', () => {
-  const windup = gunk => {
+  const windup = (gunk,stage) => {   // the last third is stage 3: enraged
     const s = newBoss({n:2});
-    Object.assign(s,{phase:'hunt',mode:'intro',burst:false,mt:2,x:0,z:-20,yaw:0,gunk});
+    Object.assign(s,{phase:'hunt',mode:'intro',burst:false,mt:2,x:0,z:-20,yaw:0,gunk,stage});
     stepBoss(s,.05,{rats:[{id:1,x:0,z:-27}]});
     return s;
   };
-  const a = windup(.26), b = windup(.25);
+  const a = windup(.34,2), b = windup(.33,3);
   assert.equal(bossSnap(a).enraged,false);
   assert.equal(bossSnap(b).enraged,true);
   assert.ok(b.cspeed > a.cspeed && b.revT < a.revT);
   const {revT,cspeed} = a;
   washGunk(a,1);
+  stepBoss(a,.05,{rats:[{id:1,x:0,z:-27}]});
   assert.ok(bossSnap(a).enraged);
+  assert.equal(a.mode,'rev');
   assert.equal(a.revT,revT);
   assert.equal(a.cspeed,cspeed);
   const aimTime = s => {
-    Object.assign(s,{mode:'charge',cd:0,run:0,mt:0});
+    Object.assign(s,{mode:'charge',cd:0,run:0,mt:0,roarDue:false,step:FIGHT.SCRIPT[s.stage-1].indexOf('laser')});
     stepBoss(s,.05);
     return s.aimT;
   };
-  assert.ok(aimTime(b) < aimTime(windup(1)));
+  assert.ok(aimTime(b) < aimTime(windup(1,1)));
   assert.ok(b.aimT > BOSS.AIM_LOCK);
 });
 
