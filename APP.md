@@ -648,3 +648,49 @@ give in hand from the snapshot, not the event. `main.js` knows only that `drinks
 `node scripts/drinks-check.mjs --shots <dir>` runs three seats through it on the real game (through a symlink from a
 worktree, as for `ratsq-check.mjs`). It serves from the kitchen without opening the overlay, so it ignores that one
 page error. The dev route `/api/dev/dizzy` is the knockdown.
+
+## Golf Ball Slots
+
+A one-armed bandit on Rat Corner's paving, from the Range Club on, played with the crew's in-game cash. It stands
+outside on purpose: the clubhouse is behind the fence and cannot be walked to, and the Rat Shack keeps its rule that
+nothing inside pays. The Shack's `ITEMS` and its tests are untouched.
+
+The rules, the pay table and the safety list are at the top of `web/js/slots/rules.js` (pure, `test/slots.test.mjs`).
+All three reels carry the same strip of 20 stops (`STRIP`), so there are 8,000 equally likely results and the return
+is an exact number: 92.075%, with a win of some size on 36% of pulls and the jackpot (three gold balls, 200 chips)
+on 1 pull in 8,000. `returnOf()` computes it. The test fails if an edit to `STRIP` or `PAYS` leaves 90% to 94%, and
+it pins the exact figure, so change the table and that line together.
+
+The three chips are sized from the venue's ball rate times its goal reward (`stakesFor`), rounded down to 1, 2 or 5
+times a power of ten, and fixed at the opening bell. Each Rat may stake six top chips and pull 30 times a shift
+(`LIMITS`), counted by name so leaving and rejoining does not reset it.
+
+The server side is one venue module, `server/venues/slots.mjs`, placed before `ufo` (which must stay last).
+`crew.mjs`, `sim.js` and `main.js` are untouched. It draws every result from its own hash of a per-crew salt and
+the count of pulls (`drawStops`), never `crew.rng`. The stake leaves `crew.cash` at the pull and the prize is paid
+when the reels stop, or at the bell if that comes first. One spin runs at a time. A pull carries the Rat's pull
+count as their screen knew it, so a message sent twice is stale. A win is cash in the bank only: it is not in
+`crew.stats`, a Rat's career, a goal or the quota. The report gets one row, "Slots: $X in, $Y out".
+
+Actions are `{ t: 'slots', k }` with `k` one of `spin` and the dev-only `rig` (needs `RR_DEV`). Events are
+`{ t: 'slots', k }` with `k` one of `spin`, `end`, `no`. The snapshot `s.mods.slots` is `{ k, s?, l?, p? }`: the
+chips, the spin in progress (who, the stops, its clock), the line it left, and what each Rat has staked today. The
+save is `save.mods.slots` (`n`, `jp`: pulls and jackpots ever). A save without it has never pulled.
+
+`web/js/views/slots.js` draws from the snapshot, so every Rat round the machine sees the same reels. The model
+(`web/js/slots/kit.js`) is a dynamic import inside `SLOTS.LOAD` metres and in the scene only inside `SLOTS.SHOW`:
+five draws at rest (cabinet, lever, the three drums as one InstancedMesh, the two signs on one canvas, the bulbs),
+a sixth while gold balls pour out. On Xbox Auto that is 784 triangles at rest. The budgets are pinned in
+`test/slotskit.test.mjs`. The drums are real: `rotation.x = stop × REEL.STEP`, and the rows above and below the line
+are what is next on the strip. The timing (`TIMING`, `reelAt`) is shared with the server, which pays `SETTLE`
+seconds after the last drum stops. When the first two drums match, the third runs `TEASE` longer.
+
+Interact or the use button pulls. The pad's left and right, or the bracket keys, step the chip. The panel on the
+right is one HTML element with no buttons, so it is not a card and takes no focus. Reduce Motion keeps the bulbs
+steady, pours no balls and never washes the screen gold. In a headset the machine, the prompt and the pull work,
+but the HTML panel is not shown (the pay table is painted on the cabinet) and the chip cannot be stepped.
+
+`node scripts/slots-check.mjs --shots <dir>` plays a loss, a returned stake, a win and the jackpot with two seats
+through the real Interact key, checks the bank after each and prints the cost. `--calm` runs it with Reduce Motion.
+Run it through a symlink, as for the check scripts above. `rr.slots.rig('jackpot')` sets the next result on a dev
+server.

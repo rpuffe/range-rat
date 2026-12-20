@@ -82,7 +82,7 @@ export default {
       if (key === panelKey) return;
       if (!panel) buildPanel();
       panelKey = key; panel.style.display = '';
-      parts.result.textContent = line || (spin ? (spin.by === me.id ? 'The reels are turning.' : LINES.busy(ctx.nameOf(spin.by))) : LINES.closed === line ? line : '');
+      parts.result.textContent = line || (spin ? (spin.by === me.id ? 'The reels are turning.' : LINES.busy(ctx.nameOf(spin.by))) : '');
       parts.result.style.color = lineGold ? '#a8660a' : '';
       parts.chipEls.forEach((el, i) => { el.textContent = money(stakes[i]); el.style.background = i === sel ? '#f3b63a' : 'transparent'; el.style.opacity = i === sel ? '1' : '.55'; });
       parts.limit.textContent = why === 'cap' ? LINES.cap : `Staked today ${money(staked)} of ${money(cap)} · ${spins} of ${LIMITS.SPINS} pulls`;

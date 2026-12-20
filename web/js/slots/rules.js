@@ -154,7 +154,6 @@ export const LINES = {
   busy: name => `${name} is on the machine.`,
   cap: 'Daily limit reached. Thank you for your contribution.',
   cash: 'Insufficient funds. The machine does not offer credit.',
-  closed: 'The machine is resting.',
   lose: ['No win. Morale is its own reward.', 'No win. Your contribution is noted.', 'No win. Past results do not predict anything.', 'No win. The machine thanks you.'],
   miss: 'So close. The machine is not sorry.',
   win: (what, cash) => `${what}. ${cash}`,
