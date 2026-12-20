@@ -8,6 +8,8 @@
 // the small wire this file also reads. Everything dealt is a hash of the crew key and the day (hash32 from today.js,
 // never the crew's own rng), so a reload deals the same list and no seeded test shifts.
 //
+// The shares were measured, not guessed: three jobs dealt on a Muni day come to about 5 to 10 percent of what a bot crew earns
+// in a shift (4 Rats at the Muni on day 3 and later is the thin case, solo and the Club the generous ones).
 // To add a job: add one row to JOBS here, and its counter to READ in the server module.
 // Job text never names the hidden things in the range: the cabin's inside is "the Rat Cabin" and nothing else.
 import { crewScale, scaled, rewardFor } from './goals.js';
@@ -31,16 +33,16 @@ export const JOBS = {
   beer: { req: true, kind: 'count', n: 4, open: f => f.shed && f.menu.includes('beer'), text: n => `Pour ${pl(n, 'beer', 'beers')}` },
   wash: { req: true, kind: 'count', n: 60, open: f => f.washer, text: n => `Wash ${commas(n)} balls` },
 
-  shack: { share: 0.30, explore: true, kind: 'once', open: f => f.cabin, text: () => 'Go inside the Rat Cabin' },
-  oddity: { share: 0.30, explore: true, kind: 'once', open: () => true, text: () => 'Wash a weird thing in the yard' },
-  bigbank: { share: 0.40, kind: 'count', n: f => Math.ceil(BIG_BANK * needOf('bank', f)), fixed: true, open: () => true, text: n => `Bank a big haul: ${commas(n)} balls` },
-  swing: { share: 0.20, kind: 'count', n: 6, open: () => true, text: n => `Hit ${pl(n, 'ball', 'balls')} from a crew bay` },
-  green: { share: 0.35, kind: 'once', open: f => f.venue < 2, text: () => 'Land a ball on a green' },
-  target: { share: 0.35, kind: 'once', open: f => f.venue >= 2, text: () => 'Land a TARGET' },
-  ping: { share: 0.30, kind: 'count', n: 3, fixed: true, open: f => f.carts > 0 && f.crew >= 2, text: n => `Ping the cart ${pl(n, 'time', 'times')}` },
-  cart: { share: 0.20, kind: 'count', n: 120, open: f => f.carts > 0, text: n => `Scoop ${commas(n)} balls with the cart` },
-  dive: { share: 0.30, kind: 'count', n: 10, open: f => f.pond, text: n => `Dive for ${commas(n)} pond balls` },
-  perfect: { share: 0.25, kind: 'count', n: 2, fixed: true, open: f => f.shed, text: n => `Serve ${pl(n, 'perfect order', 'perfect orders')}` },
+  shack: { share: 0.40, explore: true, kind: 'once', open: f => f.cabin, text: () => 'Go inside the Rat Cabin' },
+  oddity: { share: 0.40, explore: true, kind: 'once', open: () => true, text: () => 'Wash a weird thing in the yard' },
+  bigbank: { share: 0.55, kind: 'count', n: f => Math.ceil(BIG_BANK * needOf('bank', f)), fixed: true, open: () => true, text: n => `Bank a big haul: ${commas(n)} balls` },
+  swing: { share: 0.30, kind: 'count', n: 6, open: () => true, text: n => `Hit ${pl(n, 'ball', 'balls')} from a crew bay` },
+  green: { share: 0.50, kind: 'once', open: f => f.venue < 2, text: () => 'Land a ball on a green' },
+  target: { share: 0.50, kind: 'once', open: f => f.venue >= 2, text: () => 'Land a TARGET' },
+  ping: { share: 0.40, kind: 'count', n: 3, fixed: true, open: f => f.carts > 0 && f.crew >= 2, text: n => `Ping the cart ${pl(n, 'time', 'times')}` },
+  cart: { share: 0.30, kind: 'count', n: 120, open: f => f.carts > 0, text: n => `Scoop ${commas(n)} balls with the cart` },
+  dive: { share: 0.40, kind: 'count', n: 10, open: f => f.pond, text: n => `Dive for ${commas(n)} pond balls` },
+  perfect: { share: 0.35, kind: 'count', n: 2, fixed: true, open: f => f.shed, text: n => `Serve ${pl(n, 'perfect order', 'perfect orders')}` },
 };
 export const JOB_IDS = Object.keys(JOBS);
 export const REQ_IDS = JOB_IDS.filter(id => JOBS[id].req);

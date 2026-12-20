@@ -141,7 +141,7 @@ test('payFor is a share of rewardFor, plus ten percent a streak day', () => {
 
 test('every optional job has a share, every required one has none', () => {
   for (const id of REQ_IDS) assert.equal(JOBS[id].share, undefined, id);
-  for (const id of OPT_IDS) assert.ok(JOBS[id].share > 0 && JOBS[id].share <= 0.5, id);
+  for (const id of OPT_IDS) assert.ok(JOBS[id].share > 0 && JOBS[id].share <= 0.6, id);
 });
 
 test('the bell: every required job done raises the streak to a cap of 3, one missed resets it', () => {
