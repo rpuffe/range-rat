@@ -562,3 +562,56 @@ pads, ripples and fish follow the same flag.
 `web/js/lastminute.js` draws the big clock for the last 60 seconds of a
 shift. It is one HTML element, written once a second.
 
+## The Visitors (the saucer and the mileage claim)
+
+Every few days a saucer takes one Rat to the back fence and leaves a claims
+adjuster there. The walk back is paid as mileage. The rules, the numbers and
+the safety list are at the top of `web/js/uforules.js` (pure,
+`test/ufo.test.mjs`).
+
+The server side is one venue module, `server/venues/ufo.mjs`, last in
+`MODULES` so its morning can read the other modules' event days. `crew.mjs`
+and `main.js` are untouched (`test/ufokit.test.mjs` pins that). It draws from
+its own hash of `crew.todayKey` and the day, never `crew.rng`. A visit needs
+day 3 or later, three days since the last one, and a morning that belongs to
+nothing else (Gary, MOW-E, Promotion Day, a venue's first morning, a Gold
+Rush, the finale). Mid-shift it also waits out Gary, the dragon, a story
+card, a breakdown and any live event. To add a new big event, add it to
+`eventDay` or `eventLive` in the module.
+
+An ordinary Tournament day is not an event day: every Club day from the
+fourth is one, so blocking them kept the saucer away from the Club for good.
+The visit waits out a flight instead (`flightBusy`). Do not block a whole day
+for anything that happens on most days of a venue: `test/ufo.test.mjs` runs
+forty days at each venue and fails if one gets no visits.
+
+A pick who keeps escaping the beam cannot keep the saucer overhead. It locks
+on to `UFO.PICKS` Rats at most and searches `UFO.SEARCH` seconds in all,
+then leaves.
+
+The Rat is moved once, at the lift: the server puts them at `UFO.DROP` and
+holds them there with the `clamp` hook until they are set down. Everything
+else is drawing. Pockets, cash and the quota are never touched. The bell ends
+a visit wherever it is and pays a filed claim what it has accrued.
+
+Actions are `{ t: 'ufo', k }` with `k` one of `file`, `sign` and the dev-only
+`force` (needs `RR_DEV`). The snapshot `s.mods.ufo` exists only while a visit
+is on. The save is `save.mods.ufo` (`last`, `n`): a save without it has never
+been visited, and a visit in progress is not saved. The cash paid is also
+counted in `crew.stats.ufoCash`, which `crew.mjs` sums into
+`save.totals.ufoCash` like every stat. A save without it reads as zero.
+
+`web/js/views/ufo.js` draws from the snapshot. The models
+(`web/js/ufokit.js`) are a dynamic import on the first snapshot of a visit,
+and the group is in the scene only until it ends: five meshes, three
+materials, no lights. On Xbox Auto that is 1,648 triangles. On a screen the
+taken Rat's camera rides the beam through the view's `camera` hook. With
+Reduce Motion or in a headset the view is never moved: a small black sphere
+round the eye fades in for the trip. Mileage counts walking only
+(`stepClaim`): a cart ride pauses it, and the speed limit is a budget that
+refills, because positions arrive in steps.
+
+`node scripts/ufo-check.mjs --shots <dir>` forces a visit with two seats,
+plays the claim through the real Interact key and prints the cost. `--calm`
+checks Reduce Motion. Run it through a symlink, as for the check scripts
+above. `rr.ufo.force()` starts one from the console on a dev server.
