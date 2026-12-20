@@ -145,11 +145,13 @@ export function listFor(f) {
 // ---- one day's books ---------------------------------------------------------------------------------------------
 // st: { d (the last day settled), net (lifetime, cents kept as dollars), day, lot, books, used, result, v }.
 // A book: { id, p?, yesP?, noP? (the target's own prices), who?, fy, fn (lots filled per side), res: null | 'yes' | 'no' | 'void', pos: { name: { y: [lots, pays], n: [lots, pays] } } }.
+// Books are keyed by a Rat's name, and a name can be any text ("__proto__" included): these maps have no prototype.
+const bag = () => Object.create(null);
 const int = (v, hi = 1e9) => (Number.isFinite(+v) ? Math.max(0, Math.min(hi, Math.floor(+v))) : 0);
 export function createState(saved) {
   const s = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
   const open = Number.isFinite(+s.open) && +s.open > 0 ? r2(Math.min(+s.open, 1e12)) : 0;
-  return { d: int(s.d, 1e6), net: Number.isFinite(+s.net) ? r2(+s.net) : 0, refund: open, day: 0, lot: 0, books: [], used: {}, result: null, v: 0 };
+  return { d: int(s.d, 1e6), net: Number.isFinite(+s.net) ? r2(+s.net) : 0, refund: open, day: 0, lot: 0, books: [], used: bag(), result: null, v: 0 };
 }
 // What the save keeps: the last day settled (no double pay), the lifetime net (the board shows it), and the cash
 // staked on books that have not settled (a restart refunds it: nothing of an open book is kept).
@@ -162,13 +164,13 @@ export const bookOf = (st, id) => st.books.find(b => b.id === id) ?? null;
 
 // List today's markets. Books already open today (bought in the lobby) are kept with their positions.
 export function openDay(st, day, lot, listing) {
-  if (halted(st, day)) { st.day = day; st.books = []; st.used = {}; st.result = null; st.v++; return false; }
-  if (st.day !== day) { st.day = day; st.lot = lot; st.books = []; st.used = {}; st.result = null; }
+  if (halted(st, day)) { st.day = day; st.books = []; st.used = bag(); st.result = null; st.v++; return false; }
+  if (st.day !== day) { st.day = day; st.lot = lot; st.books = []; st.used = bag(); st.result = null; }
   for (const l of listing) {
     const def = BY_ID[l.id]; if (!def) continue;
     const have = bookOf(st, l.id);
     if (have) { if (l.p != null) have.p = l.p; continue; }
-    st.books.push({ id: l.id, ...(l.p != null ? { p: l.p } : {}), ...(l.yesP ? { yesP: l.yesP, noP: l.noP } : {}), ...(l.who ? { who: l.who } : {}), fy: 0, fn: 0, res: null, pos: {} });
+    st.books.push({ id: l.id, ...(l.p != null ? { p: l.p } : {}), ...(l.yesP ? { yesP: l.yesP, noP: l.noP } : {}), ...(l.who ? { who: l.who } : {}), fy: 0, fn: 0, res: null, pos: bag() });
   }
   st.books.sort((a, b) => MARKETS.indexOf(BY_ID[a.id]) - MARKETS.indexOf(BY_ID[b.id]));
   st.v++;
@@ -231,7 +233,7 @@ export function audited(b, key, day) {
 // and, the first time only, `pay`: the cash to put back in the bank. A second call pays nothing.
 export function settle(st, key) {
   if (st.result) return { ...st.result, pay: 0 };
-  const rows = [], by = {};
+  const rows = [], by = bag();
   let staked = 0, paid = 0, fines = 0;
   for (const b of st.books) {
     const res = b.res ?? 'void', aud = audited(b, key, st.day);
@@ -267,7 +269,7 @@ export function quip(r) {
 export function wire(st, open, closeAt, names) {
   const cents = p => Math.round(p * 100);
   const m = st.books.map(b => ({ id: b.id, ...(b.who ? { a: b.who } : {}), k: limitOf(b), y: cents(priceOf(b, 'y')), n: cents(priceOf(b, 'n')), fy: b.fy, fn: b.fn, ...(b.res ? { r: b.res } : {}) }));
-  const p = {};
+  const p = bag();
   for (const name of names ?? Object.keys(st.used)) {
     const h = {};
     for (const b of st.books) { const q = b.pos[name]; if (q && q.y[0] + q.n[0] > 0) h[b.id] = [q.y[0], q.n[0], r2(q.y[1]), r2(q.n[1])]; }

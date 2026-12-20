@@ -648,3 +648,40 @@ give in hand from the snapshot, not the event. `main.js` knows only that `drinks
 `node scripts/drinks-check.mjs --shots <dir>` runs three seats through it on the real game (through a symlink from a
 worktree, as for `ratsq-check.mjs`). It serves from the kitchen without opening the overlay, so it ignores that one
 page error. The dev route `/api/dev/dizzy` is the knockdown.
+
+## Fairway Futures (the betting board)
+
+From the Stadium on, the crew can stake the bank on yes/no markets about the shift. The house (Fairway Holdings)
+takes the other side of every trade, so it works solo. The rules, the prices and the safety list are at the top of
+`web/js/market/rules.js` (pure, `test/market.test.mjs`).
+
+There are two kinds of market and the board labels them. **Honest** ones nobody can cheaply decide (the saucer, the
+dragon's side, a seeded share price): the house knows the real chance and adds `MKT.VIG`. **Insider** ones the crew
+can throw on purpose (miss the target, fail Gary, walk into MOW-E, a named Rat sees double, burnt orders). Fixing
+them is the feature, not a bug. Four things keep it from being free money: the side you can throw is priced as if
+you will, the price climbs with each lot the crew buys (`slip`), each side takes only `lots` lots from the whole
+crew, and Compliance audits a crowded winning insider book one time in `AUDIT_IN`. `fixTable()` prints what a tidy
+and a lazy fix net, in percent of a shift. `THROW` holds the cost of each throw: those are estimates, so re-tune
+`yesP`, `lots` and `slip` if play shows a throw is cheaper. Add a market with a row in `MARKETS`, a line in
+`listFor`, and its observation in the server module. An insider row also needs a `THROW` entry.
+
+A lot is 1% of a reference shift (`lotFor`: yesterday's income, or half the best shift ever). A Rat may stake
+`PLAYER_LOTS` lots a shift, counted by name. The target market's prices follow the crew's own record at the venue
+(`targetOdds`), so a crew that usually misses cannot just buy "misses".
+
+`server/venues/market.mjs` sits just before `ufo` in `MODULES` (`ufo` stays last). It polls crew state each tick and
+uses the `knockDown` and `serve` hooks. It never scans `crew.events`. It settles in `reportRows`, the one hook that
+runs after the review is judged, and returns no rows. Winnings go to `crew.cash` only, never `crew.stats.cash`.
+Trading is open in the lobby (the listings that do not wait on the morning) and for the first quarter of the shift.
+A market whose event never had its chance is voided and refunded. Actions are `{ t: 'market', k: 'buy', id, side }`.
+Events are `{ t: 'market', k }` with `k` one of `buy`, `res`, `no`, `boot`. The snapshot `s.mods.market` is rebuilt
+only when a book changes. The save is `save.mods.market` (`d`: the last day settled, so a replayed day lists
+nothing; `net`; `open`: stakes on unsettled books, refunded at the next load).
+
+`web/js/views/market.js` is HTML only: the `#market` card (opened from the lobby and the pause card), the ticker
+strip and the settlement sheet on the report. `main.js` knows only that `market` is a card (two lists). The ticker
+stays quiet for markets the bell itself settles.
+
+`node scripts/market-check.mjs --shots <dir>` runs two seats through it on the real game and throws the fries
+market (through a symlink from a worktree, as for `ratsq-check.mjs`). `scripts/padnav-check.mjs` drives the board
+with a controller at the end of each pass.

@@ -83,7 +83,10 @@ export default {
     if (crew.phase !== 'shift' || st.day !== crew.day || st.result || !st.w) return;
     const w = st.w;
     if (live(st, 'saucer') && crew.mods.state('ufo')?.visit) done(crew, st, 'saucer', 'yes');
-    if (live(st, 'dragon') && (crew.dragonN ?? 0) > w.dragonN) done(crew, st, 'dragon', crew.dragon?.dir === 1 ? 'yes' : 'no');
+    // The growl names its side WARN seconds before the pass, and it is committed then: the market resolves on the growl,
+    // so nobody buys the side they have just been told. (A forced fly-by with no growl resolves on the pass.)
+    if (live(st, 'dragon') && crew.dragonWarn) done(crew, st, 'dragon', crew.dragonWarn.dir === 1 ? 'yes' : 'no');
+    else if (live(st, 'dragon') && (crew.dragonN ?? 0) > w.dragonN) done(crew, st, 'dragon', crew.dragon?.dir === 1 ? 'yes' : 'no');
     if (live(st, 'fhi') && crew.shiftT >= crew.shiftSecs * MKT.FHI_AT) done(crew, st, 'fhi', fhiUp(crew.todayKey, crew.day) ? 'yes' : 'no');
     if (live(st, 'gary') && crew.gary?.phase === 'done') done(crew, st, 'gary', (crew.gary.checks ?? []).filter(c => !c.ok).length >= MKT.GARY_FAILS ? 'yes' : 'no');
     if (!w.mowe && crew.mower?.kind === 'boss') w.mowe = true;

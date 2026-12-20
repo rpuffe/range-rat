@@ -384,6 +384,25 @@ test('honest markets resolve from what the server saw: the dragon\'s side, the s
   assert.equal(bookOf(st(), 'fhi').res, fhiUp(crew.todayKey, 20) ? 'yes' : 'no');
   crew.mods.state('ufo').visit = null;
 });
+test('the dragon market resolves on the growl, before anyone can buy the side it announced', () => {
+  const { crew, rats: [a], act, st } = crewWith();
+  crew.warnDragon(-1);
+  marketMod.tick(crew, st(), 0.05);
+  assert.equal(bookOf(st(), 'dragon').res, 'no');
+  const cash = crew.cash; act(a, 'dragon', 'n');
+  assert.equal(crew.cash, cash, 'too late');
+});
+test('a Rat named like an object key trades like anyone else and touches nothing', () => {
+  const { crew, rats: [a, b], act, st, snap } = crewWith({}, { names: ['__proto__', 'constructor'] });
+  act(a, 'fries'); act(b, 'fries'); act(a, 'fhi', 'n');
+  assert.equal(crew.cash, 94000);
+  assert.equal(st().used.__proto__, 2); assert.equal(st().used.constructor, 1);
+  assert.equal({}.y, undefined); assert.equal(Object.prototype.u, undefined);
+  assert.equal(JSON.parse(JSON.stringify(snap())).p.constructor.u, 1);
+  crew.endShift();
+  assert.deepEqual(st().result.by.map(x => x.name).sort(), ['__proto__', 'constructor']);
+  assert.ok(Number.isFinite(crew.cash));
+});
 test('the saucer market is not listed on a day the saucer cannot come', () => {
   assert.equal(bookOf(crewWith({ mods: { ufo: { last: 19, n: 1 } } }).st(), 'saucer'), null, 'it came yesterday');
   assert.equal(bookOf(crewWith({ garyDay: 20, mods: { ufo: { last: 5, n: 1 } } }).st(), 'saucer'), null, 'Gary\'s day');
