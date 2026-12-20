@@ -18,7 +18,9 @@ test('fewer failed stops never pays less, a clean review pays and a bad one fine
 });
 
 test('the line names the grade and the money', () => {
-  assert.equal(reviewLine(0, 120.4), 'Spotless review! Gary pays +$120');
+  assert.equal(reviewLine(0, 120), 'Spotless review! Gary pays +$120');
+  assert.equal(reviewLine(3, -12.5), 'Poor review. Gary fines you $12.50', 'a fine cut short says its cents: the words match the cash');
+  for (const f of [0, 1, 3, 4]) for (const bv of [0.37, 1.13, 4.95]) assert.ok(Number.isInteger(reviewCash(f, bv, 0, 1)), 'whole dollars');
   assert.equal(reviewLine(4, -40), 'Terrible review. Gary fines you $40');
   assert.equal(reviewLine(2, 0), 'Gary shrugged. No bonus, no fine.');
   assert.equal(reviewLine(4, 0), 'Terrible review. Nothing left to fine.');

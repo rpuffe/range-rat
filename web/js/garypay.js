@@ -14,8 +14,8 @@ export const GRADES = Object.freeze([
   { share: -0.5, name: 'Terrible review' },
 ]);
 export const gradeOf = fails => GRADES[Math.max(0, Math.min(GRADES.length - 1, Math.floor(Number(fails) || 0)))];
-// The cash for a verdict (cents; negative is a fine, before the $0 floor).
-export const reviewCash = (fails, bv, venue = 0, crew = 4) => Math.round(rewardFor(bv, venue, crew) * gradeOf(fails).share * 100) / 100;
+// The cash for a verdict, in whole dollars (negative is a fine, before the $0 floor).
+export const reviewCash = (fails, bv, venue = 0, crew = 4) => Math.round(rewardFor(bv, venue, crew) * gradeOf(fails).share) || 0;
 
 // Gary can come back the very next day while a goal of his is open, so his cash is paid at most once in GAP days:
 // a crew cannot leave that goal open and collect daily, and a day played again after a restart is not paid twice.
@@ -25,7 +25,8 @@ export const paysToday = (day, lastPaid) => !(lastPaid > 0) || day - lastPaid >=
 export const cappedFine = (cash, earned) => (cash < 0 ? Math.min(0, Math.max(cash, -Math.max(0, earned))) || 0 : cash);
 const SOON = 'Gary was just here. No cash this time.';
 
-const dollars = n => '$' + Math.abs(Math.round(n)).toLocaleString('en-US');
+// Whole dollars read as "$12"; a fine cut short by the $0 floor or the shift's income can carry cents, and says so.
+const dollars = n => { const v = Math.abs(Math.round(n * 100) / 100); return '$' + v.toLocaleString('en-US', Number.isInteger(v) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
 // "Spotless review! Gary pays +$120" / "Terrible review. Gary fines you $40" / "Gary shrugged. No bonus, no fine."
 export function reviewLine(fails, cash, soon = false) {
   if (soon) return SOON;

@@ -11,42 +11,42 @@
 // paid is what today's optional jobs have paid: a day played again after a restart shows them done and pays nothing more.
 import { menuFor } from '../../web/js/menu.js';
 import { shackOpen } from '../../web/js/shack/rules.js';
+import { robotOwned } from '../../web/js/robotrules.js';
 import { JOBS, dealJobs, payFor, settle, cleanSave, hasJobs } from '../../web/js/jobs.js';
 
 const cents = v => Math.round(v * 100) / 100;
 
 // The counters, one per job: what the crew has done so far this shift. Stats are zeroed every morning with the shift.
 const hits = (st, k) => st.hits[k] ?? 0;
-// Balls the Rats banked themselves: by hand, and what a cart they drove scooped. Hired help, the night crew, the gutters
-// and the tube are left out, so the job cannot finish while the crew stands still.
-function ratBanked(crew) {
-  let n = crew.stats.carted ?? 0;
-  for (const p of crew.players.values()) n += p.shift?.banked ?? 0;
-  return n;
-}
+// Every job counts what the Rats did themselves, summed over the real players' own shift rows. The crew-wide stats also
+// count hired help, autopilot carts, the washer's motor and the night crew, and a job read from those finishes (and pays)
+// while the crew stands still.
+const rats = (crew, k) => { let n = 0; for (const p of crew.players.values()) if (!p.helper) n += p.shift?.[k] ?? 0; return n; };
+// Banked by hand, plus what a cart a Rat was driving scooped.
+const ratBanked = crew => rats(crew, 'banked') + rats(crew, 'carted');
 const READ = {
   bank: ratBanked,
   bigbank: ratBanked,
-  hose: crew => { let n = 0; for (const p of crew.players.values()) if (!p.helper) n += p.shift?.hosed ?? 0; return n; },
+  hose: crew => rats(crew, 'hosed'),
   fries: (crew, st) => hits(st, 'fries'),
   hotdog: (crew, st) => hits(st, 'hotdog'),
   beer: (crew, st) => hits(st, 'beer'),
   perfect: (crew, st) => hits(st, 'perfect'),
-  wash: crew => crew.stats.scrubbed,
+  wash: crew => rats(crew, 'scrubbed'),   // cranked by a Rat: the motor and GERALD wash as 'machine' and 'robot'
   shack: (crew, st) => hits(st, 'shack'),
   oddity: crew => crew.stats.weird ?? 0,
   swing: crew => crew.stats.swings,
   green: crew => crew.stats.greens ?? 0,
   target: crew => crew.stats.targets ?? 0,
   ping: (crew, st) => hits(st, 'ping'),
-  cart: crew => crew.stats.carted,
+  cart: crew => rats(crew, 'carted'),
   dive: crew => crew.stats.dived ?? 0,
 };
 
 // The morning's facts, read once.
 function factsOf(crew) {
   return { day: crew.day, venue: crew.venue, endless: !!crew.endless, crew: Math.max(1, Math.min(6, crew.onlineCount())),
-    shed: !!crew.perks.shed, menu: menuFor(crew.venue), washer: !!crew.perks.washer, carts: crew.carts.length, pond: crew.pondOpen(), cabin: shackOpen(crew.up) };
+    shed: !!crew.perks.shed, menu: menuFor(crew.venue), washer: crew.perks.washer > 0 && !crew.perks.washAuto && !robotOwned(crew.up), carts: crew.carts.length, pond: crew.pondOpen(), cabin: shackOpen(crew.up) };
 }
 const firstDay = crew => crew.venue > 0 && !crew.endless && crew.venueDay <= 1;
 const bump = (st, k) => { st.hits[k] = (st.hits[k] ?? 0) + 1; };

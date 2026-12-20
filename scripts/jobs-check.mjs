@@ -8,7 +8,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startServer, startBrowser, openPage, presetSave, sleep, tap, clearCards } from './cdpkit.mjs';
-import { SIM, BAYS, FIXTURES } from '../web/js/sim.js';
+import { SIM, BAYS, FIXTURES, WASH } from '../web/js/sim.js';
 
 const args = process.argv.slice(2);
 const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
@@ -22,7 +22,7 @@ try {
   const save = presetSave('muni3');
   save.day = DAY; save.cash = 300; save.venue = 0; save.venueDay = DAY; save.mods = {};
   if (args.includes('--gary')) save.garyDay = DAY;   // Gary visits today
-  if (args.includes('--clean')) save.fixtures = Object.fromEntries(FIXTURES.map(f => [f.id, 0]));   if (save.up) save.up.cart = 0;   // a clean yard and no cart to inspect: Gary pays
+  if (args.includes('--clean')) { save.fixtures = Object.fromEntries(FIXTURES.map(f => [f.id, 0])); if (save.up) save.up.cart = 0; }   // clean mats and no cart to inspect; the sign and the stand are hosed below
   const b = await openPage(br.port, srv.base, { save, tier: 'auto', xbox: true, name: 'Robert' });
   await b.page.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   for (let i = 0; i < 30; i++) { await b.ev('rr.startShift(), true'); if (await b.waitFor("rr.crew.phase === 'shift'", 2)) break; }
@@ -36,6 +36,16 @@ try {
   // --gary: wait for Gary's verdict and look for his cash line in the centre of the screen and in the feed.
   if (args.includes('--gary')) {
     const seen = { centre: null, feed: null };
+    if (args.includes('--clean')) {   // the morning muddies the sign and the stand whatever the save says: hose them, as a Rat would
+      await goto(WASH.STATION.x, WASH.STATION.z + 1);
+      await b.ev("rr.link.act({ t: 'hand', to: 'washer' }), true"); await sleep(400);
+      for (const fx of FIXTURES.filter(f => f.id === 'sign' || f.id === 'stand')) {
+        await b.ev(`(() => { rr.me.x = ${fx.x + 1.5}; rr.me.z = ${fx.z + 1.5}; })()`); await sleep(2500);
+        for (let i = 0; i < 40; i++) { await b.ev(`rr.link.act({ t: 'wash', secs: 0.25, target: '${fx.id}' }), true`); await sleep(120); }
+      }
+      out.mud = await b.ev('JSON.stringify({ sign: rr.crew.fixtures.sign, stand: rr.crew.fixtures.stand })').then(JSON.parse);
+      ok('the script hosed the sign and the stand clean', out.mud.sign < 0.1 && out.mud.stand < 0.1, JSON.stringify(out.mud));
+    }
     const RE = /(Gary pays \+\$[\d,]+|Gary fines you \$[\d,]+|No bonus, no fine|Nothing left to fine|No cash this time)/;
     const t1 = Date.now();
     while (Date.now() - t1 < (SECS + 20) * 1000 && !(seen.centre && seen.feed)) {

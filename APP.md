@@ -248,8 +248,10 @@ its words and, for an optional job, its `share`. `dealJobs` deals from `hash32` 
 rng, so a reload deals the same list and no seeded test shifts. To add a job, add one row to `JOBS` and its counter to `READ`
 in `server/venues/jobs.mjs` (a stat the crew already keeps, or a `st.hits` bump from the `serve` or `ping` hook). Never count
 from `crew.events` in a module's tick: other modules push after it and the server flushes the list every second tick, so
-about half are missed. The bank jobs count only what the Rats bank themselves (hand deposits and cart scoops), so hired help
-cannot finish them. Their counts are about half of what bot Rats bank at that venue; the big haul is twice that. Unlocks and the crew size are read once at the morning; a purchase or a late joiner mid-shift does not change
+about half are missed. Every job counts what the Rats do themselves, from the players' own `p.shift` rows (hand deposits, scoops by a cart a Rat
+drives, balls a Rat cranks through the washer), never the crew-wide `stats.deposited`, `carted` or `scrubbed`: hired help,
+autopilot carts and the washer's motor raise those for a crew standing still. The washer job is dealt only while the washer
+is the hand-crank one with no GERALD. One Rat at the Muni or the Club is asked for 30 banked balls at most. Their counts are about half of what bot Rats bank at that venue; the big haul is twice that. Unlocks and the crew size are read once at the morning; a purchase or a late joiner mid-shift does not change
 today's list. The Orbital has no jobs and the endless range deals like the County.
 
 An optional job pays `payFor` = `rewardFor(bv, venue, crew) * share` (half on a venue's first day), fixed at the morning so the HUD's figure is the figure paid, paid through
@@ -280,7 +282,9 @@ pushed after the module's tick. A fine never takes more than the shift has earne
 in two days (`save.mods.garypay.day`), so leaving his goal open to bring him back daily earns nothing, and a day played
 again is not paid twice. The view
 (`web/js/views/garypay.js`) says it as an alert queued behind the verdict's own, in the feed, and on the report.
-`scripts/jobs-check.mjs --gary --day 5 --secs 300` waits for his verdict on the real game.
+`scripts/jobs-check.mjs --gary --day 5 --secs 300` waits for his verdict on the real game (a fine); add `--clean` and
+the script hoses the sign and the stand first, for a payout. His cash is whole dollars; a fine cut short by the $0 floor
+says its cents.
 
 ## The Rat Shack (inside the Rat Cabin)
 

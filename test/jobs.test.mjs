@@ -73,8 +73,11 @@ test('the bank need follows the day at the Muni and the venue after, and scales 
   assert.equal(bank({ day: 9, crew: 4, venue: 1, facts: CLUB }), 120, 'the Club: about half of what four bot Rats bank there');
   assert.equal(bank({ day: 9, crew: 4, venue: 2, facts: CLUB }), 90);
   assert.equal(bank({ day: 9, crew: 4, venue: 4, facts: CLUB }), 90);
-  assert.equal(bank({ day: 9, crew: 1, venue: 1, facts: CLUB }), 48);
-  for (const c of [1, 2, 3, 5, 6]) assert.equal(bank({ day: 3, crew: c }), scaled(150, crewScale(c)));
+  assert.equal(bank({ day: 9, crew: 1, venue: 1, facts: CLUB }), 30, 'one Rat at the Club: two pocketfuls');
+  assert.deepEqual([1, 2, 3, 6].map(day => bank({ day, crew: 1 })), [28, 30, 30, 30], 'and at the Muni');
+  assert.equal(bank({ day: 9, crew: 1, venue: 2, facts: CLUB }), 36);
+  assert.equal(bank({ day: 9, crew: 2, venue: 1, facts: CLUB }), scaled(120, crewScale(2)));
+  for (const c of [2, 3, 5, 6]) assert.equal(bank({ day: 3, crew: c }), scaled(150, crewScale(c)));
   assert.ok(bank({ day: 3, crew: 1 }) < bank({ day: 3, crew: 4 }) && bank({ day: 3, crew: 4 }) < bank({ day: 3, crew: 6 }));
 });
 

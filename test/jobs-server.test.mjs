@@ -118,14 +118,31 @@ test('a TARGET counts even when its event is flushed before the module ticks aga
   assert.equal(m.rows().target.done, true);
 });
 
-test('hired help banking does not finish the bank job', () => {
-  const m = make();
-  m.crew.bank(500, 'night', 'helper');
+test('hired help and autopilot carts do not finish the bank, big haul or cart jobs for a standing Rat', () => {
+  for (const id of ['bigbank', 'cart']) {
+    const m = makeWith(id, { venue: 3, venueDay: 3, cash: 0, up: { cart: 1 } });
+    m.crew.bank(5000, 'night', 'helper');
+    m.crew.stats.carted += 5000; m.crew.stats.picked += 5000;   // what stadium.mjs adds for every autopilot scoop
+    m.run(0.2);
+    assert.deepEqual([m.rows().bank.have, m.rows().bank.done, m.rows()[id].have, m.rows()[id].done], [0, false, 0, false], id);
+    assert.equal(m.crew.stats.jobCash ?? 0, 0, 'and nothing was paid');
+    m.p.shift.carted = (m.p.shift.carted ?? 0) + 5000;   // crew.mjs keeps a driver's own scoops here
+    m.run(0.1);
+    assert.deepEqual([m.rows().bank.done, m.rows()[id].done], [true, true], id);
+  }
+});
+
+test('the washer job counts only what a Rat cranks, and is not dealt once a motor or GERALD does the washing', () => {
+  const m = makeWith('wash', { up: { washer: 1 } });
+  m.crew.hopper.n = 500; m.crew.hopper.credit = 50;
+  m.crew.washBalls(200, 'machine'); m.crew.washBalls(100, 'robot');
   m.run(0.1);
-  assert.deepEqual([m.rows().bank.have, m.rows().bank.done], [0, false]);
-  m.crew.stats.carted += 30;   // a cart a Rat drove scooped these
+  assert.deepEqual([m.rows().wash.have, m.rows().wash.done], [0, false]);
+  m.crew.washBalls(m.rows().wash.need, m.p.id);
   m.run(0.1);
-  assert.equal(m.rows().bank.done, true);
+  assert.equal(m.rows().wash.done, true);
+  for (const up of [{ washer: 2 }, { washer: 3 }, { washer: 1, robot: 1 }, {}])
+    for (let day = 2; day < 30; day++) assert.ok(!('wash' in make({ day, up }).rows()), JSON.stringify(up));
 });
 
 test('a day played again after a restart does not pay the same optional job twice', () => {

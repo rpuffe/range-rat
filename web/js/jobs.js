@@ -20,6 +20,8 @@ import { hash32 } from './today.js';
 
 export const OPT_BY_DAY = [1, 1, 2, 3];   // optional jobs dealt on day 1, 2 and from day 3 (index: min(day, 3))
 const BANK_DAYS = [70, 140, 150], BANK_VENUE = [0, 120, 90, 90, 90], BIG_BANK = 2;
+// A Rat alone at the Muni or the Club banks by hand between everything else: 30 balls (two pocketfuls) is the most asked.
+const SOLO_BANK = 75;   // the four-Rat number that scales to 30 for one
 export const FIRST_DAY = 0.5;   // a venue's first day pays this share of an optional job
 const pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const commas = n => Math.max(0, Math.round(n || 0)).toLocaleString('en-US');
@@ -27,14 +29,15 @@ const commas = n => Math.max(0, Math.round(n || 0)).toLocaleString('en-US');
 // kind: 'count' (a number to reach) or 'once' (one thing happens). n: the count for four Rats (a function of the facts
 // when it moves); fixed: the count does not scale with the crew. share: an optional job's fraction of rewardFor.
 // open(f): is it unlocked, from the morning's facts. text(need, venue): the row. explore: a first-visit job.
-// Facts f: { day, venue, endless, crew (1..6), shed, menu, washer, carts, pond, cabin }.
+// Facts f: { day, venue, endless, crew (1..6), shed, menu, washer, carts, pond, cabin }. washer: the hand-crank washer,
+// with no motor and no GERALD to work it (those empty the hopper before a Rat can).
 export const JOBS = {
-  bank: { req: true, kind: 'count', n: f => (f.venue > 0 ? BANK_VENUE[Math.min(f.venue, 4)] : BANK_DAYS[Math.min(f.day, 3) - 1]), open: () => true, text: n => `Bank ${commas(n)} balls yourselves` },
+  bank: { req: true, kind: 'count', n: f => { const n = f.venue > 0 ? BANK_VENUE[Math.min(f.venue, 4)] : BANK_DAYS[Math.min(f.day, 3) - 1]; return f.crew === 1 && f.venue <= 1 ? Math.min(n, SOLO_BANK) : n; }, open: () => true, text: n => `Bank ${commas(n)} balls yourselves` },
   hose: { req: true, kind: 'count', n: 5, open: () => true, text: n => `Hose ${pl(n, 'thing', 'things')} clean` },
   fries: { req: true, kind: 'count', n: 4, open: f => f.shed, text: n => `Serve ${pl(n, 'fry', 'fries')}` },
   hotdog: { req: true, kind: 'count', n: 4, open: f => f.shed && f.menu.includes('hotdog'), text: n => `Serve ${pl(n, 'hot dog', 'hot dogs')}` },
   beer: { req: true, kind: 'count', n: 4, open: f => f.shed && f.menu.includes('beer'), text: n => `Pour ${pl(n, 'beer', 'beers')}` },
-  wash: { req: true, kind: 'count', n: 60, open: f => f.washer, text: n => `Wash ${commas(n)} balls` },
+  wash: { req: true, kind: 'count', n: 60, open: f => f.washer, text: n => `Crank ${commas(n)} balls through the washer` },
 
   shack: { share: 0.40, explore: true, kind: 'once', open: f => f.cabin, text: () => 'Go inside the Rat Cabin' },
   oddity: { share: 0.40, explore: true, kind: 'once', open: () => true, text: () => 'Wash a weird thing in the yard' },
@@ -43,7 +46,7 @@ export const JOBS = {
   green: { share: 0.50, kind: 'once', open: f => f.venue < 2, text: () => 'Land a ball on a green' },
   target: { share: 0.50, kind: 'once', open: f => f.venue >= 2, text: () => 'Land a TARGET' },
   ping: { share: 0.40, kind: 'count', n: 3, fixed: true, open: f => f.carts > 0 && f.crew >= 2, text: n => `Ping the cart ${pl(n, 'time', 'times')}` },
-  cart: { share: 0.30, kind: 'count', n: 120, open: f => f.carts > 0, text: n => `Scoop ${commas(n)} balls with the cart` },
+  cart: { share: 0.30, kind: 'count', n: 120, open: f => f.carts > 0, text: n => `Drive the cart over ${commas(n)} balls` },
   dive: { share: 0.40, kind: 'count', n: 10, open: f => f.pond, text: n => `Dive for ${commas(n)} pond balls` },
   perfect: { share: 0.35, kind: 'count', n: 2, fixed: true, open: f => f.shed, text: n => `Serve ${pl(n, 'perfect order', 'perfect orders')}` },
 };

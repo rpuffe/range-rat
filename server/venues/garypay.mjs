@@ -28,7 +28,7 @@ export default {
       const want = cappedFine(reviewCash(fails, crew.valueNow().bv, crew.venue, crew.onlineCount()), crew.stats.cash);
       const cash = crew.payCash(want);
       st.day = crew.day;
-      st.today = { f: fails, c: Math.round(cash) };
+      st.today = { f: fails, c: cents(cash) };
       crew.stats.garyCash = cents((crew.stats.garyCash ?? 0) + cash);
       crew.events.push({ t: 'garypay', fails, cash });
     }
