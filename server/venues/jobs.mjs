@@ -2,23 +2,31 @@
 // table, the deal, the pay formula and the words). A venue module, so crew.mjs is untouched.
 //
 // Each morning the deal is made from the facts of that moment (what is unlocked, how many Rats are here) and then held:
-// a purchase or a late joiner mid-shift does not change today's list. A counter is read each tick from the crew's own
-// stats, from the serve and ping hooks, or from the events other code already pushes (each scanned once). An optional job
-// pays the moment it completes. At the bell the missed required jobs are named, and the finished rows stay on the
+// a purchase or a late joiner mid-shift does not change today's list, and what each optional job pays is fixed then too,
+// so the HUD's figure is the figure paid. A counter is read each tick from the crew's own stats or from the serve and ping
+// hooks. Never from crew.events: other modules push after this one's tick and the server flushes the list between ticks,
+// so half of them would be missed. An optional job pays the moment it completes. At the bell the missed required jobs are named, and the finished rows stay on the
 // snapshot through the report so the card can say what was done.
-// Saved as save.mods.jobs: { seen }, or nothing at all while it is empty, so an untouched save stays byte-identical.
+// Saved as save.mods.jobs: { seen, paid }, or nothing at all while both are empty, so an untouched save stays byte-identical.
+// paid is what today's optional jobs have paid: a day played again after a restart shows them done and pays nothing more.
 import { menuFor } from '../../web/js/menu.js';
 import { shackOpen } from '../../web/js/shack/rules.js';
 import { JOBS, dealJobs, payFor, settle, cleanSave, hasJobs } from '../../web/js/jobs.js';
 
 const cents = v => Math.round(v * 100) / 100;
-const PAY_EVERY = 1;   // s: how often the pay an open job would make now is refreshed for the HUD
 
 // The counters, one per job: what the crew has done so far this shift. Stats are zeroed every morning with the shift.
 const hits = (st, k) => st.hits[k] ?? 0;
+// Balls the Rats banked themselves: by hand, and what a cart they drove scooped. Hired help, the night crew, the gutters
+// and the tube are left out, so the job cannot finish while the crew stands still.
+function ratBanked(crew) {
+  let n = crew.stats.carted ?? 0;
+  for (const p of crew.players.values()) n += p.shift?.banked ?? 0;
+  return n;
+}
 const READ = {
-  bank: crew => crew.stats.deposited,
-  bigbank: crew => crew.stats.deposited,
+  bank: ratBanked,
+  bigbank: ratBanked,
   hose: crew => { let n = 0; for (const p of crew.players.values()) if (!p.helper) n += p.shift?.hosed ?? 0; return n; },
   fries: (crew, st) => hits(st, 'fries'),
   hotdog: (crew, st) => hits(st, 'hotdog'),
@@ -26,10 +34,10 @@ const READ = {
   perfect: (crew, st) => hits(st, 'perfect'),
   wash: crew => crew.stats.scrubbed,
   shack: (crew, st) => hits(st, 'shack'),
-  oddity: (crew, st) => hits(st, 'oddity'),
+  oddity: crew => crew.stats.weird ?? 0,
   swing: crew => crew.stats.swings,
   green: crew => crew.stats.greens ?? 0,
-  target: (crew, st) => hits(st, 'target'),
+  target: crew => crew.stats.targets ?? 0,
   ping: (crew, st) => hits(st, 'ping'),
   cart: crew => crew.stats.carted,
   dive: crew => crew.stats.dived ?? 0,
@@ -40,21 +48,19 @@ function factsOf(crew) {
   return { day: crew.day, venue: crew.venue, endless: !!crew.endless, crew: Math.max(1, Math.min(6, crew.onlineCount())),
     shed: !!crew.perks.shed, menu: menuFor(crew.venue), washer: !!crew.perks.washer, carts: crew.carts.length, pond: crew.pondOpen(), cabin: shackOpen(crew.up) };
 }
-// What each open optional job would pay now, for the HUD. The Ball Value moves a little, so it is read once a second.
-function refreshPay(crew, st) {
-  const bv = crew.valueNow().bv;
-  for (const r of st.live.rows) if (!r.req && !r.done) st.pay[r.id] = payFor(r.id, bv, crew.venue, st.live.crew);
-}
+const firstDay = crew => crew.venue > 0 && !crew.endless && crew.venueDay <= 1;
 const bump = (st, k) => { st.hits[k] = (st.hits[k] ?? 0) + 1; };
 const pending = st => st.live?.rows.some(r => !r.done);
-const wirePay = (st, r) => Math.max(1, Math.round(r.done ? r.paid : st.pay[r.id] ?? 0));
+const wirePay = (st, r) => Math.round(r.done ? r.paid : st.pay[r.id] ?? 0);
 
 function complete(crew, st, r) {
   r.done = true; crew.dirty = true;
   let pay = 0;
   if (!r.req) {
-    pay = payFor(r.id, crew.valueNow().bv, crew.venue, st.live.crew);
-    pay = crew.payCash(pay);
+    // A day played again may deal a job the first run never saw: the day still pays for no more jobs than it dealt.
+    const room = Object.keys(st.paid.ids).length < st.live.rows.filter(x => !x.req).length;
+    pay = room ? crew.payCash(st.pay[r.id] ?? 0) : 0;
+    st.paid.ids[r.id] = pay;
     const who = crew.online();
     for (const q of who) q.shift.cash = cents(q.shift.cash + pay / Math.max(1, who.length));   // the night's rows show everyone's share
     r.paid = pay;
@@ -74,44 +80,33 @@ function read(crew, st) {
   }
 }
 
-// Events other code pushes, each counted once.
-function scan(crew, st) {
-  for (const e of crew.events) {
-    if (st.scanned.has(e)) continue;
-    st.scanned.add(e);
-    if (e.t === 'target') bump(st, 'target');
-    else if (e.t === 'washed' && typeof e.id === 'string') bump(st, 'oddity');   // a plain hopper wash carries no item id
-  }
-}
-
 export default {
   id: 'jobs',
   venue: 0,
 
   init(crew, saved) {
     const s = cleanSave(saved);
-    return { seen: s.seen, live: null, end: null, hits: {}, scanned: new WeakSet(), pay: {}, payT: 0 };
+    return { seen: s.seen, paid: s.paid, live: null, end: null, hits: {}, pay: {} };
   },
 
   startShift(crew, st) {
-    st.hits = {}; st.end = null; st.pay = {}; st.payT = 0; st.live = null;
+    st.hits = {}; st.end = null; st.pay = {}; st.live = null;
+    if (st.paid.day !== crew.day) st.paid = { day: crew.day, ids: {} };
     if (!hasJobs(crew.venue, crew.endless)) return;
     const f = factsOf(crew), deal = dealJobs({ key: crew.todayKey, day: crew.day, venue: crew.venue, endless: crew.endless, crew: f.crew, facts: f, seen: st.seen });
-    const row = req => ({ id: req.id, req: req.req, need: req.need, have: 0, done: false, paid: 0 });
+    const was = id => Object.hasOwn(st.paid.ids, id);   // paid earlier today, before a restart
+    const row = r => (!r.req && was(r.id) ? { id: r.id, req: false, need: r.need, have: r.need, done: true, paid: st.paid.ids[r.id] }
+      : { id: r.id, req: r.req, need: r.need, have: 0, done: false, paid: 0 });
     st.live = { day: crew.day, crew: f.crew,
       rows: [...deal.req.map(r => row({ ...r, req: true })), ...deal.opt.map(r => row({ ...r, req: false }))] };
-    refreshPay(crew, st);
+    const bv = crew.valueNow().bv, first = firstDay(crew);
+    for (const r of st.live.rows) if (!r.req && !r.done) st.pay[r.id] = Math.max(1, Math.round(payFor(r.id, bv, crew.venue, f.crew, first)));
     crew.dirty = true;
   },
 
   tick(crew, st, dt) {
     if (crew.phase !== 'shift' || !st.live) return;
-    scan(crew, st);
     if (!pending(st)) return;
-    if ((st.payT += dt) >= PAY_EVERY) {
-      st.payT = 0;
-      refreshPay(crew, st);
-    }
     if (!st.hits.shack) { const inside = crew.mods.state('shack')?.in; if (inside?.size > 0) bump(st, 'shack'); }
     read(crew, st);
   },
@@ -127,7 +122,6 @@ export default {
   // The bell: one last read (the carriers have banked), then the tally. The rows stay for the report.
   endShift(crew, st) {
     if (!st.live || st.end) return;
-    scan(crew, st);
     read(crew, st);
     const s = settle(st.live);
     st.end = { rd: s.reqDone, rn: s.reqN, paid: cents(st.live.rows.reduce((n, r) => n + (r.paid || 0), 0)), miss: s.missed };
@@ -142,6 +136,7 @@ export default {
   },
 
   toSave(crew, st) {
-    return st.seen.length ? { seen: [...st.seen] } : undefined;
+    const paid = Object.keys(st.paid.ids).length ? { paid: { day: st.paid.day, ids: { ...st.paid.ids } } } : {};
+    return st.seen.length || paid.paid ? { seen: [...st.seen], ...paid } : undefined;
   },
 };

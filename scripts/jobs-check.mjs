@@ -2,12 +2,13 @@
 // plays a little (banks balls the way a Rat does, swings from a crew bay), and looks at three places.
 //   node scripts/jobs-check.mjs --shots <dir>     the HUD list mid-shift, the pause card with the jobs panel, the end-of-shift card
 //   --secs 80      the shift's length (the check waits for the bell)      --day 2   the crew's first day (how many jobs are dealt)
+//   --gary [--clean] --day 5 --secs 300      wait for Gary's verdict instead: his cash line in the centre, the feed and the report
 //   --size 1920x1080 | 1280x720    the page size (run both: the list must clear the other HUD pieces at each)
 // Run it through a path with no dot-folder in it (the dev server refuses those): see APP.md, "Range Rat² (the mouse hole)".
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startServer, startBrowser, openPage, presetSave, sleep, tap, clearCards } from './cdpkit.mjs';
-import { SIM, BAYS } from '../web/js/sim.js';
+import { SIM, BAYS, FIXTURES } from '../web/js/sim.js';
 
 const args = process.argv.slice(2);
 const opt = (k, d = null) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
@@ -20,6 +21,8 @@ const ok = (name, v, note = '') => { out.checks[name] = !!v; if (!v) out.errors.
 try {
   const save = presetSave('muni3');
   save.day = DAY; save.cash = 300; save.venue = 0; save.venueDay = DAY; save.mods = {};
+  if (args.includes('--gary')) save.garyDay = DAY;   // Gary visits today
+  if (args.includes('--clean')) save.fixtures = Object.fromEntries(FIXTURES.map(f => [f.id, 0]));   if (save.up) save.up.cart = 0;   // a clean yard and no cart to inspect: Gary pays
   const b = await openPage(br.port, srv.base, { save, tier: 'auto', xbox: true, name: 'Robert' });
   await b.page.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   for (let i = 0; i < 30; i++) { await b.ev('rr.startShift(), true'); if (await b.waitFor("rr.crew.phase === 'shift'", 2)) break; }
@@ -29,6 +32,31 @@ try {
   const me = () => b.ev('JSON.stringify((() => { const p = rr.crew.players.find(q => q.id === rr.me.id); return { x: p.x, z: p.z, pocket: p.pocket }; })())').then(JSON.parse);
   const serverAt = (x, z) => b.waitFor(`(() => { const p = rr.crew.players.find(q => q.id === rr.me.id); return !!p && Math.hypot(p.x - ${x}, p.z - ${z}) < 1; })()`, 20, 150);
   const goto = async (x, z) => { await b.ev(`(() => { rr.me.x = ${x}; rr.me.z = ${z}; })()`); await serverAt(x, z); };
+
+  // --gary: wait for Gary's verdict and look for his cash line in the centre of the screen and in the feed.
+  if (args.includes('--gary')) {
+    const seen = { centre: null, feed: null };
+    const RE = /(Gary pays \+\$[\d,]+|Gary fines you \$[\d,]+|No bonus, no fine|Nothing left to fine|No cash this time)/;
+    const t1 = Date.now();
+    while (Date.now() - t1 < (SECS + 20) * 1000 && !(seen.centre && seen.feed)) {
+      const txt = await b.ev("JSON.stringify({ c: [...document.querySelectorAll('#toast, #say, .say, #centre')].map(e => e.innerText).join(' | '), f: document.getElementById('feed')?.innerText ?? '', all: document.body.innerText })").then(JSON.parse);
+      if (!seen.feed && RE.test(txt.f)) seen.feed = txt.f.match(RE)[0];
+      const rest = txt.all.replace(txt.f, '');
+      if (!seen.centre && RE.test(rest)) { seen.centre = rest.match(RE)[0]; await shot('04-gary-cash'); }
+      await sleep(200);
+    }
+    out.gary = { ...seen, wire: await b.ev('JSON.stringify(rr.crew.mods?.garypay ?? null)').then(JSON.parse), verdict: await b.ev("JSON.stringify(rr.crew.gary ? { phase: rr.crew.gary.phase, checks: rr.crew.gary.checks } : null)").then(JSON.parse) };
+    ok("Gary's cash line shows in the centre of the screen", !!seen.centre, JSON.stringify(out.gary));
+    ok("Gary's cash line shows in the feed", !!seen.feed, JSON.stringify(out.gary));
+    ok('the bell comes', await b.waitFor("rr.crew.phase === 'report'", SECS + 30), 'no report');
+    await b.waitFor("document.getElementById('report') && !document.getElementById('report').classList.contains('hidden')", 40);
+    for (let i = 0; i < 12 && (await b.st()).beats; i++) { await tap(b, 'Escape'); await sleep(500); }
+    await sleep(1200);
+    out.report = await b.ev("document.getElementById('report')?.innerText ?? ''");
+    ok("the report repeats Gary's cash line", RE.test(out.report), out.report);
+    await shot('05-gary-report');
+    throw { done: true };
+  }
 
   out.dealt = (await jobs())?.r.map(r => r[0]);
   ok('the jobs are on the wire in a shift', out.dealt?.length >= 3, JSON.stringify(out.dealt));
@@ -101,7 +129,7 @@ try {
   if (bad.length) out.errors.push(...bad.map(e => `page: ${e.msg}`));
   const serverErrs = srv.errs.filter(e => !/ExperimentalWarning|trace-warnings/.test(e));
   if (serverErrs.length) out.errors.push(...serverErrs.slice(0, 5).map(e => `server: ${e}`));
-} catch (e) { out.errors.push(String(e?.stack ?? e)); }
+} catch (e) { if (!e?.done) out.errors.push(String(e?.stack ?? e)); }
 finally { br.kill(); srv.kill(); }
 console.log(JSON.stringify(out, null, 1));
 process.exit(out.errors.length ? 1 : 0);

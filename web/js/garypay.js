@@ -17,9 +17,18 @@ export const gradeOf = fails => GRADES[Math.max(0, Math.min(GRADES.length - 1, M
 // The cash for a verdict (cents; negative is a fine, before the $0 floor).
 export const reviewCash = (fails, bv, venue = 0, crew = 4) => Math.round(rewardFor(bv, venue, crew) * gradeOf(fails).share * 100) / 100;
 
+// Gary can come back the very next day while a goal of his is open, so his cash is paid at most once in GAP days:
+// a crew cannot leave that goal open and collect daily, and a day played again after a restart is not paid twice.
+export const GAP = 2;
+export const paysToday = (day, lastPaid) => !(lastPaid > 0) || day - lastPaid >= GAP;
+// A fine never takes more than the shift has earned so far, so the report's shift income cannot go below zero.
+export const cappedFine = (cash, earned) => (cash < 0 ? Math.min(0, Math.max(cash, -Math.max(0, earned))) || 0 : cash);
+const SOON = 'Gary was just here. No cash this time.';
+
 const dollars = n => '$' + Math.abs(Math.round(n)).toLocaleString('en-US');
 // "Spotless review! Gary pays +$120" / "Terrible review. Gary fines you $40" / "Gary shrugged. No bonus, no fine."
-export function reviewLine(fails, cash) {
+export function reviewLine(fails, cash, soon = false) {
+  if (soon) return SOON;
   const g = gradeOf(fails);
   if (cash > 0) return `${g.name}! Gary pays +${dollars(cash)}`;
   if (cash < 0) return `${g.name}. Gary fines you ${dollars(cash)}`;

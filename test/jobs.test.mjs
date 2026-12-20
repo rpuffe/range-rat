@@ -67,12 +67,14 @@ test('day 1 solo is small: a bank need of 28, and every count is at least 1', ()
   }
 });
 
-test('the bank need follows the day and the venue, and scales with the crew', () => {
+test('the bank need follows the day at the Muni and the venue after, and scales with the crew', () => {
   const bank = o => deal(o).req[0].need;
-  assert.deepEqual([1, 2, 3, 4].map(day => bank({ day, crew: 4 })), [70, 140, 250, 250]);
-  assert.equal(bank({ day: 3, crew: 4, venue: 2, facts: CLUB }), 350, 'plus 50 a venue above the Muni');
-  assert.equal(bank({ day: 3, crew: 4, venue: 4, facts: CLUB }), 450);
-  for (const c of [1, 2, 3, 5, 6]) assert.equal(bank({ day: 3, crew: c }), scaled(250, crewScale(c)));
+  assert.deepEqual([1, 2, 3, 4].map(day => bank({ day, crew: 4 })), [70, 140, 150, 150]);
+  assert.equal(bank({ day: 9, crew: 4, venue: 1, facts: CLUB }), 120, 'the Club: about half of what four bot Rats bank there');
+  assert.equal(bank({ day: 9, crew: 4, venue: 2, facts: CLUB }), 90);
+  assert.equal(bank({ day: 9, crew: 4, venue: 4, facts: CLUB }), 90);
+  assert.equal(bank({ day: 9, crew: 1, venue: 1, facts: CLUB }), 48);
+  for (const c of [1, 2, 3, 5, 6]) assert.equal(bank({ day: 3, crew: c }), scaled(150, crewScale(c)));
   assert.ok(bank({ day: 3, crew: 1 }) < bank({ day: 3, crew: 4 }) && bank({ day: 3, crew: 4 }) < bank({ day: 3, crew: 6 }));
 });
 
@@ -82,13 +84,16 @@ test('fixed counts do not scale with the crew', () => {
   assert.equal(needOf('hose', { crew: 1, day: 1, venue: 0 }), 2);
 });
 
-test('the big bank job asks 2.2 times the required bank', () => {
-  const d = deal({ day: 3, crew: 4, facts: MUNI, seen: ['oddity'] });
+test('the big bank job asks twice the required bank', () => {
   for (let key = 1; key < 60; key++) {
     const x = deal({ key, day: 3, crew: 4, seen: ['oddity'] }), big = x.opt.find(r => r.id === 'bigbank');
-    if (big) { assert.equal(big.need, Math.ceil(2.2 * x.req[0].need)); return; }
+    if (big) { assert.equal(big.need, 2 * x.req[0].need); return; }
   }
-  assert.fail('no key dealt it' + JSON.stringify(d));
+  assert.fail('no key dealt it');
+});
+
+test('a venue\'s first day pays half', () => {
+  for (const id of OPT_IDS) assert.equal(payFor(id, 1.7, 1, 4, true), Math.round(rewardFor(1.7, 1, 4) * JOBS[id].share * 0.5 * 100) / 100, id);
 });
 
 test('the required deal never repeats yesterday first extra pick when another is there', () => {
@@ -114,14 +119,17 @@ test('from day 2 the bank is always dealt, plus one pick with few kinds unlocked
   assert.deepEqual([...wash].sort(), ['bank', 'hose', 'wash']);
 });
 
-test('an unseen explore job is forced into the first slot until it has been done', () => {
+test('an unseen explore job is put first once there is a second slot, until it has been done', () => {
   const cabin = { ...MUNI, cabin: true };
-  for (let key = 1; key <= 12; key++) for (const day of [1, 2, 3, 6]) {
+  for (let key = 1; key <= 12; key++) for (const day of [2, 3, 6]) {
     const first = deal({ key, day, facts: cabin }).opt[0].id;
     assert.equal(first, 'shack', 'the cabin first while unseen');
     const after = deal({ key, day, facts: cabin, seen: ['shack'] }).opt.map(r => r.id);
     assert.equal(after[0], 'oddity', 'then the next unseen explore job');
   }
+  const day1 = new Set();
+  for (let key = 1; key <= 40; key++) day1.add(deal({ key, day: 1, facts: cabin }).opt[0].id);
+  assert.ok(day1.size > 2, 'day 1 has one slot: an explore job does not hold it');
   const done = new Set();
   for (let key = 1; key <= 40; key++) for (const r of deal({ key, day: 5, facts: cabin, seen: ['shack', 'oddity'] }).opt) done.add(r.id);
   assert.ok(done.has('shack') || done.has('oddity') || done.size > 2, 'seen ones join the shuffle');
@@ -147,10 +155,13 @@ test('the bell: the required jobs are counted and a miss is named', () => {
   assert.deepEqual(settle({ rows: [] }), { reqDone: 0, reqN: 0, missed: [] });
 });
 
-test('cleanSave loads nothing and junk as nothing seen', () => {
-  for (const junk of [undefined, null, 7, 'x', [], { streak: 'a', seen: 4 }, { streak: 2 }, { seen: [1, {}, null] }]) assert.deepEqual(cleanSave(junk), { seen: [] }, JSON.stringify(junk));
-  assert.deepEqual(cleanSave({ streak: 2, seen: ['shack', 'oddity', 'shack'] }), { seen: ['shack', 'oddity'] });
+test('cleanSave loads nothing and junk as nothing seen and nothing paid', () => {
+  const empty = { seen: [], paid: { day: 0, ids: {} } };
+  for (const junk of [undefined, null, 7, 'x', [], { streak: 'a', seen: 4 }, { streak: 2 }, { seen: [1, {}, null] }, { paid: 3 }, { paid: { day: 4 } }, { paid: { day: -1, ids: { swing: 5 } } }])
+    assert.deepEqual(cleanSave(junk), empty, JSON.stringify(junk));
+  assert.deepEqual(cleanSave({ streak: 2, seen: ['shack', 'oddity', 'shack'] }).seen, ['shack', 'oddity']);
   assert.deepEqual(cleanSave({ seen: ['bank', 'nope', 'shack'] }).seen, ['shack'], 'only the explore jobs are remembered');
+  assert.deepEqual(cleanSave({ paid: { day: 6, ids: { swing: 14.2, bank: 9, nope: 1, dive: -3, __proto__: 5 } } }).paid, { day: 6, ids: { swing: 14.2 } }, 'only optional jobs, only real amounts');
 });
 
 test('the words are plain, short, and never name what the range keeps hidden', () => {
@@ -175,7 +186,7 @@ test('the words are plain, short, and never name what the range keeps hidden', (
 test('the HUD rows read as the brief says', () => {
   const w = { r: [['bank', 12, 28, 0, 0], ['fries', 2, 2, 1, 0], ['shack', 0, 1, 0, 22], ['swing', 3, 3, 1, 14], ['swing', 1, 6, 0, 14]] };
   const g = rowsOf(w);
-  assert.deepEqual(g.req.map(rowLine), ['○ Bank 28 balls  12 / 28', '✓ Serve 2 fries']);
+  assert.deepEqual(g.req.map(rowLine), ['○ Bank 28 balls yourselves  12 / 28', '✓ Serve 2 fries']);
   assert.deepEqual(g.opt.map(rowLine), ['○ Go inside the Rat Cabin  +$22', '✓ Hit 3 balls from a crew bay  +$14 paid', '○ Hit 6 balls from a crew bay  1 / 6  +$14']);
   assert.deepEqual(headings(), { req: 'REQUIRED', opt: 'OPTIONAL · PAYS CASH' });
   assert.deepEqual(rowsOf({ r: [['made-up', 1, 1, 0, 0], 'junk', null] }), { req: [], opt: [] }, 'an unknown row is dropped');

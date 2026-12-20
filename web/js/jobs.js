@@ -7,15 +7,20 @@
 // the small wire this file also reads. Everything dealt is a hash of the crew key and the day (hash32 from today.js,
 // never the crew's own rng), so a reload deals the same list and no seeded test shifts.
 //
-// The shares were measured, not guessed: three jobs dealt on a Muni day come to about 5 to 10 percent of what a bot crew earns
-// in a shift (4 Rats at the Muni on day 3 and later is the thin case, solo and the Club the generous ones).
+// The shares were measured, not guessed: a day's optional jobs come to about 4 to 10 percent of what a bot crew earns in a
+// shift, from the Muni to Tiered, solo and with four. A venue's first day pays half: the Ball Value has already jumped
+// and the crew's income has not caught up yet.
+// The bank counts are measured too. Only balls the Rats bank themselves count (by hand or with a cart they drive), so
+// hired help cannot finish the job for a crew standing still. The required count is about half of what bot Rats bank at that
+// venue and crew size, and the big haul is twice the required count, which a good shift reaches.
 // To add a job: add one row to JOBS here, and its counter to READ in the server module.
 // Job text never names the hidden things in the range: the cabin's inside is "the Rat Cabin" and nothing else.
 import { crewScale, scaled, rewardFor } from './goals.js';
 import { hash32 } from './today.js';
 
 export const OPT_BY_DAY = [1, 1, 2, 3];   // optional jobs dealt on day 1, 2 and from day 3 (index: min(day, 3))
-const BANK_DAYS = [70, 140, 250], BANK_PER_VENUE = 50, BIG_BANK = 2.2;
+const BANK_DAYS = [70, 140, 150], BANK_VENUE = [0, 120, 90, 90, 90], BIG_BANK = 2;
+export const FIRST_DAY = 0.5;   // a venue's first day pays this share of an optional job
 const pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const commas = n => Math.max(0, Math.round(n || 0)).toLocaleString('en-US');
 
@@ -24,7 +29,7 @@ const commas = n => Math.max(0, Math.round(n || 0)).toLocaleString('en-US');
 // open(f): is it unlocked, from the morning's facts. text(need, venue): the row. explore: a first-visit job.
 // Facts f: { day, venue, endless, crew (1..6), shed, menu, washer, carts, pond, cabin }.
 export const JOBS = {
-  bank: { req: true, kind: 'count', n: f => BANK_DAYS[Math.min(f.day, 3) - 1] + BANK_PER_VENUE * f.venue, open: () => true, text: n => `Bank ${commas(n)} balls` },
+  bank: { req: true, kind: 'count', n: f => (f.venue > 0 ? BANK_VENUE[Math.min(f.venue, 4)] : BANK_DAYS[Math.min(f.day, 3) - 1]), open: () => true, text: n => `Bank ${commas(n)} balls yourselves` },
   hose: { req: true, kind: 'count', n: 5, open: () => true, text: n => `Hose ${pl(n, 'thing', 'things')} clean` },
   fries: { req: true, kind: 'count', n: 4, open: f => f.shed, text: n => `Serve ${pl(n, 'fry', 'fries')}` },
   hotdog: { req: true, kind: 'count', n: 4, open: f => f.shed && f.menu.includes('hotdog'), text: n => `Serve ${pl(n, 'hot dog', 'hot dogs')}` },
@@ -33,7 +38,7 @@ export const JOBS = {
 
   shack: { share: 0.40, explore: true, kind: 'once', open: f => f.cabin, text: () => 'Go inside the Rat Cabin' },
   oddity: { share: 0.40, explore: true, kind: 'once', open: () => true, text: () => 'Wash a weird thing in the yard' },
-  bigbank: { share: 0.55, kind: 'count', n: f => Math.ceil(BIG_BANK * needOf('bank', f)), fixed: true, open: () => true, text: n => `Bank a big haul: ${commas(n)} balls` },
+  bigbank: { share: 0.55, kind: 'count', n: f => Math.ceil(BIG_BANK * needOf('bank', f)), fixed: true, open: () => true, text: n => `Bank a big haul yourselves: ${commas(n)}` },
   swing: { share: 0.30, kind: 'count', n: 6, open: () => true, text: n => `Hit ${pl(n, 'ball', 'balls')} from a crew bay` },
   green: { share: 0.50, kind: 'once', open: f => f.venue < 2, text: () => 'Land a ball on a green' },
   target: { share: 0.50, kind: 'once', open: f => f.venue >= 2, text: () => 'Land a TARGET' },
@@ -88,17 +93,20 @@ export function dealJobs({ key = 0, day = 1, venue = 0, endless = false, crew = 
   const others = open(REQ_IDS).filter(id => id !== 'bank');
   const picks = f.day < 2 ? ['hose'] : pickReq(others, key, f.day, firstPick(others, key, f.day - 1), others.length >= 3 ? 2 : 1);
   const req = ['bank', ...picks];
-  const pool = open(OPT_IDS), forced = pool.find(id => JOBS[id].explore && !seen.includes(id));
+  // An explore job is put first only when there is a second slot beside it, so it never holds the day's only slot.
+  const slots = OPT_BY_DAY[Math.min(f.day, 3)], pool = open(OPT_IDS);
+  const forced = slots >= 2 ? pool.find(id => JOBS[id].explore && !seen.includes(id)) : undefined;
   const rest = byHash(pool.filter(id => id !== forced), key, f.day, 'opt');
-  const opt = [...(forced ? [forced] : []), ...rest].slice(0, OPT_BY_DAY[Math.min(f.day, 3)]);
+  const opt = [...(forced ? [forced] : []), ...rest].slice(0, slots);
   const row = id => ({ id, need: needOf(id, f) });
   return { req: req.map(row), opt: opt.map(row) };
 }
 
 // ---- money ----------------------------------------------------------------------------------------------------------
 const round2 = v => Math.round(v * 100) / 100;
-// What an optional job pays (cents): a share of a feature goal's reward. Required jobs pay nothing.
-export const payFor = (id, bv, venue = 0, crew = 4) => round2(rewardFor(bv, venue, crew) * (JOBS[id]?.share ?? 0));
+// What an optional job pays (cents): a share of a feature goal's reward, halved on a venue's first day. Required jobs pay nothing.
+export const payFor = (id, bv, venue = 0, crew = 4, firstDay = false) =>
+  round2(rewardFor(bv, venue, crew) * (JOBS[id]?.share ?? 0) * (firstDay ? FIRST_DAY : 1));
 
 // ---- the live state, the bell and the save ----------------------------------------------------------------------------
 // state: { day, crew, rows: [{ id, req, need, have, done, paid }] }. At the bell: which required jobs were missed.
@@ -106,11 +114,15 @@ export function settle(state) {
   const req = (state?.rows ?? []).filter(r => r.req), missed = req.filter(r => !r.done).map(r => r.id);
   return { reqDone: req.length - missed.length, reqN: req.length, missed };
 }
-// A save's jobs key, cleaned. Junk (or nothing) loads as nothing seen. A streak an older build saved is dropped.
+// A save's jobs key, cleaned. Junk (or nothing) loads as nothing seen and nothing paid. A streak an older build saved is
+// dropped. paid: { day, ids: { id: cash } } is what today's optional jobs have already paid, so a day that is played again
+// (the server restarted mid-shift) does not pay them twice.
 export function cleanSave(saved) {
   const o = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
   const seen = Array.isArray(o.seen) ? [...new Set(o.seen.filter(id => typeof id === 'string' && EXPLORE_IDS.includes(id)))] : [];
-  return { seen };
+  const day = Number.isInteger(o.paid?.day) && o.paid.day > 0 ? o.paid.day : 0, ids = {};
+  if (day && o.paid.ids && typeof o.paid.ids === 'object') for (const id of OPT_IDS) { const v = o.paid.ids[id]; if (Object.hasOwn(o.paid.ids, id) && Number.isFinite(v) && v >= 0) ids[id] = round2(v); }
+  return { seen, paid: { day: Object.keys(ids).length ? day : 0, ids } };
 }
 
 // ---- the words, from the wire ------------------------------------------------------------------------------------------

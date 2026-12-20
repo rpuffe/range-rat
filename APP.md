@@ -246,18 +246,21 @@ job: the report names it and that is all (the owner turned a streak bonus down).
 The table is `JOBS` in `web/js/jobs.js` (pure, no THREE, no DOM): one row per kind with its count, its unlock test `open(f)`,
 its words and, for an optional job, its `share`. `dealJobs` deals from `hash32` of the crew key and the day, never the crew's
 rng, so a reload deals the same list and no seeded test shifts. To add a job, add one row to `JOBS` and its counter to `READ`
-in `server/venues/jobs.mjs` (a stat the crew already keeps, or a `st.hits` bump from the `serve` or `ping` hook or from an event
-`scan` reads). Unlocks and the crew size are read once at the morning; a purchase or a late joiner mid-shift does not change
+in `server/venues/jobs.mjs` (a stat the crew already keeps, or a `st.hits` bump from the `serve` or `ping` hook). Never count
+from `crew.events` in a module's tick: other modules push after it and the server flushes the list every second tick, so
+about half are missed. The bank jobs count only what the Rats bank themselves (hand deposits and cart scoops), so hired help
+cannot finish them. Their counts are about half of what bot Rats bank at that venue; the big haul is twice that. Unlocks and the crew size are read once at the morning; a purchase or a late joiner mid-shift does not change
 today's list. The Orbital has no jobs and the endless range deals like the County.
 
-An optional job pays `payFor` = `rewardFor(bv, venue, crew) * share`, paid through
-`crew.payCash`, with `crew.stats.jobCash` and one `job` event (required jobs push the same event with pay 0). Three typical
-optional jobs come to about 5 to 12 percent of a shift's income; tune a `share` if a measurement says otherwise.
+An optional job pays `payFor` = `rewardFor(bv, venue, crew) * share` (half on a venue's first day), fixed at the morning so the HUD's figure is the figure paid, paid through
+`crew.payCash`, with `crew.stats.jobCash` and one `job` event (required jobs push the same event with pay 0). A day's
+optional jobs come to about 3 to 10 percent of a shift's income; tune a `share` if a measurement says otherwise.
 
 The server module is `server/venues/jobs.mjs` (a venue module: `crew.mjs` is untouched). It is saved as `save.mods.jobs`
-`{ seen }` and only when it is not empty, so an untouched save is byte-identical. `seen` lists the explore
+`{ seen, paid }` and only when one is not empty, so an untouched save is byte-identical. `seen` lists the explore
 jobs the crew has done once: an unseen explore job is dealt first, so "Go inside the Rat Cabin" shows up the shift after the
-crew buys the cabin. The view is `web/js/views/jobs.js`: a HUD list low on the left, a panel on the pause card (no focusable
+crew buys the cabin (never on day 1, which has one slot). `paid` is what today's optional jobs have paid, so a day played
+again after a restart does not pay twice. The view is `web/js/views/jobs.js`: a HUD list low on the left, a panel on the pause card (no focusable
 controls), a toast per finished job, and the end-of-shift lines. It does nothing per frame. The report card is drawn a moment
 before the views hear a snapshot, so the view puts its lines in once if the card did not print them.
 
@@ -272,8 +275,12 @@ line (`test/jobs.test.mjs` reads them all).
 Gary's verdict also pays or fines on the spot, by how many of his stops failed (`GRADES` in `web/js/garypay.js`, pure):
 none pays 1.5 times what a goal pays (`rewardFor`), one pays 0.75, two pays nothing, three is a fine of 0.25 and four a fine
 of 0.5. A fine never takes the crew below $0 (`crew.payCash`). The commendations and the Seal are unchanged.
-`server/venues/garypay.mjs` hears the `verdict` event, so `crew.mjs` is untouched, and it saves nothing. The view
-(`web/js/views/garypay.js`) shows one toast and one line on the report.
+`server/venues/garypay.mjs` watches Gary's own state (done, with the stand checked), not the `verdict` event, which is
+pushed after the module's tick. A fine never takes more than the shift has earned so far. His cash is paid at most once
+in two days (`save.mods.garypay.day`), so leaving his goal open to bring him back daily earns nothing, and a day played
+again is not paid twice. The view
+(`web/js/views/garypay.js`) says it as an alert queued behind the verdict's own, in the feed, and on the report.
+`scripts/jobs-check.mjs --gary --day 5 --secs 300` waits for his verdict on the real game.
 
 ## The Rat Shack (inside the Rat Cabin)
 

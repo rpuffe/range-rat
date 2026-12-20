@@ -40,7 +40,7 @@ test('a shift deals its rows: the bank and the hose, and one optional job on day
   assert.equal(w.r.length, 3);
   assert.equal(m.rows().bank.need, 28, 'solo, day 1');
   assert.ok(w.r.every(r => r[1] === 0 && r[3] === 0));
-  assert.ok(m.rows().oddity.pay >= 1, 'an open optional row says what it would pay');
+  assert.ok(w.r[2][4] >= 1, 'an open optional row says what it pays');
 });
 
 test('there are no jobs at the Orbital', () => {
@@ -81,41 +81,68 @@ test('a serve of fries counts, a burnt one does not', () => {
   assert.equal(m.jobEvents().filter(e => e.id === 'fries' && e.req).length, 1);
 });
 
-test('an optional job pays the moment it is done: exactly payFor, once, with one job event', () => {
+test('an optional job pays the moment it is done: the figure the HUD showed, once, with one job event', () => {
   const m = makeWith('bigbank', { day: 3, cash: 0 });
+  const want = m.rows().bigbank.pay;
+  assert.equal(want, Math.max(1, Math.round(payFor('bigbank', m.crew.valueNow().bv, 0, 1))));
   m.crew.bank(300, m.p.id);   // enough for the big haul, well short of the goal card's own bank goal
-  const cash = m.crew.cash, bv = m.crew.valueNow().bv;
+  const cash = m.crew.cash;
   m.run(0.05);
   const opt = m.jobEvents().filter(e => !e.req);
   assert.equal(opt.length, 1);
   assert.equal(opt[0].id, 'bigbank');
-  const want = payFor('bigbank', bv, 0, 1, 0);
-  assert.ok(want > 0);
   assert.equal(opt[0].pay, want);
-  assert.equal(Math.round((m.crew.cash - cash) * 100), Math.round(want * 100), 'the crew cash rose by exactly the pay');
+  assert.equal(Math.round((m.crew.cash - cash) * 100), want * 100, 'the crew cash rose by exactly the pay');
   assert.equal(m.crew.stats.jobCash, want);
-  assert.equal(m.rows().bigbank.done, true);
-  assert.equal(m.rows().bigbank.pay, Math.max(1, Math.round(want)), 'the wire shows what was paid');
+  assert.deepEqual([m.rows().bigbank.done, m.rows().bigbank.pay], [true, want]);
   m.run(2);
   assert.equal(m.jobEvents().filter(e => e.id === 'bigbank').length, 1, 'once');
-  assert.equal(Math.round((m.crew.cash - cash) * 100), Math.round(want * 100));
+  assert.equal(Math.round((m.crew.cash - cash) * 100), want * 100);
 });
 
-test('a finished optional explore job is remembered, and the next day it is no longer forced', () => {
-  const m = make();
-  assert.ok('oddity' in m.rows());
-  m.crew.events.push({ t: 'washed', id: 'gary', by: m.p.id, tip: 3 });   // the yard's thing is clean (washables.mjs)
+test('a finished optional explore job is remembered', () => {
+  const m = makeWith('oddity');
+  m.crew.stats.weird = 1;   // the yard's thing is clean (washables.mjs counts it)
   m.run(0.1);
   assert.equal(m.rows().oddity.done, true);
   assert.deepEqual(m.crew.toSave().mods.jobs.seen, ['oddity']);
   assert.equal(m.jobEvents().filter(e => e.id === 'oddity').length, 1);
 });
 
-test('a hopper wash with no item is not a weird thing', () => {
+test('a TARGET counts even when its event is flushed before the module ticks again', () => {
+  const m = makeWith('target', { venue: 2, venueDay: 3, cash: 0 });
+  for (let i = 0; i < 4; i++) { m.run(0.05); if (i % 2) m.crew.flush(); }
+  m.crew.stats.targets = 1; m.crew.events.push({ t: 'target' });   // tiered.mjs, from onRest: after the modules' tick
+  m.crew.flush();                                                   // the server sends and clears the events
+  m.run(0.05);
+  assert.equal(m.rows().target.done, true);
+});
+
+test('hired help banking does not finish the bank job', () => {
   const m = make();
-  m.crew.events.push({ t: 'washed', by: m.p.id, n: 5 });
+  m.crew.bank(500, 'night', 'helper');
   m.run(0.1);
-  assert.equal(m.rows().oddity.done, false);
+  assert.deepEqual([m.rows().bank.have, m.rows().bank.done], [0, false]);
+  m.crew.stats.carted += 30;   // a cart a Rat drove scooped these
+  m.run(0.1);
+  assert.equal(m.rows().bank.done, true);
+});
+
+test('a day played again after a restart does not pay the same optional job twice', () => {
+  const a = makeWith('swing', { cash: 0 });
+  const day = a.crew.day;
+  a.crew.stats.swings = 99; a.run(0.1);
+  const paid = a.rows().swing.pay, cash = a.crew.cash;
+  assert.ok(paid > 0 && cash >= paid);
+  const save = JSON.parse(JSON.stringify(a.crew.toSave()));
+  assert.deepEqual(save.mods.jobs.paid, { day: day, ids: { swing: paid } });
+  const b = make({ ...save, day: day });   // the same day again, with the cash it had
+  assert.deepEqual([b.rows().swing.done, b.rows().swing.pay], [true, paid], 'it comes back done and paid');
+  b.crew.stats.swings = 99; b.run(1);
+  assert.equal(b.crew.cash, cash);
+  assert.equal(b.jobEvents().filter(e => e.id === 'swing').length, 0);
+  const c = make({ ...save, day: day + 1 });
+  assert.equal(c.crew.toSave().mods?.jobs?.paid, undefined, 'a new day starts clean');
 });
 
 function finishRequired(m) {
@@ -170,7 +197,7 @@ test('a save keeps the jobs it has seen', () => {
   const m = make(saved);
   const out = m.crew.toSave().mods.jobs;
   assert.deepEqual(out, { seen: ['shack', 'oddity'] });
-  assert.deepEqual(cleanSave(JSON.parse(JSON.stringify(out))), out);
+  assert.deepEqual(cleanSave(JSON.parse(JSON.stringify(out))).seen, out.seen);
   const again = make({ ...saved, mods: { jobs: out } });
   assert.deepEqual(again.crew.toSave().mods.jobs, out);
 });
