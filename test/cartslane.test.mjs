@@ -143,3 +143,16 @@ test('the cart sprints: a short burst that outruns any Rat on foot, and never st
   assert.ok(Math.abs(b.v - vmax * CART.SPRINT) < 1e-6 && a.v === vmax);
   assert.ok(a.z - b.z > 8, `the sprint gains ${(a.z - b.z).toFixed(1)} m`);
 });
+
+// Owner feedback: "cart should have sharper turning radius" and "make the braking faster".
+test('the cart turns inside five metres at top speed and stops from it in about four', () => {
+  const w = {}, vmax = perks({ cart: 1 }).cartSpeed;
+  assert.ok(vmax / CART.TURN <= 5, `radius ${(vmax / CART.TURN).toFixed(1)} m`);
+  const c = { x: 0, z: -40, yaw: 0, v: vmax }; let t = 0;
+  while (c.v > 0.3 && t < 5) { stepCart(c, -1, 0, 0.02, vmax, w); t += 0.02; }
+  assert.ok(t < 0.5, `braked in ${t.toFixed(2)} s`);
+  assert.ok(-40 - c.z < 4, `in ${(-40 - c.z).toFixed(1)} m`);
+  const d = { x: 0, z: -40, yaw: 0, v: vmax }; t = 0;
+  while (d.v > 0 && t < 5) { stepCart(d, 0, 0, 0.02, vmax, w); t += 0.02; }
+  assert.ok(t < 2 && t > 1, `coasts to a stop in ${t.toFixed(2)} s`);
+});
