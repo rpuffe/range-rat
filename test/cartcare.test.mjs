@@ -173,6 +173,8 @@ test('arriving with no need does not use up the spot: a need that turns up while
 test('the driver\'s prompt on the way in: only when stopping would open something', () => {
   const st = C.driveUpState();
   assert.equal(C.driveUpHint(st, AT.x, AT.z - 8, true), null, 'not armed (just climbed in)');
+  assert.match(C.driveUpHint(st, AT.x - 2, AT.z, true, 'LB'), /Shed shut .* LB get out/, 'parked in the spot with the shop shut: how to get it back');
+  assert.equal(C.driveUpHint(st, AT.x - 2, AT.z, false, 'LB'), null);
   st.armed = true;
   assert.match(C.driveUpHint(st, AT.x, AT.z - 8, true), /Stop at the repair shed/);
   assert.equal(C.driveUpHint(st, AT.x, AT.z - 8, false), null);

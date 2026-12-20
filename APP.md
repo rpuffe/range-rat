@@ -171,6 +171,29 @@ A plain hopper wash also sends `washed`, without an item id. Keep it out
 of the celebration trigger. The fountain also reacts when the first
 player approaches, resetting after everyone leaves the outer radius.
 
+## Cart care (breakdown popups and the drive-up shed)
+
+`web/js/cartcare.js` holds the rules (pure, `test/cartcare.test.mjs`). `fuelWatch` in `web/js/main.js` runs them once
+a frame. Nothing was added to `driveCart` or `sim.js`.
+
+The driver gets one popup each time the cart gets worse: `worn` and `rough` are `wearTone`'s stages, `low` and `empty`
+are `fuelState`'s. Climbing into a cart that is already bad says so at once. A repair or a fill forgets the stage, so the
+next breakdown is news again. Each popup is an ALERT in the centre queue with a sound and the screen-edge chevron toward
+the shed. `rough` and `low` also put the bobbing arrow over the shed for 25 seconds (`careTarget`, through `renderTodo`).
+Mates get one feed line, only when somebody else's cart goes `rough`.
+
+Stopping a cart that needs the shop inside the service spot (`DRIVEUP.R` from the pump, under `DRIVEUP.SLOW` for
+`DRIVEUP.DWELL`) opens the pump and repair card with the driver still seated. In the seat the Interact button is
+"Get out", which is why the driver used to have to step out. The server never needed that: `gasInput` and `fixInput`
+in `server/crew.mjs` take reports from the driver of a cart at the pump. The spot is disarmed by climbing in and by
+each opening, and armed again `DRIVEUP.LEAVE` metres away, so a cart boarded in its bay opens nothing and closing the
+card (B / Esc) keeps it shut. The pump opens only under half a tank (`DRIVEUP.FUEL`), because the carts' own parking
+bays are inside the spot. On foot, Interact at the pump works as before.
+
+`node scripts/cartcare-check.mjs --shots <dir>` drives all of it on the real game, once with a pad and once with a
+keyboard. Run it through a symlink from a worktree, as for `ratsq-check.mjs` below. Its scripted driver goes in
+straight lines: keep its routes off the tee line, where it runs customers over and dents the cart.
+
 ## Range Rat² (the mouse hole)
 
 A hidden mouse hole in the Rat Cabin's floor slab (north wall, back corner;

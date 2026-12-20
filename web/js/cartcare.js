@@ -99,5 +99,11 @@ export function driveUpStep(st, cart, x, z, v, need, dt) {
   st.armed = false; st.still = 0;
   return true;
 }
-// The driver's prompt on the way in: only when stopping there would open something.
-export const driveUpHint = (st, x, z, need) => (st.armed && need && pumpDist(x, z) < DRIVEUP.NEAR ? 'Stop at the repair shed · it opens by itself' : null);
+// The driver's prompt: on the way in, only when stopping there would open something; and parked in the spot with the
+// shop shut (I closed it, or climbed in there), how to get it back. out: the get-out button's label.
+export function driveUpHint(st, x, z, need, out) {
+  if (!need) return null;
+  const d = pumpDist(x, z);
+  if (st.armed) return d < DRIVEUP.NEAR ? 'Stop at the repair shed · it opens by itself' : null;
+  return d < DRIVEUP.R ? `Shed shut · drive off and back, or ${out} get out` : null;
+}

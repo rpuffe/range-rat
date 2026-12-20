@@ -2444,7 +2444,7 @@ function hud(dt = 0) {
     : me.diving && creekDiving(me) ? 'Walk out of the creek sideways to surface'
     : dockOpen(me) ? 'Walk into the pond to dive for sunk balls'
     : atShed(me) && !crew.fries?.open && (crew.up?.shed ?? 0) >= 1 ? 'The kitchen is boarded up'   // recs #5: one name, KITCHEN. Owner notes: no shed in the world until it opens (stations.js)
-    : driving() && (line = driveUpHint(upSt, me.x, me.z, upNeed(mc))) != null ? line   // cartcare.js: stopping at the shed opens it
+    : driving() && (line = driveUpHint(upSt, me.x, me.z, upNeed(mc), B('leave'))) != null ? line   // cartcare.js: stopping at the shed opens it
     : driving() && crew.garage?.gas && tankPrompt(fuelOf(mc), B('leave')) ? tankPrompt(fuelOf(mc), B('leave'))   // a dry cart: get out, fetch a can (wave 3 run lane)
     : driving() ? (load >= my.cartCap ? 'Hopper full: drive to the ball return' : `${driveHint(pad ? 'pad' : 'key')} · ${B('leave')} get out`)
     : (line = sayOf(useHand, btn)) != null ? line   // then the hand item: spray, swing at a bay, the knife, pick up
