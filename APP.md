@@ -777,23 +777,45 @@ can throw on purpose (miss the target, fail Gary, walk into MOW-E, a named Rat s
 them is the feature, not a bug. Four things keep it from being free money: the side you can throw is priced as if
 you will, the price climbs with each lot the crew buys (`slip`), each side takes only `lots` lots from the whole
 crew, and Compliance audits a crowded winning insider book one time in `AUDIT_IN`. `fixTable()` prints what a tidy
-and a lazy fix net, in percent of a shift. `THROW` holds the cost of each throw: those are estimates, so re-tune
-`yesP`, `lots` and `slip` if play shows a throw is cheaper. Add a market with a row in `MARKETS`, a line in
+and a lazy fix net, in lots. `THROW` holds the cost of each throw: the target's and Gary's were measured with bots,
+the other three are estimates, so re-tune `yesP`, `lots` and `slip` if play shows a throw is cheaper. Add a market with a row in `MARKETS`, a line in
 `listFor`, and its observation in the server module. An insider row also needs a `THROW` entry.
 
-A lot is 1% of a reference shift (`lotFor`: yesterday's income, or half the best shift ever). A Rat may stake
-`PLAYER_LOTS` lots a shift, counted by name, and the whole crew `CREW_LOTS`, so extra names do not raise the ceiling. The target market's prices follow the crew's own record at the venue
-(`targetOdds`), so a crew that usually misses cannot just buy "misses".
+A lot is 1% of a reference shift (`lotFor`: yesterday's income, or half the best shift ever on the day a crew is
+reloaded, because yesterday's income is not saved). A Rat may stake
+`PLAYER_LOTS` lots a shift, counted by name, and the whole crew `CREW_LOTS`, so extra names do not raise the ceiling. 
+
+Every insider price follows the crew's own record (`recordOdds`), so no side is a gift to a crew that ends up on it
+anyway. The module keeps, for each insider market, a fading count of how it came out, staked on or not, and how many
+listings ago it last came out YES (saved as `r`). YES costs the most of three things: the listed price, how often it
+has come out YES plus `EDGE`, and `HOT`, which makes a market dear for four listings after a YES. NO always costs
+`PMAX`: it is the side a crew delivers by simply doing its job, so any cheaper price pays a crew that throws one day
+and plays straight the next. Before there is a record the house assumes the dear side for every crew alike (`PRIOR`).
+Do not price anything from who is connected or who worked: a first build did, and a second name online for the last
+second before the bell bought Gary YES at 20c instead of 80c.
+
+So a fix has a rhythm. A crew that throws the same market on a rota pays `HOT` prices, and the best rota on all five
+markets together is worth about two lots a shift after the throws' costs (`test/market.test.mjs` pins it). The Gary
+and MOW-E fixes open only after a few clean visits: two for Gary at the County, four boss days for MOW-E. Gary's
+Stadium price needs about thirteen clean visits, so in practice his fix is a County one. Gary's YES has a second
+listed price from the County on (`late`), because the Seal he withholds is worth far less of a shift there.
+
+What the bots measured (36 crews, 456 shifts, then 12 runs of each throw): with no throw, no insider side is worth
+more than a third of a lot on a day it lists. A tidy target fix nets about nothing at the Stadium and +3.6% of the
+day at the County, a tidy Gary fix +2.4% at the County. A lot is 1% of yesterday, and a Stadium crew earns a sixth
+more each day, so fixes are thinner there. The harness is not in the repo: it was `scripts/bots/late11.mjs` with
+policy files that record each book's prices and outcome.
 
 `server/venues/market.mjs` sits just before `ufo` in `MODULES` (`ufo` stays last). It polls crew state each tick and
-uses the `knockDown` and `serve` hooks. It never scans `crew.events`. It settles in `reportRows`, the one hook that
+uses the `knockDown` and `serve` hooks. It never scans `crew.events`, except to read the side of a fly-by forced with no growl (a dev route). It settles in `reportRows`, the one hook that
 runs after the review is judged, and returns no rows. Winnings go to `crew.cash` only, never `crew.stats.cash`.
 Trading is open in the lobby (the listings that do not wait on the morning) and for the first quarter of the shift.
 A market whose event never had its chance is voided and refunded. Actions are `{ t: 'market', k: 'buy', id, side }`.
 Events are `{ t: 'market', k }` with `k` one of `buy`, `res`, `no`, `boot`. The snapshot `s.mods.market` is rebuilt
 only when a book changes. The save is `save.mods.market` (`d`: the last day settled, so a replayed day lists
-nothing; `net`; `k`; `open` and `od`: the stakes a restart gives back and their day). A restart gives back open and
-winning stakes only, never a side that had already lost, and that day's books stay shut.
+nothing; `net`; `k`; `open` and `od`: the stakes a restart gives back and their day; `r`: the record). A restart gives back
+open and winning stakes only, never a side that had already lost. A day whose shift has begun is saved as settled,
+staked on or not: its honest outcomes are seeded by the day, so a restart must not sell them again.
 
 The share price, the named Rat and the audit are drawn from `k`, a secret the server makes for each crew and never
 sends. Do not draw them from `crew.todayKey`: it is a hash of the crew code, so a player could work them out. The

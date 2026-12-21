@@ -17,7 +17,7 @@
 //   - The seeded share price, the named Rat and the audit come from the crew's own secret key (`k`), never the crew code.
 //   - The whole crew may stake MKT.CREW_LOTS lots a shift, so joining under extra names does not raise the ceiling.
 //
-// Saved as save.mods.market: { d, net, k, open?, od? }. A save without the key has never traded.
+// Saved as save.mods.market: { d, net, k, r?, open?, od? }. A save without the key has never traded.
 // Actions: { t: 'market', k: 'buy', id, side: 'y' | 'n' }. Events: { t: 'market', k } with k one of `buy` (by, id, side,
 // c: the price in cents), `res` (id, r: 'yes' | 'no' | 'void', a: the named Rat, bell: settled by the bell), `no` (to, why: a refused buy), `boot`.
 import { randomInt } from 'node:crypto';
@@ -46,7 +46,7 @@ function facts(crew, st, stage) {
   return { stage, key: st.k, day: crew.day,
     target: !crew.endless && crew.venue !== 5,   // the daily review (crew.mjs: no review at the Orbital or in endless)
     kitchen: !!crew.perks?.shed,
-    record: { days: Math.max(0, (crew.venueDay ?? 0) - (stage === 'shift' ? 1 : 0)), hits: crew.reviews ?? 0 },   // startShift has already counted today
+    rec: st.rec, venue: crew.endless ? 6 : crew.venue,
     ...(stage === 'shift' ? { saucer: saucerChance(crew), gary: !!crew.garyToday(), mowe: !!crew.bossToday(), suit: !!(ar.suit && ar.mattress && ar.hat), who: pickWho(names(crew), st.k, crew.day) } : {}) };
 }
 const lot = crew => lotFor(crew.lastShiftCash, crew.records?.cash);
@@ -75,6 +75,7 @@ export default {
   startShift(crew, st) {
     st.clock.clear();
     st.closeAt = crew.shiftSecs * MKT.CLOSE;
+    st.shift = crew.day;   // from here on the day is saved as settled: a restart does not sell its outcomes again
     st.w = { dragonN: crew.dragonN ?? 0, burnt: 0, mowe: false, reviews: crew.reviews, quota: false, ending: false };
     openDay(st, crew.day, st.day === crew.day && st.lot ? st.lot : lot(crew), listFor(facts(crew, st, 'shift')));
     crew.dirty = true;
@@ -89,9 +90,10 @@ export default {
     const w = st.w;
     if (live(st, 'saucer') && crew.mods.state('ufo')?.visit) done(crew, st, 'saucer', 'yes');
     // The growl names its side WARN seconds before the pass, and it is committed then: the market resolves on the growl,
-    // so nobody buys the side they have just been told. (A forced fly-by with no growl resolves on the pass.)
+    // so nobody buys the side they have just been told. A fly-by forced with no growl (a dev route) is read from its
+    // own event if that is still on the list, and voided if not: never from the day's plan, which it did not follow.
     if (live(st, 'dragon') && crew.dragonWarn) done(crew, st, 'dragon', crew.dragonWarn.dir === 1 ? 'yes' : 'no');
-    else if (live(st, 'dragon') && (crew.dragonN ?? 0) > w.dragonN) done(crew, st, 'dragon', crew.dragon?.dir === 1 ? 'yes' : 'no');
+    else if (live(st, 'dragon') && (crew.dragonN ?? 0) > w.dragonN) { const ev = crew.events.findLast(e => e.t === 'dragon'); done(crew, st, 'dragon', ev ? (ev.dir === 1 ? 'yes' : 'no') : 'void'); }
     if (live(st, 'fhi') && crew.shiftT >= crew.shiftSecs * MKT.FHI_AT) done(crew, st, 'fhi', fhiUp(st.k, crew.day) ? 'yes' : 'no');
     if (live(st, 'gary') && crew.gary?.phase === 'done') done(crew, st, 'gary', (crew.gary.checks ?? []).filter(c => !c.ok).length >= MKT.GARY_FAILS ? 'yes' : 'no');
     if (!w.mowe && crew.mower?.kind === 'boss') w.mowe = true;
