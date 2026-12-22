@@ -838,7 +838,8 @@ export class Crew {
   // Who the agreement waits for: everyone online, and a Rat whose stream only just dropped.
   signers() { const now = this.now(); return [...this.players.values()].filter(p => p.online > 0 || (p.goneAt != null && now - p.goneAt < SIGN_BLINK_MS)); }
   // Checked on each signature and each tick of the report, so the last unsigned Rat leaving completes it too.
-  signedByAll() { return this.signed.size > 0 && this.signers().every(o => this.signed.has(o.id)) && this.promote(); }
+  // Never with nobody online: a crew whose streams all dropped has not agreed to anything.
+  signedByAll() { return this.signed.size > 0 && this.onlineCount() > 0 && this.signers().every(o => this.signed.has(o.id)) && this.promote(); }
 
   promote() {
     const info = this.promoInfo();
@@ -2572,7 +2573,8 @@ export class Crew {
   // The huddle beat (council round 6 #5). The carrier at the stand turns 'carried' into 'huddle': one ring slot per
   // online Rat, and while every slot is full and held, a 3 s sweep fills. Any release, exit, join or leave resets it.
   // A knockdown drops Ball No. 1 (dropOne: back to 'down'); the carrier walking out of the ring or going offline
-  // returns it to 'carried'. Idle Rats count as present and holding (playtest: one AFK Rat stalled the ending).
+  // returns it to 'carried'. Idle Rats count as present and holding (playtest: one AFK Rat stalled the ending),
+  // but somebody has to be holding: a crew that stands still does not end the game.
   huddleIn(o, now) { return Math.hypot(o.x - SIM.STAND.x, o.z - SIM.STAND.z) < HUDDLE_R || now - (o.movedAt ?? now) > HUDDLE_IDLE_MS; }
   huddleHeld(o, now) { return now - (o.movedAt ?? now) > HUDDLE_IDLE_MS || (!!o.holding && o.down <= 0 && this.huddleIn(o, now)); }
   // fb4-finale: the huddle opens once every giant is home (allHome); Ball No. 1's bringer is the one the bank credits.
@@ -2589,7 +2591,7 @@ export class Crew {
     lb.slots = online.map(o => o.id);
     lb.in = online.filter(o => this.huddleIn(o, now)).map(o => o.id);
     lb.held = online.filter(o => this.huddleHeld(o, now)).map(o => o.id);
-    lb.sweep = lb.held.length === online.length ? lb.sweep + dt : 0;
+    lb.sweep = lb.held.length === online.length && online.some(o => o.holding) ? lb.sweep + dt : 0;
     if (lb.sweep >= HUDDLE_HOLD - 1e-6) this.depositOne(carrier);
   }
 

@@ -9,7 +9,7 @@ const LAST = 'range-rat.last';
 const SEND_MS = 66;   // ~15 inputs a second
 
 const loadSeat = () => { try { return JSON.parse(sessionStorage.getItem(SEAT)) ?? null; } catch { return null; } };
-const saveSeat = s => { try { sessionStorage.setItem(SEAT, JSON.stringify(s)); } catch {} };
+export const saveSeat = s => { try { sessionStorage.setItem(SEAT, JSON.stringify(s)); } catch {} };
 export const seatInTab = loadSeat;
 export function lastUsed() { try { return JSON.parse(localStorage.getItem(LAST)) ?? {}; } catch { return {}; } }
 export function rememberUsed(code, name) { try { localStorage.setItem(LAST, JSON.stringify({ code, name })); } catch {} }
