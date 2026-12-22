@@ -91,7 +91,10 @@ function step(crew, st, dt) {
     else if (what === 'over') { st.visit = null; crew.dirty = true; return; }
   }
   if (v.ph !== 'claim') return;
-  const c = v.claim, p = crew.players.get(c.by);
+  const c = v.claim;
+  let p = crew.players.get(c.by);
+  if (p) v.name = p.name;
+  else if ((p = crew.online().find(q => q.name === v.name))) v.id = c.by = p.id;   // back after a long drop, in a new seat
   if (!p) return;
   const r = stepClaim(c, { x: p.x, z: p.z, driving: crew.driving(p), onFoot: p.online > 0 && !(p.down > 0) && !crew.driving(p) && !p.diving && !crew.aloft(p) && !inShack(crew, p) }, dt);
   if (r === 'home') settle(crew, st, 'home');
@@ -130,8 +133,10 @@ export default {
   // The bell: whoever is in the beam is on the ground at the back at once, and a filed claim pays what it has.
   endShift(crew, st) {
     const v = st.visit;
+    if (v?.claim) settle(crew, st, 'bell');
+    // The view prints this under the report. Not a module row: only two show, and the Tournament's day fills both.
+    if (st.row) say(crew, { k: 'row', ...st.row });
     if (!v) return;
-    if (v.claim) settle(crew, st, 'bell');
     st.visit = null; crew.dirty = true;
     say(crew, { k: 'end' });
   },
@@ -163,7 +168,8 @@ export default {
     return true;
   },
 
-  reportRows(crew, st) { return st.row ? [st.row] : []; },
+  // A solo Rat is 170 m from the machines, and whoever is left is looking up.
+  breakdown(crew, st) { return !st.visit; },
 
   // Only while a visit is on: nothing is sent, drawn or ticked on any other shift.
   snapshot(crew, st) {

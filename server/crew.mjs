@@ -120,7 +120,7 @@ export function cleanName(s) {
 const cartWire = c => ({ i: c.i, x: +c.x.toFixed(2), z: +c.z.toFixed(2), yaw: +c.yaw.toFixed(3), driver: c.driver, load: c.load, boost: +c.boostT.toFixed(1), mud: +c.mud.toFixed(3), ...(c.tipT > 0 ? { tip: +c.tipT.toFixed(2) } : {}), ...(c.fuel != null && c.fuel < 1 ? { fuel: +c.fuel.toFixed(3) } : {}), ...(c.wear > 0 ? { wear: +c.wear.toFixed(3) } : {}), ...(c.rep && c.wear > 0 ? { rep: c.rep } : {}) });   // rep: the repair job a crew shares (garagerules repairTurn)
 const freshStats = () => ({ picked: 0, deposited: 0, cash: 0, knockdowns: 0, helped: 0, carted: 0, swings: 0, pings: 0, runOver: 0, washed: 0,
   scrubbed: 0, unwashed: 0, lostPremium: 0 });
-const freshShift = () => ({ banked: 0, cash: 0, knockdowns: 0, dived: 0, cooked: 0, scrubbed: 0, hosed: 0, pings: 0, mowed: 0 });
+const freshShift = () => ({ banked: 0, cash: 0, knockdowns: 0, dived: 0, cooked: 0, scrubbed: 0, hosed: 0, rinsed: 0, pings: 0, mowed: 0 });
 const cents = v => Math.round(v * 100) / 100;
 const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v) || 0)));
 
@@ -194,7 +194,7 @@ export class Crew {
     this.rng = mulberry32(seed ?? crypto.randomBytes(4).readUInt32LE());
     this.concussSeed = (seed ?? crypto.randomBytes(4).readUInt32LE()) | 0;   // seeing double's own draw (concussrules.js): it never touches the game's rng
     this.bdSeed = ((seed ?? 12345) ^ 0xb0de) >>> 0;   // the breakdown's own stream: it never touches the game's rng
-    this.bd = null; this.bdDone = false; this.bdRollAt = null; this.bdPick = 0; this.lastShiftCash = 0;
+    this.bd = null; this.bdDone = false; this.bdRollAt = null; this.bdPick = 0; this.lastShiftCash = Math.max(0, Number(save?.lastShiftCash) || 0);
     this.players = new Map();
     this.balls = new Map();
     this.nextBall = 1;
@@ -1015,7 +1015,7 @@ export class Crew {
       gary: !!this.gary || !!(this.garyIntro && !this.garyIntro.done) || !!this.garyRide,
       cartOut: gasOpen(gw) && this.carts.some(k => fuelOf(k) <= 0.001),
       shopBusy: players.some(p => now - Math.max(p.gasAt ?? 0, p.fixAt ?? 0) < BREAK.SHOP_GRACE * 1000) };
-    if (!breakdownDue(c)) { if (this.shiftT > this.shiftSecs * 0.9) this.bdDone = true; return; }
+    if (!breakdownDue(c) || this.mods.veto('breakdown')) { if (this.shiftT > this.shiftSecs * 0.9) this.bdDone = true; return; }
     const at = BREAK_AT[c.machine];
     this.bd = newBreak(c.machine); this.bdDone = true; this.dirty = true;
     this.events.push({ t: 'break', machine: c.machine, x: at.x, z: at.z });
@@ -1229,6 +1229,7 @@ export class Crew {
       if (s <= 0) return false;
       const r = this.washables.wash(target.slice(2), s * this.perks.washRate, p, { reach, by: p.id });
       if (r) this.dirty = true;
+      if (r?.done) p.shift.rinsed++;
       return !!r;
     }
     if (typeof target === 'string' && target.startsWith('p:')) {
@@ -1263,6 +1264,7 @@ export class Crew {
     let gain = null;
     if (done && !isCart) { const v = this.valueNow(); gain = spotlessGain({ rate: v.rate, hustle: v.hustle, seal: this.seal ?? 1, washFrom: this.washFrom[target], fixtures: this.curbSlots() }); delete this.washFrom[target]; }
     if (done) this.events.push({ t: 'spotless', by: p.id, target: isCart ? (cart.i ? 'cart' + cart.i : 'cart') : target, ...(gain ? { gain } : {}) });
+    if (done && isCart) p.shift.rinsed++;   // the shift job counts it; the ledger's badge does not
     if (done && !isCart) p.shift.hosed++;   // playtest round 2 #12: the ledger credits the Rat who hosed a fixture clean
     if (!isCart && this.perks.foam) this.foamCone(p, where, target, rate * s, reach);
     this.dirty = true;
@@ -1459,7 +1461,7 @@ export class Crew {
     // Ball No. 1 is never swept: losing it would hold the clock for ever.
     for (const [id, b] of this.balls) if (!b.sunk && b.kind !== 'one') { this.balls.delete(id); this.events.push({ t: 'gone', id }); }
     this.shiftSecs = this.shiftOverride ?? (this.endless || this.venue > 0 ? SIM.SHIFT_SECS : shiftSecsFor(this.day));
-    this.lastShiftCash = this.stats?.cash ?? 0;   // the skip fee reads the last shift's income (breakdownrules.js)
+    if (this.phase === 'report') this.lastShiftCash = this.stats?.cash ?? 0;   // the skip fee reads the last shift's income (breakdownrules.js)
     { const r = mulberry32((this.bdSeed + this.day * 7919) >>> 0); this.bd = null; this.bdDone = false; this.bdRollAt = rollAt(this.shiftSecs, r()); this.bdPick = r(); }
     this.phase = 'shift'; this.shiftT = 0; this.stats = freshStats(); this.report = null; this.mult = 1; this.sweeps = 0; this.lastCallRung = false; this.reRallied = false; this.rallyDeal = null; this.gaugeWas = null; this.warned = false; this.skyHoldT = 0;
     this.gary = null; this.mower = null; this.paShift = 0; this.jackpotSaid = false;
@@ -2335,9 +2337,8 @@ export class Crew {
       const p = this.players.get(h.id);
       if (!p || p.down > 0) continue;
       const hit = this.knockDown(p, 'mower');
-      if (hit.downSecs > 0) { this.mowerLaunch(p, m, h.by === 'charge', h); if (!p.helper) regunk(m); }   // flat on your back: a little of the gunk goes back on
-      this.stats.runOver++;
-      p.shift.mowed = (p.shift.mowed ?? 0) + 1;
+      if (hit.downSecs > 0) { this.mowerLaunch(p, m, h.by === 'charge', h); if (!p.helper) regunk(m);   // flat on your back: a little of the gunk goes back on
+        this.stats.runOver++; p.shift.mowed = (p.shift.mowed ?? 0) + 1; }   // armour that keeps you standing is not a run-over
     }
     if (r.stage) this.events.push({ t: 'moweStage', n: r.stage, x: m.x, z: m.z });   // a new stage: the roar and its one centre line
     if (r.aimStart) this.events.push({ t: 'moweLaser', st: 'aim', x: m.x, z: m.z });   // the telegraph (a beep for the targeted Rat)
@@ -2391,7 +2392,7 @@ export class Crew {
   // the pass that's out). 0: no pet today; 1: ready; 2: used.
   // Council round 13 #5a: 3 while a Rat carries it (whistleCarrier()).
   whistleState() {
-    if (this.phase !== 'shift' || !whistleOpen({ tame: this.moweSt.tame, endless: this.endless, venue: this.venue, boss: !!this.bossToday() })) return 0;
+    if (this.phase !== 'shift' || this.mower?.kind === 'boss' || !whistleOpen({ tame: this.moweSt.tame, endless: this.endless, venue: this.venue, boss: !!this.bossToday() })) return 0;
     return this.whistleDay === this.day ? 2 : this.whistleCarrier() ? 3 : 1;
   }
   // Who has the whistle today (an id), or null. A carrier who left the crew puts it back on the post.
@@ -3230,6 +3231,7 @@ export class Crew {
       ...(Object.keys(this.trophies).length ? { trophies: this.trophies } : {}),   // wave 4 (trophy lane)
       commendations: this.commendations, reviews: this.reviews, pondSunk: this.sunkCount(), caveChests: this.caveChests, fries: this.fries,
       ...(this.goals ? { goals: this.goals } : {}),   // council round 10 #1 (save v5)
+      ...((c => (c > 0 ? { lastShiftCash: c } : {}))(this.phase === 'report' ? this.stats.cash : this.lastShiftCash)),   // the skip fee and the market's lot read it
       ...(this.freeHelper ? { freeHelper: true } : {}),
       // A shift under way is replayed after a restart, and startShift counts its day again.
       venue: this.venue, venueDay: this.phase === 'shift' ? Math.max(0, this.venueDay - 1) : this.venueDay, outstanding: this.outstanding, pendingReveal: this.pendingReveal,

@@ -105,3 +105,100 @@ test('a dropped stream counts as activity, so an idle tab gets the full time to 
   clock.t += 11 * 60_000; crew.disconnect(a);
   assert.equal(crew.lastActive, clock.t);
 });
+
+// ---- where features meet ----
+import { UFO } from '../web/js/uforules.js';
+import { stopsFor } from '../web/js/slots/rules.js';
+
+test('jobs: what a Rat did still counts after they leave', () => {
+  const { crew, rats: [a, b], run } = mk({ day: 4 }, ['Ann', 'Bob']);
+  crew.startShift();
+  const st = crew.mods.state('jobs');
+  st.live.rows = [{ id: 'bank', req: true, need: 72, have: 0, done: false, paid: 0 }];
+  b.shift.banked += 30; run(0.1);
+  crew.removePlayer(b); a.shift.banked += 20; run(0.1);
+  assert.equal(st.live.rows[0].have, 50);
+});
+
+test('jobs: a cart or an oddity hosed clean counts for "Hose N things clean", and not for the ledger badge', () => {
+  const { crew, clock, rats: [a], run } = mk({ day: 12, venue: 1, venueDay: 4, mowe: { pack: true }, up: { cart: 1, shed: 1 } });
+  crew.startShift(); crew.revealT = 0;
+  const st = crew.mods.state('jobs');
+  st.live.rows = [{ id: 'hose', req: true, need: 3, have: 0, done: false, paid: 0 }];
+  const cart = crew.carts[0]; cart.mud = 0.06; a.x = cart.x + 1; a.z = cart.z; a.wand = true; a.hand = 'washer';
+  for (let i = 0; i < 20 && cart.mud > 0; i++) { clock.t += 200; crew.wash(a, 0.2, 'cart'); }
+  assert.equal(cart.mud, 0); assert.equal(a.shift.hosed, 0);
+  run(0.1);
+  assert.equal(st.live.rows[0].have, 1);
+});
+
+test('no breakdown while members\' balls are out or the saucer has a visit', () => {
+  const { crew } = mk({ day: 14, venue: 1, venueDay: 5, up: { washer: 1, shed: 1 } });
+  crew.startShift(); crew.revealT = 0;
+  crew.garyDay = 99; crew.bossToday = () => false; crew.promoDay = null;
+  const due = () => { crew.bd = null; crew.bdDone = false; crew.bdRollAt = 0; crew.shiftT = 60; crew.bdPick = 0; crew.stepBreakdown(0.05); return !!crew.bd; };
+  const t = crew.mods.state('tourney'), u = crew.mods.state('ufo');
+  assert.equal(due(), true, 'the control');
+  t.balls = [{ id: 'x', f: 0, j: 0, st: 'out', left: 9 }]; assert.equal(due(), false); t.balls = [];
+  t.held = { a: 1 }; assert.equal(due(), false); t.held = {};
+  u.visit = { ph: 'claim' }; assert.equal(due(), false); u.visit = null;
+  assert.equal(due(), true);
+});
+
+test('the whistle is not offered while the beaten boss is still on the grass', () => {
+  const { crew } = mk({ day: 20, venue: 1, venueDay: 6, mowe: { tame: true } });
+  crew.startShift(); crew.bossToday = () => false;
+  assert.equal(crew.whistleState(), 1);
+  crew.mower = { kind: 'boss', phase: 'done' };
+  assert.equal(crew.whistleState(), 0);
+});
+
+test('"fix now" costs the same after a restart', () => {
+  const m = mk({ day: 12, venue: 1, venueDay: 4, cash: 1e6 });
+  m.crew.startShift(); m.crew.stats.cash = 80_000; m.crew.endShift();
+  const last = m.crew.stats.cash;
+  const night = mk(reload(m.crew)); night.crew.startShift();
+  assert.equal(night.crew.lastShiftCash, last, 'loaded from the report');
+  const mid = mk(reload(night.crew)); mid.crew.startShift();
+  assert.equal(mid.crew.lastShiftCash, last, 'loaded from mid-shift');
+  mid.crew.stats.cash = 5; mid.crew.endShift(); const now = mid.crew.stats.cash; mid.crew.startShift();
+  assert.equal(mid.crew.lastShiftCash, now);
+});
+
+test('slots: a restart mid-spin gives the stake back, once', () => {
+  const m = mk({ day: 12, venue: 1, venueDay: 4, cash: 1000 });
+  m.crew.startShift();
+  const st = m.crew.mods.state('slots');
+  m.crew.cash = 950; st.n = 1; st.spin = { by: m.rats[0].id, name: 'A', i: 0, stake: 50, stops: stopsFor('jackpot'), t: 0, dur: 3 };
+  const again = mk(reload(m.crew));
+  assert.equal(again.crew.cash, 1000);
+  assert.equal(mk(reload(again.crew)).crew.cash, 1000);
+});
+
+test('the Visitors: a claimant back in a new seat can still file', () => {
+  const { crew, clock, rats: [a, b], run } = mk({ day: 6 }, ['Ann', 'Bob']);
+  crew.startShift();
+  const st = crew.mods.state('ufo');
+  st.visit = { ph: 'claim', t: 1, id: a.id, ox: 0, oz: 0, no: 417, claim: { by: a.id, no: 417, filed: false, m: 0, wit: [], paid: null, x: 0, z: 0, t: 0 } };
+  run(0.1); crew.removePlayer(a); run(1);
+  const back = crew.join('Ann'); crew.connect(back); run(0.1);
+  assert.equal(st.visit.claim.by, back.id);
+  back.x = UFO.TABLE.x; back.z = UFO.TABLE.z + 1.5; clock.t += 1000;
+  crew.input(back, { a: [{ t: 'ufo', k: 'file' }] });
+  assert.equal(st.visit.claim.filed, true);
+  assert.ok(b);
+});
+
+test('MOW-E hitting a Rat whose armour holds is not a run-over', () => {
+  const hit = up => {
+    const { crew, rats: [a] } = mk({ day: 16, venue: 1, venueDay: 3, up });
+    crew.startShift(); crew.revealT = 0;
+    let falls = 0;
+    const real = crew.knockDown.bind(crew);
+    crew.knockDown = (...args) => { const r = real(...args); if (r.downSecs > 0) falls++; return r; };
+    crew.moweStart(); for (let i = 0; i < 20 * 90 && crew.mower?.kind === 'boss'; i++) { a.x = crew.mower.x; a.z = crew.mower.z; crew.stepBossFight(0.05); a.down = 0; }
+    return { falls, ran: crew.stats.runOver, mowed: a.shift.mowed };
+  };
+  for (const up of [{}, { hardhat: 1, mattress: 1, suit: 1 }]) { const r = hit(up); assert.equal(r.ran, r.falls); assert.equal(r.mowed, r.falls); }
+  assert.ok(hit({}).falls > 0, 'the control: he does flatten a bare Rat');
+});

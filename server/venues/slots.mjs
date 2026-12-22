@@ -6,8 +6,8 @@
 //   2. the one spin in progress: charged at the pull, paid when the reels stop, or at the bell if that comes first;
 //   3. each Rat's limit for the shift (by name, so leaving and rejoining does not reset it).
 // Money only ever moves through crew.cash: a win is not a ball, a goal, a quota figure or a career statistic.
-// Saved as save.mods.slots: { n, jp } (pulls and jackpots, ever). A save without it has never pulled. A spin in
-// progress is never saved: its stake was charged and its prize is paid before the shift can end.
+// Saved as save.mods.slots: { n, jp } (pulls and jackpots, ever). A save without it has never pulled. A save made while
+// the reels turn also has { open }, the stake: a restart loses the spin, so the stake goes back in the bank.
 import { randomInt } from 'node:crypto';
 import { REWARD_BV } from '../../web/js/goals.js';
 import { LIMITS, STOPS, PAY_BY_ID, BIG_X, stakesFor, topChipMax, capFor, houseCap, spinBlock, near, drawStops, stopsFor, resultOf, spinSecs } from '../../web/js/slots/rules.js';
@@ -78,6 +78,7 @@ export default {
 
   init(crew, saved) {
     const s = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    if (Number.isFinite(s.open) && s.open > 0) { crew.cash = cents(crew.cash + s.open); crew.dirty = true; }
     return { n: int(s.n), jp: int(s.jp), salt: null, seats: 1,
       stakes: null, spin: null, last: null, cool: 0, by: new Map(), in: 0, out: 0, rig: null };
   },
@@ -129,5 +130,6 @@ export default {
       ...(l ? { l } : {}), ...(Object.keys(p).length ? { p } : {}) };
   },
 
-  toSave(crew, st) { return st.n || st.jp ? { n: st.n, jp: st.jp } : undefined; },
+  // open: the stake of a spin still turning. A restart loses the spin, so it goes back in the bank.
+  toSave(crew, st) { return st.n || st.jp ? { n: st.n, jp: st.jp, ...(st.spin ? { open: st.spin.stake } : {}) } : undefined; },
 };

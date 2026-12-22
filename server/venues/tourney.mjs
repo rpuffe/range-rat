@@ -205,6 +205,8 @@ export default {
     crew.events.push({ t: 'gone', id: e.id, by: 'mowe' });
     bankMember(crew, st, e, null);
   },
+  // Never in a flight (council-upkeep): the members' balls are on a clock.
+  breakdown(crew, st) { return !live(st) && !Object.values(st.held).some(n => n > 0); },
   // At the bell the carriers bank what they hold (like the helpers); anything still out goes to the caddie.
   endShift(crew, st) {
     if (crew.venue !== 1) return;

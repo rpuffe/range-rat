@@ -76,9 +76,12 @@ export default {
       if (next === 'claim' && mine()) ctx.chevron?.(UFO.TABLE.x, UFO.TABLE.z, 10);
     }
 
+    let dayRow = null, phase = null;   // the claim's line under the report
     const api = {
       show(on) { shown = on; if (!on) clear(); },
       onSnapshot(s, m) {
+        if (s.phase === 'shift' && phase !== 'shift') dayRow = null;
+        phase = s.phase;
         if (!m || !shown) { if (v && (goneT += 1) > 3) clear(); return; }   // a few quiet snapshots, not one dropped one
         goneT = 0; heardT = 0;
         load();
@@ -96,6 +99,7 @@ export default {
       onEvent(e) {
         if (e.t !== 'ufo') return;
         const iAm = e.id === me.id || e.by === me.id;
+        if (e.k === 'row') { dayRow = e.text + (e.cash > 0 ? ` · +${money(e.cash)}` : ''); return; }
         if (e.k === 'warn') { ctx.say?.('ALERT', LINES.warn, { key: 'ufo' }); ctx.feed?.(LINES.warnFeed, TEAL); ctx.SFX?.dragonGrowl?.(0); }
         else if (e.k === 'pick') { if (iAm) ctx.say?.('ALERT', LINES.pickMe, { key: 'ufo' }); else ctx.feed?.(LINES.pick(e.name), TEAL); }
         else if (e.k === 'lift') { if (!iAm) ctx.feed?.(LINES.lift(e.name), TEAL); }
@@ -185,6 +189,7 @@ export default {
         cam.position.y += riderY(v);
         return true;
       },
+      reportLines() { return dayRow ? [dayRow] : []; },
       capturing() { return riding() ? true : null; },
       clamp(m) { if (!riding()) return null; if (ph === 'beam') { m.x = v.ox; m.z = v.oz; } else { m.x = UFO.DROP.x; m.z = UFO.DROP.z; } return true; },
       prompt(btn, ibtn) {
