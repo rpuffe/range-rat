@@ -896,9 +896,9 @@ server.
 ## Server rules that are easy to break
 
 - A player has two clocks in `server/crew.mjs`. `posAt` is the last position report and feeds the speed limit. `movedAt`
-  is the last real activity (moved, looked, acted, or the cart moved) and decides who is away. A parked screen keeps
+  is the last real activity (moved, looked, acted, or the cart moved) and decides who counts as idle in a huddle. A parked screen keeps
   reporting its position, so never read `posAt` as activity.
-- A signature is needed from the Rats who are online and not away (`signers`). Use `signedByAll` and do not count players
+- A signature is needed from every Rat who is online or dropped less than 8 seconds ago (`signers`, `SIGN_BLINK_MS`). Use `signedByAll` and do not count players
   by hand, or one Rat who left the room holds up the crew.
 - A module holds off a cart breakdown with the `breakdown` hook (return false). The tournament and the Visitors use it.
 - A player's `shift` row outlives the player. A module that adds up the crew's work must keep the rows of Rats who left
