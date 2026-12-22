@@ -128,7 +128,7 @@ import { AUTO } from './autopilot.js';                     // council round 10 �
 import { DISPATCH } from './county.js';                    // council round 10 §D: LB / F held on foot at the County
 import { cardHtml, LAST_CARD } from './goals.js';
 import { debrisBalls, LIFT } from './orbit.js';
-import { createOnce, createNag } from './quiet.js';   // the lines that would repeat // council round 11 8.8: "+10 balls home" over a landed piece         // council round 10 #1: the pause menu's Goals panel
+import { createOnce, createNag, createFeed } from './quiet.js';   // the lines that would repeat // council round 11 8.8: "+10 balls home" over a landed piece         // council round 10 #1: the pause menu's Goals panel
 import { SIGN_BY_ID, yawOf, tagSign, signActive } from './signs.js';   // sign facings (test/signs.test.mjs; ?signs checks the meshes)
 import { createDusk } from './duskview.js';                // end of the day: the overhead walk-off between the stamp and the report
 import { actPick, USE, INTERACT, pickFirst } from './actpick.js';                    // playthrough 4 C1: Ball No. 1 before a full pocket
@@ -1357,7 +1357,8 @@ function swapHand(dir = 1, to = null) {
   if (h === 'washer') wandAt = performance.now();
   handAt = performance.now();
   if (h === 'hands' && my.knife) { SFX.knifeSwish?.(); knifeView.inspect(); }   // the knife comes out with its inspect (the karambit's twirl)
-  if (once.ever('hand:' + h)) toast(handLine(h, { gear: me.gear, knife: my.knife }), 1.6, 'hand');   // what it does, once; after that you can see it
+  const word = handLine(h, { gear: me.gear, knife: my.knife });
+  if (once.ever('hand:' + word)) toast(word, 1.6, 'hand');   // what it does, once; after that you can see it
   return true;
 }
 const canSlash = () => playing() && crew.phase === 'shift' && me.down <= 0 && !driving() && !me.diving && !r2?.cctvOn && !deckCam.on && !chatting && knifeOut(me.hand, my.knife);
@@ -2290,17 +2291,8 @@ function eggGone(e, b) {
 }
 // Other Rats' news: a quiet 3-line feed on the left, 3 s a line (council round 3).
 const once = createOnce({ day: () => crew.day ?? 0 }), nagLine = createNag({ now: () => performance.now() / 1000 });
-function feed(msg, color) {
-  const el = $('feed'); if (!el) return;
-  // The same words still up: count them on that line instead of stacking a copy.
-  let line = [...el.children].find(c => c.msg === msg);
-  if (line) { clearTimeout(line.off); line.textContent = `${msg} ×${++line.n}`; }
-  else {
-    line = document.createElement('div'); line.msg = msg; line.n = 1; line.textContent = msg; if (typeof color === 'string') line.style.color = color; el.appendChild(line);
-    while (el.children.length > 3) el.firstElementChild.remove();
-  }
-  line.off = setTimeout(() => line.remove(), 3000);
-}
+const putFeed = createFeed($('feed'));
+function feed(msg, color) { putFeed(msg, color); }   // a function: modules made above are handed it
 function feedOften(key, one, many) { const line = nagLine(key, one, many); if (line) feed(line); }
 
 // Day 1's shared checklist (crew.todo from the server): one step at a time, ticked off by anyone on

@@ -31,7 +31,7 @@ const dollars = n => { const v = Math.abs(Math.round(n * 100) / 100); return '$'
 // "Spotless review! Gary pays +$120" / "Terrible review. Gary fines you $40" / "Gary shrugged. No bonus, no fine."
 // The one alert when he is done: his verdict, and the cash on the same line once it is paid (cash 0: nothing to add).
 export function verdictLine({ seal, gained = 0, fails = 0 } = {}, cash = 0) {
-  const line = seal ? SEAL_LINE : gained ? `Gary approves. +${gained} commendation${gained > 1 ? 's' : ''}.` : `Gary found ${fails} problem${fails === 1 ? '' : 's'}. No commendation.`;
+  const line = seal ? (cash ? 'Gary approves! ×1.25 till the bell.' : SEAL_LINE) : !gained && !fails ? 'Gary approves. No commendation.' : gained ? `Gary approves. +${gained} commendation${gained > 1 ? 's' : ''}.` : `Gary found ${fails} problem${fails === 1 ? '' : 's'}. No commendation.`;
   return cash > 0 ? `${line} +${dollars(cash)}` : cash < 0 ? `${line} Fined ${dollars(cash)}` : line;
 }
 export function reviewLine(fails, cash, soon = false) {
