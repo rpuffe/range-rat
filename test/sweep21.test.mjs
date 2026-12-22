@@ -271,3 +271,37 @@ test('a pad hold ends when the button comes up under a card, or the pad is gone'
   h.step(down(2)); h.step(down(2)); assert.deepEqual(log, ['rt'], 'once');
   h.step(null); assert.deepEqual(log, ['rt', 'x']);
 });
+
+test('a crew whose streams all drop is not promoted, whoever signed', () => {
+  const { crew, rats: [a, b], run } = readyToSign();
+  crew.input(a, { a: [{ t: 'sign', on: true }] });
+  crew.disconnect(a); crew.disconnect(b);
+  const cash = crew.cash;
+  run(20);
+  assert.deepEqual([crew.venue, crew.cash], [0, cash], 'B never agreed');
+});
+
+test('a signature survives a blink while a mate signs and takes it back', () => {
+  const { crew, rats: [a, b], run } = readyToSign();
+  crew.input(a, { a: [{ t: 'sign', on: true }] });
+  crew.disconnect(a); run(1);
+  b.online || crew.connect(b);
+  crew.input(b, { a: [{ t: 'sign', on: false }] });
+  assert.ok(crew.signed.has(a.id), 'still signed');
+  crew.connect(a); run(1);
+  crew.input(b, { a: [{ t: 'sign', on: true }] }); run(1);
+  assert.equal(crew.venue, 1);
+});
+
+test('the ending needs somebody holding: a crew that stands still does not bank Ball No. 1', () => {
+  const { crew, clock, rats: [a, b] } = mk({ day: 60, venue: 5 }, ['A', 'B']);
+  crew.startShift();
+  const lb = { phase: 'huddle', oneBy: a.id, by: a.id, home: [1], need: 1, sweep: 0, key: null };
+  let banked = 0; crew.depositOne = () => { banked++; };
+  clock.t += 60000;   // both idle: each counts as in the ring and held
+  for (let i = 0; i < 200; i++) crew.stepHuddle(lb, 0.05);
+  assert.equal(lb.held.length, 2); assert.equal(banked, 0);
+  b.holding = true;
+  for (let i = 0; i < 70; i++) crew.stepHuddle(lb, 0.05);
+  assert.ok(banked > 0, 'one holds, the idle one does not stall it');
+});

@@ -1762,7 +1762,7 @@ function rejoin() {
     for (let i = 0; ; i++) {
       let got = null, err = null;
       try { got = await NET.joinCrew(code, NET.lastUsed().name ?? ''); } catch (e) { err = e; }
-      if (rejoining !== mine) return;   // I started or joined another crew meanwhile
+      if (rejoining !== mine) { if (got && seat) NET.saveSeat(seat); return; }   // I started or joined another crew meanwhile: the late join must not take this tab's seat
       if (got) { seat = got; go(); return; }
       if (NET.seatIsGone(err)) return seatGone(err);
       await new Promise(r => setTimeout(r, NET.retryMs(i)));
