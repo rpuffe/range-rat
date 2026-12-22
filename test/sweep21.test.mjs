@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Crew, cleanName } from '../server/crew.mjs';
+import { seatIsGone, retryMs } from '../web/js/net.js';
+import { createPadHolds } from '../web/js/padbind.js';
 import { SIM, POND, BAYS } from '../web/js/sim.js';
 import { readFileSync } from 'node:fs';
 import tourney from '../server/venues/tourney.mjs';
@@ -251,4 +253,21 @@ test('a swing with no room left on the range keeps the ball in the pocket', () =
   crew.balls.delete([...crew.balls.keys()][0]);
   assert.equal(crew.swing(a, { yaw: 0, pitch: 0.5, power: 1 }), true);
   assert.equal(a.pocket, 3);
+});
+
+test('a drop ends only on the game\'s own answer: a deploy\'s errors keep trying', () => {
+  const e = (status, message) => Object.assign(new Error(message), { status });
+  assert.equal(seatIsGone(e(404, 'No crew with that code.')), true);
+  assert.equal(seatIsGone(e(409, 'That crew is full (6 max).')), true);
+  for (const x of [e(503, 'HTTP 503'), e(502, 'HTTP 502'), e(500, 'HTTP 500'), e(404, 'HTTP 404'), new TypeError('Failed to fetch')]) assert.equal(seatIsGone(x), false, x.message);
+  assert.ok(retryMs(0) >= 1000 && retryMs(500) <= 5000);
+});
+
+test('a pad hold ends when the button comes up under a card, or the pad is gone', () => {
+  const log = [], h = createPadHolds({ 7: () => log.push('rt'), 2: () => log.push('x') });
+  const down = (...b) => ({ down: Object.fromEntries(b.map(i => [i, true])) });
+  h.step(down()); assert.deepEqual(log, [], 'nothing started, nothing ends');
+  h.start(7); h.start(2); h.step(down(7, 2)); assert.deepEqual(log, []);
+  h.step(down(2)); h.step(down(2)); assert.deepEqual(log, ['rt'], 'once');
+  h.step(null); assert.deepEqual(log, ['rt', 'x']);
 });

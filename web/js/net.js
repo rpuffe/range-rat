@@ -14,6 +14,13 @@ export const seatInTab = loadSeat;
 export function lastUsed() { try { return JSON.parse(localStorage.getItem(LAST)) ?? {}; } catch { return {}; } }
 export function rememberUsed(code, name) { try { localStorage.setItem(LAST, JSON.stringify({ code, name })); } catch {} }
 
+export function forgetSeat() { try { sessionStorage.removeItem(SEAT); } catch {} }
+
+// Getting back in after a drop. Only the game's own answer ends it: the crew is gone, or somebody has the last seat.
+// Anything else (a deploy's 502 / 503, no network) means the server is not up yet: keep trying.
+export const seatIsGone = e => (e?.status === 404 && /No crew/.test(e.message)) || e?.status === 409;
+export const retryMs = i => Math.min(5000, 1500 * (i + 1));
+
 // The ?c=KQPZ deep link: a 4-letter code from the page's query string, or ''.
 export function codeFromUrl(search = globalThis.location?.search ?? '') {
   const c = new URLSearchParams(search).get('c') ?? '';
@@ -25,7 +32,7 @@ export const joinLink = (code, origin = globalThis.location?.origin ?? '') => `$
 async function post(path, body) {
   const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(j.error || `HTTP ${res.status}`), { status: res.status });
   return j;
 }
 

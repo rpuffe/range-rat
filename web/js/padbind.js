@@ -21,3 +21,13 @@ export function padBindings(pad, s = {}) {
   const rtSpray = can && (s.rtSpray ? rt >= RT_SPRAY.OFF : rt > RT_SPRAY.ON);
   return { sprint, knife, rtSpray };
 }
+
+// Holds the pad started in play. Each ends when its button comes up or the pad goes, whatever is on screen by then (a
+// card, the cart, a flyover), so step() runs before any of them can eat the pad.
+export function createPadHolds(ends) {   // { button: its release }
+  const held = new Set();
+  return {
+    start(button) { held.add(button); },
+    step(pad) { for (const b of [...held]) if (!pad?.down[b]) { held.delete(b); ends[b](); } },
+  };
+}

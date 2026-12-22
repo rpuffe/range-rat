@@ -27,7 +27,7 @@ export default {
     let runners = null, lastRun = -1, runClock = null; const errand = {};
     let stage = null, loading = null, failed = false, warm = false;
     // idle -> in (fade to black) -> inside -> out (fade to black) -> idle. `fade` is the black's opacity.
-    let state = 'idle', drawing = false, fade = 0, veil = null, held = { yaw: 0, pitch: 0 }, baseYaw = 0, phase0 = '', zoom = 0, nearT = 0, visits = 0, told = false;
+    let state = 'idle', drawing = false, fade = 0, veil = null, held = { yaw: 0, pitch: 0 }, baseYaw = 0, atX = 0, atZ = 0, phase0 = '', zoom = 0, nearT = 0, visits = 0, told = false;
     const calm = () => !!SET.get().reduceMotion;
 
     function load() {
@@ -66,7 +66,7 @@ export default {
       if (!warm) { warm = true; try { ctx.renderer?.compile?.(stage.scene, stage.camera); } catch { /* compiled on first draw instead */ } }   // behind the black
       // The look stick and the mouse turn me.yaw / me.pitch (main.js); inside, what they add is the orbit. Pitch is
       // clamped there and you came in looking at the floor, so it is parked level while you are in.
-      baseYaw = me.yaw; me.pitch = 0;
+      baseYaw = me.yaw; me.pitch = 0; atX = me.x; atZ = me.z;
       state = 'inside'; drawing = true; zoom = 0; visits++;
     }
     function depart() {
@@ -110,7 +110,7 @@ export default {
         stage.tick(dt, t, input, ctx.camera.aspect);
         // Out at once if a ball floored you, the day moved on, a menu opened, or the game took the camera somewhere
         // else (CCTV, the Deck Cam, a reveal): on foot the eye is always over my own feet.
-        const cam = ctx.camera, away = Math.hypot(cam.position.x - me.x, cam.position.z - me.z) > 8;
+        const cam = ctx.camera, away = Math.hypot(cam.position.x - me.x, cam.position.z - me.z) > 8 || Math.hypot(me.x - atX, me.z - atZ) > 1.5;   // or something carried me off
         if (me.down > 0 || ctx.driving() || me.diving || (c?.phase ?? '') !== phase0 || !ctx.playing() || away) leave();
       },
       // While the screen fades, lean the eye down toward the hole (not with Reduce Motion: the fade alone).
