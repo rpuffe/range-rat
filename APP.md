@@ -888,3 +888,19 @@ but the HTML panel is not shown (the pay table is painted on the cabinet) and th
 through the real Interact key, checks the bank after each and prints the cost. `--calm` runs it with Reduce Motion.
 Run it through a symlink, as for the check scripts above. `rr.slots.rig('jackpot')` sets the next result on a dev
 server.
+
+## Signs and boards
+
+`web/js/signkit.js` holds the toy frames: the Ball Value board's cabinet (`board.js`) and the standing signs (POND in
+`terrain.js`, COUNTY LINE and FOR SALE in `venues.js`, LINKED GUTTERS in `views/upgrades.js`). A frame and its posts are
+one vertex-coloured mesh. A standing sign's face is `twoFaces`, one quad a side, so it reads from behind too: never use
+one DoubleSide plane for words, because its back is mirrored. Posts end inside or under the board, never in front of it.
+
+Write words with `paintLines`, which shrinks a line until it clears the margin. The Ball Value board's two posts stand
+as a pair under its middle: further out, one runs through the silo and the other through `FILL_POINT`, where a Rat
+fills the baskets. `frameColor` paints the cabinet only (the endless crew's colour). Graphics Low and Xbox Auto build
+fewer segments. The budgets are pinned in `test/signkit.test.mjs`.
+
+`node scripts/boards-check.mjs --shots <dir> --presets muni3,endless` pictures every sign in `signs.js` from both sides
+and prints what the framed ones cost to draw. Run it through a symlink, as for `ratsq-check.mjs`. Crewmates' name tags
+draw through everything, so small white dashes on a sign are a Rat far behind it.

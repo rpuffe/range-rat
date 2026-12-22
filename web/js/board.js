@@ -24,6 +24,7 @@ import * as THREE from 'three';
 import { siloJacket, siloFloat } from './utilitykit.js';
 import { siloLevelY } from './layout.js';
 import { BOARD_YAW } from './signs.js';
+import { buildCabinet, CABINET } from './signkit.js';
 import { BELL, crossing, gaugeRed, gaugePass, stampFor } from './closingbell.js';
 import { sharedConfetti, confettiCount } from './confetti.js';
 import { cleanFrac, targetFrac, pct, barWord, whyLine, pipsOf, PIP_HEX, fedText, friesLabel, shouldFlip } from './bvtext.js';   // owner playtest 3 §1: Ball Value in one look
@@ -97,17 +98,11 @@ export function createBoard(scene, { x, z, onCross = null, minGap = 0, low = fal
   front.position.set(0, cy, 0.06);            // faces +z (stand side)
   const back = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), boardMat);
   back.position.set(0, cy, -0.06); back.rotation.y = Math.PI;   // faces -z (the field), un-mirrored
-  const frameMat = new THREE.MeshLambertMaterial({ color: 0x20242c });
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.2, BH + 0.2, 0.1), frameMat);
-  frame.position.set(0, cy, 0);
+  const cabinet = buildCabinet({ w: BW, h: BH, bottom: BOTTOM, low });   // the frame, trim and posts: one mesh
   front.userData.sign = 'board.front'; back.userData.sign = 'board.back';   // signs.js (checked by ?signs)
-  root.add(frame, front, back);
-  for (const sx of [-2.6, 2.6]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, BOTTOM + 0.2, 0.16), frameMat);
-    post.position.set(sx, (BOTTOM + 0.2) / 2, 0); root.add(post);
-  }
+  root.add(cabinet.mesh, front, back);
   root.position.set(x, 0, z); root.rotation.y = BOARD_YAW;   // faces the path and the mats (signs.js)
-  disposables.push(boardMat, frameMat, front.geometry, back.geometry, frame.geometry);
+  disposables.push(boardMat, cabinet.mesh.material, front.geometry, back.geometry, cabinet.mesh.geometry);
 
   let s = null;                // last state
   const cross = { above: null, at: -Infinity }, flash = { t: 0, up: true };   // round 6 #3: the crossing flash
@@ -583,10 +578,9 @@ export function createBoard(scene, { x, z, onCross = null, minGap = 0, low = fal
   }
 
   // Round 7 #9 (views/owner.js): the crew's colours on the frame. attach(obj) parents a mesh to the Board (Board-local
-  // coordinates: x across, y up from the ground, +z the stand side); frameColor(hex | null) tints the frame and posts.
-  const frameBase = frameMat.color.getHex();
+  // coordinates: x across, y up from the ground, +z the stand side); frameColor(hex | null) paints the cabinet.
   const attach = obj => root.add(obj);
-  const frameColor = hex => frameMat.color.setHex(hex ?? frameBase);
+  const frameColor = cabinet.frameColor;
   // Council round 11 (item 7, builder 2's newsreel): overlay(fn) paints fn(ctx, W, H, t) over the Board's canvas at 20 Hz
   // until overlay(null) snaps it back. A throwing fn is dropped (the Board must never go dark).
   function overlay(fn) {
@@ -611,5 +605,5 @@ export function createBoard(scene, { x, z, onCross = null, minGap = 0, low = fal
   let floatsHidden = false;
   const hideFloats = on => { on = !!on; if (on === floatsHidden && !on) return; floatsHidden = on; for (let i = 0; i < floats.length; i++) floats[i].sp.visible = !on; };
   const rivalTick = (mark = '−5 %', secs = 3) => { rivalMark = mark; rivalMarkT = secs; if (s) draw(); };
-  return { update, floatText, floatSprites, rivalTick, hideFloats, tick, stamp, attach, frameColor, overlay, shout, flash: flashOnce, dims: { BW, BH, BOTTOM } };
+  return { update, floatText, floatSprites, rivalTick, hideFloats, tick, stamp, attach, frameColor, overlay, shout, flash: flashOnce, dims: { BW, BH, BOTTOM, RIM: CABINET.RIM } };
 }
