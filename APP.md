@@ -721,6 +721,9 @@ plays the claim through the real Interact key and prints the cost. `--calm`
 checks Reduce Motion. Run it through a symlink, as for the check scripts
 above. `rr.ufo.force()` starts one from the console on a dev server.
 
+The claim's line on the report is a view line (`reportLines` in `web/js/views/ufo.js`, from the `row` event sent at the
+bell). It is not a module report row, because only two of those show.
+
 ## The drinking game
 
 An opt-in mode for adults playing together. It is off unless a crew turns it on, and off means off: no events, no
@@ -864,7 +867,8 @@ and the machine must not push out an event's.
 Actions are `{ t: 'slots', k }` with `k` one of `spin` and the dev-only `rig` (needs `RR_DEV`). Events are
 `{ t: 'slots', k }` with `k` one of `spin`, `end`, `no`, `day`. The snapshot `s.mods.slots` is `{ k, s?, l?, p? }`: the
 chips, the spin in progress (who, the stops, its clock), the line it left, and what each Rat has staked today. The
-save is `save.mods.slots` (`n`, `jp`: pulls and jackpots ever). A save without it has never pulled.
+save is `save.mods.slots` (`n`, `jp`: pulls and jackpots ever, and `open`, the stake of a spin still turning, which a
+restart gives back). A save without it has never pulled.
 
 `web/js/views/slots.js` draws from the snapshot, so every Rat round the machine sees the same reels. The model
 (`web/js/slots/kit.js`) is a dynamic import inside `SLOTS.LOAD` metres and in the scene only inside `SLOTS.SHOW`:
@@ -888,3 +892,17 @@ but the HTML panel is not shown (the pay table is painted on the cabinet) and th
 through the real Interact key, checks the bank after each and prints the cost. `--calm` runs it with Reduce Motion.
 Run it through a symlink, as for the check scripts above. `rr.slots.rig('jackpot')` sets the next result on a dev
 server.
+
+## Server rules that are easy to break
+
+- A player has two clocks in `server/crew.mjs`. `posAt` is the last position report and feeds the speed limit. `movedAt`
+  is the last real activity (moved, looked, acted, or the cart moved) and decides who is away. A parked screen keeps
+  reporting its position, so never read `posAt` as activity.
+- A signature is needed from the Rats who are online and not away (`signers`). Use `signedByAll` and do not count players
+  by hand, or one Rat who left the room holds up the crew.
+- A module holds off a cart breakdown with the `breakdown` hook (return false). The tournament and the Visitors use it.
+- A player's `shift` row outlives the player. A module that adds up the crew's work must keep the rows of Rats who left
+  (`st.work` in `server/venues/jobs.mjs`), or the count drops when somebody disconnects.
+- A save taken mid-shift stores the day as not yet played, so a restart replays it. Anything paid or drawn during a day
+  must be safe to meet twice.
+- Names are used as object keys. `cleanName` rewrites the ones that are properties of every object (`constructor`).
