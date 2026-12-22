@@ -171,7 +171,7 @@ export function createVenues(scene, { low = () => false } = {}) {
       // Pocket Muni (deckkit.js): the legs, the back wall, the bay posts, the striped beam, the rail and the stairs are
       // one vertex-coloured mesh (they were seven draws of grey concrete). A little emissive: the wall's +z face and
       // everything under the floor are in the sun's shade.
-      const frame = new THREE.Mesh(deckGeometry(), lambert(0xffffff, { vertexColors: true, emissive: 0x2a2319 }));
+      const frame = new THREE.Mesh(deckGeometry(low()), lambert(0xffffff, { vertexColors: true, emissive: 0x2a2319 }));
       crown = new THREE.Mesh(deckCrown(2),lambert(0xffffff,{vertexColors:true}));
       crown.name = 'deck-crown'; g.add(crown);
       frame.name = 'deck_frame'; frame.castShadow = true; g.add(frame);

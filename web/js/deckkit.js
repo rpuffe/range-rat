@@ -4,6 +4,7 @@
 // (it fades while the camera is under it). Budgets are pinned in test/deckkit.test.mjs.
 import * as THREE from 'three';
 import { mergeParts } from './boxmerge.js';
+import { flat } from './toyparts.js';
 
 export const DECK_ART = Object.freeze({
   X0: -20, X1: 20, Z0: 2, Z1: 6, Y: 3,        // the floor's footprint and its top (venues.js live.deck)
@@ -15,7 +16,7 @@ const CREAM = 0xfbf1dc, RED = 0xe04e37, TEAL = 0x1d7f6b, TEAL_D = 0x16604f, GOLD
 const box = (w, h, d, color, x, y, z, o = {}) => ({ w, h, d, color, x, y, z, ...o });
 
 // The deck's fixed structure, in the range's frame. 1 draw call.
-export function deckGeometry() {
+export function deckGeometry(low = false) {
   const A = DECK_ART, P = [], len = A.X1 - A.X0, xc = (A.X0 + A.X1) / 2;
   // The legs: cream posts on teal feet, a teal cap under the floor.
   for (let i = 0; i <= 10; i++) {
@@ -38,14 +39,43 @@ export function deckGeometry() {
   const zs = [A.STAIR_Z - A.STAIR_D / 2 + 0.05, A.STAIR_Z + A.STAIR_D / 2 - 0.05];
   for (let i = 0; i < A.STEPS; i++) {
     const x = A.STAIR_X0 + i * A.STEP, h = (i + 1) * A.RISE;
-    P.push(box(A.STEP, h, A.STAIR_D, STONE, x, h / 2, A.STAIR_Z), box(A.STEP + 0.05, 0.07, A.STAIR_D + 0.08, CREAM, x - 0.025, h - 0.035, A.STAIR_Z), box(A.STEP, 0.03, 1.6, RED, x, h + 0.015, A.STAIR_Z));
+    P.push(box(A.STEP, h, A.STAIR_D, STONE, x, h / 2, A.STAIR_Z), box(A.STEP + 0.05, 0.07, A.STAIR_D + 0.08, CREAM, x - 0.025, h - 0.035, A.STAIR_Z), flat(A.STEP, 1.6, RED, { x, y: h + 0.02, z: A.STAIR_Z, rx: -Math.PI / 2 }));
     for (const z of zs) P.push(box(0.07, 0.9, 0.07, CREAM, x, h + 0.45, z));
   }
+  stairSide(P, 1, low); stairSide(P, -1, low);
   const run = (A.STEPS - 1) * A.STEP, rise = (A.STEPS - 1) * A.RISE, rl = Math.hypot(run, rise) + 0.5;
   for (const z of zs) P.push(box(rl, 0.08, 0.1, GOLD, A.STAIR_X0 + run / 2, A.RISE + rise / 2 + 0.9, z, { rz: Math.atan2(rise, run) }));
   const g = mergeParts(P);
   g.computeBoundingSphere(); g.computeBoundingBox();
   return g;
+}
+
+// One side of the stairs (o 1: the path, -1: the field), dressed like the back wall: a teal foot and posts, a stringer that
+// climbs with the steps, diamonds and lattice in the panels, and the cupboard under the top steps. All of it is flat and
+// stays inside the treads' own overhang, so the stairs are no wider than they were.
+function stairSide(P, o, low) {
+  const A = DECK_ART, z = A.STAIR_Z + o * A.STAIR_D / 2, x0 = A.STAIR_X0 - A.STEP / 2;
+  const lay = (w, h, color, x, y, k, rz = 0) => P.push(flat(w, h, color, { x, y, z: z + o * k, ry: o > 0 ? 0 : Math.PI, rz: o * rz }));
+  const len = A.STEPS * A.STEP, FOOT = 0.2, BAND = 0.12;
+  lay(len, FOOT, TEAL_D, x0 + len / 2, FOOT / 2, 0.024);
+  const door = o > 0 ? 4 : -1;   // the cupboard takes the last two panels on the path side
+  for (let i = 0; i < A.STEPS; i++) {
+    const x = A.STAIR_X0 + i * A.STEP, top = (i + 1) * A.RISE - 0.07, x1 = x - A.STEP / 2;
+    lay(A.STEP, BAND, TEAL, x, top - BAND / 2, 0.02);                                        // the stringer, under each tread
+    if (i !== door + 1) lay(0.12, top - FOOT, TEAL, x1 + 0.06, (top + FOOT) / 2, 0.022);    // a post where each step rises
+    const h = top - BAND - FOOT, y = FOOT + h / 2, px = x + 0.06, w = A.STEP - 0.12;
+    if (i < 1 || (door > 0 && i >= door)) continue;
+    if (h < 1) { lay(0.24, 0.24, GOLD, px, y, 0.02, Math.PI / 4); continue; }
+    lay(w - 0.14, h - 0.14, TEAL_D, px, y, 0.012);                                           // a lattice panel
+    const n = low ? 1 : Math.round(h / 0.66), ch = (h - 0.14) / n, cw = w - 0.14, dl = Math.hypot(cw, ch), a = Math.atan2(ch, cw);
+    for (let k = 0; k < n; k++) for (const s of [-1, 1]) lay(dl - 0.07, 0.07, CREAM, px, FOOT + 0.07 + (k + 0.5) * ch, 0.018 + s * 0.003, s * a);
+    if (!low) for (let k = 0; k < n; k++) lay(0.15, 0.15, GOLD, px, FOOT + 0.07 + (k + 0.5) * ch, 0.028, Math.PI / 4);
+  }
+  if (door < 0) return;
+  const dx = x0 + (door + 1) * A.STEP + 0.06, y = 1.12;
+  lay(1.16, 2.0, CREAM, dx, y, 0.02); lay(1.0, 1.84, RED, dx, y, 0.026); lay(0.04, 1.84, 0xb93d2a, dx, y, 0.03);
+  for (const s of [-1, 1]) for (const v of [-0.44, 0.44]) lay(0.34, 0.68, 0xb93d2a, dx + s * 0.25, y + v, 0.03);
+  for (const s of [-1, 1]) lay(0.07, 0.16, GOLD, dx + s * 0.08, y, 0.035);
 }
 
 // One bay divider about the middle of its foot, running along z: a cream board in a teal frame.
