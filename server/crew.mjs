@@ -2265,7 +2265,7 @@ export class Crew {
       this.dirty = true;
       const moweWon = this.venue === 1 && !!this.moweSt.beat; if (moweWon) this.moweSt.beat = false;   // round 12 (builder 1, for builder 3's GARY_BYE_MOWE): once, at his next Club verdict
       this.events.push({ t: 'verdict', fails, huddle, nIn: g.gather?.nIn, of: g.gather?.of, gained, commendations: this.commendations, ...(seal ? { seal: GARY.SEAL } : {}), ...(moweWon ? { moweWon } : {}) });
-      if (gained && huddle) this.pa('huddle', { chance: 1 / 3 });
+      if (gained && huddle) this.pa('huddle', { once: true });   // funny once
     }
   }
 

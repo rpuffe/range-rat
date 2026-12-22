@@ -10,6 +10,7 @@
 //   dusk.stop();     // a new shift (or the lobby): everything back as it was
 // Owner playtest 3 §2: from the cleanup (the snapshot's `closing`; 2:00 since round 11) the same label shows live on the top edge and counts down
 // as the crew picks: the cleanup minute's scoreboard. The walk-off then shows the final number as before.
+import { stackTop, ORDER } from './topstack.js';
 import * as THREE from 'three';
 import { DUSK, duskPlan, duskStage, camPath, leftOut, outThere, leftLine, glowBudget, holdEnd, walkRoute, walkAt, padEdge } from './dusk.js';
 import { detailFor } from './detail.js';
@@ -93,9 +94,9 @@ export function createDusk({ scene, camera, me, others, balls, crew, buildPerson
   // `left` while closing, the report's at the walk-off); the client's own filter (outThere) only when there is none.
   const countLeft = n => (Number.isFinite(n) ? n : leftOut(balls));
   function makeLabel() {
-    label = label ?? el('position:fixed;left:50%;top:11%;transform:translateX(-50%);padding:0.45em 1.1em;border-radius:1em;'
+    label = label ?? stackTop(el('padding:0.45em 1.1em;border-radius:1em;'
       + 'background:rgba(20,16,32,0.72);color:#ffe7a8;font:600 1.35em system-ui,sans-serif;letter-spacing:0.02em;pointer-events:none;'
-      + 'z-index:30;opacity:0;transition:opacity 0.5s;white-space:nowrap');
+      + 'opacity:0;transition:opacity 0.5s;white-space:nowrap'), ORDER.label);
     return label;
   }
   let liveT = 0, liveOn = false;

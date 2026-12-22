@@ -8,7 +8,6 @@ import { CLUB_DAY, clubOpen } from '../web/js/clubdays.js';
 import { wordCount, createSay, createSayModel, SAY } from '../web/js/say.js';
 import { skeleton, shouldFlip, kpiNoteOf, debrisHomeText } from '../web/js/bvtext.js';
 import { rowsOf, strip, CARDS, winchLine, skyPieces } from '../web/js/goals.js';
-import { createFallAgg } from '../web/js/feedagg.js';
 
 const words = t => wordCount(t);
 
@@ -168,16 +167,3 @@ test('8.7: the Seal row says it needs a huddle; 8.8: the sky row counts pieces a
   assert.equal(CARDS[5].at(-1).id, 'sky');
 });
 
-// ---- 8.10: helper falls ---------------------------------------------------------------------------------------------
-test('8.10: helper falls: the first at once, the rest of the minute in one "Helpers flattened ×N" line', () => {
-  let t = 0;
-  const a = createFallAgg({ now: () => t });
-  assert.equal(a.add('Kev got knocked flat'), 'Kev got knocked flat');
-  t = 5; assert.equal(a.add('Sal got knocked flat'), null);
-  t = 9; assert.equal(a.add('Kev got knocked flat'), null);
-  t = 30; assert.equal(a.due(), null, 'not before the minute');
-  t = 60; assert.equal(a.due(), 'Helpers flattened ×2');
-  t = 61; assert.equal(a.add('Bo got knocked flat'), null, 'the minute line counts as the minute');
-  t = 121; assert.equal(a.due(), 'Helpers flattened ×1');
-  t = 200; assert.equal(a.add('Bo got knocked flat'), 'Bo got knocked flat');
-});

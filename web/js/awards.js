@@ -9,6 +9,8 @@ export const NIGHT_KEYS = ['banked', 'cash', 'picked', 'knockdowns', 'dealt', 'c
 
 // One award per Rat, in this order: each goes to the best Rat not yet awarded with a count over 0.
 // [title, key, unit line]
+// "1 times flat" → "1 time flat": every line below counts its first noun in the plural.
+export const singular = line => line.replace(/^1 ((?:cart |last )?\w+?)s\b/, '1 $1');
 export const AWARDS = [
   ['MOW-E Detailer', 'moweWash', n => `${Math.round(n)} s of spray on MOW-E`],   // fb2-washer: the Rat who washed the most gunk off
   ['Most Knockdowns Dealt', 'dealt', n => `${n} Rats flattened`],
@@ -40,7 +42,7 @@ export function awardsFor(rats = {}) {
   const out = new Map();
   for (const [title, key, line] of AWARDS) {
     const best = list.filter(r => !out.has(r.name) && num(r[key]) > 0).sort((a, b) => num(b[key]) - num(a[key]))[0];
-    if (best) out.set(best.name, { award: title, line: line(num(best[key])) });
+    if (best) out.set(best.name, { award: title, line: singular(line(num(best[key]))) });
   }
   return list.sort((a, b) => num(b.banked) - num(a.banked))
     .map(r => ({ name: r.name, color: r.color ?? '#fff8ec', ...(out.get(r.name) ?? { award: 'Showed Up', line: 'Corporate noticed' }) }));

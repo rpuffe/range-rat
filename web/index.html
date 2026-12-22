@@ -83,7 +83,7 @@
   #report > .split { align-self: stretch; min-height: 0; flex: 0 1 auto; overflow: hidden; display: grid; gap: 0.8em 1em; align-items: start;
     grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr); max-width: 66em; margin: 0 auto; width: 100%; }
   #report > .split > * { min-width: 0; font-size: calc(var(--fit, 1) * 1em); grid-column: 2; }
-  #report > .split > #report-body { grid-column: 1; grid-row: 1 / span 3; }
+  #report > .split > #report-left { grid-column: 1; grid-row: 1 / span 3; display: flex; flex-direction: column; gap: 0.8em; }   /* the day's figures, then the drinks tally and the betting settlement (their views add them) */
   #report > .split > :empty { display: none; }
   #report > .split .sheet, #report-extra .ledger, #report-extra .promo, #report #recap-panel .sheet { min-width: 0; width: auto; }
   #report > .keys:not(.crew-save) { display: none; }   /* "Anyone can buy…": the shop and Ready say it; one footer line */
@@ -115,7 +115,15 @@
     background: var(--panel); padding: 0.4em 1em; border-radius: 0.6em; pointer-events: none; text-align: center; max-width: calc(100vw - 32px); }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
   /* Playthrough 5 A9: with the report open a toast ("You bought: …") sits in the card's top gutter, not over Next. */
-  body.report-open #toast { bottom: auto; top: max(12px, env(safe-area-inset-top)); }
+  body.report-open #toast, body:has(#pause:not(.hidden), #settings:not(.hidden)) #toast { bottom: auto; top: max(12px, env(safe-area-inset-top)); }
+  /* The slot machine's panel has the right-hand side: the drinks banner moves below it, the clock-out chip left of it, and the
+     prompt gets a backing (it was white on the cream reels). */
+  body.slots-open #drinkbar { top: 75%; }
+  body.slots-open #clockout { right: 34vw; }
+  body.slots-open #prompt:not(:empty) { width: fit-content; max-width: 65vw; margin: auto; padding: 0.22em 0.8em; background: #103d38; border-radius: 0.55em; }
+  #topstack { position: fixed; left: 0; right: 0; top: 9%; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }   /* topstack.js */
+  body:has(#mowe-bar.on) #topstack { top: 19%; }   /* below the health bar */
+  body.jobs-up #pa-card { left: 59%; }   /* clear of the job list's pay */
   #hint { position: fixed; z-index: 89; left: 50%; bottom: 20%; transform: translate(-50%, 0.6em); opacity: 0; transition: 0.3s;
     background: rgba(255, 179, 71, 0.92); color: #2a1d10; font-size: 0.85em; padding: 0.35em 0.9em; border-radius: 2em;
     pointer-events: none; text-align: center; max-width: calc(100vw - 32px); }
@@ -308,7 +316,7 @@
 <div id="report" class="card hidden">
   <span class="test-tag">TEST CREW</span>
   <div class="split">
-    <div class="sheet" id="report-body"></div>
+    <div id="report-left"><div class="sheet" id="report-body"></div></div>
     <div id="report-extra"></div>
   </div>
   <div class="row"><button id="next" data-primary>Next shift</button><button type="button" class="quiet shop-toggle" aria-haspopup="dialog">Shop</button></div>

@@ -35,7 +35,7 @@ body.report-open #drinkbar { top: 2%; }
 #drinks .sheet h2 { font-size: 1.25em; }
 #drinks .take h2 { color: #ff8a7a; } #drinks .give h2 { color: #6fcf7c; }
 #drinks h1 { font-size: 2.4em; }
-.drinks-tally { margin: 0 auto; max-width: 30em; padding: 0.7em 1.6em; }
+.drinks-tally { padding: 0.7em 1.6em; }
 .drinks-tally h3 { margin: 0 0 0.3em; }
 .drinks-tally p span { color: var(--dim); }
 `;
@@ -124,9 +124,8 @@ export default {
         const by = e.by ? (e.by === me() ? 'You' : ctx.nameOf(e.by)) : null;
         const line = esc(takeLine(e.rule, who, by));
         queue.push({ cls: mine ? 'show mine' : 'show', html: `<b>${mine ? 'TAKE A SIP' : line}</b><small>${mine && (by || ids.length > 1) ? line + ' · ' : ''}${esc(WHY[e.rule] ?? '')}</small>`, sfx: mine ? 'glug' : by === 'You' ? 'clink' : null });
-        ctx.feed(`${takeLine(e.rule, who, by)} · ${WHY[e.rule] ?? ''}`);
       } else if (e.k === 'dragon') { if (!iAmOut()) queue.push({ cls: 'show', html: '<b>THE DRAGON</b><small>Grab an egg or take a sip</small>' });
-      } else if (e.k === 'safe') { queue.push({ cls: 'show', html: '<b>Everyone got an egg</b><small>Nobody drinks</small>' }); ctx.feed('Everyone got a dragon egg. Nobody drinks');
+      } else if (e.k === 'safe') { queue.push({ cls: 'show', html: '<b>Everyone got an egg</b><small>Nobody drinks</small>' });
       } else if (e.k === 'pass' && e.by === me()) queue.push({ cls: 'show', html: '<b>Nobody could take it</b><small>That one is on the house</small>' });
     }
     // The Rats a give in hand can go to: the server's list (g.ok), in roster order.
@@ -162,7 +161,7 @@ export default {
 
     // ---- the report's tally -----------------------------------------------------------------------------------
     const tallyEl = doc.createElement('div'); tallyEl.className = 'sheet drinks-tally hidden';
-    $('report')?.querySelector(':scope > .row')?.before(tallyEl);
+    $('report-left')?.append(tallyEl);   // inside the columns, so the auto-fit shrinks it with the rest
     function drawTally(rows, show) {
       const key = show ? JSON.stringify(rows) : '';
       if (key === tallyKey) return;
@@ -212,7 +211,6 @@ export default {
           paint();
           if (e.id !== me()) ctx.feed(`${ctx.nameOf(e.id)} is ${e.v ? 'sitting out of the drinks' : 'back in for drinks'}.`);
         } else if (on && !iAmOut()) moment(e);
-        else if (on && e.k === 'sip') ctx.feed(takeLine(e.rule, e.ids ? e.ids.map(i => ctx.nameOf(i)) : ctx.nameOf(e.id), e.by ? ctx.nameOf(e.by) : null));
       },
       tick(dt) {
         const pad = ctx.pad();

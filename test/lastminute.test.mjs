@@ -15,7 +15,7 @@ test('nothing until the last minute, then m:ss, then bare seconds for the last t
 test('the element is made once, shown for the last minute, and written once a second', () => {
   let writes = 0, made = 0;
   const el = { style: {}, setAttribute() {}, set textContent(v) { writes++; this.t = v; }, get textContent() { return this.t; } };
-  const doc = { createElement: () => (made++, el), body: { append() {} } };
+  const doc = { createElement: () => (made++, el), body: { append() {} }, getElementById: id => (id === 'topstack' ? { append() {} } : null) };
   const lm = createLastMinute(doc);
   lm.tick(300, true); assert.equal(made, 0, 'not built before it is needed');
   for (let left = 60; left > 57; left -= 1 / 60) lm.tick(left, true);
@@ -37,7 +37,7 @@ test('the closed pond has its own switch in terrain.js, and main.js drives it fr
 test('the clock steps aside while a memo card is up', () => {
   let hidden = true;
   const memo = { classList: { contains: () => hidden } }, el = { style: {}, setAttribute() {}, textContent: '' };
-  const lm = createLastMinute({ createElement: () => el, body: { append() {} }, getElementById: id => (id === 'memo' ? memo : null) });
+  const lm = createLastMinute({ createElement: () => el, body: { append() {} }, getElementById: id => (id === 'memo' ? memo : id === 'topstack' ? { append() {} } : null) });
   lm.tick(30, true); assert.equal(el.style.display, 'block');
   hidden = false; lm.tick(29, true); assert.equal(el.style.display, 'none');
   hidden = true; lm.tick(28, true); assert.equal(el.style.display, 'block'); assert.equal(el.textContent, '0:28');

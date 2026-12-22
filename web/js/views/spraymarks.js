@@ -107,7 +107,7 @@ export default {
     // ---- the list ----
     const slots = [], marked = new Set(), keep = new Set(), where = new Map();   // key -> { x, z, r } (the clean burst's spot)
     const carts = [], src = { fixtures: null, built: id => fixtureBuilt(id, ctx.crew()?.nMats ?? 10), fixturePos: FIXTURE_BY_ID, carts, weird: WASH_TARGETS, balls: null, county: false };
-    let n = 0, acc = DIRT.EVERY, quietUntil = 0, phaseKey = '', lastN = -1, t = 0, on = true;
+    let n = 0, acc = DIRT.EVERY, quietUntil = 0, phaseKey = '', lastN = -1, matDay = null, t = 0, on = true;
     const gate = { last: -Infinity, lastHaz: -Infinity };
     const lastKey = new Array(N), lastKind = new Array(N), lastX = new Float32Array(N), lastZ = new Float32Array(N);
     const cartPos = i => ctx.cartViews?.[i]?.pose ?? null;
@@ -144,7 +144,9 @@ export default {
       }
       marked.clear(); for (const k of keep) marked.add(k);
       if (fresh && live && t >= quietUntil && noteDue(gate, t, freshHaz && fresh === 1)) {
-        const line = noteText(freshKind, freshKey, fresh);
+        const mat = fresh === 1 && freshKind === KIND.FIX && /^mat/.test(freshKey), today = ctx.crew()?.day;
+        const line = mat && matDay === today ? null : noteText(freshKind, freshKey, fresh);   // one muddy mat: said once a shift
+        if (mat) matDay = today;
         if (line) ctx.feed?.(line, '#9bf0ff');
       }
       upload();

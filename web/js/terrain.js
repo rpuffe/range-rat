@@ -19,7 +19,7 @@ import * as TEX from './textures.js';   // the shared textures (preloaded behind
 import { mergeParts } from './boxmerge.js';
 import { TARGET, poleParts, pennantGeometry, buildBullseyes } from './targetkit.js';
 import { buildCreekDressing } from './creekkit.js';
-import { standParts, twoFaces, paintPond } from './signkit.js';
+import { standParts, twoFaces, paintPond, FACE_OFFSET } from './signkit.js';
 
 const TAU = Math.PI * 2;
 const seeded = seed => () => {
@@ -238,7 +238,7 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
       tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     }
     const sign = new THREE.Group(); sign.name = 'pond-sign';
-    const face = new THREE.Mesh(twoFaces(3.6, 1.8), new THREE.MeshLambertMaterial({ map: tex, color: tex ? 0xffffff : 0xfbf1dc })); face.position.y = 2.1;
+    const face = new THREE.Mesh(twoFaces(3.6, 1.8), new THREE.MeshLambertMaterial({ map: tex, color: tex ? 0xffffff : 0xfbf1dc, ...FACE_OFFSET })); face.position.y = 2.1;
     sign.add(face, new THREE.Mesh(mergeParts(standParts({ w: 3.6, h: 1.8, y: 2.1, low })), new THREE.MeshLambertMaterial({ vertexColors: true })));
     tagSign(face, 'pond'); sign.rotation.y = yawOf(SIGN_BY_ID.pond.normal);   // faces the mats (+z)
     sign.position.set(MAP.SIGN.x, 0, MAP.SIGN.z);

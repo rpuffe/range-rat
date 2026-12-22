@@ -96,14 +96,18 @@ export function createTipPointer() {
 // Playthrough 5 A5: the empty-basket alarm. Mid-day (the basket held buckets earlier this shift: `stocked`) the basket
 // runs dry: the dispenser's lamp lights and the nearest able Rat (online, not down, not diving) is re-dealt "Fill the
 // bucket basket!" ('am:basket'). -> that Rat's id, or null (no alarm). `at`: the fill point (layout.js FILL_POINT).
-export function emptyBasketRat(c, stocked, at) {
+// held: the Rat told last time, or null. Once up, the line stays until a few buckets are in, so it does not blink. Who it
+// is goes by BAND_M steps of distance, then the crew's order: two Rats milling about do not swap it, and every screen
+// picks the same Rat from the same snapshot.
+const BAND_M = 5;
+export function emptyBasketRat(c, stocked, at, held = null) {
   // Council round 13 8.1 (builder 3): an unfinished 'sign' step no longer mutes it (a solo crew that skipped the sign on
   // day 1 never heard it on day 2); main.js shows it as the checklist's next line.
-  if (!stocked || c?.phase !== 'shift' || (c.basket ?? 0) > 0 || c.lastBucket || c.todo?.some(t => !t.done && t.id !== 'sign')) return null;
+  if (!stocked || c?.phase !== 'shift' || (c.basket ?? 0) > (held ? 2 : 0) || c.lastBucket || c.todo?.some(t => !t.done && t.id !== 'sign')) return null;
   let best = null, bd = Infinity;
   for (const p of c.players ?? []) {
     if (!p.online || p.down > 0 || p.diving) continue;
-    const d = Math.hypot(p.x - at.x, p.z - at.z);
+    const d = Math.floor(Math.hypot(p.x - at.x, p.z - at.z) / BAND_M);
     if (d < bd) { bd = d; best = p.id; }
   }
   return best;

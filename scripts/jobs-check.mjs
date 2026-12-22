@@ -101,7 +101,7 @@ try {
   ok('the bank job finished (a required row done)', w.r.find(r => r[0] === 'bank')?.[3] === 1, JSON.stringify(w.r));
   const hud = await hudText();
   out.hudMid = hud;
-  ok('a done row reads as done', /✓/.test(hud), hud);
+  ok('a done row leaves the list (the pause card keeps it)', !/✓|Bank 30/.test(hud), hud);
   // What the HUD list overlaps: nothing, at this size.
   const boxes = await b.ev(`(() => { const r = id => { const e = document.getElementById(id); if (!e) return null; const q = e.getBoundingClientRect(); return q.width && q.height ? { x0: q.left, y0: q.top, x1: q.right, y1: q.bottom } : null; };
     const names = ['todo', 'value', 'crewline', 'prompt', 'crosshair', 'feed', 'swinghud', 'storehint', 'stamina', 'air', 'clockout', 'net']; const o = {}; for (const n of ['jobs', ...names]) o[n] = r(n); return o; })()`);

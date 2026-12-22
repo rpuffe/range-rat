@@ -264,7 +264,7 @@ The server module is `server/venues/jobs.mjs` (a venue module: `crew.mjs` is unt
 jobs the crew has done once: an unseen explore job is dealt first, so "Go inside the Rat Cabin" shows up the shift after the
 crew buys the cabin (never on day 1, which has one slot). `paid` is what today's optional jobs have paid, so a day played
 again after a restart does not pay twice. The view is `web/js/views/jobs.js`: a HUD list low on the left, a panel on the pause card (no focusable
-controls), a toast per finished job, and the end-of-shift lines. It does nothing per frame. The report card is drawn a moment
+controls), a toast per finished job, and the end-of-shift lines. A finished job leaves the HUD list and stays on the pause card. It does nothing per frame. The report card is drawn a moment
 before the views hear a snapshot, so the view puts its lines in once if the card did not print them.
 
 `node scripts/jobs-check.mjs --shots <dir> [--size 1280x720]` plays a short shift on the real game and takes the three pictures.
@@ -922,6 +922,21 @@ but the HTML panel is not shown (the pay table is painted on the cabinet) and th
 through the real Interact key, checks the bank after each and prints the cost. `--calm` runs it with Reduce Motion.
 Run it through a symlink, as for the check scripts above. `rr.slots.rig('jackpot')` sets the next result on a dev
 server.
+
+## Words on the screen
+
+The owner finds many popups too much. Before adding a line, ask whether the player can already see it. If a sound, a model,
+a banner or the HUD says it, add no words. Say a thing in one place: an alert or the feed, never both.
+
+- `web/js/quiet.js` limits repeats: `once.today(key)` (once a shift), `once.ever(key)` (once a browser) and `feedOften` in
+  `main.js` (at once, then at most once a minute with the count it held back).
+- `feed()` counts the same words on the line that is still up ("×2") instead of stacking a copy.
+- Gary's verdict and his cash are one alert (`verdictLine` in `garypay.js`). The view updates it in place by its key.
+- A piece at the top centre goes in the shared column (`stackTop` in `web/js/topstack.js`), never at its own fixed `top`.
+- A box a view adds to the end-of-shift report goes in `#report-left` or `#report-extra`. Only what is inside the report's
+  `.split` is shrunk to fit.
+- The betting ticker speaks only when somebody on the crew has a stake, and the settlement shows only when somebody bet.
+- `body.jobs-up` and `body.slots-open` say the job list or the slots panel is up, so other pieces can move clear.
 
 ## Server rules that are easy to break
 

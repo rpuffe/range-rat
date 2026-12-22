@@ -43,7 +43,7 @@ export function setupRound2(ctx) {
   const crew = () => ctx.crew();
   const onDockNow = () => !!crew().pond?.unlocked && Math.hypot(me.x - POND.DOCK.x, me.z - POND.DOCK.z) < POND.DOCK_R;
   const now = () => performance.now();
-  let machineCash = 0, machineAt = -1e9;   // the washer's rolling popup
+  let machineCash = 0, machineAt = -1e9, bootsDay = -1;   // the washer's rolling popup
 
   // The PA card is a PA item in the one centre-text queue (round 7 #3): the card shows the caption when its turn comes.
   const pa = createPA({ root: document.body, audio: () => SFX.audioHandle?.() ?? null,
@@ -185,13 +185,13 @@ export function setupRound2(ctx) {
       case 'washed':
         washer.washed(Math.min(10, e.n));
         if (e.by === me.id) SFX.cash(e.n);
-        // The machine washes every 0.5 s: one rolling popup every 2 s instead of a stack (playtest).
-        if (e.cash > 0 && e.by === 'machine') { machineCash += e.cash; if (now() - machineAt > 2000) { board.floatText(WASHER.x, 2.6, WASHER.z, '+' + money(Math.round(machineCash * 100) / 100) + ' · washer', '#9fe8ff'); machineCash = 0; machineAt = now(); } }
+        // The machine washes every 0.5 s: one rolling popup every 10 s instead of a stack (playtest).
+        if (e.cash > 0 && e.by === 'machine') { machineCash += e.cash; if (now() - machineAt > 10000) { board.floatText(WASHER.x, 2.6, WASHER.z, '+' + money(Math.round(machineCash * 100) / 100) + ' · washer', '#9fe8ff'); machineCash = 0; machineAt = now(); } }
         else if (e.cash > 0) board.floatText(WASHER.x, 2.6, WASHER.z, '+' + money(e.cash), '#9fe8ff');
         break;
       case 'grime':
         // Playthrough 3 #10: plain words. Round 11: grime no longer cuts your pay; it lowers the crew's Clean % (bvtext bootsMud).
-        if (e.id === me.id && e.v > 0 && e.up) toast(bootLine(e.v), 2.4);   // fb2-washables: only when they got dirtier, and the line says what works (look down, spray)
+        if (e.id === me.id && e.v > 0 && e.up && bootsDay !== crew().day) { bootsDay = crew().day; toast(bootLine(e.v), 2.4); }   // once a shift: the prompt says BOOTS after that   // fb2-washables: only when they got dirtier, and the line says what works (look down, spray)
         break;
       case 'hosed':
         SFX.scoop();

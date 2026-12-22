@@ -43,7 +43,7 @@ export default {
     ctx.venues?.jumbo?.traverse(o => { if (o.isMesh && o.geometry?.type === 'PlaneGeometry') screen = o; });
     if (screen) { screen.material.map = tex; screen.material.color.set(0xffffff); screen.material.needsUpdate = true; }
 
-    let s = 0.5, laps = 0, knocks = 0, ping = null, knock = null, lastDraw = '', boredSaid = false, now = 0, wavePh = 0;
+    let s = 0.5, laps = 0, knocks = 0, ping = null, knock = null, lastDraw = '', now = 0, wavePh = 0;
     let stretch = null, legend = null;   // council round 12 #2c/#2d: the Stretch ({ i, secs, t }), the answered request's name line
     let venue = 3;
     let muted = false, mutedOut = 0;   // round 14 #4c: in the fight (warn to stamp); customers booed out meanwhile (one feed line after)
@@ -83,7 +83,7 @@ export default {
     draw();
 
     let warn = false;                     // round 7 #7: the Three-Minute Warning is up (round 11: T-3:00; the server's mods.stadium.w)
-    let hands = 0, booSaid = false, firstReq = true;   // round 11: my souvenirs (negative: relayed), the first boo of the shift; round 12: the first request's chant
+    let hands = 0, booSaid = false, lapSaid = false, firstReq = true;   // round 11: my souvenirs (negative: relayed), the first boo of the shift; round 12: the first request's chant
     const sreq = createSouvReq(ctx, group); let req = null;   // council round 11 #5: the lit section (mods.stadium.req)
     return {
       banner: () => (warn ? { text: 'THREE-MINUTE WARNING', bg: '#d98a12', fg: '#1a1203' } : null),   // the Board, T-3:00 to Last Call (T-2:30)
@@ -96,7 +96,7 @@ export default {
         warn = !!mine?.w;
         venue = _snap?.venue ?? venue;
         hands = mine?.hands?.[ctx.me?.id] ?? 0;
-        if (_snap?.phase !== 'shift') { booSaid = false; firstReq = true; }
+        if (_snap?.phase !== 'shift') { booSaid = false; lapSaid = false; firstReq = true; }
         req = venue === 3 && _snap?.phase === 'shift' ? mine?.req ?? null : null;
         stretch = venue === 3 && _snap?.phase === 'shift' ? mine?.stretch ?? null : null;
         sreq.set(req, stretch);
@@ -105,8 +105,6 @@ export default {
         { const was = muted; muted = fightMuted(_snap?.mower);   // round 14 #4c: the boss's window; the summary after the stamp
           if (was && !muted && mutedOut > 0) { ctx.feed?.(`Booed: ${mutedOut} customer${mutedOut === 1 ? '' : 's'} walked out during the fight.`); }
           if (!muted) mutedOut = 0; }
-        if (isBored() && !boredSaid && !muted) { boredSaid = true; ctx.toast?.('THE CROWD IS BORED', 3); }
-        else if (s > 0.4) boredSaid = false;
       },
       onEvent(e) {
         if (e.t !== 'crowd') return;
@@ -115,27 +113,25 @@ export default {
         if (e.kind === 'boo' && muted) { if (e.mat != null) mutedOut++; ctx.SFX?.boo?.(); return; }   // round 14 #4c: no centre or feed text in the fight
         if (e.kind === 'boo') {
           if (!booSaid) { booSaid = true; ctx.toast?.('The crowd is booing. Customers are leaving.', 3); }
-          else if (e.mat != null) ctx.feed?.('Booed. A customer walked out.');
           ctx.SFX?.boo?.();   // sfx.js boo(): the crowd's low "ooo" (throttled)
           return;
         }
         // Council round 11 #5: a section lights up (the Board and the world say it; the feed notes it), goes unanswered (a
         // boo, a feed line, no centre text), or is answered (confetti in the section, the chant).
         if (e.kind === 'req') {
-          ctx.feed?.(`Section ${e.sec} wants a ball!`, '#ffd36b');
-          if (firstReq) { firstReq = false; if (ctx.SFX?.chant) ctx.SFX.chant(); else ctx.SFX?.bell?.(659); }   // round 12 #2e: the first one each shift
+          // The section holds up a sign and the Board says it: words only for the first one each shift.
+          if (firstReq) { firstReq = false; ctx.feed?.(`Section ${e.sec} wants a ball!`, '#ffd36b'); if (ctx.SFX?.chant) ctx.SFX.chant(); else ctx.SFX?.bell?.(659); }   // round 12 #2e: the first one each shift
           return;
         }
         // Council round 12 #2c: the Seventh-Inning Stretch, the one centre ALERT; the organ riff (builder 1's SFX.organ).
         if (e.kind === 'stretch') {
           ctx.say?.('ALERT', stretchAlert(e.n ?? 3), { key: 'stretch' });
           if (ctx.SFX?.organ) ctx.SFX.organ(); else { ctx.SFX?.jackpot?.(); ctx.SFX?.bell?.(784); }
-          ctx.feed?.(`Seventh-inning stretch: Sections ${[...(e.secs ?? '')].join(', ')}. Five times!`, '#ffd36b');
           return;
         }
         if (e.kind === 'stretchend') { ctx.feed?.(e.missed ? `Stretch over. ${e.hit ?? 0} answered.` : 'Stretch over. Every section answered!'); return; }
         if (e.kind === 'robot') { ctx.feed?.(e.text ?? "The crowd's bored of the robot."); return; }   // round 12 #2a: feed only
-        if (e.kind === 'reqmiss') { ctx.feed?.(`Section ${e.sec} wanted a ball.`); ctx.SFX?.boo?.(); return; }
+        if (e.kind === 'reqmiss') { ctx.SFX?.boo?.(); return; }
         if (e.kind === 'souv' && e.req) {
           ctx.feed?.(`${who(e.by)}: souvenir to Section ${e.req}! ${e.stretch ? 'Five times!' : 'Triple!'}`, '#ffd36b'); sreq.puff('ABCDEF'.indexOf(e.req)); ctx.SFX?.jackpot?.(); ctx.SFX?.bell?.(784);
           legend = { text: legendLine(e.name ?? ctx.nameOf?.(e.by), e.req), sub: e.stretch ? 'SEVENTH-INNING STRETCH · ×5' : 'SOUVENIR DELIVERED · ×3', until: now + LEGEND_SECS };   // round 12 #2d
@@ -146,7 +142,7 @@ export default {
         if (e.kind === 'relay') { if (e.to === ctx.me?.id || e.by === ctx.me?.id) ctx.feed?.(`Hand-off! ${e.to === ctx.me?.id ? 'Run it to the rail' : 'Your mate runs it'}: double.`); return; }
         if (e.kind === 'ping') ping = { text: e.name ?? 'CART', until: now + 3 };
         else if (e.kind === 'knock') knock = { text: (e.name ?? 'A RAT').toUpperCase(), n: e.n, until: now + 5 };
-        else if (e.kind === 'lap' && venue === 3 && !storyUp()) ctx.feed?.('A lap of the Track! The crowd approves.');   // C #8: the Stadium only, never under a story card
+        else if (e.kind === 'lap' && venue === 3 && !lapSaid && !storyUp()) { lapSaid = true; ctx.feed?.('A lap of the Track! The crowd approves.'); }   // C #8: the Stadium only, never under a story card
       },
       tick(dt, t) {
         now = t;
@@ -167,7 +163,7 @@ export default {
         return carryLine(n, req);   // C #11: 'Souvenirs ×2 → crowd rail' (≤ 8 words), or the lit section
       },
       amb: snap => (snap?.phase === 'shift' ? { crowd: ambFor(s) } : {}),
-      reportLines: () => ctx.crew?.()?.venue !== 3 ? [] : [`Crowd now ${Math.round(s * 100)}% ♥, ${laps} laps, ${knocks} knockdowns`],
+      reportLines: () => ctx.crew?.()?.venue !== 3 ? [] : [`Crowd now ${Math.round(s * 100)}% ♥, ${laps} lap${laps === 1 ? '' : 's'}, ${knocks} knockdown${knocks === 1 ? '' : 's'}`],
     };
   },
 };
