@@ -40,7 +40,9 @@ test('scenery.js spends three draws where the lines, bodies, cabins and wheels w
   const src = readFileSync(new URL('../web/js/scenery.js', import.meta.url), 'utf8');
   for (const f of ['lotPaintGeometry(', 'lotGeometry(', 'shedGeometry(']) assert.equal(src.split(f).length - 1, 1, f);
   assert.doesNotMatch(src, /instM\(/);
-  assert.match(src, /mesh\(lotPaintGeometry\(lowDetail\).*decalOpts/, 'the lines are a decal: without the offset the asphalt draws over them');
+  const pull = re => +(src.match(re)?.[1] ?? 0);
+  const lines = pull(/mesh\(lotPaintGeometry\(lowDetail\).*decalOpts\((\d)\)/), asphalt = pull(/TEX\.mat\('asphalt'.*decalOpts\((\d)\)/);
+  assert.ok(asphalt > 0 && lines > asphalt, `the lines (${lines}) are pulled further forward than the asphalt (${asphalt}), or it draws over them`);
 });
 
 test('every car is in its own bay, on the tarmac, and faces the way it is parked', () => {

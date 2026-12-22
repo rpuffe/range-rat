@@ -64,6 +64,8 @@ export function buildCabinet(o) {
 
 // ---- standing signs ---------------------------------------------------------------------------------------------
 export const RIM = 0.12, DEPTH = 0.18, FACE_Z = DEPTH / 2 + 0.012;
+// The face is 12 mm off the board: from across the range the depth buffer mixes the two, and green flecks broke through.
+export const FACE_OFFSET = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
 
 // A sign facing +z whose face is w x h with its middle at height y. postX: the posts' offset (default near the edges).
 export function standParts({ w, h, y, frame = TOY.teal, post = TOY.cream, postX = w / 2 - 0.3, low = false }) {

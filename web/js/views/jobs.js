@@ -65,7 +65,7 @@ export default {
       onSnapshot(s, mine) {
         wire = mine ?? null;
         const live = s?.phase === 'shift' && !!mine?.r?.length, left = live ? mine.r.filter(x => !x[3]) : [], k = left.length ? JSON.stringify(left) : '';   // done jobs leave the screen (the pause card keeps them)
-        if (k !== hudKey) { hudKey = k; box.innerHTML = k ? listHtml({ ...mine, r: left }) : ''; box.classList.toggle('hidden', !k); }
+        if (k !== hudKey) { hudKey = k; box.innerHTML = k ? listHtml({ ...mine, r: left }) : ''; box.classList.toggle('hidden', !k); document.body.classList.toggle('jobs-up', !!k); }
         const paused = !doc.getElementById('pause')?.classList.contains('hidden');
         if (paused || panelOn) panel(paused);
         if (s?.phase === 'report') reportNow();

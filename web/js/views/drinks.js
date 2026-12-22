@@ -35,7 +35,7 @@ body.report-open #drinkbar { top: 2%; }
 #drinks .sheet h2 { font-size: 1.25em; }
 #drinks .take h2 { color: #ff8a7a; } #drinks .give h2 { color: #6fcf7c; }
 #drinks h1 { font-size: 2.4em; }
-.drinks-tally { margin: 0 auto; max-width: 30em; padding: 0.7em 1.6em; }
+.drinks-tally { padding: 0.7em 1.6em; }
 .drinks-tally h3 { margin: 0 0 0.3em; }
 .drinks-tally p span { color: var(--dim); }
 `;
@@ -161,7 +161,7 @@ export default {
 
     // ---- the report's tally -----------------------------------------------------------------------------------
     const tallyEl = doc.createElement('div'); tallyEl.className = 'sheet drinks-tally hidden';
-    $('report')?.querySelector(':scope > .row')?.before(tallyEl);
+    $('report-left')?.append(tallyEl);   // inside the columns, so the auto-fit shrinks it with the rest
     function drawTally(rows, show) {
       const key = show ? JSON.stringify(rows) : '';
       if (key === tallyKey) return;

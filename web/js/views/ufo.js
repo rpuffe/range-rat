@@ -11,6 +11,7 @@
 //   - with Reduce Motion, or in a headset, the view is never moved: it goes to black in the beam and comes back on the
 //     ground at the back fence. The black is a small sphere round the eye, so a headset shows it too.
 // main.js is untouched: the lift is this view's camera() hook, the hold is capturing().
+import { stackTop, ORDER } from '../topstack.js';
 import * as THREE from 'three';
 import * as SET from '../settings.js';
 import { money } from '../sim.js';
@@ -50,8 +51,8 @@ export default {
       if (!text) { chip?.remove(); chip = null; return; }
       if (!chip) {
         chip = document.createElement('div'); chip.id = 'ufo-claim';
-        chip.style.cssText = 'position:fixed;left:50%;top:13%;transform:translateX(-50%);padding:.35em .9em;border-radius:1em;background:#fbf1dc;color:#2a1d1b;font-weight:700;letter-spacing:.04em;box-shadow:0 2px 0 #2a1d1b55;pointer-events:none;white-space:nowrap';
-        (document.getElementById('hud') ?? document.body).append(chip);
+        chip.style.cssText = 'padding:.35em .9em;border-radius:1em;background:#fbf1dc;color:#2a1d1b;font-weight:700;letter-spacing:.04em;box-shadow:0 2px 0 #2a1d1b55;pointer-events:none;white-space:nowrap';
+        stackTop(chip, ORDER.claim);
       }
       chip.textContent = text;
     }

@@ -6,13 +6,15 @@
 import { BADGE_BY_ID } from './badgerules.js';
 import { shortMoney } from './bvtext.js';
 
+import { singular } from './awards.js';
+
 const num = v => (Number.isFinite(+v) ? +v : 0);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 // The ledger award's number (crew.mjs ledger(): [title, shift key]) in words: "212 balls banked".
 const AWARD_WORDS = { banked: 'balls banked', knockdowns: 'times flat', dived: 'dives', cooked: 'portions cooked', scrubbed: 'balls scrubbed',
   hosed: 'sprays and cleans', pings: 'cart pings', mowed: 'times mown down', lastOrders: 'last orders filled', targets: 'TARGETs landed' };
-export const awardLine = (key, n) => (AWARD_WORDS[key] && num(n) > 0 ? `${num(n).toLocaleString('en-US')} ${AWARD_WORDS[key]}` : '');
+export const awardLine = (key, n) => (AWARD_WORDS[key] && num(n) > 0 ? singular(`${num(n).toLocaleString('en-US')} ${AWARD_WORDS[key]}`) : '');
 
 // rats: [{ id, name, color, spent, bought, runSpent, runBought, award, awardLine, badges: [{ id, n }], banked }]
 // (spent / bought: today, the shop's day; badges: the leader badges held at the bell, in BADGES order).

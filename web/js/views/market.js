@@ -2,6 +2,7 @@
 // HTML only: one card (the board), one strip (the ticker), one sheet on the report (the settlement) and two buttons.
 // No meshes and no draw calls. Nothing is written to the page per frame: the board is redrawn when the server's
 // books change, the ticker when a market resolves, and the closing clock once a second while the board is open.
+import { stackTop, ORDER } from '../topstack.js';
 import { MKT, BY_ID, COPY, textOf, quip } from '../market/rules.js';
 import { BTN } from '../pad.js';
 import { money } from '../sim.js';
@@ -25,13 +26,13 @@ const CSS = `
 #market .mk-row.res-yes .mk-y, #market .mk-row.res-no .mk-n { opacity: 1; background: #6fcf7c; color: #10261a; }
 #market .mk-foot { font-size: 0.85em; color: var(--ink); }
 #market .mk-small { font-size: 0.68em; max-width: 60em; margin: 0 auto; }
-#mktick { position: fixed; z-index: 87; left: 50%; top: 15%; transform: translate(-50%, -0.6em); opacity: 0; transition: 0.25s; pointer-events: none; white-space: nowrap;
+#mktick { display: none; white-space: nowrap;
   max-width: 94vw; overflow: hidden; text-overflow: ellipsis; background: rgba(10, 16, 14, 0.93); border: 0.12em solid #8fe3a2; border-radius: 0.4em; padding: 0.3em 1em; color: #fff8ec; font-size: 0.95em; }
-#mktick.show { opacity: 1; transform: translate(-50%, 0); }
+#mktick.show { display: block; }
 #mktick b { color: #8fe3a2; letter-spacing: 0.06em; margin-right: 0.6em; }
 #mktick i { font-style: normal; font-weight: 800; margin-right: 0.5em; }
 #mktick .yes { color: #6fcf7c; } #mktick .no { color: #ff8a7a; } #mktick .void { color: #e8d6bd; }
-.mk-settle { margin: 0 auto; width: min(94vw, 40em); padding: 0.6em 1.4em; border-left: 0.3em solid #8fe3a2; }
+.mk-settle { padding: 0.6em 1.4em; border-left: 0.3em solid #8fe3a2; }
 .mk-settle h3 { margin: 0 0 0.25em; color: #8fe3a2; letter-spacing: 0.06em; }
 .mk-settle p { display: flex; justify-content: space-between; gap: 1em; margin: 0.12em 0; font-size: 0.9em; }
 .mk-settle p > span:last-child { white-space: nowrap; font-weight: 700; }
@@ -49,9 +50,9 @@ export default {
     const doc = document, $ = id => doc.getElementById(id);
     const style = doc.createElement('style'); style.textContent = CSS; doc.head.append(style);
     const card = $('market');
-    const tick = doc.createElement('div'); tick.id = 'mktick'; tick.setAttribute('role', 'status'); tick.setAttribute('aria-live', 'polite'); doc.body.append(tick);
+    const tick = doc.createElement('div'); tick.id = 'mktick'; tick.setAttribute('role', 'status'); tick.setAttribute('aria-live', 'polite'); stackTop(tick, ORDER.ticker);
     const settleEl = doc.createElement('div'); settleEl.className = 'sheet mk-settle hidden';
-    $('report')?.querySelector(':scope > .row')?.before(settleEl);
+    $('report-left')?.append(settleEl);   // inside the columns, so the auto-fit shrinks it with the rest
 
     let mine = null, phase = '', shiftT = 0, drawnV = -1, drawnOpen = -1, leftShown = -1, settleKey = '', queue = [], showing = 0, shown = false;
     const me = () => ctx.me.id;
@@ -135,7 +136,7 @@ export default {
       const derek = r.rows.some(x => x.audit) ? `<span class="mk-line">${esc(COPY.audit)} ${esc(COPY.auditThanks)}</span>`
         : r.derek != null ? `<span class="mk-line">${esc(COPY.clean[r.derek] ?? COPY.clean[0])}</span>` : '';
       settleEl.innerHTML = `<h3>${COPY.brand} · SETTLEMENT</h3>${rows}${who}${derek}
-  ${r.staked > 0 ? `<p class="mk-net"><span>Net on the day</span><span class="${cls(r.net)}">${signed(r.net)}</span></p>` : ''}<span class="mk-line">${esc(quip(r))}</span>`;
+  <p class="mk-net"><span>Net on the day</span><span class="${cls(r.net)}">${signed(r.net)}</span></p><span class="mk-line">${esc(quip(r))}</span>`;
     }
 
     return {
@@ -150,7 +151,7 @@ export default {
           else { const l = leftSecs(); if (l !== leftShown) { leftShown = l; const f = card.querySelector('.mk-foot'); if (f) f.textContent = footText(); } }
         }
         const r = mine?.r;
-        drawSettle(r, !!r && s.phase === 'report' && (r.staked > 0 || r.rows.length > 0));
+        drawSettle(r, !!r && s.phase === 'report' && r.staked > 0);
       },
       onEvent(e) {
         if (e.t !== 'market') return;

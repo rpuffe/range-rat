@@ -2,7 +2,7 @@
 // painted name board and the greenkeeper's tools. terrain.js bakes the plain walls, slab and lid this goes over, on
 // wayfinding.js MOWER_SHED_BOX, and mower.js hangs the rattling roller door in the doorway: keep the doorway clear.
 // One draw call, real bounds, nothing per frame, and no obstacle (the shed has never been one). Budgets are pinned in
-// test/shedkit.test.mjs.
+// test/lotkit.test.mjs.
 import * as THREE from 'three';
 import { mergeParts } from './boxmerge.js';
 import { sculpt } from './living/toykit.js';

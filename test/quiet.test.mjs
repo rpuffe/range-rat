@@ -45,3 +45,19 @@ test('the empty-basket line stays with one Rat until a few buckets are in', () =
   assert.equal(emptyBasketRat(c(2, p('a', 3)), true, at), null, 'nobody held it: only an empty basket starts it');
   assert.equal(emptyBasketRat(c(0, { ...p('a', 1), down: 2 }, p('b', 5)), true, at, 'a'), 'b');
 });
+
+test('the top-centre pieces share one column, in order', async () => {
+  const { stackTop, ORDER } = await import('../web/js/topstack.js');
+  const make = () => ({ style: {}, kids: [], append(k) { this.kids.push(k); } }), body = make();
+  const doc = { body, createElement: make, getElementById: id => body.kids.find(k => k.id === id) ?? null };
+  const label = stackTop(make(), ORDER.label, doc), clock = stackTop(make(), ORDER.clock, doc);
+  assert.equal(body.kids.length, 1); assert.deepEqual(body.kids[0].kids, [label, clock]);
+  assert.ok(+clock.style.order < +label.style.order);
+});
+
+test('an award counts one of something in the singular', async () => {
+  const { singular } = await import('../web/js/awards.js'), { awardLine } = await import('../web/js/beatrules.js');
+  assert.equal(singular('1 times flat'), '1 time flat'); assert.equal(singular('1 cart pings'), '1 cart ping');
+  assert.equal(singular('1 s of small talk'), '1 s of small talk'); assert.equal(singular('11 times flat'), '11 times flat');
+  assert.equal(awardLine('knockdowns', 1), '1 time flat'); assert.equal(awardLine('dived', 2), '2 dives');
+});

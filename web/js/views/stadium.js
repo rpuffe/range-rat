@@ -163,7 +163,7 @@ export default {
         return carryLine(n, req);   // C #11: 'Souvenirs ×2 → crowd rail' (≤ 8 words), or the lit section
       },
       amb: snap => (snap?.phase === 'shift' ? { crowd: ambFor(s) } : {}),
-      reportLines: () => ctx.crew?.()?.venue !== 3 ? [] : [`Crowd now ${Math.round(s * 100)}% ♥, ${laps} laps, ${knocks} knockdowns`],
+      reportLines: () => ctx.crew?.()?.venue !== 3 ? [] : [`Crowd now ${Math.round(s * 100)}% ♥, ${laps} lap${laps === 1 ? '' : 's'}, ${knocks} knockdown${knocks === 1 ? '' : 's'}`],
     };
   },
 };

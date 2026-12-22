@@ -79,12 +79,12 @@ export default {
       parts = { result, chipEls, limit };
     }
     function paintPanel(on) {
-      if (!on) { if (panel && panelKey !== 'off') { panel.style.display = 'none'; panelKey = 'off'; } return; }
+      if (!on) { if (panel && panelKey !== 'off') { panel.style.display = 'none'; panelKey = 'off'; document.body.classList.remove('slots-open'); } return; }
       const [staked, spins] = mine(), cap = capFor(stakes), why = block();
       const key = [line, lineGold, sel, stakes.join(), staked, spins, why === 'cap' || why === 'cash' ? why : '', spin?.by ?? ''].join('|');
       if (key === panelKey) return;
       if (!panel) buildPanel();
-      panelKey = key; panel.style.display = '';
+      panelKey = key; panel.style.display = ''; document.body.classList.add('slots-open');
       parts.result.textContent = line || (spin ? (spin.by === me.id ? 'The reels are turning.' : LINES.busy(ctx.nameOf(spin.by))) : '');
       parts.result.style.color = lineGold ? '#a8660a' : '';
       parts.chipEls.forEach((el, i) => { el.textContent = money(stakes[i]); el.style.background = i === sel ? '#f3b63a' : 'transparent'; el.style.opacity = i === sel ? '1' : '.55'; });

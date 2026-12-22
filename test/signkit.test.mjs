@@ -59,6 +59,7 @@ test('nothing stands in front of a sign, on either side', () => {
 test('a standing sign has a face each way, and neither is mirrored', () => {
   const g = twoFaces(2, 1), P = g.attributes.position, U = g.attributes.uv, N = g.attributes.normal;
   assert.equal(tris(g), 2 * 2);
+  assert.deepEqual([...new Set([...N.array].filter((_, i) => i % 3 === 2).map(Math.sign))].sort(), [-1, 1], 'one looks each way');
   for (let i = 0; i < P.count; i++) {
     const s = Math.sign(N.getZ(i));
     assert.equal(Math.sign(P.getZ(i)), s, 'on its own side');

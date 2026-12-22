@@ -14,7 +14,7 @@ import { standGeometry, fanMaterial, buildFans } from './stands.js';
 import { buildLift, lightYs, mastR } from './lift.js';
 import { deckGeometry, buildDividers } from './deckkit.js';
 import { mergeParts } from './boxmerge.js';
-import { standParts, twoFaces, paintLines, TOY } from './signkit.js';
+import { standParts, twoFaces, paintLines, TOY, FACE_OFFSET } from './signkit.js';
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
 
 export const SIGN_TEXT = [
@@ -259,7 +259,7 @@ export function createVenues(scene, { low = () => false } = {}) {
     paintLines(x, c.width, [[text, c.height / 2 + 3, Math.round(c.height * 0.62), '#fbf1dc']]);
     TEX.signFinish(x, c.width, c.height, { screws: false });
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-    const face = new THREE.Mesh(twoFaces(w, h), new THREE.MeshBasicMaterial({ map: tex })); face.position.y = y;
+    const face = new THREE.Mesh(twoFaces(w, h), new THREE.MeshBasicMaterial({ map: tex, ...FACE_OFFSET })); face.position.y = y;
     sg.add(new THREE.Mesh(mergeParts(standParts({ w, h, y, frame, low: low() })), lambert(0xffffff, { vertexColors: true })), tagSign(face, id));
     sg.position.set(at[0], 0, at[1]); sg.rotation.y = yawOf(SIGN_BY_ID[id].normal);
     return sg;
