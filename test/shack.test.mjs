@@ -440,10 +440,10 @@ test('actions are rate limited and need you inside', () => {
 });
 
 test('hostile input: unknown kinds get no clock, a Rat named __proto__ pollutes nothing, the book stays small', () => {
-  const { crew, rats: [p, evil], clock, act, st, goIn } = crewWith({ careerByName: Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`R${i}`, { banked: 1, cash: 1, knockdowns: 0, days: i }])) }, { names: ['Pat', '__proto__'] });
+  const { crew, rats: [p, evil], clock, act, st, goIn } = crewWith({ careerByName: Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`R${i}`, { banked: 1, cash: 1, knockdowns: 0, days: i }])) }, { names: ['Pat', 'Evil'] });
   for (let i = 0; i < 200; i++) { clock.t += 5; crew.input(p, { a: Array.from({ length: 8 }, (_, k) => ({ t: 'shack', k: `junk${i}-${k}-${'x'.repeat(500)}` })) }); }
   assert.ok(st().clock.size <= 2, `the clock map holds ${st().clock.size} keys after 1,600 junk kinds`);
-  assert.equal(evil.name, '__proto__');
+  evil.name = '__proto__';   // cleanName no longer lets this in; the module holds up anyway
   goIn(evil);
   assert.ok(st().in.has(evil.id));
   act(evil, { k: 'score', g: 'darts', n: 150 });

@@ -391,7 +391,8 @@ test('the dragon market resolves on the growl, before anyone can buy the side it
   assert.equal(crew.cash, cash, 'too late');
 });
 test('a Rat named like an object key trades like anyone else and touches nothing', () => {
-  const { crew, rats: [a, b], act, st, snap } = crewWith({}, { names: ['__proto__', 'constructor'] });
+  const { crew, rats: [a, b], act, st, snap } = crewWith({}, { names: ['A', 'B'] });
+  a.name = '__proto__'; b.name = 'constructor';   // cleanName no longer lets these in; the module holds up anyway
   act(a, 'fries'); act(b, 'fries'); act(a, 'fhi', 'n');
   assert.equal(crew.cash, 94000);
   assert.equal(st().used.__proto__, 2); assert.equal(st().used.constructor, 1);
