@@ -166,7 +166,7 @@ export default {
     if (!here(crew)) return;
     for (const e of st.balls) {
       if (e.st === 'held') bankLounger(crew, st, e, e.by);
-      else if (out(e)) { crew.balls.delete(e.id); e.st = 'lapsed'; st.lapsed++; }
+      else if (out(e)) { crew.balls.delete(e.id); crew.events.push({ t: 'gone', id: e.id }); e.st = 'lapsed'; st.lapsed++; }
     }
     st.held = {}; st.live = null;
   },

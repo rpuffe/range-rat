@@ -848,7 +848,7 @@ function onEvent(e) {
       if (e.by !== me.id) feed(`${nameOf(e.by)} opened the chest`);
       break;
     }
-    case 'check': if (e.by !== me.id) feed(`${nameOf(e.by)} is rolling for the chest`); break;   // fb4 chest
+    case 'chestcheck': if (e.by !== me.id) feed(`${nameOf(e.by)} is rolling for the chest`); break;   // fb4 chest
     case 'gasp':
       SFX.bonk();
       if (e.id === me.id) { me.placed = false; toast('Out of air! Your bag spilled.', 3); }   // the server put us on the dock: take its position

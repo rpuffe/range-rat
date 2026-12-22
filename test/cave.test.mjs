@@ -186,7 +186,7 @@ test('fb4 chest: the check is the server\'s; air pauses for divers; a mate cheer
   act(crew, a, { t: 'chest' });
   const chk = crew.cave.check;
   assert.ok(chk && chk.first && chk.by === a.id && chk.party.length === 5);
-  assert.equal(crew.flush().ev.filter(e => e.t === 'check').length, 1);
+  assert.equal(crew.flush().ev.filter(e => e.t === 'chestcheck').length, 1);
   act(crew, b, { t: 'chest' }); assert.equal(crew.cave.check, chk, 'one check at a time');
   const airA = a.air = 5, airB = b.air = 3;
   for (let i = 0; i < 100; i++) step(0.1);   // 10 s: longer than a 5 s tank

@@ -2,7 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Crew, cleanName } from '../server/crew.mjs';
-import { SIM, POND } from '../web/js/sim.js';
+import { SIM, POND, BAYS } from '../web/js/sim.js';
+import { readFileSync } from 'node:fs';
+import tourney from '../server/venues/tourney.mjs';
+import goldrush from '../server/venues/goldrush.mjs';
+import happyhour from '../server/venues/happyhour.mjs';
 
 function mk(save, names = ['A']) {
   const clock = { t: 1e6 };
@@ -201,4 +205,50 @@ test('MOW-E hitting a Rat whose armour holds is not a run-over', () => {
   };
   for (const up of [{}, { hardhat: 1, mattress: 1, suit: 1 }]) { const r = hit(up); assert.equal(r.ran, r.falls); assert.equal(r.mowed, r.falls); }
   assert.ok(hit({}).falls > 0, 'the control: he does flatten a bare Rat');
+});
+
+test('no two handlers in the event list share a name: the second one would never run', () => {
+  const src = readFileSync(new URL('../web/js/main.js', import.meta.url), 'utf8');
+  const at = src.indexOf('switch (e.t) {'); assert.ok(at > 0);
+  const body = src.slice(at, src.indexOf('\nfunction ', at));
+  const names = [...body.matchAll(/^ {4}((?:case '[^']+':\s*)+)/gm)].flatMap(m => [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]));
+  assert.ok(names.length > 60, `${names.length} handlers found`);
+  assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
+});
+
+// What a client draws, built only from what the server sends.
+const drawn = (list, crew) => { for (const e of crew.flush().ev) { if (e.t === 'spawn') list.add(e.id); else if (e.t === 'gone') list.delete(e.id); } return list; };
+
+test('balls MOW-E dropped that nobody picked up leave every screen at the bell', () => {
+  const { crew } = mk({ day: 7, venue: 1, venueDay: 2 });
+  crew.startShift(); const list = drawn(new Set(), crew);
+  for (let i = 0; i < 5; i++) crew.addBall({ x: i, y: 0, z: -40, vx: 0, vy: 0, vz: 0, kind: 'range', mul: 2, mowe: true });
+  drawn(list, crew); crew.moweBell(); drawn(list, crew);
+  assert.deepEqual([...list].filter(id => !crew.balls.has(id)), []);
+});
+
+for (const [name, mod] of [['tourney', tourney], ['goldrush', goldrush], ['happyhour', happyhour]]) {
+  test(`${name}: a ball still out at the bell leaves every screen`, () => {
+    for (const venue of [0, 1, 2, 3, 4, 5]) {
+      const { crew } = mk({ day: 12, venue, venueDay: 2 });
+      crew.startShift(); const list = drawn(new Set(), crew);
+      const b = crew.addBall({ x: 0, y: 0, z: -40, vx: 0, vy: 0, vz: 0, kind: 'range' });
+      drawn(list, crew);
+      mod.endShift(crew, { balls: [{ id: b.id, st: 'out', x: 0, z: -40 }], held: {}, claimed: 0, lapsed: 0 });
+      drawn(list, crew);
+      assert.equal(list.has(b.id), crew.balls.has(b.id), `venue ${venue}`);
+    }
+  });
+}
+
+test('a swing with no room left on the range keeps the ball in the pocket', () => {
+  const { crew, clock, rats: [a] } = mk({ day: 5 });
+  crew.startShift(); crew.phase = 'shift';
+  a.x = BAYS[0].x; a.z = BAYS[0].z; a.pocket = 4; a.pocketW = 4; a.swungAt = 0; clock.t += 5000;
+  while (crew.addBall({ x: 0, y: 0, z: -40, vx: 0, vy: 0, vz: 0, kind: 'range' }));
+  assert.equal(crew.swing(a, { yaw: 0, pitch: 0.5, power: 1 }), false);
+  assert.equal(a.pocket, 4);
+  crew.balls.delete([...crew.balls.keys()][0]);
+  assert.equal(crew.swing(a, { yaw: 0, pitch: 0.5, power: 1 }), true);
+  assert.equal(a.pocket, 3);
 });

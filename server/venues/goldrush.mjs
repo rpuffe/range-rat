@@ -178,7 +178,7 @@ export default {
     if (!here(crew)) return;
     for (const e of st.balls) {
       if (e.st === 'held') bankGold(crew, st, e, e.by);
-      else if (out(e)) { crew.balls.delete(e.id); e.st = 'claimed'; st.claimed++; }
+      else if (out(e)) { crew.balls.delete(e.id); crew.events.push({ t: 'gone', id: e.id }); e.st = 'claimed'; st.claimed++; }
     }
     st.held = {};
   },

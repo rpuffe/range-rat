@@ -212,7 +212,7 @@ export default {
     if (crew.venue !== 1) return;
     for (const e of st.balls) {
       if (e.st === 'held') bankMember(crew, st, e, e.by);
-      else if (e.st === 'out' || e.st === 'air') { crew.balls.delete(e.id); e.st = 'claimed'; st.claimed++; }
+      else if (e.st === 'out' || e.st === 'air') { crew.balls.delete(e.id); crew.events.push({ t: 'gone', id: e.id }); e.st = 'claimed'; st.claimed++; }
     }
     st.held = {};
   },

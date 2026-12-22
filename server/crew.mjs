@@ -1323,7 +1323,7 @@ export class Crew {
     // fb-golf: carrying balls, you hit those (Hit the Cart, TARGETs). Empty-handed you just swing: a free range ball
     // (b.free) that is gone where it lands and can only pay the small accuracy bonus (rangeShot).
     const free = p.pocket <= 0;
-    if (free && this.balls.size >= SIM.MAX_BALLS) return false;
+    if (this.balls.size >= SIM.MAX_BALLS) return false;   // no room for it out there: keep it in the pocket
     if (!free) { p.pocket--; p.pocketW = Math.max(0, (p.pocketW ?? 1) - 1); }
     p.swungAt = now;
     this.stats.swings++;
@@ -2038,7 +2038,7 @@ export class Crew {
     const rng = seeded((this.treasureSeed ^ Math.imul(this.day | 0, 7919) ^ Math.imul(this.caveChests + 1, 104729)) + 29);
     this.cave.check = newCheck({ seq: ++this.checkSeq, by: p.id, first: this.caveChests === 0, opened: this.caveChests, rng, now: this.now() / 1000 });
     this.cave.checkRng = rng;
-    this.events.push({ t: 'check', by: p.id, seq: this.checkSeq });
+    this.events.push({ t: 'chestcheck', by: p.id, seq: this.checkSeq });
     this.dirty = true;
     return true;
   }
@@ -2385,7 +2385,7 @@ export class Crew {
   // the report never punish a crew for cheering.
   moweBell() {
     let n = 0, w = 0;
-    for (const b of this.balls.values()) if (b.mowe && !b.sunk) { n++; w += this.moweWeigh(b) / BOSS.PAYX; this.balls.delete(b.id); }
+    for (const b of this.balls.values()) if (b.mowe && !b.sunk) { n++; w += this.moweWeigh(b) / BOSS.PAYX; this.balls.delete(b.id); this.events.push({ t: 'gone', id: b.id }); }
     if (n > 0) this.bank(n, null, 'mowe', w, 1, { mowe: true });
   }
   // Round 12 #5d: the whistle at the MOW-E post (once a shift): a bonus pass to the richest spot now (or right after
