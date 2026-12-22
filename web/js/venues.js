@@ -13,6 +13,8 @@ import { LINE_Z } from './bays.js';   // the mat line's z (the Club's awning and
 import { standGeometry, fanMaterial, buildFans } from './stands.js';
 import { buildLift, lightYs, mastR } from './lift.js';
 import { deckGeometry, buildDividers } from './deckkit.js';
+import { mergeParts } from './boxmerge.js';
+import { standParts, twoFaces, paintLines, TOY } from './signkit.js';
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
 
 export const SIGN_TEXT = [
@@ -219,11 +221,7 @@ export function createVenues(scene, { low = () => false } = {}) {
       const flagsM = []; for (let z = -250; z <= 0; z += 50) for (const sd of [-1, 1]) flagsM.push([sd * 125, 1.55, z, 0.05, 0.18, 0.28]);
       g.add(boxes(flagsM, lambert(0xd33)));
       // COUNTY LINE sign (faces +x, readable from the field edge)
-      const sg = new THREE.Group();
-      sg.add(box(0.15, 3, 0.15, lambert(0x6b5a45), 0, 1.5, -1.4)); sg.add(box(0.15, 3, 0.15, lambert(0x6b5a45), 0, 1.5, 1.4));
-      const pl = textPlane('COUNTY LINE', 3.2, 1.0, '#1d4d2f', '#fff8ec', 34, false);
-      pl.rotation.y = yawOf(SIGN_BY_ID.county.normal); pl.position.set(0.1, 2.6, 0); sg.add(tagSign(pl, 'county'));
-      sg.position.set(-119, 0, -30); g.add(sg);
+      g.add(standSign('county', 'COUNTY LINE', { w: 3.2, h: 1.0, y: 2.6, frame: TOY.cream, bg: '#16604f', at: [-119, -30] }));
     },
     orbital() {
       // The Lift (MAP.LIFT, beside the Mower Shed): a 2.6 m platform, the tower just behind it (+z), and the car,
@@ -250,12 +248,22 @@ export function createVenues(scene, { low = () => false } = {}) {
     },
     endless() {
       const g = grp('endless');
-      g.add(box(0.08, 1.2, 0.08, lambert(0x6b5a45), 10, 0.6, 11));
-      const pl = textPlane('FOR SALE', 1.2, 0.6, '#c62828', '#ffffff', 40, false);
-      pl.position.set(10, 1.3, 11); pl.rotation.y = yawOf(SIGN_BY_ID.forsale.normal); g.add(tagSign(pl, 'forsale'));
-      g.add(box(0.1, 1.2, 0.1, lambert(0x6b5a45), 10.5, 0.6, 11));
+      g.add(standSign('forsale', 'FOR SALE', { w: 1.2, h: 0.6, y: 1.3, frame: TOY.cream, bg: '#e04e37', at: [10, 11] }));
     },
   };
+
+  // A framed sign on two posts that reads from both sides (signkit.js): the frame and the face, two draw calls.
+  function standSign(id, text, { w, h, y, frame, bg, at }) {
+    const sg = new THREE.Group(), c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w);
+    const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height);
+    paintLines(x, c.width, [[text, c.height / 2 + 3, Math.round(c.height * 0.62), '#fbf1dc']]);
+    TEX.signFinish(x, c.width, c.height, { screws: false });
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const face = new THREE.Mesh(twoFaces(w, h), new THREE.MeshBasicMaterial({ map: tex })); face.position.y = y;
+    sg.add(new THREE.Mesh(mergeParts(standParts({ w, h, y, frame, low: low() })), lambert(0xffffff, { vertexColors: true })), tagSign(face, id));
+    sg.position.set(at[0], 0, at[1]); sg.rotation.y = yawOf(SIGN_BY_ID[id].normal);
+    return sg;
+  }
 
   function ensure(name) { if (!built[name]) { built[name] = true; builders[name](); } }
   // Textures and preloading (prewarm.js): build every venue's group now, hidden, so its shaders compile and its

@@ -87,9 +87,9 @@ export default {
       standBand.position.set(SIM.STAND.x, 0.8, SIM.STAND.z);
       ctx.scene.add(standBand);
       if (ctx.board?.attach) {
-        const { BW, BOTTOM } = ctx.board.dims;
-        boardTrim = new THREE.Mesh(stripes(BW + 0.2, 0.24, 0.14, colors, 'x'), paintMat);   // under the frame
-        boardTrim.position.set(0, BOTTOM - 0.22, 0);
+        const { BW, BOTTOM, RIM } = ctx.board.dims;
+        boardTrim = new THREE.Mesh(stripes(BW, 0.24, 0.2, colors, 'x'), paintMat);   // under the cabinet
+        boardTrim.position.set(0, BOTTOM - RIM - 0.12, 0);
         ctx.board.attach(boardTrim);
         ctx.board.frameColor(new THREE.Color(colors[0]).getHex());
       }
