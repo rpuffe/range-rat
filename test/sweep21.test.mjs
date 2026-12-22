@@ -59,7 +59,7 @@ test('the last unsigned Rat leaving completes the promotion', () => {
 test('a blink in the unsigned Rat\'s stream neither starts the day nor signs for them', () => {
   const { crew, rats: [a, b], run } = readyToSign();
   crew.input(a, { a: [{ t: 'sign', on: true }, { t: 'start' }] });
-  run(5); crew.disconnect(b); run(0.2); crew.connect(b); run(3);
+  run(25); crew.disconnect(b); run(0.2); crew.connect(b); run(3);   // past the 20 s Ready timer, which the signatures hold
   assert.equal(crew.phase, 'report'); assert.equal(crew.venue, 0);
   crew.input(b, { a: [{ t: 'sign', on: true }] });
   assert.equal(crew.venue, 1);
