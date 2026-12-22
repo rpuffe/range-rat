@@ -377,7 +377,9 @@ beam, rail and stairs into one mesh. The floor stays its own mesh in
 dividers are one InstancedMesh of a small merged panel, and
 `live.setBays` still sets its count. Keep the bay openings clear between
 the low rail and the beam. The budgets are pinned in
-`test/deckkit.test.mjs`.
+`test/deckkit.test.mjs`. The panels on the stairs' sides (`stairSide`) are
+flat faces inside the treads' overhang, so the stairs are no wider. Low
+gets fewer of them.
 
 ## The washer's nozzles
 
@@ -517,6 +519,34 @@ cabinet open: the promotion reveal looks through it.
 Auto gets the low build. The name plate hangs at `PLINTH.PLATE_Y` on the
 plinth's flat front face. The budgets for both are pinned in
 `test/jumbokit.test.mjs`.
+
+## The car park and the Mower Shed
+
+`web/js/lotkit.js` builds the car park as two draws: the paint (bay lines,
+arrows, the cars' shade) and everything that stands up (six cars, kerbs,
+wheel stops, cones, the P sign). Keep the paint a decal with a stronger
+offset than the asphalt's in `scenery.js`. Without it the asphalt draws over
+the lines, which is how they went missing before. Add a car with a row in
+`CARS`, or a shape with a row in `KIND`. The customers' path and the walk to
+the cars at the bell cross the lot, so nothing taller than the kerb may stand
+on them. The living moments use the aisle too.
+
+`web/js/shedkit.js` is one mesh laid over the plain shed that `terrain.js`
+bakes on `MOWER_SHED_BOX`. Its loft hangs past the walls to hide the old lid.
+Keep the doorway and the middle of the floor clear: MOW-E starts there and
+`mower.js` hangs its rattling door in the opening. Nothing in either kit is an
+obstacle.
+
+Both use `web/js/toyparts.js`: flat panels, panes laid on a leaning face, and
+block letters (`lettering`) for a sign with no texture and no draw call of its
+own. The old cars' 72 random draws are still burned in `scenery.js`, so the
+flowers and birds keep their places. The budgets are pinned in
+`test/lotkit.test.mjs`.
+
+`node scripts/scenery-check.mjs --shots <dir>` pictures all three pieces from
+fixed spots and prints the cost of each view (`--ua xbox --graphics auto` for
+the Xbox build, `--dusk <file>` for the real walk to the cars). Run it through
+a symlink, as for `ratsq-check.mjs`.
 
 ## The downrange targets and yardage boards
 
@@ -906,3 +936,19 @@ server.
 - A save taken mid-shift stores the day as not yet played, so a restart replays it. Anything paid or drawn during a day
   must be safe to meet twice.
 - Names are used as object keys. `cleanName` rewrites the ones that are properties of every object (`constructor`).
+
+## Signs and boards
+
+`web/js/signkit.js` holds the toy frames: the Ball Value board's cabinet (`board.js`) and the standing signs (POND in
+`terrain.js`, COUNTY LINE and FOR SALE in `venues.js`, LINKED GUTTERS in `views/upgrades.js`). A frame and its posts are
+one vertex-coloured mesh. A standing sign's face is `twoFaces`, one quad a side, so it reads from behind too: never use
+one DoubleSide plane for words, because its back is mirrored. Posts end inside or under the board, never in front of it.
+
+Write words with `paintLines`, which shrinks a line until it clears the margin. The Ball Value board's two posts stand
+as a pair under its middle: further out, one runs through the silo and the other through `FILL_POINT`, where a Rat
+fills the baskets. `frameColor` paints the cabinet only (the endless crew's colour). Graphics Low and Xbox Auto build
+fewer segments. The budgets are pinned in `test/signkit.test.mjs`.
+
+`node scripts/boards-check.mjs --shots <dir> --presets muni3,endless` pictures every sign in `signs.js` from both sides
+and prints what the framed ones cost to draw. Run it through a symlink, as for `ratsq-check.mjs`. Crewmates' name tags
+draw through everything, so small white dashes on a sign are a Rat far behind it.

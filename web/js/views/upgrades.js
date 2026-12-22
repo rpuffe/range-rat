@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { mergeParts } from '../boxmerge.js';
 import { winchParts } from '../lift.js';
+import { standParts, paintGutters, paintLines, FACE_Z } from '../signkit.js';
 import { MAP } from '../map.js';
 import { TUBE } from '../dive.js';
 import { POND } from '../sim.js';
@@ -24,9 +25,9 @@ import { cabinTier } from '../cabin.js';
 
 const CYAN = 0x2ad4ff, RED = 0xd23a2a, GREEN = 0x2e9e57, YELLOW = 0xf2c230, STEEL = 0x8b939c, DARK = 0x2a2d33, WHITE = 0xf4f1e8;
 
-// The label atlas: one row per label (text, background, ink).
+// The label atlas: one row per label (text, background, ink). LINKED GUTTERS is a picture (signkit.js), two rows high.
 const LABELS = [
-  ['LINKED GUTTERS', '#1590c0', '#ffffff'],
+  ['LINKED GUTTERS', '#1590c0', '#ffffff', 2],
   ['FHI · BALL TUBE', '#c0392b', '#fff8ec'],
   ['POND PUMP', '#1d7a43', '#ffffff'],
   ['HIT MORE BALLS!', '#f2c230', '#1a1a1a'],
@@ -40,18 +41,18 @@ const LABELS = [
 ];
 const L = Object.fromEntries(['GUTTERS', 'TUBE', 'PUMP', 'AD', 'RADIO', 'BLIMP', 'CHARGE', 'SERVICE', 'PEELER', 'CONVEYOR', 'WINCH'].map((k, i) => [k, i]));
 
+const ROWS = LABELS.reduce((n, l) => n + (l[3] ?? 1), 0), ROW0 = LABELS.map((_, i) => LABELS.slice(0, i).reduce((n, l) => n + (l[3] ?? 1), 0));
+
 function atlas(low) {
-  const W = low ? 256 : 512, H = (low ? 32 : 64) * LABELS.length, row = H / LABELS.length;
+  const row = low ? 32 : 64, W = row * 8, H = row * ROWS;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
   LABELS.forEach(([text, bg, ink], i) => {
-    const y = i * row;
+    const y = ROW0[i] * row;
+    if (i === L.GUTTERS) { paintGutters(g, y, W, 2 * row); return; }
     g.fillStyle = bg; g.fillRect(0, y, W, row);
     g.strokeStyle = ink; g.lineWidth = Math.max(2, row / 16); g.strokeRect(g.lineWidth, y + g.lineWidth, W - 2 * g.lineWidth, row - 2 * g.lineWidth);
-    g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
-    let px = Math.round(row * 0.56); g.font = `900 ${px}px system-ui, sans-serif`;
-    while (g.measureText(text).width > W * 0.9 && px > 8) { px -= 2; g.font = `900 ${px}px system-ui, sans-serif`; }
-    g.fillText(text, W / 2, y + row / 2 + 1);
+    paintLines(g, W, [[text, y + row / 2 + 1, Math.round(row * 0.56), ink]]);
   });
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 2;
   return tex;
@@ -59,9 +60,9 @@ function atlas(low) {
 
 // Label quads in one geometry: [row, x, y, z, w, h, yaw]. yaw 0 faces +z (toward the road); Math.PI faces -z (the field).
 function labelGeo(list) {
-  const pos = [], uv = [], idx = [], n = LABELS.length;
+  const pos = [], uv = [], idx = [];
   list.forEach(([row, x, y, z, w, h, yaw], k) => {
-    const c = Math.cos(yaw), s = Math.sin(yaw), v0 = 1 - (row + 1) / n, v1 = 1 - row / n;
+    const c = Math.cos(yaw), s = Math.sin(yaw), v0 = 1 - (ROW0[row] + (LABELS[row][3] ?? 1)) / ROWS, v1 = 1 - ROW0[row] / ROWS;
     for (const [lx, ly, u, v] of [[-w / 2, -h / 2, 0, v0], [w / 2, -h / 2, 1, v0], [w / 2, h / 2, 1, v1], [-w / 2, h / 2, 0, v1]]) {
       pos.push(x + lx * c, y + ly, z - lx * s); uv.push(u, v);
     }
@@ -85,7 +86,7 @@ const G = (g, x, y, z, color, o = {}) => ({ g, x, y, z, color, ...o });
 
 // What each (row, tier) builds: { parts: [...mergeParts parts], labels: [...labelGeo rows] }.
 const BUILD = {
-  'gutters:1'() {
+  'gutters:1'(low) {
     const parts = [], labels = [], bw = MAP.BOWLS;
     for (let i = 0; i + 1 < bw.length; i++) parts.push(rod({ x: bw[i].x, y: 0.3, z: bw[i].z }, { x: bw[i + 1].x, y: 0.3, z: bw[i + 1].z }, 0.32, CYAN));
     for (const b of bw) {
@@ -93,8 +94,8 @@ const BUILD = {
       parts.push(G(new THREE.CylinderGeometry(0.34, 0.34, 2.6, 10), b.x, 1.3, b.z, CYAN));   // a sleeve on the 10 m pin: reads from the bays
     }
     const s = SPOTS.GUTTER_SIGN;
-    parts.push(B(0.12, 2.0, 0.12, s.x - 1.5, 1.0, s.z, DARK), B(0.12, 2.0, 0.12, s.x + 1.5, 1.0, s.z, DARK), B(3.3, 0.9, 0.08, s.x, 1.7, s.z - 0.05, DARK));
-    labels.push([L.GUTTERS, s.x, 1.7, s.z, 3.2, 0.8, 0]);
+    parts.push(...standParts({ w: 3.2, h: 0.8, y: 1.7, low }).map(p => ({ ...p, x: (p.x ?? 0) + s.x, z: s.z })));
+    for (const k of [1, -1]) labels.push([L.GUTTERS, s.x, 1.7, s.z + k * FACE_Z, 3.2, 0.8, k > 0 ? 0 : Math.PI]);   // read from the bays and from downrange
     return { parts, labels };
   },
   'pond:1'() {
@@ -193,7 +194,7 @@ export default {
     let labelMat = null;
     const built = new Map();   // 'row:tier' -> Group
     const build = key => {
-      const { parts, labels } = BUILD[key]();
+      const { parts, labels } = BUILD[key](low);
       const g = new THREE.Group(); g.name = 'upgrades.' + key;
       const m = new THREE.Mesh(mergeParts(parts), mat); m.castShadow = !low; g.add(m);
       if (labels?.length) {

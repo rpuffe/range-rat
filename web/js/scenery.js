@@ -13,6 +13,8 @@ import { WALK_Z } from './bays.js';
 import { mergeParts } from './boxmerge.js';
 import { YARD_BOARD, boardFrameParts, paintBoard } from './targetkit.js';
 import { FENCE, FENCE_RUNS, fenceXs } from './spruce.js';
+import { lotGeometry, lotPaintGeometry } from './lotkit.js';
+import { shedGeometry } from './shedkit.js';
 import { evergreen, leafyCrown, parkHills } from './park.js';
 import { treeSpots } from './treespots.js';   // fb4-polish: where the trees stand   // map review R9: the fence's gaps and stretches, one copy
 
@@ -76,7 +78,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
 
   // Shared materials
   const woodDark = TEX.mat('wood', 0x6b5a45, { world: 1 });
-  const white = lambert(0xffffff);
+  const toyPaint = lambert(0xffffff, { vertexColors: true, emissive: 0x2a2319 });   // the merged toy kits (lotkit.js, shedkit.js)
 
   function canvasTex(w, h, draw) {
     const c = document.createElement('canvas');
@@ -232,47 +234,11 @@ export function createScenery(scene, { lowDetail = false } = {}) {
   // ---------- 4. Parking lot and entrance ----------
   {
     mesh(new THREE.PlaneGeometry(36, 22).rotateX(-Math.PI / 2), TEX.mat('asphalt', 0x3a3d42, { world: 3, mode: 'top', ...decalOpts(2) }), -10, 0.01, 31);
-    // bay lines (skip the two beside the walkway stall at x -3)
-    const lines = [];
-    for (let x = -25.5; x <= 7.6; x += 3) {
-      if (Math.abs(x + 4.5) < 0.1 || Math.abs(x + 1.5) < 0.1) { lines.push({ p: [x, 0.02, 38.75], s: [0.12, 1, 5.5] }); continue; }
-      lines.push({ p: [x, 0.02, 23.75], s: [0.12, 1, 5.5] });
-      lines.push({ p: [x, 0.02, 38.75], s: [0.12, 1, 5.5] });
-    }
-    inst(new THREE.BoxGeometry(1, 0.02, 1), lambert(0xe9e6dc), lines);
-
-    // cars
-    const cars = [
-      [-24, 23.8, Math.PI, 0xc0392b], [-18, 23.8, Math.PI, 0x2f6fb5], [3, 23.8, Math.PI, 0xe0b43a],
-      [-15, 38.7, 0, 0xdadada], [-12, 38.7, 0, 0x3b7a4a], [-6, 38.7, 0, 0x6a4a8a],
-    ];
-    const bodies = [], cabins = [], wheels = [];
-    const M = new THREE.Matrix4(), L = new THREE.Matrix4(), P = new THREE.Matrix4();
-    const bodyM = [], cabinM = [], wheelM = [], bodyC = [];
-    const place = (arr, car, lx, ly, lz, sx = 1, sy = 1, sz = 1, rz = 0) => {
-      const [cx, cz, yaw] = car;
-      M.makeRotationY(yaw + R(-0.03, 0.03));
-      M.setPosition(cx + R(-0.12, 0.12), 0, cz);
-      dummy.position.set(lx, ly, lz); dummy.rotation.set(0, 0, rz); dummy.scale.set(sx, sy, sz); dummy.updateMatrix();
-      L.copy(dummy.matrix);
-      P.multiplyMatrices(M, L);
-      arr.push(P.clone());
-    };
-    for (const car of cars) {
-      place(bodyM, car, 0, 0.55, 0); bodyC.push(car[3]);
-      place(cabinM, car, 0, 1.17, -0.2);
-      for (const [wx, wz] of [[-0.9, -1.4], [0.9, -1.4], [-0.9, 1.4], [0.9, 1.4]]) place(wheelM, car, wx, 0.33, wz, 1, 1, 1, Math.PI / 2);
-    }
-    const instM = (geo, mat, mats, colors, shadow) => {
-      const m = new THREE.InstancedMesh(geo, mat, mats.length);
-      mats.forEach((mm, i) => { m.setMatrixAt(i, mm); if (colors) m.setColorAt(i, tmpColor.set(colors[i])); });
-      m.instanceMatrix.needsUpdate = true; m.frustumCulled = false; m.castShadow = shadow;
-      root.add(m);
-    };
-    instM(new THREE.BoxGeometry(1.8, 0.7, 4.2), white, bodyM, bodyC, false);
-    instM(new THREE.BoxGeometry(1.6, 0.55, 2.2), lambert(0x34424e), cabinM, null, false);
-    instM(new THREE.CylinderGeometry(0.33, 0.33, 0.25, 10), lambert(0x1c1c1e), wheelM, null, false);
-    void bodies; void cabins; void wheels;
+    // The bays, kerbs and cars (lotkit.js): the paint is a decal over the asphalt's own, the rest stands on it.
+    const paint = mesh(lotPaintGeometry(lowDetail), lambert(0xffffff, { vertexColors: true, ...decalOpts(4) }), 0, 0, 0);
+    paint.name = 'lot-paint';
+    mesh(lotGeometry(lowDetail), toyPaint, 0, 0, 0).name = 'lot';
+    for (let i = 0; i < 72; i++) rnd();   // the old cars' jitter took 72 draws: the flowers and birds below keep their places
 
     // paved path
     const segs = [];
@@ -339,6 +305,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
   }
 
   root.add(waterTower());
+  mesh(shedGeometry(lowDetail), toyPaint, 0, 0, 0).name = 'mower-shed';   // over the plain walls terrain.js bakes
   // ---------- 5. Clubhouse backdrop ----------
   const clubFlag = {};
   const windows = clubhouseWindows(), litGlass = new THREE.Color(0xffee99), sunGlass = new THREE.Color(0xe9a74a);

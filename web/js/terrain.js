@@ -19,6 +19,7 @@ import * as TEX from './textures.js';   // the shared textures (preloaded behind
 import { mergeParts } from './boxmerge.js';
 import { TARGET, poleParts, pennantGeometry, buildBullseyes } from './targetkit.js';
 import { buildCreekDressing } from './creekkit.js';
+import { standParts, twoFaces, paintPond } from './signkit.js';
 
 const TAU = Math.PI * 2;
 const seeded = seed => () => {
@@ -226,27 +227,20 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
       b.box(chord, 0.1, 0.02, 0xf2c230, [x + Math.cos(a2) * tr * Math.cos(Math.PI / n), 0.7, z + Math.sin(a2) * tr * Math.cos(Math.PI / n)], [0, -a2 + Math.PI / 2, 0]);
     }
     const tape = b.build(); tape.name = 'closed-tape'; pondDry.add(tape);
-    // the FHI sign: "POND" over "CLOSED FOR SYNERGY", on two posts, facing the mats
+    // the FHI sign: "POND" over "CLOSED FOR SYNERGY", read from both shores
     const [l1, l2] = MAP.SIGN.text.split(' · ');
     let tex = null;
     if (typeof document !== 'undefined') {
       const c = document.createElement('canvas'); c.width = 512; c.height = 256;
       const g = c.getContext('2d');
-      g.fillStyle = '#f4efe2'; g.fillRect(0, 0, 512, 256);
-      g.fillStyle = '#c0392b'; g.fillRect(0, 0, 512, 20); g.fillRect(0, 236, 512, 20);
-      g.fillStyle = '#2a2a2a'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = '900 96px system-ui, sans-serif'; g.fillText(l1, 256, 98);
-      g.font = '800 42px system-ui, sans-serif'; g.fillText(l2, 256, 172);
-      g.font = '600 18px system-ui, sans-serif'; g.fillStyle = '#777'; g.fillText('FHI GROUNDS  ·  THANK YOU FOR YOUR SYNERGY', 256, 216);
-      TEX.signFinish(g, 512, 256);
+      paintPond(g, l1, l2);
+      TEX.signFinish(g, 512, 256, { screws: false });
       tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     }
     const sign = new THREE.Group(); sign.name = 'pond-sign';
-    sign.add(new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8), new THREE.MeshLambertMaterial({ map: tex, color: tex ? 0xffffff : 0xf4efe2, side: THREE.DoubleSide })));
-    sign.children[0].position.y = 2.1;
-    tagSign(sign.children[0], 'pond'); sign.rotation.y = yawOf(SIGN_BY_ID.pond.normal);   // faces the mats (+z)
-    const postGeo = new THREE.CylinderGeometry(0.07, 0.07, 2.6, 6), postMat = TEX.mat('wood', 0x6b5a45, { repeat: [1, 3] });
-    for (const px of [-1.5, 1.5]) { const p = new THREE.Mesh(postGeo, postMat); p.position.set(px, 1.3, -0.04); sign.add(p); }
+    const face = new THREE.Mesh(twoFaces(3.6, 1.8), new THREE.MeshLambertMaterial({ map: tex, color: tex ? 0xffffff : 0xfbf1dc })); face.position.y = 2.1;
+    sign.add(face, new THREE.Mesh(mergeParts(standParts({ w: 3.6, h: 1.8, y: 2.1, low })), new THREE.MeshLambertMaterial({ vertexColors: true })));
+    tagSign(face, 'pond'); sign.rotation.y = yawOf(SIGN_BY_ID.pond.normal);   // faces the mats (+z)
     sign.position.set(MAP.SIGN.x, 0, MAP.SIGN.z);
     pondDry.add(sign);
   }
