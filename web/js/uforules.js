@@ -221,7 +221,6 @@ export const beamOn = v => v.ph === 'beam' || v.ph === 'carry' || v.ph === 'lowe
 // Centre lines are short (say.js allows eight words); the rest go to the feed.
 export const LINES = Object.freeze({
   warn: 'Unscheduled visitor. Remain billable.',
-  warnFeed: 'PA: The object above the range is not on the calendar. Carry on.',
   pick: name => `PA: ${name} has been selected. This is not a promotion.`,
   pickMe: 'You have been selected. Stand by.',
   lift: name => `PA: ${name} is travelling for work. Hours unaffected.`,

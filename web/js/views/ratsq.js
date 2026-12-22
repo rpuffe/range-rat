@@ -27,7 +27,7 @@ export default {
     let runners = null, lastRun = -1, runClock = null; const errand = {};
     let stage = null, loading = null, failed = false, warm = false;
     // idle -> in (fade to black) -> inside -> out (fade to black) -> idle. `fade` is the black's opacity.
-    let state = 'idle', drawing = false, fade = 0, veil = null, held = { yaw: 0, pitch: 0 }, baseYaw = 0, atX = 0, atZ = 0, phase0 = '', zoom = 0, nearT = 0, visits = 0, told = false;
+    let state = 'idle', drawing = false, fade = 0, veil = null, held = { yaw: 0, pitch: 0 }, baseYaw = 0, atX = 0, atZ = 0, phase0 = '', zoom = 0, nearT = 0, visits = 0;
     const calm = () => !!SET.get().reduceMotion;
 
     function load() {
@@ -71,7 +71,6 @@ export default {
     }
     function depart() {
       if (drawing) stage?.exit(); drawing = false; state = 'idle'; me.yaw = held.yaw; me.pitch = held.pitch;
-      if (visits === 1 && !told) told = true, ctx.feed?.('The mice have a range. Of course they do.', '#e8c27a');
     }
 
     const api = {

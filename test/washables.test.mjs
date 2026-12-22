@@ -31,7 +31,7 @@ test('boots: every line is 8 words or fewer and says what the code does', () => 
   const main = src('../web/js/main.js');
   assert.ok(!/look down to rinse your boots/.test(main), 'the old prompt is gone');
   assert.ok(main.includes('me.pitch < BOOTS.LOOK_DOWN') && main.includes('bootsPrompt(b)'), 'main uses the same constant and line');
-  assert.ok(src('../web/js/round2.js').includes('e.up) toast(bootLine(e.v)'), 'the grime toast fires only when they got dirtier');
+  assert.ok(src('../web/js/round2.js').includes('e.up && bootsDay !== crew().day)'), 'the grime toast fires only when they got dirtier, once a shift');
 });
 
 test('weirdos: 2 or 3 per venue, unique ids, models for each, lines <= 8 words, tips and times sane', () => {

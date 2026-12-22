@@ -41,7 +41,7 @@ export const JOBS = {
 
   shack: { share: 0.40, explore: true, kind: 'once', open: f => f.cabin, text: () => 'Go inside the Rat Cabin' },
   oddity: { share: 0.40, explore: true, kind: 'once', open: () => true, text: () => 'Wash a weird thing in the yard' },
-  bigbank: { share: 0.55, kind: 'count', n: f => Math.ceil(BIG_BANK * needOf('bank', f)), fixed: true, open: () => true, text: n => `Bank a big haul yourselves: ${commas(n)}` },
+  bigbank: { share: 0.55, kind: 'count', n: f => Math.ceil(BIG_BANK * needOf('bank', f)), fixed: true, open: () => true, text: () => 'Bank a big haul yourselves' },
   swing: { share: 0.30, kind: 'count', n: 6, open: () => true, text: n => `Hit ${pl(n, 'ball', 'balls')} from a crew bay` },
   green: { share: 0.50, kind: 'once', open: f => f.venue < 2, text: () => 'Land a ball on a green' },
   target: { share: 0.50, kind: 'once', open: f => f.venue >= 2, text: () => 'Land a TARGET' },

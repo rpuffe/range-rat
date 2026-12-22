@@ -114,10 +114,9 @@ export default {
 
     // ---- the ticker ---------------------------------------------------------------------------------------------
     function resolved(e) {
-      const d = BY_ID[e.id]; if (!d) return;
+      const d = BY_ID[e.id]; if (!d || !Object.values(mine?.p ?? {}).some(x => x.h?.[e.id])) return;   // nobody on the crew has a stake: no news
       const line = e.r === 'void' ? COPY.void : textOf(e.r === 'yes' ? d.yes : d.no, e.a);
       queue.push(`<b>${COPY.brand}</b><i class="${e.r}">${e.r === 'void' ? 'VOID' : 'RESOLVED ' + e.r.toUpperCase()}</i>${esc(textOf(d.q, e.a))} ${esc(line)}`);
-      ctx.feed(`${COPY.brand}: ${textOf(d.q, e.a)} ${e.r.toUpperCase()}.`);
     }
 
     // ---- the settlement, on the report --------------------------------------------------------------------------

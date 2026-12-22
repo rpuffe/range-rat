@@ -4,6 +4,7 @@
 // Sized like a goal's reward (goals.js rewardFor), so it matters the same at every venue.
 // The server module is server/venues/garypay.mjs; the view (views/garypay.js) says it in a toast and on the report.
 import { rewardFor } from './goals.js';
+import { SEAL_LINE } from './garyvisit.js';
 
 // By the number of failed stops (the stand included): a share of rewardFor, and the grade's name.
 export const GRADES = Object.freeze([
@@ -28,6 +29,11 @@ const SOON = 'Gary was just here. No cash this time.';
 // Whole dollars read as "$12"; a fine cut short by the $0 floor or the shift's income can carry cents, and says so.
 const dollars = n => { const v = Math.abs(Math.round(n * 100) / 100); return '$' + v.toLocaleString('en-US', Number.isInteger(v) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
 // "Spotless review! Gary pays +$120" / "Terrible review. Gary fines you $40" / "Gary shrugged. No bonus, no fine."
+// The one alert when he is done: his verdict, and the cash on the same line once it is paid (cash 0: nothing to add).
+export function verdictLine({ seal, gained = 0, fails = 0 } = {}, cash = 0) {
+  const line = seal ? SEAL_LINE : gained ? `Gary approves. +${gained} commendation${gained > 1 ? 's' : ''}.` : `Gary found ${fails} problem${fails === 1 ? '' : 's'}. No commendation.`;
+  return cash > 0 ? `${line} +${dollars(cash)}` : cash < 0 ? `${line} Fined ${dollars(cash)}` : line;
+}
 export function reviewLine(fails, cash, soon = false) {
   if (soon) return SOON;
   const g = gradeOf(fails);

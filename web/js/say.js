@@ -12,7 +12,7 @@ import { createCentre, PRI, CENTRE } from './centre.js';
 export const KINDS = ['STAMP', 'ALERT', 'PA', 'MEMO', 'TIP', 'TOAST'];
 const RANK = { STAMP: PRI.STAMP, ALERT: PRI.ALERT, PA: PRI.PA, MEMO: PRI.MEMO, TIP: PRI.TIP, TOAST: PRI.TOAST };
 export const SAY = {
-  SECS: { STAMP: 1.5, PA: 5, MEMO: 7, ALERT: 3.5, TOAST: 2.5, TIP: 4 },   // how long each shows (PA: the audio's length)
+  SECS: { STAMP: 1.5, PA: 5, MEMO: 5, ALERT: 3.5, TOAST: 2.5, TIP: 4 },   // how long each shows (PA: the audio's length)
   TTL: { ALERT: 15, TOAST: 3, TIP: 60, PEAK: 45 },   // seconds an item may wait in the queue; stale feedback is dropped, never late
   // Council round 14 (builder 2's bug): a peak's start ALERT (these keys) waits up to TTL.PEAK s, not 15: the Happy Hour
   // ALERT was dropped on Tiered day 1 at 1P behind the reveal morning's cards. The peak runs 40–60 s, so it is still news.

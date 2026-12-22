@@ -100,7 +100,7 @@ export default {
         if (e.t !== 'ufo') return;
         const iAm = e.id === me.id || e.by === me.id;
         if (e.k === 'row') { dayRow = e.text + (e.cash > 0 ? ` · +${money(e.cash)}` : ''); return; }
-        if (e.k === 'warn') { ctx.say?.('ALERT', LINES.warn, { key: 'ufo' }); ctx.feed?.(LINES.warnFeed, TEAL); ctx.SFX?.dragonGrowl?.(0); }
+        if (e.k === 'warn') { ctx.say?.('ALERT', LINES.warn, { key: 'ufo' }); ctx.SFX?.dragonGrowl?.(0); }
         else if (e.k === 'pick') { if (iAm) ctx.say?.('ALERT', LINES.pickMe, { key: 'ufo' }); else ctx.feed?.(LINES.pick(e.name), TEAL); }
         else if (e.k === 'lift') { if (!iAm) ctx.feed?.(LINES.lift(e.name), TEAL); }
         else if (e.k === 'none') ctx.feed?.(LINES.none, TEAL);

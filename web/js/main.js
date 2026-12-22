@@ -30,7 +30,7 @@ import { createFit } from './fitcard.js';                 // wave 2 (ui lane): t
 import { padKeyButton, createKeyPad } from './padkeys.js';   // the controller as key events (Edge on Xbox, browser mode)
 import { createEmulationKeeper, focusGuard } from './padmode.js';                      // pad lane: no Xbox Edge mouse mode
 import { createPadlog } from './padlog.js';                                            // §7.3: ?padlog
-import { garyParked, garyPlate, chatBit, CHAT_END, CHAT_FEED, SEAL_LINE } from './garyvisit.js';   // owner playtest 3 §6: Gary
+import { garyParked, garyPlate, chatBit, CHAT_END, CHAT_FEED } from './garyvisit.js';   // owner playtest 3 §6: Gary
 import { KNIFE, nextHand, slotKey, cleanHand, canCollect, knifeOut, knifeToggle, handSpeedMul, handShows, handLine, knifeName, HAND_LINES } from './hand.js';   // fb4-tools: the hand slot (Y), the knife (fb4 answers: R3 / V)
 import { createKnifeView } from './knife.js';
 import { WASH_TARGETS } from './washtargets.js';   // fb2-washables: the weird things the spray can reach
@@ -77,6 +77,7 @@ import { moweBoard, BOSS_LINES, BOSS, bossFighting, atPost as moweAtPost, canBlo
 import { nearestReturn as moweReturn } from './layout.js';   // council round 13 #5a (builder 1): the whistle blows 20 m or more from the nearest return
 import { menuFor, GARY_LINE } from './menu.js';
 import { setupRound2 } from './round2.js';
+import { verdictLine } from './garypay.js';
 import { gatherBoard, hornShout, gatherSign, signSecs, speechLine } from './garyhorn.js';   // fb-gary: the horn huddle
 import { garyCountdown, oneBeam, oneBeamScale, ONE_BEAM, huddleLine, HUDDLE_CALL } from './huddlerules.js';
 import { carryMul } from './giantrules.js';   // fb4-finale: a giant ball is heavy   // round 6 #5: the Board's GARY 3 · 2 · 1; council round 12 #3a: Ball No. 1's beam
@@ -127,7 +128,7 @@ import { AUTO } from './autopilot.js';                     // council round 10 �
 import { DISPATCH } from './county.js';                    // council round 10 §D: LB / F held on foot at the County
 import { cardHtml, LAST_CARD } from './goals.js';
 import { debrisBalls, LIFT } from './orbit.js';
-import { createFallAgg } from './feedagg.js';                // council round 11 8.10: helper falls, one feed line a minute             // council round 11 8.8: "+10 balls home" over a landed piece         // council round 10 #1: the pause menu's Goals panel
+import { createOnce, createNag } from './quiet.js';   // the lines that would repeat // council round 11 8.8: "+10 balls home" over a landed piece         // council round 10 #1: the pause menu's Goals panel
 import { SIGN_BY_ID, yawOf, tagSign, signActive } from './signs.js';   // sign facings (test/signs.test.mjs; ?signs checks the meshes)
 import { createDusk } from './duskview.js';                // end of the day: the overhead walk-off between the stamp and the report
 import { actPick, USE, INTERACT, pickFirst } from './actpick.js';                    // playthrough 4 C1: Ball No. 1 before a full pocket
@@ -790,7 +791,7 @@ function onEvent(e) {
   if (e.t === 'story') storyCard.add(e.id);   // round 12: once per crew, the server decides when
   if (e.t === 'dragon') flyDragon(e);   // fb4 dragon: the daily fly-by, the server's moment
   if (e.t === 'dragonwarn') warnDragon(e);   // fb4 eggs: its growl over the hills, DRAGON.WARN s before
-  if (e.t === 'badge') feed(gainNote(e.id, e.by === me.id ? 'You' : nameOf(e.by)), crew.players.find(p => p.id === e.by)?.color);   // wave 4: a badge changed hands (the feed, never the centre)
+  if (e.t === 'badge' && crew.players.filter(p => p.online).length > 1 && once.today('badge:' + e.id)) feed(gainNote(e.id, e.by === me.id ? 'You' : nameOf(e.by)), crew.players.find(p => p.id === e.by)?.color);   // wave 4: a badge changed hands (the feed, never the centre)
   if ((e.t === 'cash' && e.n > 0) || (e.t === 'washed' && e.id != null)) {
     const earner = others.get(e.by);
     if (earner) earner.person.joy = 1;
@@ -878,8 +879,8 @@ function onEvent(e) {
     case 'honk': if (!e.tame || Math.hypot((crew.mower?.x ?? 1e3) - me.x, (crew.mower?.z ?? 1e3) - me.z) < 25) SFX.horn('mower'); break;   // the tame pet's beep is a local one
     case 'garyFed': (e.by === me.id ? toast : feed)(GARY_LINE, 3); break;
     case 'freehelper': if (!fightMuted(crew.mower)) feed(`${e.name} has clocked in to pick up balls. Paid in pizza.`); break;
-    case 'custwait': if (playing()) feed(`A customer is waiting for a clean mat (Mat ${e.mat + 1}).`); break;
-    case 'refuse': if (playing() && !fightMute.refuse(crew.mower)) feed(e.why === 'nobucket' ? 'No buckets. A customer left.' : `A customer gave up on Mat ${e.mat + 1} and left. Hose the mats!`); break;
+    case 'custwait': if (playing()) feedOften('custwait', `A customer is waiting for a clean mat (Mat ${e.mat + 1}).`, () => 'Customers are waiting for clean mats.'); break;
+    case 'refuse': if (playing() && !fightMute.refuse(crew.mower)) feedOften(...(e.why === 'nobucket' ? ['nobucket', 'No buckets. A customer left.', n => `No buckets. ${n} customers left.`] : ['mat', `A customer gave up on Mat ${e.mat + 1} and left. Hose the mats!`, n => `${n} customers left over dirty mats. Hose them!`])); break;
     case 'bucket': ballReturn.bucketIn(e.by); if (e.by === me.id) SFX.scoop(); break;   // owner playtest 3 §3.3: a bucket you filled dropped in
     case 'accuracy': {   // fb-golf: a free range ball landed near a flag (golfrules.js)
       board.floatText(e.x, 1.6, e.z, `+${money(e.cash)} ${e.label}`, '#ffd54a');
@@ -952,17 +953,12 @@ function onEvent(e) {
       break;
     case 'garySpeech':   // fb-gary: the motivational line, then the verdict and he leaves
       garySays = { text: speechLine(e.line), t: 3.4, near: true, pop: 0.5, keep: true };
-      say('ALERT', speechLine(e.line), { key: 'gary', secs: 3 });
       break;
     case 'verdict':
       if (e.gained) SFX.jackpot();
-      feed(`Huddle: ${e.nIn ?? '?'}/${e.of ?? '?'} at the ball return${e.huddle ? '. Gary saw you.' : '. Gary noticed.'}`);
       garySays = null; { const won = !!(e.moweWon ?? crew.moweBeat); setTimeout(() => feed('Gary: “' + garyBye(crew.venue, won) + '”'), 4200); }   // round 12: "Saw the mower" once after a Club win (builder 1's moweBeat)   // round 12: his sign-off (the feed: edge text), after his verdict line
       if (e.huddle && garyView) garyView.salute = 1;   // round 6 #5: hat up, arm up (round2.js adds the confetti puff)
-      say('ALERT', e.seal ? SEAL_LINE   // owner playtest 3 §6.4: a sealed huddle (replaces the verdict line, never stacks)
-        : e.gained   // playtest round 2 #11: 8 words or fewer
-        ? `Gary approves. +${e.gained} commendation${e.gained > 1 ? 's' : ''}.`
-        : `Gary found ${e.fails} problems. No commendation.`, { key: 'gary', secs: 4 });
+      say('ALERT', verdictLine(e), { key: 'gary', secs: 4 });   // views/garypay.js adds the cash to this same line
       break;
     case 'fueled':
       SFX.cash(1);
@@ -976,7 +972,6 @@ function onEvent(e) {
     case 'crash': if (cartViews[e.cart ?? 0]) cartViews[e.cart ?? 0].flash = 0.6; SFX.bonk?.(0.6); break;
     case 'served':
       if (e.item === 'beer' && e.quality !== 'burnt') beersPoured++;
-      if (e.by === me.id && e.n) toast(`+${e.n} in the fryer`, 1.5);
       if (e.by === me.id && e.float) kitchen.payoff(e.float);   // playthrough 5 B12: the SERVED card shows the payoff
       break;
     case 'fries':
@@ -1015,7 +1010,7 @@ function onEvent(e) {
     case 'spotless':
       if (e.by === 'robot') { feed(robotSpotless(e.target)); break; }   // fb4-robot: Gerald's cleans go to the feed, not the centre
       SFX.jackpot();
-      toast(e.target && !/^cart\d?$/.test(e.target)
+      if (!/^(mat|cart)/.test(e.target ?? '') || once.today('spotless:' + e.target.replace(/\d+$/, ''))) toast(e.target && !/^cart\d?$/.test(e.target)
         ? `Spotless ${e.target.startsWith('mat') ? 'mat' : e.target}! The range is cleaner.`
         : 'Spotless cart! The range is cleaner.', 3);   // owner playtest 3 §1.4: the one price
       // §1.3: "+$0.05 a ball" over the fixture, green, for the hoser only (world text; the others see its pip turn green).
@@ -1069,15 +1064,12 @@ function onEvent(e) {
       if (hat && o) board.floatText(o.x, 2.4, o.z, 'CLONK!', '#ffd21f');
       const how = e.by === 'knife' ? 'got knifed' : e.by === 'cart' ? 'got run over by the cart' : e.by === 'gary' ? 'got run over by Gary from Regional' : 'got knocked flat';
       if (e.id === me.id && e.by === 'mower') { const t = mowedLine(moweMowed, performance.now() / 1000); if (t) toast(t, 2.4); }   // council round 14 #4d (builder 1): the long line once a fight, then "Mowed again!" at most every 20 s
-      else if (e.id === me.id && hat) toast(e.lost ? `CLONK. Dropped ${e.lost}, kept the rest.` : 'CLONK.', 1.8);
+      else if (e.id === me.id && hat) { if (e.lost) toast(`CLONK. Dropped ${e.lost}, kept the rest.`, 1.8); }   // nothing dropped: the float says it
       else if (e.id === me.id) toast(e.by === 'knife' ? 'Knifed! You got knocked flat.' : e.by === 'cart' ? 'You got run over by the cart.' : e.by === 'gary' ? 'Gary ran you over. He did not slow down.' : 'BONK. You got knocked flat.', 2.4);
-      else if (nameOf(e.id) === 'Someone' && crew.helpers?.some(h => h.id === e.id)) {   // council round 11 8.10: helper falls aggregate, one feed line a minute
-        const line = helperFalls.add(`${crew.helpers.find(h => h.id === e.id).name} ${how}`);
-        if (line) feed(line); else if (!helperFallsT) helperFallsT = setTimeout(function due() { const l = helperFalls.due(); if (l) feed(l); helperFallsT = helperFalls.held ? setTimeout(due, 1000) : 0; }, Math.max(0, helperFalls.until - performance.now() / 1000) * 1000 + 50);
-      } else feed(`${nameOf(e.id)} ${how}`);
+      else if (nameOf(e.id) !== 'Someone' || !crew.helpers?.some(h => h.id === e.id)) feed(`${nameOf(e.id)} ${how}`);   // the hired help fall over quietly
       break;
     }
-    case 'join': if (e.id !== me.id) { feed(`${e.name} joined the crew`); if (crew.phase === 'shift') toast(`${e.name} joined mid-shift`, 2.2); } break;
+    case 'join': if (e.id !== me.id) { feed(`${e.name} joined the crew`); } break;
     case 'leave': removeMate(e.id); break;
     case 'shift':
       report = e.report ?? null;
@@ -1095,7 +1087,7 @@ function onEvent(e) {
 // The Last Call rally line (round 6 #3; dealt per Rat in round 7 #4): one ALERT, keyed so a re-check updates it.
 function rallyLine(e) {
   const line = e.needs?.[me.id] ?? e.need;
-  if (line && crew.phase === 'shift') say('ALERT', line, { key: 'rally' });
+  if (line && crew.phase === 'shift' && once.today('rally:' + line)) say('ALERT', line, { key: 'rally' });   // the re-check never repeats the words
 }
 
 // Your own banks: the cash HUD's pop (round 14 6.5, below); they were "+$32.50 · 8 × $4.06" over you (council round 6 #7). Helpers, drones, gutters, the tether
@@ -1365,7 +1357,7 @@ function swapHand(dir = 1, to = null) {
   if (h === 'washer') wandAt = performance.now();
   handAt = performance.now();
   if (h === 'hands' && my.knife) { SFX.knifeSwish?.(); knifeView.inspect(); }   // the knife comes out with its inspect (the karambit's twirl)
-  toast(handLine(h, { gear: me.gear, knife: my.knife }), 1.6, 'hand');
+  if (once.ever('hand:' + h)) toast(handLine(h, { gear: me.gear, knife: my.knife }), 1.6, 'hand');   // what it does, once; after that you can see it
   return true;
 }
 const canSlash = () => playing() && crew.phase === 'shift' && me.down <= 0 && !driving() && !me.diving && !r2?.cctvOn && !deckCam.on && !chatting && knifeOut(me.hand, my.knife);
@@ -1537,7 +1529,6 @@ function moweEvent(e) {
     const text = moweStampText({ encore: !!e.crash, shook: !!e.shook });
     say('STAMP', text, { secs: 3, data: { show: () => { mowe.stamp(true, text); SFX.jackpot(); }, hide: () => mowe.stamp(false) } });
     for (const dx of [-2.5, 2.5]) confetti.burst(SIM.STAND.x + dx, 1.2, SIM.STAND.z, { n: confettiCount(140, perf.low, 70), secs: 2.5, speed: 5, up: 11 });
-    feed(e.shook ? BOSS_LINES.shook : BOSS_LINES.thanks);
     if (e.shook) feed(BOSS_LINES.noBounty);
     if (e.n) feed(BOSS_LINES.coughed(e.n));   // they're on the grass behind it
   }
@@ -2275,18 +2266,16 @@ function flyDragon(e) {
 // Rat at the same moment. dragon.js loads and the egg shader compiles now, so nothing hitches when the pass starts.
 function warnDragon(e) {
   SFX.dragonGrowl(e.dir < 0 ? 0.6 : -0.6);
-  feed(DRAGON_LINE, '#ffb347');
+  if (once.ever('dragon')) feed(DRAGON_LINE, '#ffb347');   // after that the growl is enough
   import('./dragon.js');
   eggs.warm(renderer, camera);
 }
 // fb4 eggs: the dragon's eggs (eggrules.js; the server drops them as balls of kind 'egg').
 const eggs = createEggs({ scene, camera });
 const eggList = [];   // drawBalls's eggs this frame (reused)
-let eggLineAt = -1e9;
 const eggNear = b => { const d = Math.hypot(b.x - me.x, b.z - me.z); return { vol: Math.max(0, 1 - d / 70), pan: Math.max(-1, Math.min(1, (b.x - me.x) / 30)) }; };
 function eggDropped() {   // the first of a pass says it in the side feed
-  const now = performance.now();
-  if (now - eggLineAt > 20000) { eggLineAt = now; feed(EGG_LINES.drop, '#ff7a2a'); }
+  if (once.today('eggs')) feed(EGG_LINES.drop, '#ff7a2a');
 }
 function eggLanded(b) {
   b.landed = true;
@@ -2300,14 +2289,19 @@ function eggGone(e, b) {
   else if (crew.players.some(p => p.id === e.by)) feed(EGG_LINES.theirs(nameOf(e.by)), crew.players.find(p => p.id === e.by)?.color);
 }
 // Other Rats' news: a quiet 3-line feed on the left, 3 s a line (council round 3).
-const helperFalls = createFallAgg({ now: () => performance.now() / 1000 });   // council round 11 8.10
-let helperFallsT = 0;
+const once = createOnce({ day: () => crew.day ?? 0 }), nagLine = createNag({ now: () => performance.now() / 1000 });
 function feed(msg, color) {
   const el = $('feed'); if (!el) return;
-  const line = document.createElement('div'); line.textContent = msg; if (typeof color === 'string') line.style.color = color; el.appendChild(line);
-  while (el.children.length > 3) el.firstElementChild.remove();
-  setTimeout(() => line.remove(), 3000);
+  // The same words still up: count them on that line instead of stacking a copy.
+  let line = [...el.children].find(c => c.msg === msg);
+  if (line) { clearTimeout(line.off); line.textContent = `${msg} ×${++line.n}`; }
+  else {
+    line = document.createElement('div'); line.msg = msg; line.n = 1; line.textContent = msg; if (typeof color === 'string') line.style.color = color; el.appendChild(line);
+    while (el.children.length > 3) el.firstElementChild.remove();
+  }
+  line.off = setTimeout(() => line.remove(), 3000);
 }
+function feedOften(key, one, many) { const line = nagLine(key, one, many); if (line) feed(line); }
 
 // Day 1's shared checklist (crew.todo from the server): one step at a time, ticked off by anyone on
 // the crew, with a bobbing arrow over the thing to go to (owner playtest: show, don't tell).
@@ -2337,7 +2331,7 @@ const todoArrow = (() => {
   scene.add(g); scene.add(ring); ring.visible = g.visible = false;
   return { g, ring };
 })();
-let todoKey = '', todoSeen = null, todoDoneT = 0, todoT = 0, basketStocked = false;
+let todoKey = '', todoSeen = null, todoDoneT = 0, todoT = 0, basketStocked = false, basketWas = null;
 function todoTarget(id) {
   const ball = () => { const b = nearestBall(80, false); return b ? { x: b.x, z: b.z, y: 0.6, s: 0.6 } : null; };
   if (id === 'pick') return ball();
@@ -2359,7 +2353,7 @@ function renderTodo(dt) {
   const cur = list?.find(t => !t.done) ?? null;
   // Day 2's one-line suggestion (council round 6 #10) uses this slot and arrow, only once the checklist is gone.
   basketStocked = crew.phase === 'shift' && (basketStocked || (crew.basket ?? 0) > 0);   // playthrough 5 A5: it held buckets this shift
-  const basketRat = fightMuted(crew.mower) ? null : emptyBasketRat(crew, basketStocked, FILL_POINT);   // round 13 #2c: muted in the fight
+  const basketRat = basketWas = fightMuted(crew.mower) ? null : emptyBasketRat(crew, basketStocked, FILL_POINT, basketWas);   // round 13 #2c: muted in the fight
   { const sum = fightMute.step(crew.mower); if (sum) feed(sum); }   // "3 customers left during the fight."
   ballReturn.alarm(!!basketRat);   // the dispenser's lamp
   const nudgeWant = !list || todoDoneT >= 3 ? garyExtra(withBasketAlarm(crew.mods?.nudge?.[me.id] ?? null, basketRat === me.id), garyParked(crew.gary)) : basketRat === me.id ? 'am:basket' : null;   // round 13 8.1: the alarm is the checklist's next line; §6.3: parked, chat him
@@ -2418,15 +2412,7 @@ function promptBlocked() {
 }
 let hudGaugeKey = null;   // council round 12, 7e (builder 4): the HUD gauge's last text (DOM only on change)
 const H = createHudSet();   // wave 2 (ui lane): every per-frame HUD write below goes through H (write on change only)
-// fb4 controls: the remap, said once per browser to a crew already under way (day 2 on, or past the Muni).
-let remapTold = (() => { try { return !!localStorage.getItem('rr-remap-1'); } catch { return true; } })();
-function remapTell() {
-  if (remapTold || !playing() || crew.phase !== 'shift' || ((crew.day ?? 1) < 2 && (crew.venue ?? 0) < 1) || !sayer.centre.quietFor()) return;
-  remapTold = true; try { localStorage.setItem('rr-remap-1', '1'); } catch { /* private mode: once a page */ }
-  toast(`New controls: ${B('interact')} works things, ${B('use')} uses hands.`, 4);
-}
 function hud(dt = 0) {
-  remapTell();
   renderTodo(dt);
   H.text($('cash'), money(crew.cash));
   const v = crew.value;
@@ -2684,12 +2670,12 @@ function frameBody(now) {
     if (me.dizzy > 0 && !(me.down > 0)) me.dizzy = Math.max(0, me.dizzy - dt);
     const on = playing() && me.dizzy > 0 && !(me.down > 0) && !me.diving && !wetPond(me) && !creekDiving(me);
     dzK = on ? dizzyK(me.dizzy) : 0;
-    if (on && !dzOn) { feed('Seeing stars. Walk it off.', '#ffe14a'); SFX.tweet?.(1); dzTweetT = 4.5; }
+    if (on && !dzOn) { SFX.tweet?.(1); dzTweetT = 4.5; }
     else if (on && (dzTweetT -= dt) <= 0 && dzK > 0.25) { SFX.tweet?.(dzK); dzTweetT = 4.5; }
     dzOn = on;
     if (me.double > 0 && !(me.down > 0)) me.double = Math.max(0, me.double - dt);   // seeing double: the server's seconds, counted down between snapshots
     const dbl = playing() && me.double > 0 && !(me.down > 0);
-    if (dbl && !dblOn) feed('Concussed. There are two of everything.', '#ffe14a');
+    if (dbl && !dblOn && once.ever('concussed')) feed('Concussed. There are two of everything.', '#ffe14a');
     dblOn = dbl; dblK = dbl ? doubleK(me.double) : 0;
   }
   if (drivingNow && playing()) driveCart(dt, px, py, pad?.lt ?? 0, pad?.rt ?? 0);
