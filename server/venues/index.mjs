@@ -19,6 +19,7 @@
 //     onRest(crew, st, b)                              a ball came to rest (after the 'rest' event went out)
 //     clamp(crew, st, p)                   -> true     you placed this walker yourself (else clampToField runs)
 //     inspect(crew, st, stopId)            -> false    veto one of Gary's stops (false fails it)
+//     breakdown(crew, st)                  -> false    hold a machine's breakdown off for now
 //     signal(crew, st, name, data)                     a message from another module (crew.mods.signal(name, data))
 //     awards(crew, st)                     -> [[title, shiftKey], ...]   extra ledger awards
 //     kpi(crew, st)                        -> 0..1 | null   this venue's Board gauge; read only at venue === crew.venue
@@ -107,7 +108,7 @@ export const MODULES = [
 ];
 
 export const HOOKS = ['init', 'startShift', 'tick', 'endShift', 'serve', 'ping', 'knockDown', 'input', 'launchMod', 'onRest',
-  'clamp', 'inspect', 'signal', 'awards', 'kpi', 'snapshot', 'toSave', 'take', 'reportRows'];
+  'clamp', 'inspect', 'breakdown', 'signal', 'awards', 'kpi', 'snapshot', 'toSave', 'take', 'reportRows'];
 export const REPORT_ROWS = 2;   // council round 14 #0b: the most module rows a report shows
 const ID_RE = /^[a-z][a-z0-9]{0,15}$/;
 const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -158,7 +159,7 @@ export class VenueHooks {
     for (const e of this.active()) if (e.m[name] && e.m[name](this.crew, e.st, ...args) === true) return true;
     return false;
   }
-  // Any active module returning exactly false vetoes (inspect).
+  // Any active module returning exactly false vetoes (inspect, breakdown).
   veto(name, ...args) {
     let no = false;
     for (const e of this.active()) if (e.m[name] && e.m[name](this.crew, e.st, ...args) === false) no = true;

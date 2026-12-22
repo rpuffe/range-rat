@@ -20,7 +20,7 @@ import { btn as bind, pageStep, titleHint, storeHint, driveHint, storyKeys } fro
 import { newJump, stepJump } from './jump.js';                                         // fb2 input: the hop
 import { inputHooks } from './inputhooks.js';                                          // fb2 input: hooks for the washer and dive lanes
 import { createControls, ensureStyle } from './controlsui.js'; import { vrControlsHtml } from './vrrules.js';                                      // fb2 input: the Controls screen
-import { padBindings } from './padbind.js';                                            // owner playtest 3 §7.1-7.2: RT sprays, L3 sprints
+import { padBindings, createPadHolds } from './padbind.js';                                            // owner playtest 3 §7.1-7.2: RT sprays, L3 sprints
 import { primaryOf, menuA } from './menufocus.js';            // §7.3: every card works on a pad
 import { goalShopIds, shopSort } from './promopanel.js';   // playthrough 5: the shop's order and ✦ GOAL tags
 import { rowState } from './shoprules.js';               // wave 2 (ui lane): the shop is a paged modal, never scrolled
@@ -848,7 +848,7 @@ function onEvent(e) {
       if (e.by !== me.id) feed(`${nameOf(e.by)} opened the chest`);
       break;
     }
-    case 'check': if (e.by !== me.id) feed(`${nameOf(e.by)} is rolling for the chest`); break;   // fb4 chest
+    case 'chestcheck': if (e.by !== me.id) feed(`${nameOf(e.by)} is rolling for the chest`); break;   // fb4 chest
     case 'gasp':
       SFX.bonk();
       if (e.id === me.id) { me.placed = false; toast('Out of air! Your bag spilled.', 3); }   // the server put us on the dock: take its position
@@ -1728,6 +1728,7 @@ async function enter(how, preset) {
     seat = how === 'create' ? await NET.createCrew(name) : how === 'skip' ? await NET.skipCrew(name, preset) : await NET.joinCrew(code, name);
   } catch (e) { if (/No crew/.test(e.message)) crewClosed(); else $('join-error').textContent = e.message; return; }
   if (seat.tips) { hinter.markSeen(seat.tips); delete seat.tips; }   // round 11: skip ahead (test): old things' tips are seen
+  rejoining = null;   // a rejoin still trying for the old crew stops at its next step
   NET.rememberUsed(seat.code, name);
   go();
 }
@@ -1757,24 +1758,32 @@ let rejoining = null;
 function rejoin() {
   if (rejoining) return rejoining;
   $('net').textContent = 'Reconnecting…';
-  rejoining = (async () => {
-    for (let i = 0; i < 5; i++) {
-      try {
-        seat = await NET.joinCrew(seat.code, NET.lastUsed().name ?? '');
-        go();
-        return;
-      } catch (e) {
-        if (/No crew/.test(e.message)) break;
-        await new Promise(r => setTimeout(r, 1500 * (i + 1)));
-      }
+  const code = seat.code, mine = rejoining = (async () => {
+    for (let i = 0; ; i++) {
+      let got = null, err = null;
+      try { got = await NET.joinCrew(code, NET.lastUsed().name ?? ''); } catch (e) { err = e; }
+      if (rejoining !== mine) { if (got && seat) NET.saveSeat(seat); return; }   // I started or joined another crew meanwhile: the late join must not take this tab's seat
+      if (got) { seat = got; go(); return; }
+      if (NET.seatIsGone(err)) return seatGone(err);
+      await new Promise(r => setTimeout(r, NET.retryMs(i)));
+      if (rejoining !== mine) return;
     }
-    link?.close(); link = null;
-    $('net').textContent = '';
-    $('hud').classList.add('hidden');
-    $('title').classList.remove('hidden');
-    crewClosed();   // playthrough 5 A9 (it read "Couldn't get back into crew ABCD. It may have closed.")
-  })().finally(() => { rejoining = null; });
-  return rejoining;
+  })().finally(() => { if (rejoining === mine) rejoining = null; });
+  return mine;
+}
+// No way back in. From the range, start on a fresh page: the old crew's carts and props are still in this one.
+const GONE = 'range-rat.gone';
+function seatGone(e) {
+  link?.close(); link = null;
+  NET.forgetSeat();
+  const closed = e.status === 404;
+  if ($('title').classList.contains('hidden')) {
+    try { sessionStorage.setItem(GONE, closed ? 'closed' : e.message); location.reload(); return; } catch { /* no storage: say it here */ }
+  }
+  $('net').textContent = '';
+  $('hud').classList.add('hidden');
+  $('title').classList.remove('hidden');
+  if (closed) crewClosed(); else $('join-error').textContent = e.message;
 }
 
 // Night one (council round 4, §4.5): the live lobby roster, the share link, the crew code on
@@ -1882,6 +1891,8 @@ $('leave').addEventListener('click', () => { link?.close(); link = null; try { s
   const linked = NET.codeFromUrl();    // the ?c=CODE share link: prefill the code, ask for a name
   if (linked) { $('join-code').value = linked; if (!(s && s.code === linked)) { if (last.name) enter('join'); else $('name').focus(); } }
   if (s && (!linked || s.code === linked)) { seat = s; rejoin(); }       // a reload: back into the same seat
+  let gone = null; try { gone = sessionStorage.getItem(GONE); sessionStorage.removeItem(GONE); } catch {}
+  if (gone && !linked) { if (gone === 'closed') crewClosed(); else $('join-error').textContent = gone; }   // seatGone sent me here
 }
 
 // ---------------------------------------------------------------- input
@@ -1915,6 +1926,11 @@ addEventListener('keydown', e => {
   // fb4 story: under the arrival flyover any other key skips the briefing too (keySkips).
   if (r2?.flying && storyCard.up && !menuOpen() && keySkips(e.code)) { if (!e.repeat) storyCard.skip(); e.preventDefault(); return; }
   if (storyCard.up && !menuOpen() && ['Space', 'Enter', 'Escape'].includes(e.code)) { if (!e.repeat) (e.code === 'Escape' ? storyCard.skip() : storyCard.press()); e.preventDefault(); return; }
+  if (['market', 'drinks'].includes(menuRoot()?.id)) {   // these two lie over another card: no game key reaches under them
+    if (e.code === 'Escape') { if (!e.repeat) menuRoot().querySelector('[data-back]').click(); e.preventDefault(); return; }
+    if (!menuArrow(e)) return;
+    e.preventDefault(); return;
+  }
   if (storeOpen && shopView.handleKey(e)) { e.preventDefault(); return; }   // wave 2: Q / E page the shop, the arrows move focus
   if (menuArrow(e)) { e.preventDefault(); return; }   // wave 3 run lane: the arrows move focus on every other card too
   SFX.unlock();
@@ -1934,7 +1950,8 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { const kb = padKeyButton(e, { xbox: isXbox(navigator.userAgent) }); if (kb >= 0 && keyPad.release(kb)) return;   // whatever has focus by now: a key-button that went down comes up
   if (chestCheck.isOpen) return; if (kitchen.isOpen) { kitchen.handleKey('up', e); return; } if (garage.isOpen) { garage.handleKey('up', e); return; } keys.delete(e.code); if (e.code === 'KeyE') interactRelease(); if (e.code === 'KeyF') callRelease(); });
-addEventListener('blur', () => { keys.clear(); keyPad.clear(); });
+// The window lost focus: the key-up or button-up will never come, so every hold lets go here (a held cart tap does not board).
+addEventListener('blur', () => { keys.clear(); keyPad.clear(); clockOutRelease(); yHold = null; releaseAct(); interactRelease(); });
 addEventListener('pointerdown', () => SFX.unlock());
 // Pointer lock can be refused (embedded views, no user gesture): swallow that
 // and fall back to the arrow keys for looking.
@@ -2096,12 +2113,14 @@ function trackMenu(root) {
 
 const jmp = newJump();   // my hop: jmp.y is the height above the ground (cosmetic; the ground rules never change)
 let pad = null, navHeld = 0, rtSpray = false;
+const padHolds = createPadHolds({ [BTN.RT]: releaseAct, [BTN.X]: interactRelease, [BTN.LB]: callRelease });
 const padlog = createPadlog(new URLSearchParams(location.search).has('padlog'));
 // Edge on Xbox starts every page in mouse mode (a virtual cursor): say it's a gamepad, and keep saying so (padmode.js).
 const padMode = createEmulationKeeper({ nav: navigator, targets: [window, document] });
 function pollPad(dt) {
   padMode.tick(dt);
   pad = readPad(vr.pads(navigator.getGamepads?.()), pad, keyPad.held(performance.now()));
+  padHolds.step(pad);
   if (dayBeats.up) {   // wave 4: the day's beats eat the pad: Ⓐ next, Ⓑ to the report
     if (pad?.active) { document.body.classList.add('pad'); lastInput = 'pad'; }
     if (pad?.pressed[BTN.A]) dayBeats.next();
@@ -2161,14 +2180,11 @@ function pollPad(dt) {
   // fb4 controls (design/controls.md): A jumps (floats up in water), RT uses your hand, X works things (and the cart),
   // Y swaps the hand slot, LB calls (holds), B backs out (and gets out of a cart).
   if (pad.pressed[BTN.A]) jumpPress = true;
-  if (pad.pressed[BTN.RT] && !driving() && !r2?.cctvOn) pressAct(true);
+  if (pad.pressed[BTN.RT] && !driving() && !r2?.cctvOn) { padHolds.start(BTN.RT); pressAct(true); }
   if (pad.pressed[BTN.B] && !backOut() && driving() && playing()) link.act({ t: 'leave' });
-  if (pad.released[BTN.RT] && !driving()) releaseAct();
-  if (pad.released[BTN.X]) interactRelease();
-  if (pad.pressed[BTN.X] && !r2?.cctvOn) interactPress();
+  if (pad.pressed[BTN.X] && !r2?.cctvOn) { padHolds.start(BTN.X); interactPress(); }
   if (pad.pressed[BTN.Y] && !r2?.cctvOn) cycleHand();
-  if (pad.pressed[BTN.LB] && !r2?.cctvOn) callPress();
-  if (pad.released[BTN.LB]) callRelease();
+  if (pad.pressed[BTN.LB] && !r2?.cctvOn) { padHolds.start(BTN.LB); callPress(); }
   if (pad.pressed[BTN.VIEW] && !r2?.cctvOn) openControls(true);
   if (pad.pressed[BTN.MENU]) pause(true);
   if (pad.pressed[BTN.UP]) toggleStore(true);

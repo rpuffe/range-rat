@@ -48,12 +48,15 @@ console.log(`storage: ${store.kind}`);
 // ---------------------------------------------------------------- crews
 
 async function saveCrew(c) {
-  if (c.saving) return;
-  c.saving = true;
+  if (c.saving) return c.saving;
   c.crew.dirty = false;
-  try { await store.save(c.crew.code, c.crew.toSave()); c.savedAt = Date.now(); }
-  catch (e) { c.crew.dirty = true; console.log(`save ${c.crew.code} failed: ${e.message}`); }
-  finally { c.saving = false; }
+  c.saving = (async () => {
+    await null;   // c.saving is set before anything below can finish
+    try { await store.save(c.crew.code, c.crew.toSave()); c.savedAt = Date.now(); }
+    catch (e) { c.crew.dirty = true; console.log(`save ${c.crew.code} failed: ${e.message}`); }
+    finally { c.saving = null; }
+  })();
+  return c.saving;
 }
 
 async function loadCrew(code) {
@@ -286,7 +289,8 @@ async function staticFile(req, res, url) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://localhost');
+  let url;
+  try { url = new URL(req.url, 'http://localhost'); } catch { send(res, 400, { error: 'bad request' }); return; }   // 'GET //' is not a URL
   // Healthcheck: static and dependency-free. It must never touch storage.
   if (url.pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok\n'); return; }
   try {
@@ -304,8 +308,8 @@ server.keepAliveTimeout = 65_000;    // longer than the load balancer's 60 s idl
 server.headersTimeout = 66_000;
 server.listen(PORT, '0.0.0.0', () => console.log(`range-rat listening on 0.0.0.0:${PORT}`));
 
-// Fargate stops tasks with SIGTERM: bank every dirty crew on the way out.
+// Fargate stops tasks with SIGTERM: bank every dirty crew on the way out. An upload under way finishes first.
 process.on('SIGTERM', async () => {
-  await Promise.allSettled([...crews.values()].filter(c => c.crew.dirty).map(saveCrew));
+  await Promise.allSettled([...crews.values()].map(async c => { await c.saving; if (c.crew.dirty) await saveCrew(c); }));
   process.exit(0);
 });

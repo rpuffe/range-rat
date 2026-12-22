@@ -373,7 +373,9 @@ test('a claim paid at the bays still has its row on the report', () => {
   walk(p, UFO.DROP.x, UFO.HOME_Z + 1);
   for (let i = 0; i < (UFO.DONE + 1) * 20; i++) crew.tick(0.05);
   assert.equal(st().visit, null);
-  const rows = ufoMod.reportRows(crew, st());
+  assert.equal(ufoMod.reportRows, undefined, 'only two module rows show, and a Tournament day fills both');
+  crew.endShift();
+  const rows = crew.events.filter(e => e.t === 'ufo' && e.k === 'row');
   assert.equal(rows.length, 1); assert.ok(rows[0].cash > 0); assert.match(rows[0].text, /^Claim 00417: mileage \d+ m$/);
 });
 

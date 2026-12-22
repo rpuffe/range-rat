@@ -61,6 +61,12 @@ test('healthz and the page are served with security headers', async () => {
   assert.equal((await fetch(`${base}/../package.json`)).status, 404);
 });
 
+test('a request line that is not a URL gets a 400 and the server lives on', async () => {
+  const raw = path => new Promise((resolve, reject) => http.get({ host: '127.0.0.1', port: PORT, path }, r => { r.resume(); resolve(r.statusCode); }).on('error', reject));
+  assert.equal(await raw('//'), 400);
+  assert.equal(await raw('/healthz'), 200);
+});
+
 test('a crew: create, join, stream, shift, pick up, report', async () => {
   const a = await post('/api/crew', { name: 'Alice' });
   assert.equal(a.status, 200);

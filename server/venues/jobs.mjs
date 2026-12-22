@@ -20,26 +20,26 @@ const cents = v => Math.round(v * 100) / 100;
 const hits = (st, k) => st.hits[k] ?? 0;
 // Every job counts what the Rats did themselves, summed over the real players' own shift rows. The crew-wide stats also
 // count hired help, autopilot carts, the washer's motor and the night crew, and a job read from those finishes (and pays)
-// while the crew stands still.
-const rats = (crew, k) => { let n = 0; for (const p of crew.players.values()) if (!p.helper) n += p.shift?.[k] ?? 0; return n; };
+// while the crew stands still. st.work keeps each seat's row (the live object), so what a Rat did still counts after they leave.
+const rats = (st, k) => { let n = 0; for (const row of st.work.values()) n += row[k] ?? 0; return n; };
 // Banked by hand, plus what a cart a Rat was driving scooped.
-const ratBanked = crew => rats(crew, 'banked') + rats(crew, 'carted');
+const ratBanked = (crew, st) => rats(st, 'banked') + rats(st, 'carted');
 const READ = {
   bank: ratBanked,
   bigbank: ratBanked,
-  hose: crew => rats(crew, 'hosed'),
+  hose: (crew, st) => rats(st, 'hosed') + rats(st, 'rinsed'),   // rinsed: carts and oddities, which the ledger leaves out
   fries: (crew, st) => hits(st, 'fries'),
   hotdog: (crew, st) => hits(st, 'hotdog'),
   beer: (crew, st) => hits(st, 'beer'),
   perfect: (crew, st) => hits(st, 'perfect'),
-  wash: crew => rats(crew, 'scrubbed'),   // cranked by a Rat: the motor and GERALD wash as 'machine' and 'robot'
+  wash: (crew, st) => rats(st, 'scrubbed'),   // cranked by a Rat: the motor and GERALD wash as 'machine' and 'robot'
   shack: (crew, st) => hits(st, 'shack'),
   oddity: crew => crew.stats.weird ?? 0,
   swing: crew => crew.stats.swings,
   green: crew => crew.stats.greens ?? 0,
   target: crew => crew.stats.targets ?? 0,
   ping: (crew, st) => hits(st, 'ping'),
-  cart: crew => rats(crew, 'carted'),
+  cart: (crew, st) => rats(st, 'carted'),
   dive: crew => crew.stats.dived ?? 0,
 };
 
@@ -73,6 +73,7 @@ function complete(crew, st, r) {
 // Read every counter and mark what is done. Safe to call at any time in the shift, and at the bell.
 function read(crew, st) {
   if (!pending(st)) return;
+  for (const p of crew.players.values()) if (!p.helper && p.shift) st.work.set(p.id, p.shift);
   for (const r of st.live.rows) {
     if (r.done) continue;
     r.have = Math.min(r.need, Math.max(r.have, Math.floor(READ[r.id](crew, st)) || 0));
@@ -86,11 +87,11 @@ export default {
 
   init(crew, saved) {
     const s = cleanSave(saved);
-    return { seen: s.seen, paid: s.paid, live: null, end: null, hits: {}, pay: {} };
+    return { seen: s.seen, paid: s.paid, live: null, end: null, hits: {}, pay: {}, work: new Map() };
   },
 
   startShift(crew, st) {
-    st.hits = {}; st.end = null; st.pay = {}; st.live = null;
+    st.work.clear(); st.hits = {}; st.end = null; st.pay = {}; st.live = null;
     if (st.paid.day !== crew.day) st.paid = { day: crew.day, ids: {} };
     if (!hasJobs(crew.venue, crew.endless)) return;
     const f = factsOf(crew), deal = dealJobs({ key: crew.todayKey, day: crew.day, venue: crew.venue, endless: crew.endless, crew: f.crew, facts: f, seen: st.seen });
