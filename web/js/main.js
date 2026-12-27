@@ -651,7 +651,7 @@ function nameTag(text, color) {
 
 function workerLook(p) {
   const seed = [...p.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
-  return { seed, staff: true, shirt: parseInt(p.color.slice(1), 16), hat: lookHex(p.look?.hat) ?? undefined, vest: lookHex(p.look?.vest) ?? undefined, pocket: true, low: perf.low };
+  return { seed, staff: true, shirt: parseInt(p.color.slice(1), 16), hat: lookHex(p.look?.hat) ?? undefined, vest: lookHex(p.look?.vest) ?? undefined, low: perf.low };
 }
 
 function addMate(p) {

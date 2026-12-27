@@ -86,8 +86,8 @@ const { groundShade } = await import('../web/js/groundshade.js');
 const { treeCrown, distantGolfer } = await import('../web/js/pocketmuni.js');
 
 test('Pocket Muni faces share buffers and recover independently after a hit or payout', () => {
-  const a = buildPerson({ seed: 'A', pocket: true, staff: true, low: true });
-  const b = buildPerson({ seed: 'B', pocket: true });
+  const a = buildPerson({ seed: 'A', staff: true, low: true });
+  const b = buildPerson({ seed: 'B' });
   const original = b.parts.face.geometry;
   function check(p, mode, expected, extra = {}) {
     animatePerson(p, 0.05, { mode, ...extra });
@@ -119,7 +119,7 @@ test('Pocket Muni faces share buffers and recover independently after a hit or p
 test('Pocket Muni figures retain swing targets, interchangeable gear and independent poses', () => {
   const opts = { seed: 'crew', staff: true, low: true };
   const classic = buildPerson(opts);
-  const a = buildPerson({ ...opts, pocket: true }), b = buildPerson({ ...opts, pocket: true });
+  const a = buildPerson({ ...opts }), b = buildPerson({ ...opts });
   assert.equal(a.parts.headMesh.geometry, b.parts.headMesh.geometry);
   assert.ok(a.parts.head.scale.x > 2);
   for (const kind of ['iron', 'driver']) {
@@ -202,7 +202,7 @@ test('first-person collector fills to capacity and empties without rebuilding it
 
 test('both hands stay on the push picker through a full stride at different heights', () => {
   for (const seed of [1, 3, 27]) {
-    const p = buildPerson({ seed, staff: true, pocket: true });
+    const p = buildPerson({ seed, staff: true });
     p.setCarry('picker');
     for (let i = 0; i < 40; i++) {
       animatePerson(p, 0.03, { mode: i < 5 ? 'idle' : 'walk', speed: 3 });
@@ -451,7 +451,7 @@ test('the landmark projects its mast, sign and ball in the shared shadow buffer'
 });
 
 test('Pocket Muni workwear swaps cleanly, shares meshes and resets after an impact', () => {
-  const opts = { staff: true, pocket: true, low: true, seed: 'armor', shirt: 0x19cc77 };
+  const opts = { staff: true, low: true, seed: 'armor', shirt: 0x19cc77 };
   const a = buildPerson(opts), b = buildPerson(opts);
   const { hardHat, helmet, mattress, suitBody, headMesh, chest, pack } = a.parts;
   const cap = headMesh.geometry;
@@ -497,7 +497,7 @@ test('armored cart drivers retain one mesh and roof clearance', () => {
 });
 
 test('washer pack and dive goggles are shared across the crew and clear the helmet', () => {
-  const opts = { staff: true, pocket: true, low: true };
+  const opts = { staff: true, low: true };
   const a = buildPerson({ ...opts, seed: 8 }), b = buildPerson({ ...opts, seed: 13 });
   a.setPack(true); b.setPack(true);
   assert.equal(a.parts.pack.geometry, b.parts.pack.geometry);
@@ -847,8 +847,8 @@ test('a simple golfer holds a club only on the mat, and wears the colours of the
   assert.equal(pose.getX(0), 1, 'addressing the ball');
   const shirt = new THREE.Color().fromArray(m.instanceColor.array, 3);
   const { buildPerson } = await import('../web/js/people.js');
-  assert.ok(wears(buildPerson({ seed: 'c1', pocket: true }), shirt), 'the shirt of customer 1');
-  assert.ok(!wears(buildPerson({ seed: 'c1', pocket: true }), new THREE.Color(0x123456)));
+  assert.ok(wears(buildPerson({ seed: 'c1' }), shirt), 'the shirt of customer 1');
+  assert.ok(!wears(buildPerson({ seed: 'c1' }), new THREE.Color(0x123456)));
   c.onMatShot(0); look(0, 1.65, 7, 0, 0.12);
   assert.ok(pose.getY(0) > 1, 'the club goes back');
   look(0, 1.65, 7, 0, 1.2);
