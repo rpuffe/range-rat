@@ -25,7 +25,7 @@ export default {
   venue: HAPPY.VENUE,
   create(ctx) {
     const root = new THREE.Group(); root.name = 'happyhour'; root.visible = false; ctx.scene.add(root);
-    const beams = new THREE.InstancedMesh(beamGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }), MAXB);
+    const beams = new THREE.InstancedMesh(beamGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), MAXB);
     beams.frustumCulled = false; beams.count = 0; beams.renderOrder = 3; root.add(beams);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
     let list = [], held = 0, venue = 0;

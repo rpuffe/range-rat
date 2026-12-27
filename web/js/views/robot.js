@@ -77,7 +77,7 @@ function build() {
   sprayArm.add(box(0.09, 0.09, 0.56, grey, 0, 0, -0.28));
   sprayArm.add(cyl(0.035, 0.05, 0.18, yellow, 0, 0, -0.62, 8).rotateX(Math.PI / 2));
   const mist = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.4, 10, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xc8f0ff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
+    new THREE.MeshBasicMaterial({ color: 0xc8f0ff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
   mist.rotation.x = Math.PI / 2; mist.position.z = -1.9; mist.visible = false; sprayArm.add(mist);   // the tip at the nozzle, wide at the target
   crankArm.rotation.x = sprayArm.rotation.x = ARM_REST;
 

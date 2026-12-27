@@ -12,7 +12,10 @@
 // deploy ends live crews; they reload from their save on the next join.
 
 import http from 'node:http';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Crew, newCode, validCode } from './crew.mjs';
@@ -25,6 +28,7 @@ import { loadPreset, presetSave, testJoin, tipsFor } from './skip.mjs';
 import { parseCredits, creditsLine } from '../web/js/credits.js';   // fb4-polish: the join screen's credits
 
 const PORT = Number(process.env.PORT || 8080);
+const gzipAsync = promisify(gzip);
 const WEB = fileURLToPath(new URL('../web/', import.meta.url));
 // fb4-polish: the join screen's credits line (authors and licences only), read once from CREDITS.md, its single source.
 const CREDITS_LINE = await readFile(join(WEB, 'assets/models/CREDITS.md'), 'utf8').then(md => creditsLine(parseCredits(md)), () => '');
@@ -34,6 +38,7 @@ const SAVE_MS = 60_000;
 const UNLOAD_MS = 10 * 60_000;   // a crew with nobody online for this long is saved and dropped
 const MAX_CREWS = 200;
 const BODY_MAX = 4096;
+const STUCK_BYTES = 1 << 20;     // a stream this far behind has stopped reading (a snapshot is under 20 KB)
 const SHIFT_SECS = Number(process.env.SHIFT_SECS) || null;  // shorter for local testing; unset = the day lengths
 const DEV_START_CASH = Number(process.env.DEV_START_CASH) || 0;       // local shop testing only; never in the manifest
 const DEV_START_DAY = Number(process.env.DEV_START_DAY) || 0;         // local testing only: new crews start on this day
@@ -86,7 +91,8 @@ setInterval(() => {
     if (c.crew.dirty && now - c.savedAt > SAVE_MS) saveCrew(c);
     if (Math.floor(tickN / SEND_EVERY) !== sentN) {
       const line = `data: ${JSON.stringify(c.crew.flush())}\n\n`;
-      for (const s of c.subs) s.res.write(line);
+      // A browser that has stopped reading would have this pile up in memory without end: hang up, and it reconnects.
+      for (const s of c.subs) if (s.res.writableLength > STUCK_BYTES) s.res.destroy(); else s.res.write(line);
     }
     if (c.subs.size === 0 && now - c.crew.lastActive > UNLOAD_MS && !c.saving) {
       crews.delete(code);
@@ -272,17 +278,35 @@ async function api(req, res, url) {
   return send(res, 404, { error: 'not found' });
 }
 
+// Each file's tag and, for text, its gzipped bytes: worked out once, again only if the file changes on disk (local work).
+const TEXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.md', '.txt', '.webmanifest']);
+const packs = new Map();
+async function packed(file) {
+  const { mtimeMs, size } = await stat(file), key = `${mtimeMs}:${size}`, had = packs.get(file);
+  if (had?.key === key) return had.pack;
+  const pack = (async () => {
+    const body = await readFile(file);
+    return { etag: `W/"${createHash('sha1').update(body).digest('base64url')}"`, gz: TEXT.has(extname(file)) ? await gzipAsync(body) : null };
+  })();
+  packs.set(file, { key, pack });
+  pack.catch(() => packs.delete(file));
+  return pack;
+}
 async function staticFile(req, res, url) {
   let path;
   try { path = decodeURIComponent(url.pathname); } catch { res.writeHead(400, SECURITY).end(); return; }
   if (path !== '/' && path.endsWith('/')) { res.writeHead(404, SECURITY).end('not found'); return; }  // no listings
   const file = normalize(join(WEB, path === '/' ? 'index.html' : path));
-  if (!file.startsWith(normalize(WEB)) || file.split(sep).some(s => s.startsWith('.'))) { res.writeHead(404, SECURITY).end('not found'); return; }
+  if (!file.startsWith(normalize(WEB)) || file.slice(normalize(WEB).length).split(sep).some(s => s.startsWith('.'))) { res.writeHead(404, SECURITY).end('not found'); return; }
   try {
-    const body = await readFile(file);
-    res.writeHead(200, { ...SECURITY, 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
+    const { etag, gz } = await packed(file);
+    const head = { ...SECURITY, ETag: etag, Vary: 'Accept-Encoding',
       // The pinned library is immutable per release; everything else revalidates.
-      'Cache-Control': path.startsWith('/lib/') ? 'public, max-age=86400' : 'no-cache' });
+      'Cache-Control': path.startsWith('/lib/') ? 'public, max-age=86400' : 'no-cache' };
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, head).end(); return; }
+    const zip = gz && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+    const body = zip ? gz : await readFile(file);
+    res.writeHead(200, { ...head, 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Content-Length': body.length, ...(zip ? { 'Content-Encoding': 'gzip' } : {}) });
     res.end(req.method === 'HEAD' ? undefined : body);
   } catch { res.writeHead(404, SECURITY).end('not found'); }
 }

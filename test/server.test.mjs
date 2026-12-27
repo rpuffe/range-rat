@@ -4,6 +4,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
+import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const PORT = 18000 + Math.floor(Math.random() * 1000);
@@ -59,6 +60,20 @@ test('healthz and the page are served with security headers', async () => {
   assert.match(await page.text(), /Range Rat/);
   assert.equal((await fetch(`${base}/js/`)).status, 404, 'no directory listings');
   assert.equal((await fetch(`${base}/../package.json`)).status, 404);
+});
+
+test('the game is sent zipped, and not sent again while it is unchanged', async () => {
+  const get = headers => new Promise((resolve, reject) => http.get({ host: '127.0.0.1', port: PORT, path: '/js/main.js', headers }, r => {
+    const c = []; r.on('data', d => c.push(d)); r.on('end', () => resolve({ status: r.statusCode, headers: r.headers, body: Buffer.concat(c) }));
+  }).on('error', reject));
+  const plain = await get({}), zipped = await get({ 'Accept-Encoding': 'gzip, br' });
+  assert.equal(plain.headers['content-encoding'], undefined);
+  assert.equal(zipped.headers['content-encoding'], 'gzip');
+  assert.ok(zipped.body.length < plain.body.length / 2);
+  assert.ok(gunzipSync(zipped.body).equals(plain.body));
+  const again = await get({ 'Accept-Encoding': 'gzip', 'If-None-Match': zipped.headers.etag });
+  assert.equal(again.status, 304); assert.equal(again.body.length, 0);
+  assert.equal((await get({ 'If-None-Match': 'W/"old"' })).status, 200);
 });
 
 test('a request line that is not a URL gets a 400 and the server lives on', async () => {

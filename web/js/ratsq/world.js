@@ -153,7 +153,7 @@ export function buildWorld({ low = false } = {}) {
     glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
     print: new THREE.MeshLambertMaterial({ vertexColors: true, map: atlas.texture }),
     live: new THREE.MeshBasicMaterial({ map: dyn.texture }),
-    light: new THREE.MeshBasicMaterial({ vertexColors: true, map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }),
+    light: new THREE.MeshBasicMaterial({ vertexColors: true, map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, fog: false }),
     shade: new THREE.MeshBasicMaterial({ vertexColors: true, map: glowTex, transparent: true, depthWrite: false, opacity: 0.5 }),
   };
   const mesh = (b, mat, name, o = {}) => { const m = new THREE.Mesh(b.build(o), mat); m.name = 'ratsq-' + name; m.matrixAutoUpdate = false; group.add(m); return m; };

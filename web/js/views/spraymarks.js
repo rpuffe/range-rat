@@ -75,7 +75,7 @@ export default {
     drops.onBeforeRender = r => { r.getDrawingBufferSize(buf); pmat.uniforms.uPx.value = Math.max(20, buf.y * 0.05); };   // 5 % of the picture's height (3.75 % far off)
     const iconCol = ICON_HEX.map(h => new THREE.Color(h));
     // ---- the rings: one InstancedMesh ----
-    const rmat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide,
+    const rmat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
       polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.8, 1, 40).rotateX(-Math.PI / 2), rmat, N);
     rings.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
@@ -83,7 +83,7 @@ export default {
     const m4 = new THREE.Matrix4();
     // ---- the clean burst: two pooled rings ----
     const bursts = [0, 1].map(() => {
-      const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9bf7ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9bf7ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
       m.visible = false; m.renderOrder = 3; m.frustumCulled = false; root.add(m); return { m, t: 0, r: 1 };
     });
     let burstNext = 0;
