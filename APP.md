@@ -1014,3 +1014,23 @@ fewer segments. The budgets are pinned in `test/signkit.test.mjs`.
 `node scripts/boards-check.mjs --shots <dir> --presets muni3,endless` pictures every sign in `signs.js` from both sides
 and prints what the framed ones cost to draw. Run it through a symlink, as for `ratsq-check.mjs`. Crewmates' name tags
 draw through everything, so small white dashes on a sign are a Rat far behind it.
+
+A face hung 1 to 2 cm off its backing shows the backing through it from down the range. Give one of the two a polygon offset
+(`FACE_OFFSET` on the face, or a positive offset on the frames, as `yardage-frames` in `scenery.js` has). Inside one merged
+mesh, leave 2.5 cm. Two faces in the same plane flicker at any distance.
+
+## The yard's small pieces
+
+`test/yardkit.test.mjs` pins the budgets and the fit of all of these.
+
+- The Members' Bell is `web/js/bellkit.js`: a frame and a bell that swings about its top, two draws.
+- The two crew bays are `crewBay` in `baykit.js`, one mesh each on shared geometry. The tee sits where `swingLaunch` puts the ball.
+- The HIT MORE BALLS! A-board is `aBoardParts` and `paintAd` in `signkit.js`. Its words are four rows of the label atlas in
+  `views/upgrades.js`.
+- The lamps' glow (`web/js/lampglow.js`) is one instanced quad a lamp, turned to the camera in the shader. It is off by day.
+- The entrance path's bricks come from `web/js/pathedge.js`, cut to fill each run from corner to corner. `scenery.js` still
+  burns the old bricks' colour draws.
+
+The promotion reveal's camera (`REVEAL_POS` in `round2.js`, copied in `signs.js` `VIEWERS`) stands west of the jumbotron's leg.
+`BOARD_POS` and `CASE_OFF` stand east of the Upper Deck's corner post. Check all four reveals on the real game after moving any
+of them, the deck or the jumbotron.

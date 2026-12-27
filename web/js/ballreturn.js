@@ -375,11 +375,12 @@ export function createFieldReturns(scene, { classic = false } = {}) {
     const lines = tier >= 2 ? [trunk, branch] : tier >= 1 ? [trunk] : [];
     for (const cv of lines) {
       const len = cv.getLength(), q = new THREE.Vector3(), tng = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), quat = new THREE.Quaternion();
-      for (let s = 2, k = 0; s < len; s += 2.6, k++) {   // couplings: chrome bands, every third one a fat brass flange
+      for (let s = 2; s < len; s += 5.2) {   // couplings: open yellow rings, so the glass runs on through them
         cv.getPointAt(s / len, q); cv.getTangentAt(s / len, tng);
         quat.setFromUnitVectors(up, tng);
-        const brass = k % 3 === 0 || q.z > -12;
-        put(new THREE.CylinderGeometry(TR + (brass ? 0.1 : 0.03), TR + (brass ? 0.1 : 0.03), brass ? 0.22 : 0.08, 16), brass ? 0xffb218 : 0xe4e8ec, new THREE.Matrix4().compose(q, quat, new THREE.Vector3(1, 1, 1)));
+        const m = new THREE.Matrix4().compose(q, quat, new THREE.Vector3(1, 1, 1)), R = TR + 0.06, h = 0.09;
+        put(new THREE.CylinderGeometry(R, R, 2 * h, 12, 1, true), 0xffbe22, m, -2);
+        for (const e of [-1, 1]) put(new THREE.RingGeometry(TR, R, 12).rotateX(-e * Math.PI / 2).translate(0, e * h, 0), 0xe0921a, m, -2);
       }
     }
     // Round 11: the posts come from layout.js TUBE_POSTS, the same list the cart collides with (map.js cartBlocked).

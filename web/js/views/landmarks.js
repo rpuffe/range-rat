@@ -1,7 +1,7 @@
 // Council round 13 #4 (builder 2): the Range landmarks' look. Each is built once, the first time the crew reaches the
 // Club, and shown by tier (crew.up.landmark: the snapshot's s.up?.landmark, or the shop's level); they stay at every later
 // venue, like the bays. The rules are ../landmarks.js.
-//   1 the Members' Bell: a brass bell on a post by the return. At the Club, Ⓐ beside it rings a bonus flight (the server
+//   1 the Members' Bell: a brass bell in a striped frame by the return. At the Club, Ⓐ beside it rings a bonus flight (the server
 //     says when it can: s.mods.tourney.bell 1 open / 2 rung). Later it rings itself for the venue's peak (sound only).
 //   2 the dimpl Tap Wall: a neon tap wall on the deck's bar end, lower-case logo.
 //   3 Stretch fireworks: launch racks on both stand roofs; a rocket over each answered Stretch section, a volley on a
@@ -15,6 +15,7 @@
 // Xbox budget: the bell 2 meshes, the wall 2, the racks 1 InstancedMesh, the sparks 1 Points, the star 1 Points + 1
 // LineSegments (static geometry), the plaque 2 meshes.
 import * as THREE from 'three';
+import { bellFrame, bellCup, BELL_ART } from '../bellkit.js';
 import { BELL, BELL_PROMPT, BELL_VENUES, bellStateOf, LANDMARK, landmarkTier, STAR, STAR_CARD, STAR_TILT, STAR_PLAQUE, starStrokes } from '../landmarks.js';
 import { starTiltWeight } from '../caserules.js';
 import { MAP } from '../map.js';
@@ -68,14 +69,12 @@ export default {
   venue: 1,
   create(ctx) {
     const root = new THREE.Group(); root.name = 'landmarks'; ctx.scene.add(root);
-    const brass = new THREE.MeshLambertMaterial({ color: 0xc9a13a, emissive: 0x3a2a08 });
 
-    // 1. The bell: a post with a yoke, and the bell.
+    // 1. The bell in its frame (bellkit.js). Only the bell swings.
     const bell = new THREE.Group(); bell.position.set(BELL.POST.x, 0, BELL.POST.z); root.add(bell);
-    const postGeo = new THREE.BoxGeometry(0.14, 2.4, 0.14); postGeo.translate(0, 1.2, 0);
-    bell.add(new THREE.Mesh(postGeo, new THREE.MeshLambertMaterial({ color: 0x3b2a1c })));
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.36, 0.5, 14, 1, true), brass);
-    cup.material.side = THREE.DoubleSide; cup.position.set(0, 2.05, 0.18); bell.add(cup);
+    const bellMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2010 });
+    const cup = new THREE.Mesh(bellCup(ctx.perf?.low), bellMat); cup.position.y = BELL_ART.HANG;
+    bell.add(new THREE.Mesh(bellFrame(ctx.perf?.low), bellMat), cup);
     let swingT = -1;
 
     // 2. The Tap Wall: a dark panel with a row of brass taps and a pink neon "dimpl" bar, at the deck's bar end.
