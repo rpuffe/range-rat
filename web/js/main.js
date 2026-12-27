@@ -905,7 +905,8 @@ function onEvent(e) {
     case 'verdict':
       if (e.gained) SFX.jackpot();
       garySays = null; { const won = !!(e.moweWon ?? crew.moweBeat); setTimeout(() => feed('Gary: “' + garyBye(crew.venue, won) + '”'), 4200); }   // round 12: "Saw the mower" once after a Club win (builder 1's moweBeat)   // round 12: his sign-off (the feed: edge text), after his verdict line
-      if (e.huddle && garyView) garyView.salute = 1;   // round 6 #5: hat up, arm up (round2.js adds the confetti puff)
+      if (garyView) garyView.leaving = true;   // he drives off once he has said it
+      if (e.huddle && e.fails <= 1 && garyView) garyView.salute = 1;   // round 6 #5: hat up, arm up (round2.js adds the confetti puff)
       say('ALERT', verdictLine(e), { key: 'gary', secs: 4 });   // views/garypay.js adds the cash to this same line
       break;
     case 'fueled':
@@ -1137,7 +1138,8 @@ function applySnapshot(s) {
   const gw = (s.gary && !(s.gary.phase === 'done' && s.garyIntro?.ride) ? s.gary : null) ?? (s.garyIntro ? { ...s.garyIntro, phase: 'intro' } : null);
   if (gw) {
     if (!garyView) { garyView = buildGary(); Object.assign(garyPose, { x: gw.x, z: gw.z, yaw: gw.yaw }); }
-    garyView.g.visible = gw.phase === 'drive' || gw.phase === 'warn' || gw.phase === 'intro' || garyView.salute > 0;   // he stays for his salute
+    garyView.g.visible = gw.phase === 'drive' || gw.phase === 'warn' || gw.phase === 'intro' || garyView.salute > 0 || (garyView.leaving && gw.phase === 'done');   // he stays for his salute, then drives off
+    if (gw.phase !== 'done' && gw.phase !== 'drive') garyView.leaving = false;
     garyView.to = gw;
     garyView.plate.set(garyPlate(!!gw.first));
   } else if (garyView) garyView.g.visible = false;
@@ -2405,6 +2407,7 @@ function hud(dt = 0) {
     : bossFighting(crew.mower) && me.pack && !me.wand && !driving() && !me.diving ? (!knifeOut(me.hand, my.knife) ? BOSS_LINES.needWasher(hbtn)   // fb3-rev: Y does nothing in a cart or the pond   // fb2-washer: how to start washing
       : knifeFrom === 'washer' ? BOSS_LINES.needWasher(B('knife')) : BOSS_LINES.knifeAway(B('knife')))   // fb4 answers: the knife away first (R3 / V goes back to where it came from)
     : bossFighting(crew.mower) && me.wand && Math.hypot(crew.mower.x - me.x, crew.mower.z - me.z) > (my.washReach ?? WASH.RANGE) + 1.5 + BOSS.BODY_R ? BOSS_LINES.closer
+    : bossFighting(crew.mower) && me.wand && !driving() && !me.diving ? BOSS_LINES.spray(btn)   // not "wash the vending machine"
     : crew.lastBucket?.phase === 'huddle' ? ''          // round 6 #5: the banner says HOLD Ⓐ TOGETHER (one text)
     : me.one ? ''   // the Last Bucket banner says it
     : r2?.hauling() ? r2.prompt(btn)   // the dock haul's progress
@@ -2501,7 +2504,7 @@ function updateSpray(dt, now) {
     for (const fx of FIXTURES) if (fixtureBuilt(fx.id, crew?.nMats ?? 10)) consider(fx.id, fx.x, fx.id === 'sign' ? 2.0 : fx.id === 'stand' ? 0.6 : 0.1, fx.z, fx.r);   // round 11: no unbuilt bay
     if (crew?.venue === 4) for (const b of balls.values()) if (b.rest && (b.kind === 'hazard' || b.kind === 'hazwet')) consider('h:' + b.id, b.x, 0.1, b.z, 0.7);   // round 11: County hazards
     if (bossFighting(crew?.mower)) consider('mower', crew.mower.x, 0.9 * mowe.size, crew.mower.z, 1.5 * mowe.size);   // the boss is drawn bigger than the pet
-    for (const w of WASH_TARGETS) if (w.dirt > 0) consider('w:' + w.id, w.x, w.y, w.z, w.r);   // fb2-washables: this venue's weird things (the server checks the reach)
+    if (!bossFighting(crew?.mower)) for (const w of WASH_TARGETS) if (w.dirt > 0) consider('w:' + w.id, w.x, w.y, w.z, w.r);   // fb2-washables: this venue's weird things (the server checks the reach)
     if (me.pitch < BOOTS.LOOK_DOWN && (me.grime ?? 0) > 0) best = 'self';   // looking down at your boots: the server rinses a layer every 1.5 s (washrules BOOTS.LOOK_DOWN)
     if (best) { if (washTarget !== best) { flushWash(now); washTarget = best; } washSecs += dt; }
     sprayHit = best;
@@ -2886,15 +2889,22 @@ function frameBody(now) {
   }
   if (garyView?.g.visible && garyView.to) {
     const kg = 1 - Math.exp(-dt * 8);
-    garyPose.x += (garyView.to.x - garyPose.x) * kg; garyPose.z += (garyView.to.z - garyPose.z) * kg;
-    let dy = garyView.to.yaw - garyPose.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); garyPose.yaw += dy * kg;
+    let yawTo = garyView.to.yaw;
+    if (garyView.leaving && garyView.to.phase === 'done') {   // the verdict is in: back out the way he came, on this screen only
+      const dx = GARY.START.x - garyPose.x, dz = GARY.START.z - garyPose.z, d = Math.hypot(dx, dz);
+      if (garyView.salute <= 0) {
+        if (d < 0.5) garyView.leaving = garyView.g.visible = false;
+        else { const k = Math.min(1, GARY.SPEED * dt / d); garyPose.x += dx * k; garyPose.z += dz * k; yawTo = Math.atan2(-dx, -dz); }
+      }
+    } else { garyPose.x += (garyView.to.x - garyPose.x) * kg; garyPose.z += (garyView.to.z - garyPose.z) * kg; }
+    let dy = yawTo - garyPose.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); garyPose.yaw += dy * kg;
     garyView.g.position.set(garyPose.x, 0, garyPose.z); garyView.g.rotation.y = garyPose.yaw;
     let kSalute = 0, kNotes = 0;
     if (garyView.salute > 0) {   // round 6 #5: the salute, ~1.2 s: the arm comes up to the brim and the hat lifts
       garyView.salute = Math.max(0, garyView.salute - dt / 1.2);
       const k = Math.sin(Math.PI * (1 - garyView.salute));
       kSalute = k;
-      if (garyView.salute <= 0 && garyView.to.phase !== 'drive') garyView.g.visible = false;
+      if (garyView.salute <= 0 && garyView.to.phase !== 'drive' && !garyView.leaving) garyView.g.visible = false;
     } else if (garyView.notes > 0) {   // round 8 #2: stalled, the arm up in front of him (his clipboard), then down
       garyView.notes = Math.max(0, garyView.notes - dt);
       const k = Math.min(1, garyView.notes * 3, (GARY.STALL - garyView.notes) * 3);

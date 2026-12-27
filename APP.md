@@ -72,7 +72,9 @@ Gary can trail a player during the warning. The server picks once per visit
 using an independent seeded draw in `server/garyspot.mjs`. The detour uses
 the existing cart coordinates and finishes at the gate before the timed
 inspection. Only actual inspection stops allow chat. The snapshot's
-`inspecting` flag cues the clipboard for everyone.
+`inspecting` flag cues the clipboard for everyone. It is set at every parked
+stop too. After the verdict each screen drives him back to the gate by
+itself (`garyView.leaving` in `main.js`). He salutes only on a pass.
 
 The crew and nearby golfers use the Pocket Muni proportions in
 `web/js/people.js`. The seated driver is baked from the same parts on a
@@ -719,7 +721,9 @@ mesh and the blades another (`mowekit.js`), shown only in the fight. Every
 round warning on the grass is an instance of one disc (`mowe-marks`) and
 the clumps are one instanced mesh (`mowe-clumps`), so the fight adds four
 draw calls at most. `mower.js` exposes `shake`. `main.js` moves the eye by
-it, and skips it in a headset and with Reduce Motion on.
+it, and skips it in a headset and with Reduce Motion on. The job list, the spray
+count and tips stay away while the boss bar is up, and the washer ignores
+the yard's oddities.
 
 `node scripts/bots/mowefight.mjs` plays scripted fights on the pure rules
 and prints who wins, how long it takes and what hit them.

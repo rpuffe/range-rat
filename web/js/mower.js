@@ -62,7 +62,7 @@ let shake = 0, inZone = false, stackT = 0, size = 1;
 const mark = (i, x, z, r, y, hex) => { m4.makeScale(r, 1, r).setPosition(x, y, z); marks.setMatrixAt(i, m4); marks.setColorAt(i, tint.setHex(hex)); };
 const barBack = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.34), new THREE.MeshBasicMaterial({ color: 0x1b1b24, transparent: true, opacity: 0.85, depthWrite: false }));
 const barFillGeo = new THREE.PlaneGeometry(2.2, 0.2); barFillGeo.translate(1.1, 0, 0);   // anchored at its left end: the fill scales from there
-const barFillMat = new THREE.MeshBasicMaterial({ color: 0x8a7a2a, depthWrite: false });
+const barFillMat = new THREE.MeshBasicMaterial({ color: 0x8a7a2a, transparent: true, depthWrite: false });
 const barFill = new THREE.Mesh(barFillGeo, barFillMat); barFill.position.set(-1.1, 0, 0.01);
 const bar = new THREE.Group(); bar.add(barBack, barFill); bar.visible = false; bar.renderOrder = 4; bar.name = 'mowe-gunkbar'; scene.add(bar);
 barBack.renderOrder = 4; barFill.renderOrder = 5;
@@ -238,7 +238,7 @@ function beamsTick(t) {
       hazLanes.visible = boss && snap.phase === 'warn';
       if (amber && !(boss && snap.phase === 'warn')) amber.style.opacity = '0';
       door.visible = boss && snap.phase === 'warn';   // the shed's roller door is up for the build-up
-      scan.visible = boss && snap.phase === 'hunt' && snap.target != null && snap.mode === 'rev' && !snap.lane?.locked;   // the charge's lock-on (the laser draws its own strips)
+      scan.visible = boss && snap.phase === 'hunt' && snap.target != null && snap.target !== meId && snap.mode === 'rev' && !snap.lane?.locked;   // the charge's lock-on (the laser draws its own strips)
       gunkBarTick(boss && snap.phase === 'hunt' && (!camera || Math.hypot(camera.position.x-snap.x,camera.position.z-snap.z)>9), snap.gunk ?? 0, !!snap.cough);
       // A chunk came off: a wet slap. fb4-tools (fb3-rev): counted from the last slap, not the last snapshot, so a solo Rat on the
       // base nozzle (about 0.008 a snapshot, under the 0.019 step) hears it too. Joining mid-fight or gunk growing back resets it.

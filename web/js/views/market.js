@@ -80,8 +80,8 @@ export default {
       const h = mine.p?.[myName()]?.h?.[m.id], insider = d.kind === 'insider';
       const pos = h ? [h[0] ? `${h[0]} YES pays ${money(h[2])}` : '', h[1] ? `${h[1]} NO pays ${money(h[3])}` : ''].filter(Boolean).join(' · ') : '';
       const note = m.r ? (m.r === 'void' ? COPY.void : textOf(m.r === 'yes' ? d.yes : d.no, m.a)) : pos ? `You hold ${pos}` : insider ? `${m.fy + m.fn} of ${m.k * 2} lots taken` : 'The house knows the odds.';
-      const off = side => (!mine.o || m.r || (side === 'y' ? m.fy : m.fn) >= m.k ? ' disabled' : '');
-      const label = (side, word, c) => (m.r ? (m.r === 'void' ? 'VOID' : word) : `${word} ${c}¢`);
+      const gone = side => (side === 'y' ? m.fy : m.fn) >= m.k, off = side => (!mine.o || m.r || gone(side) ? ' disabled' : '');
+      const label = (side, word, c) => (m.r ? (m.r === 'void' ? 'VOID' : word) : mine.o && gone(side) ? `${word} sold out` : `${word} ${c}¢`);
       return `<div class="mk-row ${insider ? 'insider' : 'honest'}${m.r ? ' res-' + m.r : ''}"><span class="mk-tag">${insider ? COPY.insiderTag : COPY.honestTag}</span>
   <span class="mk-q">${esc(textOf(d.q, m.a))}<small>${esc(note)}</small></span>
   <button type="button" class="mk-y" id="mk-${m.id}-y" data-id="${m.id}" data-side="y"${off('y')}>${label('y', 'YES', m.y)}</button>

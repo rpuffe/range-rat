@@ -3169,7 +3169,8 @@ export class Crew {
         to: this.gary.phase === 'drive' ? this.garyStops()[this.gary.stop]?.id ?? null : null, ...this.garyEtaWire(),
         // owner playtest 3 §6.1/6.3: parked or not (pause), the stall budget used, who's chatting, the long nameplate
         pause: +Math.max(0, this.gary.pause ?? 0).toFixed(2), stalled: +(this.gary.stalled ?? 0).toFixed(2),
-        ...(this.gary.spot ? { inspect: this.gary.spot.by, inspecting: this.gary.spot.stage === 'notes' } : {}),
+        ...(this.gary.spot ? { inspect: this.gary.spot.by, inspecting: this.gary.spot.stage === 'notes' }
+          : this.gary.phase === 'drive' && this.gary.pause > 0 && this.gary.checks?.length && !this.gary.talked ? { inspecting: true } : {}),   // parked at a stop: the clipboard is out
         chat: this.gary.chat?.by ?? null, chatT: +(this.gary.chat?.t ?? 0).toFixed(2), first: this.venue === GARY_INTRO.VENUE && this.day === GARY_INTRO.DAY,
         // build what's missing #4: the mats he'll check (solo: his two; else every mat in play), for the clipboard markers
         gather: this.gary.gather && !this.gary.gather.done ? { n: this.gary.gather.n, nIn: this.gary.gather.nIn, of: this.gary.gather.of } : null,

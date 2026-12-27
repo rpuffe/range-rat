@@ -32,7 +32,7 @@ import { drawNewsreel, NEWSREEL } from './founder.js';                         /
 import { MAP } from './map.js';                                                 // council round 12 #3c: the Lift's spot
 import { CASE, HUSH, hushWeight, starTiltWeight } from './caserules.js';
 import { landmarkTier, LANDMARK, STAR_TILT } from './landmarks.js';   // council round 14 #5c (builder 3): the star in frame   // council round 12 #3b/#3d: the case, the hush
-import { washerTipOk } from './centrehooks.js';                                // council round 13 #2b: the washer tip's gate
+import { washerTipOk, fightMuted } from './centrehooks.js';                                // council round 13 #2b: the washer tip's gate
 import { PRI } from './centre.js';
 import { endCardOnRejoin } from './dayend.js';   // hotfix: the end card on a rejoin
 import { newReveal, revealStep, revealStory as revealStoryOf, cueReady as cueReadyOf } from './revealclock.js';   // council round 13 #7b: one clock
@@ -221,7 +221,7 @@ export function setupRound2(ctx) {
         break;
       case 'grime':
         // Playthrough 3 #10: plain words. Round 11: grime no longer cuts your pay; it lowers the crew's Clean % (bvtext bootsMud).
-        if (e.id === me.id && e.v > 0 && e.up && bootsDay !== crew().day) { bootsDay = crew().day; toast(bootLine(e.v), 2.4); }   // once a shift: the prompt says BOOTS after that   // fb2-washables: only when they got dirtier, and the line says what works (look down, spray)
+        if (e.id === me.id && e.v > 0 && e.up && bootsDay !== crew().day && ctx.me.down <= 0 && !fightMuted(crew()?.mower)) { bootsDay = crew().day; toast(bootLine(e.v), 2.4); }   // once a shift: the prompt says BOOTS after that   // fb2-washables: only when they got dirtier, and the line says what works (look down, spray)
         break;
       case 'hosed':
         SFX.scoop();
@@ -264,7 +264,7 @@ export function setupRound2(ctx) {
         break;
       case 'verdict': {   // Gary saw the huddle: a small puff over his cart (main.js lifts his hat)
         const g = crew()?.gary;
-        if (e.huddle && g) confetti.burst(g.x, 2.6, g.z, { n: confettiCount(60, low(), 30), secs: 1.6, speed: 3, up: 5 });
+        if (e.huddle && e.fails <= 1 && g) confetti.burst(g.x, 2.6, g.z, { n: confettiCount(60, low(), 30), secs: 1.6, speed: 3, up: 5 });
         break;
       }
       case 'rest': if (e.one) {   // fb4-finale: a giant lands: the dust, the quake (by distance) and the THUD; dropped: a bonk
