@@ -61,7 +61,7 @@ export default {
     // Light pillars: one InstancedMesh for all three bowls (the gold-ball beacon's material, in each flag's colour).
     const pillars = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.35, 0.9, PILLAR_H, 12, 1, true).translate(0, PILLAR_H / 2, 0),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending }),
       bowls.length);
     const m4 = new THREE.Matrix4(), c3 = new THREE.Color();
     bowls.forEach((w, i) => { m4.makeTranslation(w.pinAt.x, 0, w.pinAt.z); pillars.setMatrixAt(i, m4); pillars.setColorAt(i, c3.setHex(w.col)); });

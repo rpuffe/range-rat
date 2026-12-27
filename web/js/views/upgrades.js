@@ -216,7 +216,7 @@ export default {
 
     // ---- the beacon ----
     const beacon = new THREE.Group(); beacon.name = "upgrades.beacon"; beacon.visible = false; ctx.scene.add(beacon);
-    const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd34a, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd34a, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending });
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.3, 30, 12, 1, true).translate(0, 15, 0), beamMat); beacon.add(beam);
     const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.4, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffd34a })); beacon.add(arrow);
     let beaconT = 0, beaconY = 0, beaconS = 1;

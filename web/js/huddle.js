@@ -62,7 +62,7 @@ export function createHuddleRing(scene, stand) {
 // It swells on each blast and decays, so the horn and the light land together. pulse() on a blast; show(on) per frame.
 export function createGatherBeacon(scene, stand) {
   const geo = new THREE.CylinderGeometry(1.1, 1.1, 22, 20, 1, true);
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffc34d, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffc34d, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'gather-beacon'; mesh.visible = false; mesh.frustumCulled = false; mesh.position.set(stand.x, 11, stand.z);
   scene.add(mesh);

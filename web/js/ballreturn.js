@@ -65,7 +65,7 @@ function heapGeometry() {
 }
 
 export function createBallReturn(scene, { pool = 24 } = {}) {
-  const glass = new THREE.MeshLambertMaterial({ color: 0x9fd3e8, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+  const glass = new THREE.MeshLambertMaterial({ color: 0x9fd3e8, transparent: true, opacity: 0.32, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
   const curves = { direct: new THREE.CatmullRomCurve3(PIPE_DIRECT.map(v3)), washer: new THREE.CatmullRomCurve3(PIPE_WASHER.map(v3)),
     feed: new THREE.CatmullRomCurve3(PIPE_FEED.map(v3), false, 'centripetal') };
   const pipes = {};
@@ -332,7 +332,7 @@ export function createFieldReturns(scene) {
   mesh.name = 'fieldReturns'; mesh.castShadow = true; mesh.visible = false;
   scene.add(mesh);
   // The tube: clear and glossy, so the batches show.
-  const tubeMat = new THREE.MeshPhongMaterial({ color: 0xe6f7ff, emissive: 0x1a2a33, specular: 0xffffff, shininess: 140, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+  const tubeMat = new THREE.MeshPhongMaterial({ color: 0xe6f7ff, emissive: 0x1a2a33, specular: 0xffffff, shininess: 140, transparent: true, opacity: 0.32, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
   const tubeMesh = new THREE.Mesh(new THREE.BufferGeometry(), tubeMat);
   tubeMesh.name = 'fieldReturns.tube'; tubeMesh.renderOrder = 2; tubeMesh.visible = false; scene.add(tubeMesh);
   const curves = Object.fromEntries(FIELD_RETURNS.map(r => [r.id, new THREE.CatmullRomCurve3(tubeRoute(r.id).map(v3), false, 'centripetal')]));

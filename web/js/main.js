@@ -98,6 +98,7 @@ import { createPerf, wantsAA, isXbox } from './perf.js';
 import { createPace } from './pace.js'; const pace = createPace({ search: location.search, storage: (() => { try { return sessionStorage; } catch { return null; } })(), clipboard: navigator.clipboard }); pace.bind(document.getElementById('pace-copy'));   // ?pace: the pace log
 import { setHeavyRate } from './venues.js';
 import { createProps } from './props.js';
+import { uploadFirst } from './upload.js';
 import { tipCtx, createTipPointer, tipsAllowed, emptyBasketRat, withBasketAlarm } from './tips.js'; const tipPointer = createTipPointer();   // owner notes: a tip per new thing, and the arrow
 import { PAYFLOAT, payRoute, createRoller, createHudPop } from './payfloat.js';   // council round 6 #7: only your own cash floats over you
 import { bvLine, ceilingOf, priceOf, popupLine, reportRow, sealRow, gainText, signedMoney, targetStamp, kpiNoteOf, debrisHomeText } from './bvtext.js';
@@ -350,7 +351,7 @@ if (typeof document !== 'undefined') {
   pondSheen = new THREE.CanvasTexture(c); pondSheen.wrapS = pondSheen.wrapT = THREE.RepeatWrapping; pondSheen.repeat.set(4, 4); pondSheen.colorSpace = THREE.SRGBColorSpace;
 }
 const pondWater = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48),
-  new THREE[perf.low ? 'MeshBasicMaterial' : 'MeshLambertMaterial']({ color: lowPondColor(1), map: pondSheen, transparent: true, opacity: LOW_WATER.POND_OPACITY, side: THREE.DoubleSide }));
+  new THREE[perf.low ? 'MeshBasicMaterial' : 'MeshLambertMaterial']({ color: lowPondColor(1), map: pondSheen, transparent: true, opacity: LOW_WATER.POND_OPACITY, side: THREE.DoubleSide, forceSinglePass: true }));
 pondWater.rotation.x = -Math.PI / 2; pondWater.position.set(POND.x, 0.03, POND.z); scene.add(pondWater);
 const pondBed = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48), TEX.mat('stones', 0x3b3322, { world: 1.2, mode: 'top' }));
 pondBed.rotation.x = -Math.PI / 2; pondBed.position.set(POND.x, POND.BOTTOM - 0.06, POND.z); scene.add(pondBed);
@@ -518,7 +519,7 @@ function removeBall(id) {
 const ballM = new THREE.Matrix4(), ballQ = new THREE.Quaternion(), ballP = new THREE.Vector3(), ballS = new THREE.Vector3();
 // Gold balls get a beacon: a soft pillar of light you can see from the stand.
 const beaconMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.35, 9, 10, 1, true).translate(0, 4.5, 0),
-  new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), 8);
+  new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending }), 8);
 beaconMesh.frustumCulled = false; beaconMesh.count = 0; scene.add(beaconMesh);
 // Council round 11 8.11 (A #9): balls vanished at dusk. From T−90 a resting ball past DUSK_BALL.FAR m from the camera
 // draws ×1.25, and the ball material gets an emissive lift of 0.35 (material-wide: no new draw call, no per-instance
@@ -563,12 +564,10 @@ function drawBalls() {
       beaconMesh.setMatrixAt(beacons++, ballM);
     }
   }
-  beaconMesh.count = beacons; beaconMesh.instanceMatrix.needsUpdate = true;
-  glowMesh.count = g; glowMesh.instanceMatrix.needsUpdate = true;
-  squareMesh.count = q; squareMesh.instanceMatrix.needsUpdate = true;
-  if (ballMesh.instanceColor) ballMesh.instanceColor.needsUpdate = true;
-  ballMesh.count = i;
-  ballMesh.instanceMatrix.needsUpdate = true;
+  beaconMesh.count = beacons; uploadFirst(beaconMesh.instanceMatrix, beacons);
+  glowMesh.count = g; uploadFirst(glowMesh.instanceMatrix, g);
+  squareMesh.count = q; uploadFirst(squareMesh.instanceMatrix, q);
+  ballMesh.count = i; uploadFirst(ballMesh.instanceMatrix, i); uploadFirst(ballMesh.instanceColor, i);
   eggs.draw(eggList, me, performance.now());   // fb4 eggs: returns at once with none out
 }
 function clearBalls() { for (const id of [...balls.keys()]) removeBall(id); }
@@ -2263,7 +2262,7 @@ const todoArrow = (() => {
   const mat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.95, depthTest: false });
   const head = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.8, 16), mat); head.rotation.x = Math.PI; head.position.y = 0.4;
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.8, 10), mat); shaft.position.y = 1.2;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 32), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthTest: false }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 32), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.6, side: THREE.DoubleSide, forceSinglePass: true, depthTest: false }));
   ring.rotation.x = -Math.PI / 2;
   g.add(head, shaft); head.renderOrder = shaft.renderOrder = ring.renderOrder = 999;
   scene.add(g); scene.add(ring); ring.visible = g.visible = false;

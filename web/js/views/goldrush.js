@@ -37,7 +37,7 @@ export default {
     root.add(van);
 
     const beamGeo = new THREE.CylinderGeometry(0.55, 0.9, BEAM_H, 10, 1, true); beamGeo.translate(0, BEAM_H / 2, 0);
-    const beams = new THREE.InstancedMesh(beamGeo, new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }), MAXB);
+    const beams = new THREE.InstancedMesh(beamGeo, new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), MAXB);
     beams.frustumCulled = false; beams.count = 0; beams.renderOrder = 3; root.add(beams);
 
     // Site 13's carts: a white body under a red "13" canopy, one instance per ball being claimed (or driving home).

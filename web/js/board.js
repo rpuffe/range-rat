@@ -392,7 +392,7 @@ export function createBoard(scene, { x, z, onCross = null, minGap = 0, low = fal
   silo.position.set(2.5, 0, 0);               // 2.5 m to the side of the board/stand
   const tube = new THREE.Mesh(
     new THREE.CylinderGeometry(SILO_R, SILO_R, SILO_H, 40, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0xcfe8f5, transparent: true, opacity: 0.25, roughness: 0.1, metalness: 0, side: THREE.DoubleSide, depthWrite: false }));
+    new THREE.MeshStandardMaterial({ color: 0xcfe8f5, transparent: true, opacity: 0.25, roughness: 0.1, metalness: 0, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
   tube.position.y = SILO_H / 2; tube.renderOrder = 2;
   const paint = new THREE.MeshLambertMaterial({vertexColors:true});
   const jacket = new THREE.Mesh(siloJacket(), paint);

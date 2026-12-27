@@ -13,12 +13,12 @@ export function createSouvReq(ctx, parent) {
   const root = new THREE.Group(); root.name = 'souv_req'; parent.add(root);
 
   // The rings: standing gold hoops on the rail, 16 m long and facing the field (flat on the ground they vanished at range).
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
   const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.86, 1, 48), ringMat, MAXLIT);
   rings.frustumCulled = false; rings.renderOrder = 2; rings.visible = false; rings.count = 0; root.add(rings);
 
   // The beams (round 12 #2e): one open cylinder per lit section, additive gold, the beacon look.
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.35, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, blending: THREE.AdditiveBlending });
   const beamGeo = new THREE.CylinderGeometry(1.1, 1.6, BEAM_H, 14, 1, true); beamGeo.translate(0, BEAM_H / 2, 0);
   const beams = new THREE.InstancedMesh(beamGeo, beamMat, MAXLIT);
   beams.frustumCulled = false; beams.renderOrder = 3; beams.visible = false; beams.count = 0; root.add(beams);
@@ -28,7 +28,7 @@ export function createSouvReq(ctx, parent) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160;
   const g2 = cv.getContext('2d');
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const banner = new THREE.Mesh(new THREE.PlaneGeometry(13, 4), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }));
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(13, 4), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, forceSinglePass: true }));
   banner.visible = false; root.add(banner);
   let drawn = '';
   const drawBanner = name => {

@@ -1,5 +1,6 @@
 // Local ground projections for the range. One instanced draw for the moving
 // people, carts and fixed landmarks. No shadow-map render on the Xbox tier.
+import { uploadFirst } from './upload.js';
 import * as THREE from 'three';
 
 export function shadeTexture() {
@@ -101,7 +102,7 @@ export function groundShade(scene, map, capacity = 192) {
     cast,
     finish() {
       mesh.count = count;
-      mesh.instanceMatrix.needsUpdate = true;
+      uploadFirst(mesh.instanceMatrix, count);
     },
   };
 }
