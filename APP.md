@@ -958,6 +958,14 @@ a banner or the HUD says it, add no words. Say a thing in one place: an alert or
 - The betting ticker speaks only when somebody on the crew has a stake, and the settlement shows only when somebody bet.
 - `body.jobs-up` and `body.slots-open` say the job list or the slots panel is up, so other pieces can move clear.
 
+`#net` ("Reconnecting…") sits outside `#hud`, so it shows over the lobby and every card. `body.cine-on` is set during a
+reveal, a flyover and the security cameras: hide a HUD piece there with that class. An open menu hides the job list, the
+PA card and the lobby under it (the `:has` rule in `web/index.html`), so a new card that opens over them joins that list.
+Shop words that state a number are checked against the rules in `test/polishwords.test.mjs`. Never quote a dollar price
+per ball: it differs by venue.
+
+At a crew bay the pad's right stick is the club, and a sideways push turns the view (`aimTurn` in `web/js/pad.js`).
+
 ## Server rules that are easy to break
 
 - A player has two clocks in `server/crew.mjs`. `posAt` is the last position report and feeds the speed limit. `movedAt`

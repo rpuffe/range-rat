@@ -879,12 +879,12 @@ const FLOWS = {
       check(!(await eggsOf(B)).some(e => e.id === pick.id), 'B picks it up (Use)');
       check(/Dragon egg! Worth 25 balls/.test(await feedOf(B)), `B's feed: "${(await feedOf(B)).slice(0, 70)}"`);
       check(/Bea grabbed a dragon egg/.test(await feedOf(A)), `A's feed says Bea has it`);
-      // At the return, from a side where Use says "Drop ... in the bucket" (not where it boards the parked cart).
+      // At the return, from a side where Use says "Bank ... balls" (not where it boards the parked cart).
       for (const [dx, dz] of [[0, 1.4], [1.6, 0.8], [-1.6, 0.8], [2.2, -0.6], [-2.2, -0.6], [0, -1.6]]) {
         await walkTo(B, 27 + dx, 1.8 + dz); await B.ev(`(() => { rr.me.x = ${27 + dx}; rr.me.z = ${1.8 + dz}; return true; })()`); await sleep(500);
-        if (/in the bucket/.test(await B.ev('document.body.innerText'))) break;
+        if (/Bank \d+ ball/.test(await B.ev('document.body.innerText'))) break;
       }
-      for (let i = 0; i < 4 && (await B.ev('rr.crew.cash')) <= cash0 && /in the bucket/.test(await B.ev('document.body.innerText')); i++) { await tap(B, 'KeyE', 100); await sleep(800); }
+      for (let i = 0; i < 4 && (await B.ev('rr.crew.cash')) <= cash0 && /Bank \d+ ball/.test(await B.ev('document.body.innerText')); i++) { await tap(B, 'KeyE', 100); await sleep(800); }
       const cash1 = await B.ev('rr.crew.cash'), knocked = await B.ev('(rr.me.dizzy ?? 0) > 0 || (rr.me.down ?? 0) > 0');
       log(`    banked: ${cash0} -> ${cash1}${knocked ? ' (B was floored on the way: the pocket spilled)' : ''}`);
       check(cash1 > cash0 || knocked, 'B banks it at the return (unless a customer ball floored B on the way)');

@@ -248,7 +248,7 @@ export const SHOP = [
     { name: 'A second cart', cost: 15000, minVenue: 1, desc: 'Another caged cart with the same enormous reels, parked beside the first. Each one pings on its own.' },
     // Council round 10 §D, fb4-auto: an undriven cart harvests the thickest patch by itself (or laps the Ping Track, held
     // LB / F). Sold as "WayMow", a robotaxi parody (no real names or logos): web/js/waymow.js, design/fb4-auto.md.
-    { name: 'WayMow', cost: 250000, minVenue: 3, desc: "Corporate has licensed self-driving from a company it won't name. Empty carts drive to the thickest balls, split the range, and stop for anyone on foot. Ping one from a bay. Hold Interact at one to lap the Ping Track. Way more balls." },
+    { name: 'WayMow', cost: 250000, minVenue: 3, desc: "Self-driving, from a company Corporate won't name. Empty carts drive to the thickest balls and stop for anyone on foot. Hold Interact at one to lap the Ping Track." },
   ] },
   // Owner feedback (carts lane): "an atv/duck option which will let it go over the river then over the pond". Crew-wide, bought
   // once for every cart; the row appears once the crew owns a cart (`needs`).
@@ -271,7 +271,7 @@ export const SHOP = [
     { name: 'Boarded up', desc: 'The old kitchen. Something smells like fryer oil.' },
     { name: 'Kitchen', cost: 200, desc: 'Reopens the kitchen. Fries raise what every ball pays.' },
     { name: 'Electric peeler', cost: 600, desc: 'Peels on its own: a basket every 10 s. Nobody asked how.' },
-    { name: 'Fry conveyor', cost: 2000, desc: 'A basket every 3 s. Corporate does not explain why a driving range needs this many fries.' },
+    { name: 'Fry conveyor', cost: 2000, desc: 'Two baskets every 3 s. Corporate does not explain why a driving range needs this many fries.' },
   ] },
   // Council round 10 §C: field ball returns (perks.returns). Ⓧ at one sends your pocket home in 6 s.
   // Round 11 (owner): the Far return sits across the creek at a late-Muni / Club price (it stops Rats coming back to
@@ -289,9 +289,9 @@ export const SHOP = [
     { name: 'Four teenagers', cost: 1000, desc: 'A union is forming.' },
   ] },
   { id: 'washer', title: 'Ball washer', minDay: 2, tiers: [
-    { name: 'Muddy balls', desc: 'A ball banks for $1.' },
-    { name: 'Hand-crank washer', cost: 40, desc: 'Clean balls: $2 each, once someone cranks them through the ball washer on the return pipe.' },
-    { name: 'Electric washer', cost: 160, desc: 'Sparkling balls: $3 each, and it washes 1 ball a second on its own.' },
+    { name: 'Muddy balls', desc: 'Balls bank at the plain price.' },
+    { name: 'Hand-crank washer', cost: 40, desc: 'Clean balls pay double, once someone cranks them through the ball washer on the return pipe.' },
+    { name: 'Electric washer', cost: 160, desc: 'Sparkling balls pay triple, and it washes 1 ball a second on its own.' },
     { name: 'Industrial ball wash', cost: 6000, minVenue: 1, desc: 'Washes 5 balls a second on its own. A ball car wash. It has a name. The name is Brent.' },
   ] },
   // Owner playtest 3 §5.1: the pressure washer's own row (perks.washRate / washReach / foam / truck). The

@@ -14,18 +14,18 @@ const CSS = `
 #market h1 { font-size: 2em; margin: 0; letter-spacing: 0.08em; color: #8fe3a2; }
 #market .mk-sub { font-size: 0.8em; }
 #market .mk-list { display: grid; gap: 0.3em; width: min(94vw, 46em); margin: 0 auto; }
-#market .mk-row { display: grid; grid-template-columns: 5.2em 1fr 7.2em 7.2em; align-items: center; gap: 0.6em; text-align: left;
+#market .mk-row { display: grid; grid-template-columns: 5.6em 1fr 7.2em 7.2em; align-items: center; gap: 0.6em; text-align: left;
   background: rgba(255, 248, 236, 0.07); border-left: 0.3em solid #6fb7ff; border-radius: 0.5em; padding: 0.3em 0.7em; }
 #market .mk-row.insider { border-left-color: #ffb347; }
-#market .mk-tag { font-size: 0.62em; font-weight: 800; letter-spacing: 0.08em; color: #6fb7ff; }
+#market .mk-tag { font-size: 0.75em; font-weight: 800; letter-spacing: 0.08em; color: #6fb7ff; }
 #market .insider .mk-tag { color: #ffb347; }
 #market .mk-q { font-weight: 700; line-height: 1.15; }
-#market .mk-q small { display: block; font-weight: 500; font-size: 0.72em; color: var(--dim); }
+#market .mk-q small { display: block; font-weight: 500; font-size: 0.85em; color: var(--dim); }
 #market .mk-row button { font-size: 0.85em; padding: 0.45em 0.2em; min-width: 0; margin: 0; }
 #market .mk-row button:disabled { opacity: 0.35; }
 #market .mk-row.res-yes .mk-y, #market .mk-row.res-no .mk-n { opacity: 1; background: #6fcf7c; color: #10261a; }
 #market .mk-foot { font-size: 0.85em; color: var(--ink); }
-#market .mk-small { font-size: 0.68em; max-width: 60em; margin: 0 auto; }
+#market .mk-small { font-size: 0.8em; max-width: 60em; margin: 0 auto; }
 #mktick { display: none; white-space: nowrap;
   max-width: 94vw; overflow: hidden; text-overflow: ellipsis; background: rgba(10, 16, 14, 0.93); border: 0.12em solid #8fe3a2; border-radius: 0.4em; padding: 0.3em 1em; color: #fff8ec; font-size: 0.95em; }
 #mktick.show { display: block; }

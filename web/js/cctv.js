@@ -42,19 +42,19 @@ export function createCCTV({ camera, root, onFlag }) {
       .cctv .scan{position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,.28) 3px,rgba(0,0,0,0) 4px)}
       .cctv .vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
       .cctv .noise{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;opacity:.16;mix-blend-mode:overlay}
-      .cctv .hdr{position:absolute;top:14px;left:18px;font-size:15px;letter-spacing:.06em;line-height:1.5}
+      .cctv .hdr{position:absolute;top:14px;left:18px;font-size:1em;letter-spacing:.06em;line-height:1.5}
       .cctv .rec{color:#ff4a4a;animation:cctvblink 1.2s steps(2,start) infinite}
       @keyframes cctvblink{to{visibility:hidden}}
-      .cctv .ts{position:absolute;bottom:14px;right:18px;font-size:15px;letter-spacing:.06em}
-      .cctv .help{position:absolute;bottom:14px;left:18px;font-size:12px;opacity:.8}
+      .cctv .ts{position:absolute;bottom:14px;right:18px;font-size:1em;letter-spacing:.06em}
+      .cctv .help{position:absolute;bottom:14px;left:18px;font-size:.9em}
       .cctv .ret{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border:1px solid rgba(214,255,214,.8);border-radius:50%}
       .cctv .ret:before,.cctv .ret:after{content:"";position:absolute;background:rgba(214,255,214,.8)}
       .cctv .ret:before{left:12px;top:-6px;width:1px;height:38px}
       .cctv .ret:after{top:12px;left:-6px;height:1px;width:38px}
-      .cctv .mk{position:absolute;transform:translate(-50%,-50%);color:#ff2a2a;font-weight:900;font-size:26px;display:none}
-      .cctv .mk small{display:block;font-size:11px;font-weight:400;text-align:center;color:#ffb0b0}
-      .cctv .fl{position:absolute;transform:translate(-50%,-100%);display:none;font-weight:700;font-size:12px;text-align:center;white-space:nowrap}
-      .cctv .fl b{display:block;font-size:26px;line-height:1;animation:cctvpulse 1s ease-in-out infinite}
+      .cctv .mk{position:absolute;transform:translate(-50%,-50%);color:#ff2a2a;font-weight:900;font-size:1.3em;display:none}
+      .cctv .mk small{display:block;font-size:.7em;font-weight:400;text-align:center;color:#ffb0b0}
+      .cctv .fl{position:absolute;transform:translate(-50%,-100%);display:none;font-weight:700;font-size:.85em;text-align:center;white-space:nowrap}
+      .cctv .fl b{display:block;font-size:1.5em;line-height:1;animation:cctvpulse 1s ease-in-out infinite}
       @keyframes cctvpulse{50%{transform:scale(1.25)}}`;
     const el = document.createElement('div');
     el.className = 'cctv';

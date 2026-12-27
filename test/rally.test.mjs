@@ -189,13 +189,13 @@ test('round 8: every Rat kept its line and a new job opens: it goes to a Rat, ne
 });
 
 test('round 8 #1: at Tiered the Last Call line is the Glow Rush at a gauge of 0.6, and its miss line', () => {
-  assert.equal(RALLY_LINES.gauge[2], 'Bowls judged at 2:30! Shoot them clear!');   // owner playtest 3 §2
-  assert.equal(GAUGE_MISS[2], 'Missed: the bowls were full at 2:30.');
+  assert.equal(RALLY_LINES.gauge[2], 'Cups judged at 2:30! Shoot them clear!');   // owner playtest 3 §2
+  assert.equal(GAUGE_MISS[2], 'Missed: the cups were full at 2:30.');
   const clock = { t: 1 };
   const crew = new Crew('RLG', { venue: 2, day: 12, venueDay: 1, up: { shed: 1 } }, { shiftSecs: 120, seed: 3, now: () => clock.t });
   crew.join('A'); crew.startShift();
   crew.mods.kpi = () => 0.6;
-  assert.equal(crew.rallyNeed(), 'Bowls judged at 2:30! Shoot them clear!');
+  assert.equal(crew.rallyNeed(), 'Cups judged at 2:30! Shoot them clear!');
 });
 
 // ---- council round 10 #2/#5: the Club's dusk always deals jobs ------------------------------------------------------
