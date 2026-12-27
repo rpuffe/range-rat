@@ -1,5 +1,5 @@
 // The Members' Bell (views/landmarks.js): a striped frame and a round brass bell on a rope. Two draws, as before: the
-// frame stands still and the bell swings about its own top. Budgets are pinned in test/bellkit.test.mjs.
+// frame stands still and the bell swings about its own top. Budgets are pinned in test/yardkit.test.mjs.
 import * as THREE from 'three';
 import { mergeParts } from './boxmerge.js';
 import { TOY } from './signkit.js';

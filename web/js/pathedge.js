@@ -1,5 +1,5 @@
 // The brick edging of the entrance path: each side is one line, mitred at the corners, and its bricks are cut to fill
-// each run from corner to corner. Pure: returns [{ x, z, len, ry }] (test/pathedge.test.mjs).
+// each run from corner to corner. Pure: returns [{ x, z, len, ry }] (test/yardkit.test.mjs).
 export const EDGE = Object.freeze({ OFF: 1.13, W: 0.15, GAP: 0.03, STOP_X: 17 });   // m off the centre line, brick width, joint, and where the stand begins
 
 export function edgeBricks(path, step) {

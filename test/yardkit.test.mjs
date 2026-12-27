@@ -16,6 +16,9 @@ const { lampGlow, glowAt } = await import('../web/js/lampglow.js');
 const { edgeBricks, EDGE } = await import('../web/js/pathedge.js');
 const { swingLaunch, BAYS } = await import('../web/js/sim.js');
 
+const { revealCam, BOARD_CAM, JUMBO } = await import('../web/js/signs.js');
+const { BANK } = await import('../web/js/sim.js');
+
 const tris = g => g.index.count / 3;
 const box = g => { g.computeBoundingBox(); return g.boundingBox; };
 const PATH = [[-12, 35.5], [-12, 31], [-3, 31], [-3, 20], [-3, 9.5], [-3, 5.5], [8, 5.5], [18, 5.5], [23.5, 6.8]];   // scenery.js ENTRANCE.path
@@ -60,4 +63,17 @@ test('the edging closes every corner and leaves no gap, on both tiers', () => {
     for (const e of ends) for (const [x] of e) assert.ok(x < EDGE.STOP_X + 0.1, 'clear of the stand');
     assert.ok(ends.length <= (step > 1 ? 102 : 197), `${ends.length} bricks`);
   }
+});
+
+// Degrees between two spots as a camera sees them, on the flat.
+const apart = (cam, a, b) => { const to = p => Math.atan2(p.x - cam.x, p.z - cam.z), d = to(a) - to(b); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180 / Math.PI; };
+
+test('nothing stands in the middle of a promotion reveal, or in front of the Board', () => {
+  const leg = { x: JUMBO.x - JUMBO.LEG, z: JUMBO.z }, deckPost = { x: 19.85, z: 6 };
+  for (const venue of [3, 4, 5, 6]) {   // the venues with a jumbotron
+    const { pos, look } = revealCam(venue);
+    assert.ok(apart(pos, leg, look) > 35, `venue ${venue}: the jumbotron's leg is at the edge of the frame`);
+    assert.ok(apart(pos, leg, BANK) > 5, `venue ${venue}: and clear of the Board`);
+  }
+  assert.ok(apart(BOARD_CAM.pos, deckPost, BOARD_CAM.look) > 45, "the Board shot misses the Upper Deck's post");
 });
