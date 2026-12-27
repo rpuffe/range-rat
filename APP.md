@@ -564,11 +564,30 @@ an obstacle and `MAP.FLAGS` is unchanged. The budgets are pinned in
 ## The creek's dressing
 
 `web/js/creekkit.js` adds the stones on Dimple Creek's banks, the reed
-clumps and the foot plank's boards as one merged mesh (`terrain.js`). It is
+clumps, the pond's dirt bank and the foot plank's boards as one merged mesh
+(`terrain.js`). The bank is 7 cm high and open where the creek runs through. It is
 scenery only: nothing in it is in the rules. Stones stay out of the water
 and under `DRESS.STONE_H`, and nothing is placed near a bridge or in the
-pond. The seed is fixed so every client sees the same creek. The budget is
+pond. The pond's stones (`shoreSpots`) also keep off the jetty and the east
+side, where divers use the grotto. The seed is fixed so every client sees the same creek. The budget is
 pinned in `test/creekkit.test.mjs`.
+
+## The County's yards, the rock and the tractor
+
+`web/js/countykit.js` builds the four lawns, the kerb, fences, mailboxes, the
+Gnome, the pool and the drones. `views/countyhouses.js` gives the houses as
+parts for the same mesh, with detail on the yard side only. The whole set is
+three draws: the lawns (a decal with a polygon offset, or they flicker from the
+tee), everything that stands, and the painted words (`yardnums.js`). The lawn's
+stripes sit side by side and never overlap. A drone is a body, one instanced
+mesh of four rotors and a basket. All drones share geometry and materials.
+
+`web/js/fieldkit.js` builds Dimples Rock and the Old Tractor, which share one
+mesh with MOW-E's shed in `terrain.js`. Keep each as big as its circle or box in
+`map.js`. The budgets are pinned in `test/countykit.test.mjs` and
+`test/fieldkit.test.mjs`.
+
+A `mergeParts` part with no `color` keeps its geometry's own vertex colours.
 
 ## The Living World
 

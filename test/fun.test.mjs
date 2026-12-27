@@ -132,5 +132,5 @@ test('yard numbers (map review R15): one per yard, on both faces of its sign and
     const gx = Math.max(Math.abs(s.lawn.x - Y.GNOME.x) - hl, 0), gz = Math.max(Math.abs(s.lawn.z - Y.GNOME.z) - hw, 0);
     assert.ok(Math.hypot(gx, gz) > 0.5, `yard ${s.n}: clear of the Gnome`);
   });
-  assert.match(src('views/county.js'), /^\s+addYardNumbers\(statics, Y\);\r?\n\s+mergeStatic\(statics\);/m, 'added before the merge, so the numbers cost two draws');
+  assert.match(src('views/county.js'), /^\s+addYardNumbers\(statics, Y\);\r?\n\s+mergeStatic\(statics\);/m, 'added before the merge, so the numbers cost one draw');
 });

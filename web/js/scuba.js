@@ -1332,7 +1332,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
     if (Math.abs(tintClar - clarCur) < 0.004) return;
     tintClar = clarCur;
     const look = lookFor(clarCur);
-    if (waterMesh?.material?.color) waterMesh.material.color.setHex(lowDetail && mode !== 'eva' ? lowPondColor(clarCur) : look.surface);   // Low: blue ramp, never brown (lookrules.js)
+    if (waterMesh?.material?.color) waterMesh.material.color.setHex(mode === 'eva' ? look.surface : lowPondColor(clarCur));   // a blue ramp, never brown (lookrules.js)
     surfMat.uniforms.uTint.value.setHex(look.fog);
     U.uClar.value = clarCur;
     refreshAmt();
