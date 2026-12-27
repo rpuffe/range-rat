@@ -64,10 +64,6 @@ function pips(g, cx, cy, s, n, color) {
   g.fillStyle = color;
   for (const [a, b] of P) { g.beginPath(); g.arc(cx + a * s, cy + b * s, s * 0.42, 0, Math.PI * 2); g.fill(); }
 }
-function speckle(g, w, h, n, color, r = 1.5, seed = 1) {
-  g.fillStyle = color;
-  for (let i = 0; i < n; i++) { const a = Math.sin(i * 12.9898 + seed) * 43758.5453, b = Math.sin(i * 78.233 + seed) * 12345.678; g.fillRect((a - Math.floor(a)) * w, (b - Math.floor(b)) * h, r, r); }
-}
 
 const PAINT = {
   plain(g, w, h) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); },

@@ -14,25 +14,21 @@ import { JUMP } from '../web/js/jump.js';   // fb2 input: the hop's height ceili
 import { atFieldReturn } from '../web/js/layout.js';   // council round 10 §C: the field ball returns
 import crypto from 'node:crypto';
 import { migrateBays, syncBayFixtures, fixtureBuilt, matIndex, BASE_LINE } from '../web/js/bays.js';   // round 11 (owner): Build more bays
-import { SIM, LINE, activeMats, activeUpper, mulberry32, swingGap, launch, spill, advanceBall, ballHitsPlayer, atStand, clampToField,
-  SHOP_BY_ID, nextPrice, shopDay, shopVday, perks, HELPER_NAMES, CART, BAYS, BAY_REACH, swingLaunch, ballHitsCart,
-  gearPerks, HELPER_POCKET, WASH, ballValue, SPRINT, FIXTURES, FIXTURE_BY_ID, KIND_W, BALLS_OUTSTANDING, payFor,
-  upkeepCeiling, quotaQ, LAST_CALL, CLEANUP, MAT_NIGHT_CAP, BUCKETS, GARY, POND, inPond, onDock, pondClarity, leadLaunch, FRIES, atShed, pickKind,
-  VENUE_RULES, ONE_YEAR, venueQuotaF, shiftSecsFor, WASHER, WASHER_HANDLES, atHandle, gearGrimeFactor, cartGearOf, BANK } from '../web/js/sim.js';
+import { SIM, LINE, activeMats, activeUpper, mulberry32, swingGap, launch, spill, advanceBall, ballHitsPlayer, atStand, clampToField, SHOP_BY_ID, nextPrice, shopDay, shopVday, perks, HELPER_NAMES, CART, BAYS, BAY_REACH, swingLaunch, ballHitsCart, gearPerks, HELPER_POCKET, WASH, ballValue, SPRINT, FIXTURES, FIXTURE_BY_ID, KIND_W, BALLS_OUTSTANDING, payFor, upkeepCeiling, quotaQ, LAST_CALL, MAT_NIGHT_CAP, BUCKETS, GARY, POND, inPond, onDock, pondClarity, leadLaunch, FRIES, atShed, pickKind, VENUE_RULES, ONE_YEAR, venueQuotaF, shiftSecsFor, WASHER, atHandle } from '../web/js/sim.js';
 import { keepInField, cartBlocked, cartAfloat, driftEvent, stepDrift, wadeFactor, cartSpeedAt, MAP, creekProject, creekPoint } from '../web/js/map.js';
 import { VenueHooks, MODULES } from './venues/index.mjs';
 import { tourneyEve } from './venues/tourney.mjs';   // council round 14 #3b (builder 3's hand-off): the Tournament's eve line
 import { RUSH_EVE } from '../web/js/goldrush.js';      // council round 14 #1 (builder 2's hand-off): the Gold Rush's eve line
 import { endingReadyFrom, ENDING_READY_SECS } from '../web/js/dayend.js';   // council round 14 6.7 (builder 4): the end card's hold
 import { GARAGE, gasOpen, repairOpen, garageOpen, fuelOf, wearOf, burn, cartSpeedMul, gasFlow, gasBank, perfectFill, addWear, tallyAdd, atPump, cartAtPump, morningFuel, pour, stalled, needsCan, cartToPour, canFlow, bounced, repairTurn } from '../web/js/garagerules.js';   // the machine shop (gas, repairs, electric carts)
-import { BREAK, breakable, rollAt, pickMachine, breakdownDue, newBreak, mend, breakTick, breakLeft, skipCost, skipPrice, atMachine, BREAK_AT } from '../web/js/breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
+import { BREAK, rollAt, pickMachine, breakdownDue, newBreak, mend, breakTick, breakLeft, skipCost, skipPrice, atMachine, BREAK_AT } from '../web/js/breakdownrules.js';   // the breakdown event (design/council-upkeep.md)
 import { halfLapPose } from '../web/js/autopilot.js';   // playthrough 5 C6
 import { robotOwned } from '../web/js/robotrules.js';   // fb4 answers: with Gerald a WayMow cart waits at the return for his hose
 import { debrisLeft } from './venues/orbit.mjs';
 import { ORBIT, debrisBalls, skyToClear } from '../web/js/orbit.js';
 import { isStray } from '../web/js/county.js';
 import { cachedAreas, spreadPick } from '../web/js/spread.js';   // fb4-auto: the teenagers go where the balls are, one patch each
-import { shortfall, shortfalls, clubDuskJobs, dealJobs, gaugeOk as gaugeHolds, gaugeMiss, RALLY_LINES, RALLY_MARGIN, RALLY_RECHECK, RALLY_PICK, rallyAt, RALLY_AT, UPKEEP_MARGIN } from '../web/js/rally.js';
+import { shortfall, shortfalls, clubDuskJobs, dealJobs, gaugeOk as gaugeHolds, gaugeMiss, RALLY_LINES, RALLY_MARGIN, RALLY_PICK, RALLY_AT, UPKEEP_MARGIN } from '../web/js/rally.js';
 import { planSpotCheck, stepSpotCheck } from './garyspot.mjs';
 import { GARY_INTRO, introDue, newIntro, stepIntro, garyNext, garyMorning, stepChat, pingStall, commendFor, bossSlip } from '../web/js/garyvisit.js';   // owner playtest 3 §6
 import { GARY_COUNT, huddleCalls } from '../web/js/huddlerules.js';
@@ -66,9 +62,7 @@ import { goalText } from '../web/js/today.js';   // council round 12 (builder 4)
 import { inCaveOnly, canOpenChest, stashSize, stashSpots, chestFee, chestName } from '../web/js/cave.js';   // fb2-dive: Gary's Grotto
 import { newCheck, checkAct, checkTick, checkWire } from '../web/js/checkrules.js';   // fb4 chest: the Sleight of Paw skill check
 import { creekStep, bankSpot, creekAir, breathMul } from '../web/js/creekdive.js';   // council round 10 #5: the creek dive
-import { diveTiers, MAX_DIVE_LEVEL, FLOAT, airStep, newLine, canSend, sendBag, haulReady, takeLine, nightCrew,
-  newTube, tubeFeed, tubeArrivals, hasTube, hasPondPump, atTube, pondPumpStep, sinksDeep, deepEndSpot, bedAt,
-  cleanLostFound, rollTreasure, seeded, treasureSpot, treasureSpotFor, CREEK_DIVE, finderFee, TREASURE_BY_ID, TREASURE } from '../web/js/dive.js';
+import { diveTiers, MAX_DIVE_LEVEL, FLOAT, airStep, newLine, canSend, sendBag, haulReady, takeLine, nightCrew, newTube, tubeFeed, tubeArrivals, hasTube, hasPondPump, atTube, pondPumpStep, sinksDeep, deepEndSpot, bedAt, cleanLostFound, rollTreasure, seeded, treasureSpotFor, CREEK_DIVE, finderFee, TREASURE_BY_ID, TREASURE } from '../web/js/dive.js';
 // Council round 10 #1: the venue goal card replaces the review stamps (web/js/goals.js, pure).
 import { printCard, printOver, cleanCard, migrateV4, rowsOf, cardDone, doneCount, strip, headline, rewardFor, tomorrowLine,
   onCard, RISE_REVIEWS, hasCard, LAST_CARD, moreText, withBuyPay } from '../web/js/goals.js';

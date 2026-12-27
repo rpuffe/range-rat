@@ -200,7 +200,6 @@ export function mowedLine(st, t) {
 
 // The near lanes' serpentine: along -14, back along -24, along -36, back along -24, and round again.
 const WP = (() => { const [a, b, c] = BOSS.LANES, { X0, X1 } = BOSS; return [[X0, a], [X1, a], [X1, b], [X0, b], [X0, c], [X1, c], [X1, b], [X0, b]].map(([x, z]) => ({ x, z })); })();
-export const BOSS_PATH = WP;
 // Begin the first windup inside the arena, so the first dash doesn't snap to its edge.
 const entrance = { x: BOSS.BOX.x0 + 3, z: WP[0].z };
 

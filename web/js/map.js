@@ -27,7 +27,7 @@ export const MAP = {
   DELTA: { x: -17, z: -72, r: 2.5 },                           // where creek-fed balls settle in the pond
   GRATE: { x: 63, z: -114, r: 2.5 },                           // where outflow balls pile up, at the right net
   // Each bridge spans its creek segment at right angles: `len` runs ACROSS the creek, `w` runs ALONG it.
-  // yaw/branch/seg/ux/uz are derived at import (below), see bridgeYaw().
+  // yaw/branch/seg/ux/uz are derived at import (below).
   BRIDGES: [
     { id: 'plank', x: -38, z: -52, len: 5, w: 1.4, cart: false },   // across IN seg 1, foot only
     { id: 'cart', x: 18, z: -99, len: 6, w: 5.0, cart: true },      // across OUT seg 1, the only vehicle crossing
@@ -151,7 +151,6 @@ for (const b of MAP.BRIDGES) {
   b.branch = p.branch; b.seg = p.seg; b.ux = g.dx; b.uz = g.dz;
   b.yaw = Math.atan2(-g.dx, -g.dz);   // local +X -> (cos yaw, -sin yaw) = (-dz, dx), perpendicular to flow
 }
-export const bridgeYaw = id => MAP.BRIDGES.find(b => b.id === id)?.yaw ?? 0;
 
 // Which bridge deck (or stepping-stone strip) is this point on? Returns the bridge or null.
 export function onBridge(x, z, pad = 0) {

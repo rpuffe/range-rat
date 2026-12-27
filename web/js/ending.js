@@ -4,8 +4,6 @@
 // No top-level DOM access: everything is created lazily inside createEnding().
 import * as THREE from 'three';
 
-export const FINAL_MEMO = 'There are no more balls. Site 12 belongs to the Range Rats. Every Ball Mattered.™';
-
 // Council round 14 6.6 (C #7, builder 4): the bank's two overlaps. The $∞ flash is a follow AFTER the note card (it
 // waits while the story card is up), and the end card waits for a PA card that is still up (the bank's "No more
 // balls" PA sat under it). Each wait is capped (FOLLOW_CAP s), so nothing can hold the ending for ever.
@@ -18,9 +16,6 @@ const upNow = id => { const el = document.getElementById(id); if (!el) return fa
 function whenClear(ids, cap = ENDING_FOLLOW.CAP) {
   return new Promise(res => { const t0 = performance.now(); const go = () => { if (!ids.some(upNow) || performance.now() - t0 > cap * 1000) res(); else setTimeout(go, ENDING_FOLLOW.POLL * 1000); }; go(); });
 }
-// Council round 14 6.7: ENDCARD_AT (the cinematic's length, bank to end card) and ENDCARD_HOLD live in dayend.js (no
-// THREE, so the server can read them); re-exported here, where the cinematic is.
-export { ENDCARD_AT, ENDCARD_HOLD, ENDING_READY_SECS } from './dayend.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const safeColor = c => (/^#[0-9a-f]{3,8}$/i.test(c) || /^[a-z]+$/i.test(c) ? c : '#fff8ec');

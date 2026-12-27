@@ -11,9 +11,6 @@
 export const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 export const DZ = 0.18;   // radial dead zone: a resting Xbox stick drifts up to ~0.1
 
-// Glyphs for on-screen prompts (text-safe: no images, no fonts to load).
-export const GLYPH = { A: 'Ⓐ', B: 'Ⓑ', X: 'Ⓧ', Y: 'Ⓨ', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', LS: 'L', RS: 'R', MENU: '☰', VIEW: '⧉' };
-
 const dead = (x, y) => { const m = Math.hypot(x, y); if (m < DZ) return [0, 0]; const k = (m - DZ) / (1 - DZ) / m; return [x * k, y * k]; };
 
 // The first connected pad, as a snapshot: sticks (dead-zoned), triggers 0..1,

@@ -19,7 +19,7 @@ import { SIM, WASH, FRIES, LINE, BAYS, BANK } from './sim.js';   // round 11: LI
 import { BASKET } from './layout.js';
 import { LINE_Z, WALK_Z } from './bays.js';
 import { siloFill } from './basket.js';   // round 11: the dispenser window reads the silo supply
-import { MAP, cartAfloat } from './map.js';
+import { cartAfloat } from './map.js';
 import { ride } from './municart.js';
 import { createAmphKit } from './cartamph.js';   // carts lane: the ATV / duck kit
 import { WASHER_POS } from './washer.js';

@@ -37,8 +37,6 @@ export const taperRate = k => LAST_CALL.MIN_RATE + (1 - LAST_CALL.MIN_RATE) * Ma
 // with k. The two-minute cleanup and the taper cost ~37% of the old day's balls; DAY_RATE gives them back in daylight.
 // Day 1 (training: no taper, no cleanup) keeps the plain rate.
 export const swingRate = (k, day) => (day >= LAST_CALL.FROM_DAY ? LAST_CALL.DAY_RATE * taperRate(k) : 1);
-// The clock text for a window ("2:00"), for tips and memos.
-export const clockText = s => Math.floor(Math.round(s) / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
 
 // ---- SPOTLESS RANGE (round 11, expert #4b and the owner) ------------------------------------------------------------
 // At the bell, after the cleanup: no ball left out there pays a bonus and stamps the report; a nearly spotless range

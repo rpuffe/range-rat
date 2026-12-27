@@ -11,7 +11,7 @@
 // Ball No. 1 has its own style; and every card shown / beat ended is announced as a window 'rr-story' event
 // ({ id, index, phase: 'card' | 'end' }) so round2.js (the newsreel, the finale) and the Gary cameos can follow the
 // cards without main.js.
-import { createStoryModel, WHO, STORY } from './story.js';
+import { createStoryModel, WHO } from './story.js';
 import { drawSeal } from './pa.js';
 import { drawFounder, PHOTO } from './founder.js';
 import { cardCue, REVEAL_SHOT } from './revealclock.js';   // council round 13 #7b: a card can wait for the reveal camera's cue

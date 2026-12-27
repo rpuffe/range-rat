@@ -12,7 +12,7 @@ import { portrait, cardImage, parchment, createD20 } from './chestart.js';
 import { btn } from './bindings.js';
 
 const W = 960, H = 540, SCALE = 4 / 3;
-const GOLD = '#ffd45a', INK = '#fff8ec', DIM = '#d9c9ae', BAD = '#ff7a6a', GOOD = '#7ee08a', PARCH = '#3b2412';
+const GOLD = '#ffd45a', INK = '#fff8ec', DIM = '#d9c9ae', BAD = '#ff7a6a', PARCH = '#3b2412';
 const FONT = 'Georgia, "Times New Roman", serif', SANS = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 const CARD_W = 150, CARD_H = 250, CARD_Y = 120;
 const SLAM = CHECK.SPIN + CHECK.DROP * 0.55;   // when the die hits the screen, inside the roll beat

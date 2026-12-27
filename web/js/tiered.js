@@ -18,7 +18,6 @@ export function inBowl(x, z, bowls = MAP.BOWLS, pad = 0) {
   for (const b of bowls) if (Math.hypot(x - b.x, z - b.z) < b.r + pad) return b;
   return null;
 }
-export const bowlById = (id, bowls = MAP.BOWLS) => bowls.find(b => b.id === id) ?? null;
 
 // Where ball `id` lies in the cup: a deterministic scatter over a disc of the cup radius (a hash, no RNG state).
 export function cupSpot(id, bowl) {

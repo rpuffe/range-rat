@@ -20,7 +20,7 @@
 //
 // Golf: in 'address' / 'swing' the person turns side-on (like golfers.js): the
 // ball sits at root-local +x (p.ball) and the shot flies toward root-local -z
-// (down range, for an unrotated root). personAddress() stands them at a ball.
+// (down range, for an unrotated root).
 
 import * as THREE from 'three';
 import * as workwear from './workwear.js';
@@ -419,7 +419,6 @@ const helmetGeo = (plume, low) => cached(`helmet|${plume}|${low ? 1 : 0}`, () =>
     paint(new THREE.BoxGeometry(0.05, 0.12, 0.2).translate(0, 0.37, -0.03), plume),              // the plume, in the Rat's colour
   ]);
 });
-const vestGeo = (vest) => cached(`vest|${vest}`, () => lathe([[0.15, 0.0], [0.162, 0.1], [0.172, 0.28], [0.19, 0.42], [0.2, 0.445]], [0.2, 0.25], (x, y) => (y > 0.2 && y < 0.25 ? VEST_TAPE : vest), 12));
 
 const clubGeo = (kind) => cached(`club|${kind}`, () => {
   const L = CLUB_LEN[kind];
@@ -696,14 +695,6 @@ function refresh(p) {
   if (p.anim.mode) applyPose(p, p.anim.cur);
 }
 
-// Stand a person at a ball (ground point) so their swing sends it toward target.
-export function personAddress(p, ball, target) {
-  const th = Math.atan2(-(target.x - ball.x), -(target.z - ball.z));
-  p.root.rotation.set(0, th, 0);
-  p.root.position.set(ball.x - p.ball.x * Math.cos(th), ball.y ?? 0, ball.z + p.ball.x * Math.sin(th));
-  return p;
-}
-
 // ---------------------------------------------------------------- swing geometry (from golfers.js)
 function swingGeom(club) {
   const Sc = new THREE.Vector3(0, D.hipY + D.sY * Math.cos(D.tilt), D.sY * Math.sin(D.tilt));
@@ -735,14 +726,13 @@ const TAU = Math.PI * 2;
 const clamp01 = x => Math.min(1, Math.max(0, x));
 const smooth = (a, b, x) => { const u = clamp01((x - a) / (b - a)); return u * u * (3 - 2 * u); };
 const lerp = (a, b, u) => a + (b - a) * u;
-const pulse = (a, b, c, d, x) => smooth(a, b, x) * (1 - smooth(c, d, x));
 const _up = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _e = new THREE.Vector3(), _p = new THREE.Vector3();
 const _T = new THREE.Vector3(), _Pole = new THREE.Vector3();
 const _co = new THREE.Vector3(), _cd = new THREE.Vector3(), _cf = new THREE.Vector3(), _tL = new THREE.Vector3(), _tR = new THREE.Vector3();
 const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
 const _m = new THREE.Matrix4(), _ti = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _tqi = new THREE.Quaternion(), _eu = new THREE.Euler();
-const _hp = new THREE.Vector3(0, D.hipY, 0), _one = new THREE.Vector3(1, 1, 1), _qs = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qId = new THREE.Quaternion();
+const _hp = new THREE.Vector3(0, D.hipY, 0), _one = new THREE.Vector3(1, 1, 1), _qb = new THREE.Quaternion(), _qId = new THREE.Quaternion();
 
 function seg(mesh, a, b, len) {
   mesh.position.lerpVectors(a, b, 0.5);

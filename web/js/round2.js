@@ -6,13 +6,13 @@
 
 import { revealCam, BOARD_CAM } from './signs.js';
 import * as THREE from 'three';
-import { WASHER_HANDLES, WASHER, atHandle, WASH, VENUE_RULES, money, FIXTURES, SIM, POND, revealCards, BALLS_OUTSTANDING } from './sim.js';
+import { WASHER, atHandle, VENUE_RULES, money, FIXTURES, SIM, POND, revealCards, BALLS_OUTSTANDING } from './sim.js';
 import { createPA } from './pa.js';
 import { bootLine } from './washrules.js';   // fb2-washables: the muddy-boots lines
 import { streakLine, rivalLine, rivalWeekLine } from './owner.js';                                         // council round 8 #3: racing yesterday
 import { showPromo, promoPanelHtml, cardHeadline, nextGate } from './promopanel.js';   // council round 10 #1: the goal card (round 7 #10.1: the headline)
 import { cardHtml, doneToast } from './goals.js';
-import { createWasher, createCrank } from './washer.js';
+import { createWasher } from './washer.js';
 import { btn as btnOf } from './bindings.js';   // fb2 input
 import { washerPrompt } from './hoppertext.js';   // round 11: the hopper counts in plain words
 import { siloFill } from './basket.js';   // round 11: the silo's fill (the washer's chute drops to it)

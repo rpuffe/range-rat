@@ -16,7 +16,6 @@ const text = new Map(files.map(f => [f, readFileSync(f, 'utf8')]));
 
 export const ALLOW = {
   // name: 'why it is fine that nothing imports it'
-  FINAL_MEMO: 'ending.js: retired on purpose in playthrough 2 ("one text at the finale", 5d21581); the end card says it now',
   ONE_DOWN_LINE: "huddlerules.js uses it itself (the Last Bucket's down banner); the export is for its test",
 };
 export const PENDING = {
