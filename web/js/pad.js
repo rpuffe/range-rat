@@ -70,6 +70,8 @@ export function stickPower(depth, over = false) {
   return Math.min(over ? SWING.over : 1, Math.max(0, depth / 0.95) * (over ? SWING.over : 1));
 }
 export function newStickSwing() { return { phase: 'idle', back: 0, tTop: 0, tDown: 0, restAt: undefined }; }
+// Aiming at a crew bay: the right stick is the club, so only a clearly sideways push turns the view (rad/s, slow).
+export const aimTurn = (x, y) => (Math.abs(x) > 0.3 && Math.abs(x) > 2 * Math.abs(y) ? x * 1.1 : 0);
 // One step. stick: {x, y} dead-zoned right stick; now: milliseconds; over: RT held (the power swing).
 // Returns null or an event: begin | back | down | strike {power, drift, tDown} | cancel.
 export function stepStickSwing(s, stick, now, { over = false, allowed = true } = {}) {

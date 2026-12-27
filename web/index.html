@@ -55,6 +55,7 @@
   #hud .top > span:not(:empty) { background: #103d38; border-radius: 0.55em; padding: 0 0.55em;
     font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: none; box-shadow: 0 0.11em #092b29; }
   #cash { color: #ffda61; }
+  #hud .top #cash-pop { position: absolute; left: 0; top: 100%; margin-top: 0.15em; color: #ffd54a; font-weight: 800; white-space: nowrap; z-index: 1; }
   #pocket { letter-spacing: 0.055em; position: relative; }
   #pocket[data-guard]::after {
     content: attr(data-guard); position: absolute; top: calc(100% + 0.45em); left: 50%; transform: translateX(-50%);
@@ -120,7 +121,8 @@
   #net:empty { display: none; }
   /* What is under an open menu would show through its scrim: the same words twice, slightly offset. */
   body:has(#pause:not(.hidden), #settings:not(.hidden), #controls:not(.hidden), #market:not(.hidden), #drinks:not(.hidden)) :is(#jobs, #pa-card, #lobby),
-  body:has(#endcard) #lobby, body.cine-on :is(#jobs, #spraycount) { visibility: hidden; }
+  body:has(#endcard) #lobby, body.cine-on :is(#jobs, #spraycount, #cash, #value) { visibility: hidden; }
+  body:has(#flyover.on) #hud { visibility: hidden; }
   .logo { margin: 0 auto; line-height: 0; } .logo svg { width: min(7.6em, 62vw); height: auto; filter: drop-shadow(0 0.08em 0.12em #0007); }
   #toast { position: fixed; z-index: 90; left: 50%; bottom: 12%; transform: translate(-50%, 1em); opacity: 0; transition: 0.25s;
     background: var(--panel); padding: 0.4em 1em; border-radius: 0.6em; pointer-events: none; text-align: center; max-width: calc(100vw - 32px); }

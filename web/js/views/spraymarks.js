@@ -118,6 +118,7 @@ export default {
       // A new shift or venue: start over silently (the morning's mud is not news).
       const pk = s ? `${s.day}|${s.venue}|${s.endless ? 1 : 0}|${s.phase}` : '';
       if (pk !== phaseKey) { phaseKey = pk; marked.clear(); where.clear(); quietUntil = t + DIRT.QUIET; }
+      if (!live && s?.phase === 'shift') { n = 0; upload(); hud(s, false); return; }   // a menu is up: what was dirty is still known
       if (!live) { n = 0; } else {
         src.fixtures = s.fixtures ?? null;
         const list = s.carts ?? (s.cart ? [s.cart] : []);

@@ -2934,6 +2934,7 @@ export class Crew {
   // `onePay`: Ball No. 1's payout, which stays out of the crew record (the endless pace target).
   endShift(ending = false, onePay = 0) {
     this.phase = 'report';
+    for (const p of this.players.values()) if (p.creekDiving) { p.creekDiving = p.diving = false; p.creekT = 0; }   // the bell brings a creek diver up
     // Closing time: hired help and the cart turn in what they're carrying, so it counts today.
     for (const h of this.helpers) { this.bank(h.pocket, h.id, 'helper', h.pocketW ?? h.pocket); h.pocket = 0; h.pocketW = 0; h.target = null; }
     // The night crew takes the pond's line at half pay, and the tube delivers what is still in it.
