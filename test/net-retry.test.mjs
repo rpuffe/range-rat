@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { connect } from '../web/js/net.js';
 
-async function press(statuses) {
+async function press(statuses, presses = [{ t: 'start' }]) {
   const keep = { EventSource: globalThis.EventSource, fetch: globalThis.fetch }, sent = [];
   globalThis.EventSource = class { close() {} };
   globalThis.fetch = async (url, o) => {
@@ -11,7 +11,7 @@ async function press(statuses) {
     return { ok: status === 200, status, json: async () => ({}) };
   };
   const link = connect({ code: 'ABCD', p: 1, k: 'x' }, () => {});
-  try { link.act({ t: 'start' }); await new Promise(r => setTimeout(r, 600)); } finally { link.close(); Object.assign(globalThis, keep); }
+  try { for (const a of presses) link.act(a); await new Promise(r => setTimeout(r, 600)); } finally { link.close(); Object.assign(globalThis, keep); }
   return sent;
 }
 
@@ -21,4 +21,11 @@ test('a press the game never got (the host answers while it restarts) is sent ag
 
 test('a press the game choked on is not repeated for ever', async () => {
   assert.deepEqual(await press([500]), [[{ t: 'start' }]]);
+});
+
+test('impatient taps while the game restarts are one press, and a long queue goes out eight at a time', async () => {
+  const buy = { t: 'buy', id: 'shoes' }, others = Array.from({ length: 10 }, (_, i) => ({ t: 'pick', id: i }));
+  const got = (await press([503, 503], [buy, buy, buy, buy, ...others])).slice(2);
+  assert.ok(got.every(a => a.length <= 8), 'the server reads eight from one post');
+  assert.deepEqual(got.flat(), [buy, ...others]);
 });

@@ -480,6 +480,7 @@ function buildGary() {
   v.bubble = textSprite({ w: 512, scale: 2.6, bg: '#fbf6e8', fg: '#2a2418', italic: true }); v.bubble.sprite.position.y = 3.15; v.bubble.sprite.visible = false; v.g.add(v.bubble.sprite);
   v.bubbleEnd = 0;   // seconds left of "Right, then."
   v.salute = 0;
+  v.leaving = false;   // the verdict is in and he is driving off (this screen saw it)
   v.notes = 0;     // council round 8 #2: a stall, "taking notes": the same arm up as a clipboard for GARY.STALL s
   return v;
 }

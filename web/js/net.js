@@ -7,6 +7,7 @@
 const SEAT = 'range-rat.seat';
 const LAST = 'range-rat.last';
 const SEND_MS = 66;   // ~15 inputs a second
+const POST_MAX = 8;   // the actions the server reads from one post (crew.mjs input)
 
 const loadSeat = () => { try { return JSON.parse(sessionStorage.getItem(SEAT)) ?? null; } catch { return null; } };
 export const saveSeat = s => { try { sessionStorage.setItem(SEAT, JSON.stringify(s)); } catch {} };
@@ -72,18 +73,21 @@ export function connect(seat, onMsg, onStatus = () => {}) {
   };
   open();
 
+  // Nothing got through: keep the presses for the next try, each one once. Four taps on Buy while the game restarts are one
+  // Rat waiting, not four orders.
+  const again = a => { const seen = new Set(); actions = a.concat(actions).filter(x => { const k = JSON.stringify(x); return !seen.has(k) && seen.add(k); }); };
   async function flush() {
     if (inflight || closed || (!actions.length && !pos)) return;
     inflight = true;
-    const a = actions; actions = [];
+    const a = actions.splice(0, POST_MAX);
     const body = { p: seat.p, k: seat.k, a, ...(pos ?? {}) };
     pos = null; lastSent = performance.now();
     try {
       const res = await fetch(`${base}/input`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (res.ok) onMsg({ k: 'ack', ...(await res.json()) });
       else if (res.status === 403 || res.status === 404) onStatus('kicked');
-      else if (res.status === 502 || res.status === 503) actions = a.concat(actions);   // the game never got them (a deploy): try again
-    } catch { actions = a.concat(actions); }   // offline blip: try those again
+      else if (res.status === 502 || res.status === 503) again(a);   // the game never got them (a deploy): try again
+    } catch { again(a); }   // offline blip: try those again
     inflight = false;
   }
   const timer = setInterval(flush, SEND_MS);
