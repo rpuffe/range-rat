@@ -140,7 +140,7 @@ test('Pocket Muni figures retain swing targets, interchangeable gear and indepen
   }
   assert.ok(a.parts.bucket.visible);
   assert.ok(!b.parts.bucket.visible && !b.hard && !b.suit);
-  for (const p of [a, b, classic]) releasePerson(p);
+  for (const p of [a, b]) releasePerson(p);
 });
 
 test('distant golfers and lobed tree crowns keep small, finite shared meshes', () => {
