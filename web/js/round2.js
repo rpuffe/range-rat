@@ -148,7 +148,7 @@ export function setupRound2(ctx) {
       if (s.id === 'deed') { ctx.arch?.(VENUE_RULES[5]?.name,5); setTimeout(() => { repaintSign(6); SFX.cash?.(10); }, 1800); }   // the arch flips to Range Rats LLC
       if (s.id === 'rats' || s.id === 'gold') { ending.crack(null); oneOpen = false; }   // Ball No. 1 whole again, home on the return
       if (s.id === 'gold') SFX.bell?.(523.25);
-    } }).then(r => { lineUp(false); ctx.crowd?.stage(0); return r; });
+    } }).finally(() => { lineUp(false); ctx.crowd?.stage(0); });
   }
   // The owners' shot: the crew in a row in front of the return, this screen's own Rat too. Whoever really stands about
   // there (the hired help, mates who wandered off) is out of the picture until the cut.

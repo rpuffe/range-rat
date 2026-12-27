@@ -126,10 +126,9 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
 
   // The maxFull customers who show most get a full figure: near, on my level and in front of the camera. One who has a
   // figure keeps it until another is clearly better placed.
-  const ahead = new THREE.Vector3();
+  const at = new THREE.Vector3(), ahead = new THREE.Vector3();   // my eye and the way it looks, on the range (a headset's camera sits inside its rig)
   function rank(cam) {
-    const at = cam.position;
-    ahead.set(0, 0, -1).applyQuaternion(cam.quaternion);
+    cam.getWorldDirection(ahead);
     for (const f of figs.values()) {
       const x = f.x - at.x, y = (f.y + 1.2 - at.y) * RANK.HEIGHT, z = f.z - at.z;
       const facing = (x * ahead.x + z * ahead.z) / Math.max(0.1, Math.hypot(x, z));   // 1 ahead, 0 beside me, -1 behind
@@ -159,6 +158,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
 
   function update(dt, camera, reduceMotion = false) {
     dt = Math.min(dt, 0.1); t += dt; frame++;
+    if (camera) camera.getWorldPosition(at);
     if ((rankT -= dt) <= 0) { rankT = RANK.EVERY; if (camera) rank(camera); }
     const turn = Math.floor(t / 0.35);
     if (staged && turn !== swung) onMatShot(Math.floor((swung = turn) * 0.618 % 1 * staged));
@@ -180,7 +180,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
       f.speed += (moved / Math.max(dt, 1e-3) - f.speed) * Math.min(1, dt * 8);
       f.carry = c.carry;
 
-      const dCam = camera ? Math.hypot(f.x - camera.position.x, f.z - camera.position.z) : 0;
+      const dCam = camera ? Math.hypot(f.x - at.x, f.z - at.z) : 0;
       const show = dCam < farM;
       const bit = bitsFn && (c.act === 'play' || c.act === 'set') && !(f.person ? f.k >= 0 : t - f.shot < SWING_SECS) ? askBit(f) : null;
       if (show && dCam < 65) shade?.person(f.x, f.z, f.y + 0.04, 1);
@@ -212,7 +212,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
         f.lite.visible = show;
         if (!show || nLite >= LITE_MAX) continue;
         _p.set(f.x, f.y + (f.speed > 0.35 ? 0.03 * Math.abs(Math.sin(t * 7 + f.cust)) : 0) + (bit ? bit.hop : 0), f.z);
-        const golfing = f.speed < 0.35 && (c.act === 'set' || c.act === 'play'), look = f.look % LOOKS;
+        const golfing = f.speed < 0.35 && (c.act === 'set' || c.act === 'play') && (!bit?.mode || bit.mode === 'address' || bit.mode === 'swing'), look = f.look % LOOKS;
         f.address += Math.sign(golfing - f.address) * Math.min(Math.abs(golfing - f.address), dt * 3);
         pose.setXYZ(nLite, f.address, golfing ? liteSwing(t - f.shot) : 0, looks[look].hat);
         lites.setMatrixAt(nLite, _m.compose(_p, _q.setFromAxisAngle(_up, f.yaw - f.address * Math.PI / 2 + (bit ? bit.yaw : 0)), _s));   // side-on to the ball
