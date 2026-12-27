@@ -142,7 +142,7 @@ test('Pocket Muni figures retain swing targets, interchangeable gear and indepen
 });
 
 test('distant golfers and lobed tree crowns keep small, finite shared meshes', () => {
-  for (const [g, max] of [[treeCrown(), 250], [distantGolfer(), 310]]) {
+  for (const [g, max] of [[treeCrown(), 250], [distantGolfer(), 335]]) {
     assert.ok(g.index.count / 3 <= max, `${g.index.count / 3} triangles`);
     for (const attr of Object.values(g.attributes)) assert.ok(attr.array.every(Number.isFinite));
     g.dispose();

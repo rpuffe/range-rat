@@ -55,3 +55,29 @@ test('the dividers are one instanced draw, the size of the white sheets they rep
   assert.match(src, /dvm\.count = /);
   assert.doesNotMatch(src, /TEX\.mat\('concrete'/, 'no raw concrete left on the deck');
 });
+
+test('the beer line starts on the kitchen roof and ends on the deck, and the mugs ride it from end to end', async () => {
+  const { LINE, lineGeometry, flightAt } = await import('../web/js/views/deck.js');
+  const { kitchenFront } = await import('../web/js/pocketmuni.js');
+  const { FRIES } = await import('../web/js/sim.js');
+  const down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3(LINE.FROM.x, 20, LINE.FROM.z);
+  const hits = (g, x = 0, z = 0) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); m.position.set(x, 0, z); m.updateMatrixWorld(true); return new THREE.Raycaster(from, down).intersectObject(m).map(h => h.point.y); };
+  const roof = Math.max(...hits(kitchenFront().geometry, FRIES.SHED.x, FRIES.SHED.z + 2.25));   // where main.js puts the kitchen
+  const line = hits(lineGeometry());
+  assert.ok(Math.min(...line) <= roof && Math.max(...line) >= LINE.FROM.y, `the post runs from the roof (${roof}) to the cable`);
+  const A = DECK_ART;
+  assert.ok(Math.abs(LINE.TO.x - A.X1) <= 0.17 && Math.abs(LINE.TO.z - A.RAIL_Z) <= 0.17 && LINE.TO.y > A.Y && LINE.TO.y < A.BEAM_Y, 'on the corner post');
+  const { x, y, z } = flightAt(0, 0, 0);
+  assert.deepEqual({ x, y, z }, LINE.FROM);
+  for (let s = 0, p = flightAt(0, 5, 0); s < 5; s += 0.01) { const q = flightAt(s, 5, 0); assert.ok(Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 0.4, 'no jump at ' + s); p = q; }
+});
+
+test('the weird things under the Upper Deck stand midway between its legs', async () => {
+  const { WEIRD } = await import('../web/js/washrules.js');
+  const p = deckGeometry(true).attributes.position, legs = [];
+  for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.01 && Math.abs(p.getZ(i) - 3.9) < 0.3) legs.push(p.getX(i));
+  assert.ok(legs.length > 0);
+  const under = WEIRD.filter(w => w.venue >= 2 && w.x > -20);
+  assert.equal(under.length, 5);
+  for (const w of under) assert.ok(Math.min(...legs.map(x => Math.abs(x - w.x))) > 1.5, `${w.id} at x ${w.x} is behind a leg`);
+});

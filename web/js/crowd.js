@@ -24,6 +24,7 @@ import { custPos, CUST } from './customers.js';
 const LOOKS = 64;        // different customers
 const RANK = { EVERY: 0.2, STICK: 5, HEIGHT: 4, BEHIND: 14 };   // s between passes; metres: a full figure's hold on its place, a metre of height, the far side of the camera
 const TURN = 7;          // rad/s a figure may turn
+const STRIDE = { RAD_M: 4.1, SWING: 0.48, CALM: 0.3 };   // the simple golfer's walk: phase per metre, so the feet keep up with the ground; the legs' swing (rad), and with Reduce Motion
 const CHASE = 3;         // m/s a figure may close on its deterministic spot (absorbs snapshot jitter)
 
 export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, nearM: nearM0 = 50, farM = 180 }) {
@@ -78,7 +79,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
   function upsert(cust, mat, st, t0, look, hold) {
     let f = figs.get(cust);
     if (!f) {
-      f = { cust, mat, st, t0, look, hold, x: 0, y: 0, z: 0, yaw: 0, carry: false, k: -1, shot: -99, acc: 0, speed: 0, lite: null, person: null, placed: false, d: 0, pick: false, address: st === 'playing' ? 1 : 0, mug: 0 };
+      f = { cust, mat, st, t0, look, hold, x: 0, y: 0, z: 0, yaw: 0, carry: false, k: -1, shot: -99, acc: 0, speed: 0, lite: null, person: null, placed: false, d: 0, pick: false, address: st === 'playing' ? 1 : 0, mug: 0, step: cust };
       figs.set(cust, f);
     } else { f.mat = mat; f.st = st; f.t0 = t0; f.hold = hold; }
     return f;
@@ -178,6 +179,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
       const dy = Math.atan2(Math.sin(wantYaw - f.yaw), Math.cos(wantYaw - f.yaw));
       f.yaw += Math.sign(dy) * Math.min(Math.abs(dy), TURN * dt);
       f.speed += (moved / Math.max(dt, 1e-3) - f.speed) * Math.min(1, dt * 8);
+      f.step += moved * STRIDE.RAD_M;
       f.carry = c.carry;
 
       const dCam = camera ? Math.hypot(f.x - at.x, f.z - at.z) : 0;
@@ -211,10 +213,11 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
       } else if (f.lite) {
         f.lite.visible = show;
         if (!show || nLite >= LITE_MAX) continue;
-        _p.set(f.x, f.y + (f.speed > 0.35 ? 0.03 * Math.abs(Math.sin(t * 7 + f.cust)) : 0) + (bit ? bit.hop : 0), f.z);
+        _p.set(f.x, f.y + (bit ? bit.hop : 0), f.z);
         const golfing = f.speed < 0.35 && (c.act === 'set' || c.act === 'play') && (!bit?.mode || bit.mode === 'address' || bit.mode === 'swing'), look = f.look % LOOKS;
         f.address += Math.sign(golfing - f.address) * Math.min(Math.abs(golfing - f.address), dt * 3);
-        pose.setXYZ(nLite, f.address, golfing ? liteSwing(t - f.shot) : 0, looks[look].hat);
+        const stride = Math.sin(f.step) * Math.min(1, f.speed) * (reduceMotion ? STRIDE.CALM : STRIDE.SWING);
+        pose.setXYZ(nLite, f.address, golfing ? liteSwing(t - f.shot) : stride, looks[look].hat + (f.st === 'playing' ? 0 : 2));
         lites.setMatrixAt(nLite, _m.compose(_p, _q.setFromAxisAngle(_up, f.yaw - f.address * Math.PI / 2 + (bit ? bit.yaw : 0)), _s));   // side-on to the ball
         dress(nLite++, look);
       }
