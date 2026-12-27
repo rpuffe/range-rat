@@ -1,7 +1,7 @@
 // People for Range Rat: procedural low-poly customers and crewmates (Range Rats).
 // Primitives only, no asset files. Adapted from the golf game's golfers.js (same
 // two-bone-IK arm solver, same swing timeline), re-proportioned to a ~1.75 m
-// adult and slimmed to ~16 meshes per person.
+// adult, then given the Pocket Muni shape: a big head, a round chest, short legs.
 //
 // Space: root origin at the feet, ground y = 0, facing -z (down range).
 //   root -> body (uniform height scale, yaw) -> rig (pitch/roll/lift) -> legs, torso, head.
@@ -13,9 +13,9 @@
 // (clothes, skin, hair, hats, props) are baked into per-triangle vertex colours,
 // and geometries are cached per colour combination, so ten customers in the
 // same few palette colours share most of their buffers. Per person:
-//   head, chest, pelvis, 2 thighs, 2 shins (shoes merged in), 2 upper arms,
-//   2 forearms (hands merged in), club = 12 meshes, plus 4 prop meshes
-//   (bucket, tube, wand, bag) that are hidden unless carried = 16 total.
+//   head, face, chest, pelvis, 2 thighs, 2 shins (shoes merged in), 2 upper arms,
+//   2 forearms (hands merged in), club, plus props that are hidden unless carried.
+//   The crew also has its gear (hat, mattress, suit, pack), hidden until bought.
 // Only the chest casts a shadow.
 //
 // Golf: in 'address' / 'swing' the person turns side-on (like golfers.js): the
@@ -25,7 +25,6 @@
 import * as THREE from 'three';
 import * as workwear from './workwear.js';
 import { skinnedKarambit, skinnedStdKnife } from './knifeskin.js';   // fb4-skin: the karambit in its photo skin; fb4-knife2: the standard knife
-import { bootGeo } from './washmodel.js';   // fb2-washables: the Rats' boots
 import { bootHex } from './washrules.js';
 
 export const SWING_IMPACT = 0.55;   // swing k at which the club meets the ball
@@ -50,7 +49,7 @@ const HATS = [0xf4f1e6, 0x1f3a6e, 0xd6455d, 0x2f9e6b, 0x222428, 0xf2b134, 0x3b7d
 const SHOES = [0xf4f1e6, 0x2a2a30, 0x6b4a2e, 0xdddddd];
 const BAGS = [0x2f6b9a, 0xb23a48, 0x2b2f3a, 0x3f7d4a, 0xc9892b];
 const STAFF_SHIRTS = [0x24304a, 0xf4f1e6, 0x2b2f3a];
-const VEST = 0xff7a1a, VEST_TAPE = 0xf3ee9a, BUCKET = 0x2f6fbf;   // round 11: the range bucket is blue everywhere (the rack, the bays, in hand)
+const VEST = 0xff7a1a, BUCKET = 0x2f6fbf;   // round 11: the range bucket is blue everywhere (the rack, the bays, in hand)
 
 const hexOf = c => new THREE.Color(c).getHex();
 const shade = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
@@ -155,31 +154,11 @@ let _mat = null;
 const sharedMat = () => _mat || (_mat = new THREE.MeshLambertMaterial({ vertexColors: true }));
 
 // ---------------------------------------------------------------- part geometry (cached)
-function torsoGeo(shirt, skin, staff, vest = VEST) {   // round 11: vest recolours (the stars' cosmetics)
-  return cached(`torso|${shirt}|${skin}|${staff}|${vest}`, () => {
-    const prof = [[0.001, -0.04], [0.13, -0.03], [0.14, 0.1], [0.16, 0.28], [0.19, 0.42], [0.205, 0.5], [0.15, 0.555], [0.06, 0.585], [0.001, 0.595]];
-    const body = lathe(prof, [0.2, 0.25, 0.44], (x, y) => staff
-      ? (y < 0.44 ? (y > 0.2 && y < 0.25 ? VEST_TAPE : vest) : y > 0.54 ? shade(shirt, 0.85) : shirt)
-      : (y > 0.54 ? shade(shirt, 0.85) : shirt));
-    return merge([body, cyl(0.05, 0.056, 0.12, 8, 0, 0.57, 0, skin)]);
-  });
-}
 const pelvisGeo = (pants) => cached(`pelvis|${pants}`, () => {
   const g = new THREE.SphereGeometry(0.16, 10, 7); g.scale(1, 0.55, 0.8);
   return paint(g, (x, y) => y > 0.03 ? 0x2a2a2e : pants);
 });
 const thighGeo = (pants) => cached(`thigh|${pants}`, () => paint(new THREE.CapsuleGeometry(0.075, D.TL - 0.15, 3, 8), pants));
-const shinGeo = (pants, skin, shoe, shorts) => cached(`shin|${pants}|${skin}|${shoe}|${shorts}`, () => {
-  const len = D.SL - 0.12;
-  const leg = paint(new THREE.CapsuleGeometry(0.06, len, 3, 8), shorts ? (x, y) => y < -0.1 ? 0xf4f4f0 : skin : pants);
-  return merge([leg, ell(0.06, 1, 0.55, 1.8, 0, -D.SL / 2 + 0.003, 0.045, shoe, 8, 6)]);   // shoe sole at ground (ankle is D.foot up)
-});
-const upperGeo = (shirt) => cached(`upper|${shirt}`, () => paint(new THREE.CapsuleGeometry(0.045, D.UA - 0.09, 3, 8), shirt));
-// forearm with the hand sphere merged on the +Y end (the end that reaches for the target)
-const foreGeo = (skin, sleeve) => cached(`fore|${skin}|${sleeve}`, () => {
-  const arm = paint(new THREE.CapsuleGeometry(0.036, D.FA - 0.072, 3, 8), (x, y) => sleeve != null && y < D.FA / 2 - 0.07 ? sleeve : skin);
-  return merge([arm, ell(0.05, 1, 1, 1, 0, D.FA / 2, 0, skin, 8, 6)]);
-});
 
 // One extra draw per full Pocket Muni character. Expressions share a fixed
 // set of buffers across every complexion, outfit and hat.
@@ -322,37 +301,6 @@ const pocketBoot = () => cached('muniWellie', () => merge([
   cyl(0.113,0.111,0.04,12,0,-0.235,0,0x342c30).scale(1,1,1.49).translate(0,0,0.049),
 ]));
 
-function headGeo(skin, hairStyle, hair, hatStyle, hat) {
-  return cached(`head|${skin}|${hairStyle}|${hair}|${hatStyle}|${hat}`, () => {
-    const parts = [];
-    parts.push(ell(0.11, 0.95, 1.08, 1, 0, 0.13, 0, skin, 12, 9));             // skull
-    parts.push(ell(0.013, 1, 1, 0.6, 0.038, 0.14, 0.098, 0x1c1412, 6, 4));       // eyes
-    parts.push(ell(0.013, 1, 1, 0.6, -0.038, 0.14, 0.098, 0x1c1412, 6, 4));
-    parts.push(ell(0.02, 1, 1, 1.2, 0, 0.118, 0.108, shade(skin, 0.94), 6, 5));  // nose
-    parts.push(ell(0.025, 0.4, 1, 0.8, 0.105, 0.13, 0, skin, 6, 5));             // ears
-    parts.push(ell(0.025, 0.4, 1, 0.8, -0.105, 0.13, 0, skin, 6, 5));
-    // hair: a hemisphere tipped back so the hairline clears the face
-    const cap = (r, sy) => paint(new THREE.SphereGeometry(r, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.95, sy, 1.02).rotateX(-0.35).translate(0, 0.135, -0.008), hair);
-    if (hairStyle === 'short') parts.push(cap(0.117, 1.08));
-    else if (hairStyle === 'buzz') parts.push(cap(0.1135, 1.085));
-    else if (hairStyle === 'long') { parts.push(cap(0.117, 1.08)); parts.push(ell(0.1, 1, 1.6, 0.6, 0, 0.06, -0.075, hair, 8, 6)); }
-    // hats
-    if (hatStyle === 'cap' || hatStyle === 'visor') {
-      if (hatStyle === 'cap') parts.push(paint(new THREE.SphereGeometry(0.124, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.85, 1.05).rotateX(-0.12).translate(0, 0.16, -0.005), hat));
-      else parts.push(cyl(0.118, 0.12, 0.045, 12, 0, 0.175, -0.003, hat));
-      parts.push(paint(new THREE.CylinderGeometry(0.115, 0.115, 0.01, 10, 1, false, -Math.PI / 2, Math.PI).rotateX(-0.2).translate(0, 0.153, 0.075), shade(hat, 0.8)));
-    } else if (hatStyle === 'bucket') {
-      parts.push(cyl(0.118, 0.126, 0.08, 12, 0, 0.19, 0, hat));
-      parts.push(cyl(0.2, 0.2, 0.012, 14, 0, 0.158, 0, shade(hat, 0.9)));
-    } else if (hatStyle === 'straw') {
-      parts.push(paint(new THREE.SphereGeometry(0.12, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.75, 1).translate(0, 0.17, 0), 0xe6cf8f));
-      parts.push(cyl(0.125, 0.125, 0.025, 12, 0, 0.172, 0, hat));
-      parts.push(cyl(0.24, 0.24, 0.01, 16, 0, 0.165, 0, 0xd8bd78));
-    }
-    return merge(parts);
-  });
-}
-
 // The hat alone (the stars' hat cosmetics), in the head group's frame.
 const hatGeo = (style, hat) => cached(`hat|${style}|${hat}`, () => {
   const parts = [];
@@ -370,55 +318,9 @@ const hatGeo = (style, hat) => cached(`hat|${style}|${hat}`, () => {
   }
   return merge(parts);
 });
-// fb-gary: the crew's hard hat (the shop's Hard hats upgrade): a yellow dome, a brim and a centre ridge, sitting over the cap.
-const hardHatGeo = () => cached('hardhat', () => merge([
-  paint(new THREE.SphereGeometry(0.138, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.92, 1.05).translate(0, 0.162, 0.004), 0xffd21f),
-  cyl(0.17, 0.17, 0.014, 14, 0, 0.158, 0.015, 0xf0b800),
-  paint(new THREE.BoxGeometry(0.03, 0.03, 0.26).translate(0, 0.292, 0.004), 0xf0b800),
-]));
 // fb3-vis: your dive gear row (personal, p.dive) as a dive mask pushed up on the forehead, its frame by tier: yellow scuba,
 // teal twin tanks, orange scooter. One small merged mesh, cached per tier.
 const MASK_HEX = [0, 0xf2c230, 0x22b3a6, 0xff7a1a];
-const maskGeo = tier => cached('mask' + tier, () => merge([
-  paint(new THREE.BoxGeometry(0.19, 0.085, 0.03).translate(0, 0.135, 0.118), MASK_HEX[tier]),
-  paint(new THREE.BoxGeometry(0.16, 0.06, 0.012).translate(0, 0.135, 0.136), 0x1b2a33),
-  paint(new THREE.TorusGeometry(0.14, 0.009, 4, 16).rotateX(Math.PI / 2).translate(0, 0.135, 0.0), 0x222222),
-  cyl(0.012, 0.012, 0.2, 6, 0.1, 0.2, 0.09, MASK_HEX[tier]),
-]));
-// fb2-armour: the crew's mattress (the Mattresses upgrade): two ticking-striped slabs, one on the chest and one on the back, and
-// a band of grey duct tape round the lot. One merged mesh; the same geometry on every Rat.
-const mattressGeo = () => cached('mattress', () => {
-  const W = 0.46, H = 0.5, T = 0.07, Z = 0.205, Y = 0.22;
-  const slab = z => [paint(new THREE.BoxGeometry(W, H, T).translate(0, Y, z), 0xeae6da), paint(new THREE.BoxGeometry(W * 0.2, H + 0.002, T + 0.004).translate(-W * 0.3, Y, z), 0x4a6fa5), paint(new THREE.BoxGeometry(W * 0.2, H + 0.002, T + 0.004).translate(W * 0.3, Y, z), 0x4a6fa5)];
-  return merge([...slab(Z), ...slab(-Z), paint(new THREE.BoxGeometry(W + 0.01, 0.05, 2 * Z + T + 0.01).translate(0, Y + 0.05, 0), 0x9a9da3)]);
-});
-// fb2-knight: the crew's suit of armour (the Suits of armour upgrade), which replaces the mattress look: a chest plate and back plate,
-// two pauldrons and a belt of tassets, merged into ONE torso mesh; and a helmet with a visor slit and a plume in the Rat's shirt colour,
-// ONE head mesh. Shared geometry (the helmet is cached per plume colour), the shared vertex-colour material, nothing per frame.
-const STEEL = 0xaeb6c2, STEEL_D = 0x7d8794, GOLD = 0xd9b44a;
-const suitGeo = low => cached('suit' + (low ? 'L' : ''), () => {
-  const Z = 0.2, Y = 0.22, S = low ? 6 : 8;
-  const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, Y + y, z), c);
-  const parts = [
-    box(0.36, 0.4, 0.06, 0, 0.02, Z, STEEL), box(0.36, 0.4, 0.06, 0, 0.02, -Z, STEEL),   // chest and back plate
-    box(0.1, 0.04, 0.065, 0, 0.12, Z + 0.004, GOLD),                                     // a gold crest across the chest
-    box(0.4, 0.07, 0.36, 0, -0.2, 0, STEEL_D),                                           // the belt
-  ];
-  for (const sx of [-1, 1]) {
-    parts.push(ell(0.085, 1, 0.7, 1, sx * 0.23, Y + 0.3, 0, STEEL, S, 5));   // pauldrons
-    parts.push(box(0.12, 0.13, 0.05, sx * 0.1, -0.31, Z * 0.85, STEEL_D));   // tassets, front
-  }
-  return merge(parts);
-});
-const helmetGeo = (plume, low) => cached(`helmet|${plume}|${low ? 1 : 0}`, () => {
-  const S = low ? 7 : 10;
-  return merge([
-    ell(0.15, 1, 1.02, 1.04, 0, 0.16, 0.005, STEEL, S, low ? 5 : 7),
-    paint(new THREE.BoxGeometry(0.2, 0.024, 0.04).translate(0, 0.165, 0.14), 0x14161b),          // the visor slit
-    paint(new THREE.BoxGeometry(0.03, 0.02, 0.3).translate(0, 0.31, 0.005), STEEL_D),           // the crest ridge
-    paint(new THREE.BoxGeometry(0.05, 0.12, 0.2).translate(0, 0.37, -0.03), plume),              // the plume, in the Rat's colour
-  ]);
-});
 
 const clubGeo = (kind) => cached(`club|${kind}`, () => {
   const L = CLUB_LEN[kind];
@@ -464,12 +366,6 @@ const wandGeo = () => cached('wand', () => merge([
   cyl(0.022, 0.022, 0.68, 8, 0, -0.77, 0, 0xb7d6db),
   cyl(0.045, 0.06, 0.08, 10, 0, -1.11, 0, 0xf2c230),
 ]));
-// fb2-washer: the backpack pressure washer (a yellow tank, a blue pump block, a black hose loop), one merged mesh.
-const packGeo = () => cached('pack', () => merge([
-  paint(new THREE.BoxGeometry(0.3, 0.42, 0.16).translate(0, 0.05, 0), 0xf2c230), cyl(0.09, 0.09, 0.3, 10, 0, 0.05, -0.06, 0xf6d96b),
-  paint(new THREE.BoxGeometry(0.26, 0.12, 0.12).translate(0, -0.2, -0.02), 0x2d6cc0), cyl(0.03, 0.03, 0.1, 6, 0.08, 0.3, 0, 0x1d1d22),
-  paint(new THREE.TorusGeometry(0.07, 0.014, 5, 10).translate(-0.12, -0.12, 0.09), 0x1d1d22),
-]));
 const bagGeo = (col) => cached(`bag|${col}`, () => {
   const parts = [cyl(0.09, 0.075, 0.7, 10, 0, 0, 0, col), cyl(0.1, 0.1, 0.06, 10, 0, 0.35, 0, 0xf4f1ea), cyl(0.078, 0.078, 0.06, 10, 0, -0.34, 0, 0x2a2a30),
     paint(new THREE.BoxGeometry(0.12, 0.28, 0.05).translate(0, -0.05, -0.085), shade(col, 0.8))];
@@ -506,7 +402,7 @@ export function buildPerson(opts = {}) {
   } finally { _collect = was; }
 }
 function buildPersonNow(opts) {
-  const { seed = 0, staff = false, pocket = false } = opts;
+  const { seed = 0, staff = false } = opts;
   const rv = draws(seed);
   const height = 1 + (rv[0] * 2 - 1) * 0.08;
   const build = 0.92 + rv[1] * 0.2;
@@ -523,8 +419,6 @@ function buildPersonNow(opts) {
   else if (ho != null && ho !== true) { hatStyle = 'cap'; hatCol = hexOf(ho); }
   else hatStyle = hv < BARE ? 'none' : hv < 0.66 ? 'cap' : hv < 0.78 ? 'visor' : hv < 0.9 ? 'bucket' : 'straw';
   if (opts.hatColor != null && hatStyle !== 'none') hatCol = hexOf(opts.hatColor);   // a named colour for a named style (Gary's green hat)
-  const sleeve = rv[9] < 0.3 ? shirt : null;          // long sleeves on some
-  const shorts = rv[10] < 0.18;
   const shoe = pick(SHOES, rv[11]);
   const bagCol = pick(BAGS, rv[12]);
   const iron = rv[13] < 0.5;
@@ -532,7 +426,7 @@ function buildPersonNow(opts) {
   const root = new THREE.Group();
   const body = new THREE.Group(); body.scale.setScalar(height); body.rotation.y = Math.PI; root.add(body);
   // Shorter silhouette, without moving the ground plane or the club's horizontal reach.
-  if (pocket) body.scale.y *= 0.86;
+  body.scale.y *= 0.86;
   const rig = new THREE.Group(); body.add(rig);
   const mat = sharedMat();
   const mk = (geo, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
@@ -543,40 +437,35 @@ function buildPersonNow(opts) {
     const hip = new THREE.Group(); hip.position.set(s * D.legGap, D.hipY, 0); rig.add(hip);
     const thigh = mk(thighGeo(pants), hip, 0, -D.TL / 2, 0);
     const knee = new THREE.Group(); knee.position.y = -D.TL; hip.add(knee);
-    const shin = mk(pocket ? pocketShin(pants, staff ? 0x95542f : shoe) : shinGeo(pants, skin, shoe, shorts), knee, 0, -D.SL / 2, 0);
-    if (pocket) { thigh.scale.set(1.4, 1.09, 1.4); hip.position.x *= 1.14; }
+    const shin = mk(pocketShin(pants, staff ? 0x95542f : shoe), knee, 0, -D.SL / 2, 0);
+    thigh.scale.set(1.4, 1.09, 1.4); hip.position.x *= 1.14;
     legs[key] = { hip, knee, thigh, shin };
-    const boot = new THREE.Mesh(pocket ? pocketBoot() : bootGeo(), bootMat);
-    if (!pocket) boot.position.y = -D.SL / 2 - D.foot;
+    const boot = new THREE.Mesh(pocketBoot(), bootMat);
     boot.visible = false; shin.add(boot); bootsP.push(boot);
   }
   const pelvis = mk(pelvisGeo(pants), rig, 0, D.hipY, 0); pelvis.scale.set(build, 1, 1);
   const torso = new THREE.Group(); torso.position.y = D.hipY; rig.add(torso);
   const vest = opts.vest != null ? hexOf(opts.vest) : VEST;
-  const chest = mk(pocket ? pocketChest(shirt, staff, vest, !staff && !opts.regional && rv[15] < 0.45) : torsoGeo(shirt, skin, !!staff, vest), torso); chest.castShadow = true;
-  const bz = 0.62 * (0.95 + 0.1 * (build - 0.92) / 0.2);
-  chest.scale.set(build, 1, bz);
+  const chest = mk(pocketChest(shirt, staff, vest, !staff && !opts.regional && rv[15] < 0.45), torso); chest.castShadow = true;
   const head = new THREE.Group(); head.position.set(0, D.sY + 0.06, 0.01); torso.add(head);
-  if (pocket) {
-    head.scale.setScalar(2.48); head.position.y -= 0.09;
-    pelvis.scale.set(build * 1.3, 1.24, 1.34);
-  }
-  const makeHead = pocket ? pocketHead : headGeo;
-  const headMesh = mk(makeHead(skin, hairStyle, hair, hatStyle, hatCol), head);
+  head.scale.setScalar(2.48); head.position.y -= 0.09;
+  pelvis.scale.set(build * 1.3, 1.24, 1.34);
+  const headMesh = mk(pocketHead(skin, hairStyle, hair, hatStyle, hatCol), head);
   const personality = pick(['smile','laugh','grin'],rv[14]);
-  if (pocket) faces ??= makeFaces();
-  const face = pocket ? mk(faces[personality], headMesh) : null;
-  const uniform = pocket && staff, low = !!opts.low;
+  faces ??= makeFaces();
+  const face = mk(faces[personality], headMesh);
+  const low = !!opts.low;
   const capFace = headMesh.geometry;
-  const plainFace = uniform ? pocketHead(skin, hairStyle === 'long' ? 'short' : hairStyle, hair, 'none', 0) : null;
-  const hardHat = mk(uniform ? cached('workHat|' + low, () => workwear.hardHat(low)) : hardHatGeo(), head);
-  const mattress = mk(uniform ? cached('quilt|' + low, () => workwear.mattress(low)) : mattressGeo(), torso);
-  const suitBody = mk(uniform ? cached('plate|' + shirt + low, () => workwear.breastplate(shirt, low)) : suitGeo(low), torso);
-  const helmet = mk(uniform ? cached('helm|' + shirt + low, () => workwear.greatHelm(shirt, low)) : helmetGeo(shirt, low), head);
-  hardHat.visible = mattress.visible = suitBody.visible = helmet.visible = false;
+  const plainFace = staff ? pocketHead(skin, hairStyle === 'long' ? 'short' : hairStyle, hair, 'none', 0) : null;
+  // The crew's gear, built hidden. Customers have none.
+  const gear = (key, make, parent) => { if (!staff) return null; const m = mk(cached(key + low, make), parent); m.visible = false; return m; };
+  const hardHat = gear('workHat|', () => workwear.hardHat(low), head);
+  const mattress = gear('quilt|', () => workwear.mattress(low), torso);
+  const suitBody = gear('plate|' + shirt, () => workwear.breastplate(shirt, low), torso);
+  const helmet = gear('helm|' + shirt, () => workwear.greatHelm(shirt, low), head);
   const mkArm = s => ({
-    up: mk(pocket ? cached('muniSleeve|' + shirt, () => paint(new THREE.CapsuleGeometry(0.083, 0.13, 3, 9), shirt)) : upperGeo(shirt), torso),
-    fo: mk(pocket ? pocketForearm(skin, staff) : foreGeo(skin, sleeve), torso),
+    up: mk(cached('muniSleeve|' + shirt, () => paint(new THREE.CapsuleGeometry(0.083, 0.13, 3, 9), shirt)), torso),
+    fo: mk(pocketForearm(skin, staff), torso),
     UA: D.UA, FA: D.FA, shoulder: new THREE.Vector3(s * D.sX, D.sY, 0),
   });
   const armL = mkArm(1), armR = mkArm(-1);
@@ -586,11 +475,10 @@ function buildPersonNow(opts) {
   const wand = mk(wandGeo(), torso); wand.visible = false;
   const karambit = skinnedKarambit(); torso.add(karambit); karambit.visible = false; karambit.scale.setScalar(2.2);   // fb4-tools: the karambit at 2.2x real size, so it reads across the range; fb4-skin: the same photo skin as first person
   const knife = skinnedStdKnife(); torso.add(knife); knife.visible = false; knife.scale.setScalar(2.2);   // fb4-knife2: the standard knife (the first tier), the same size and skin
-  const pack = mk(uniform ? cached('washerPack|' + low, () => workwear.washerPack(low)) : packGeo(), torso, 0, 0.3, -0.2); pack.visible = false;   // fb2-washer: on the back (-z), under the head
+  const pack = gear('washerPack|', () => workwear.washerPack(low), torso); pack?.position.set(0, 0.3, -0.2);   // fb2-washer: on the back (-z), under the head
   const bag = mk(bagGeo(bagCol), torso, 0.03, 0.3, -0.19); bag.rotation.set(-0.14, 0, 0.32); bag.visible = false;
 
   function fitWorkwear(person) {
-    if (!uniform) return;
     const covered = person.suit || person.hard;
     headMesh.geometry = covered ? plainFace : capFace;
     chest.visible = !person.suit;
@@ -605,11 +493,11 @@ function buildPersonNow(opts) {
     parts: { body, rig, torso, head, headMesh, face, chest, hardHat, mattress, suitBody, helmet, pelvis, legL: legs.L, legR: legs.R, armL, armR, club, bucket, tube, wand, bag, knife, karambit, pack },
     carry: 'none', slash: -1, club: false, clubKind: iron ? 'iron' : 'driver',
     personality, joy: 0,
-    height, build, pocket, sd: (hashStr(String(seed)) % 1000) / 1000,
+    height, build, sd: (hashStr(String(seed)) % 1000) / 1000,
     ball: new THREE.Vector3(),         // root-local ground point of the ball in address/swing
     anim: { mode: null, t: 0, time: 0, phase: 0, blend: 1, dur: 0.2, prev: null, from: newPose(), cur: newPose(), tgt: newPose() },
     armourImpact(kind) {
-      if (!uniform) return;
+      if (!staff) return;
       if (this.impact) {
         this.parts[this.impact].scale.setScalar(1);
         this.parts[this.impact].rotation.z = 0;
@@ -620,7 +508,7 @@ function buildPersonNow(opts) {
     // The Hard hats upgrade: a yellow hard hat on this Rat.
     setHardHat(on) {
       on = !!on;
-      if (this.hard === on) return;
+      if (!staff || this.hard === on) return;
       this.hard = on;
       fitWorkwear(this);
       hardHat.visible = on && !this.suit;
@@ -628,10 +516,10 @@ function buildPersonNow(opts) {
     // fb3-vis: the dive gear row (personal): a mask up on the forehead, coloured by tier (0: none).
     setDive(tier) {
       tier = Math.max(0, Math.min(3, tier | 0));
-      if (this.diveT === tier) return;
+      if (!staff || this.diveT === tier) return;
       this.diveT = tier;
       if (tier) {
-        const geo = uniform ? cached('diveMask|' + tier + low, () => workwear.diveMask(MASK_HEX[tier], low)) : maskGeo(tier);
+        const geo = cached('diveMask|' + tier + low, () => workwear.diveMask(MASK_HEX[tier], low));
         if (!this.mask) { this.mask = new THREE.Mesh(geo, sharedMat()); head.add(this.mask); }
         else this.mask.geometry = geo;
       }
@@ -641,7 +529,7 @@ function buildPersonNow(opts) {
     // fb2-armour: the Mattresses upgrade, taped front and back (the rig carries its own on the Torso bone).
     setMattress(on) {
       on = !!on;
-      if (this.mat === on) return;
+      if (!staff || this.mat === on) return;
       this.mat = on;
       fitWorkwear(this);
       mattress.visible = on && !this.suit;
@@ -649,7 +537,7 @@ function buildPersonNow(opts) {
     // fb2-knight: the Suits of armour upgrade. The suit replaces the mattress and the hard hat on the Rat (the helmet is the hat now).
     setSuit(on) {
       on = !!on;
-      if (this.suit === on) return;
+      if (!staff || this.suit === on) return;
       this.suit = on;
       fitWorkwear(this);
       suitBody.visible = on;
@@ -673,7 +561,7 @@ function buildPersonNow(opts) {
     },
     // fb3-vis: the Crew shoes row recolours the boots' clean colour (washrules.js SHOE_HEX).
     setShoes(tier) { tier = tier | 0; if (this.shoes === tier) return; this.shoes = tier; if (this.bootLv != null) this.setBoots(this.bootLv, this.bootShow || !opts.low, tier); },
-    setPack(on) { on = !!on; if (pack.visible !== on) pack.visible = on; },   // fb2-washer: the backpack washer, on every Rat once the crew owns it
+    setPack(on) { on = !!on; if (pack && pack.visible !== on) pack.visible = on; },   // fb2-washer: the backpack washer, on every Rat once the crew owns it
     swingKnife() { this.slash = 0; },   // fb2-washer: a knife swing (animatePerson advances it)
     setClub(on, kind) {
       this.club = !!on;
@@ -684,7 +572,7 @@ function buildPersonNow(opts) {
   };
   root.userData.person = p;
   p.bootMat = bootMat;   // recs #8: releasePerson disposes it
-  root.userData.height = (pocket ? 1.86 : 1.75) * height + (hatStyle === 'straw' || hatStyle === 'bucket' ? 0.03 : 0);   // for name tags
+  root.userData.height = 1.86 * height + (hatStyle === 'straw' || hatStyle === 'bucket' ? 0.03 : 0);   // for name tags
   p.ball.set(SWG[p.clubKind].z * height, 0, 0);
   animatePerson(p, 0, { mode: 'idle' });
   return p;
@@ -834,7 +722,7 @@ function computePose(p, P, mode, st, A) {
   if (mode === 'walk' || mode === 'carry') { sp = Math.max(0, st?.speed ?? 1.4); mv = smooth(0.03, 0.5, sp); }
   if (mode === 'idle' || mv < 1 && (mode === 'walk' || mode === 'carry')) idleMotion(P, T, sd, mode === 'idle' ? 1 : 1 - mv);
 
-  if (p.pocket && mode === 'idle') {
+  if (mode === 'idle') {
     P.alx += 0.064; P.arx -= 0.064;
     P.hz = Math.sin(T * 1.65 + sd * 6) * 0.045;
   }
@@ -847,15 +735,13 @@ function computePose(p, P, mode, st, A) {
     P.rkx = (0.08 + kA * Math.pow(Math.max(0, -cL), 0.8) + 0.25 * Math.max(0, sL)) * mv;
     P.tx = (0.04 + 0.018 * sp + 0.05 * clamp01((sp - 2) / 2)) * mv; P.ty = 0.13 * sL * ampK * mv;
     P.hx = -P.tx * 0.7; P.hy = -P.ty * 0.8; P.roll = 0.015 * Math.sin(ph) * mv;
-    if (p.pocket) {
-      P.ry += 0.043 * sL * sL * mv;
-      P.tz = 0.066 * cL * mv;
-      P.hz = -0.085 * cL * mv;
-    }
+    P.ry += 0.043 * sL * sL * mv;
+    P.tz = 0.066 * cL * mv;
+    P.hz = -0.085 * cL * mv;
     const phi = Math.min(0.8, 0.18 + 0.2 * sp) * mv, bend = clamp01((sp - 1.6) / 2.4);
     for (const [pre, f, s] of [['al', -sL, 1], ['ar', sL, -1]]) {
       const rr = 0.52 - 0.14 * Math.max(0, f) * (0.4 + bend) - 0.14 * bend * mv, ang = f * phi;
-      setV(P, pre, s * (sX + (p.pocket ? 0.1 : 0.04)), sY - rr * Math.cos(ang), rr * Math.sin(ang) + 0.02);
+      setV(P, pre, s * (sX + 0.1), sY - rr * Math.cos(ang), rr * Math.sin(ang) + 0.02);
     }
     P.bsx = -0.12 * sL * ampK * mv + 0.03 * Math.sin(T * 1.7) * (1 - mv); P.bsz = 0.05 * Math.sin(ph * 2) * mv;
   } else if (mode === 'address' || mode === 'swing') {
@@ -864,7 +750,7 @@ function computePose(p, P, mode, st, A) {
     P.br = Math.sin(T * 1.7) * 0.5;
     clubSet = true;
   } else if (mode === 'knocked') {
-    P.fix = 0; P.pitch = -Math.PI / 2; P.ry = p.pocket ? 0.255 : 0.13; P.br = Math.sin(T * 2.2) * 0.6;
+    P.fix = 0; P.pitch = -Math.PI / 2; P.ry = 0.255; P.br = Math.sin(T * 2.2) * 0.6;
     P.lhx = P.rhx = 0.05; P.lhz = 0.13; P.rhz = -0.13; P.lkx = 0.12 + 0.04 * Math.sin(T * 3); P.rkx = 0.1;
     P.hx = -0.18; P.hy = 0.25 * Math.sin(T * 1.4); P.tz = 0.04;
     setV(P, 'al', sX + 0.5, sY - 0.1, -0.05); setV(P, 'ar', -(sX + 0.5), sY - 0.1, -0.05);
@@ -918,8 +804,8 @@ function computePose(p, P, mode, st, A) {
     P.tx += 0.18;
     P.hx -= 0.14;
   }
-  if (holdL) setV(P, 'al', sX + (p.pocket ? 0.15 : 0.05), sY - 0.54, 0.04 + 0.03 * Math.sin(ph) * mv);
-  if (holdR) { setV(P, 'ar', p.pocket ? -0.33 : -0.25, sY - 0.44, 0.13); setV(P, 'pr', -0.6, -0.3, -1); }
+  if (holdL) setV(P, 'al', sX + 0.15, sY - 0.54, 0.04 + 0.03 * Math.sin(ph) * mv);
+  if (holdR) { setV(P, 'ar', -0.33, sY - 0.44, 0.13); setV(P, 'pr', -0.6, -0.3, -1); }
   if (!clubSet) {                                         // club follows the right hand, shaft down and forward
     setV(P, 'co', P.arx, P.ary, P.arz); setV(P, 'cd', 0, -0.8, 0.6); setV(P, 'cf', 1, 0, 0);
   }
@@ -937,7 +823,7 @@ function applyPose(p, P) {
   torso.rotation.set(P.tx, P.ty, P.tz); head.rotation.set(P.hx, P.hy, P.hz);
   const lift = Math.min(liftOf(P.lhx, P.lkx, P.lhz), liftOf(P.rhx, P.rkx, P.rhz));
   rig.position.set(P.rx, P.ry - P.fix * lift, 0);
-  chest.scale.set(p.build * (1 + 0.015 * P.br), 1 + 0.012 * P.br, (p.pocket ? 0.84 : 0.62) * (0.95 + 0.1 * (p.build - 0.92) / 0.2) * (1 + 0.03 * P.br));
+  chest.scale.set(p.build * (1 + 0.015 * P.br), 1 + 0.012 * P.br, 0.84 * (0.95 + 0.1 * (p.build - 0.92) / 0.2) * (1 + 0.03 * P.br));
   if (p.carry === 'picker' && (p.anim.mode === 'walk' || p.anim.mode === 'idle')) {
     // The handle lives in root space. Reverse the current pose so the hands
     // stay on the bar as the torso turns and bobs through the stride.
@@ -1036,7 +922,7 @@ export function animatePerson(p, dt, state = { mode: 'idle' }) {
 // The driver stays in the seat pose. Bake only the visible parts when the
 // occupant or their look changes, so a moving cart adds one draw per driver.
 export function seatedWorker(options, hardHat, mattress = false, suit = false) {
-  const person = buildPerson({ ...options, pocket: true, staff: true });
+  const person = buildPerson({ ...options, staff: true });
   person.setHardHat(hardHat);
   person.setMattress(mattress);
   person.setSuit(suit);

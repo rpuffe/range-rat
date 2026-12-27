@@ -64,7 +64,7 @@ export function createDusk({ scene, camera, me, others, balls, crew, buildPerson
   function walker(id, opts, from, n, delay) {
     let p = figs.get(id);
     if (!p) {
-      p = buildPerson({ seed: idSeed(id), staff: true, shirt: opts.shirt, pocket: true });
+      p = buildPerson({ seed: idSeed(id), staff: true, shirt: opts.shirt });
       p.root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
       figs.set(id, p); root.add(p.root);
     }

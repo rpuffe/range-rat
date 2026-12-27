@@ -20,7 +20,7 @@ function attach(parent,parts) {
 }
 
 export function manager() {
-  const fig = buildPerson({ seed:'gary-regional', regional:true, pocket:true, shirt:navy,
+  const fig = buildPerson({ seed:'gary-regional', regional:true, shirt:navy,
     pants:0xd2ae77, skin:0xf2ba88, hat:false });
   const {head,torso} = fig.parts;
   const glasses = [box(ink,0,0.119,0.121,0.042,0.006,0.006)];

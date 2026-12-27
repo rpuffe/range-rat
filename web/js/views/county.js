@@ -58,7 +58,7 @@ export const SHADES = [-1, 1].flatMap(k => [
   { w: 0.007, h: 0.012, d: 0.09, x: k * 0.096, y: 0.128, z: 0.058, ry: -k * 0.25, color: 0x15181d },
 ]).concat({ w: 0.03, h: 0.012, d: 0.016, x: 0, y: 0.13, z: 0.114, color: 0x15181d });
 function inspector(shirt = 0x5b6470, seed = 'fhi-inspector') {
-  const p = buildPerson({ seed, pocket: true, shirt, pants: 0x3a4048, hat: false });
+  const p = buildPerson({ seed, shirt, pants: 0x3a4048, hat: false });
   p.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
   p.parts.head.add(new THREE.Mesh(mergeParts(SHADES), new THREE.MeshLambertMaterial({ vertexColors: true })));
   const board = box(0.24, 0.32, 0.03, mat(0xa77b45), -0.12, 0.02, 0.2);

@@ -62,7 +62,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
   // A lite is a slot in the instanced golfers: { visible }, placed each frame by update().
   const makeLite = () => ({ visible: false });
   function makeFull(f) {
-    const p = buildPerson({ seed: 'c' + (f.look % LOOKS), pocket: true });
+    const p = buildPerson({ seed: 'c' + (f.look % LOOKS) });
     p.setClub(f.st === 'playing', f.look % 2 ? 'iron' : 'driver');
     // Reuse the bay bag on the walk in and out, in place of the loose club.
     const bag = p.parts.bag;
