@@ -12,6 +12,9 @@ import * as TEX from './textures.js';   // the shared textures (preloaded behind
 import { WALK_Z } from './bays.js';
 import { mergeParts } from './boxmerge.js';
 import { YARD_BOARD, boardFrameParts, paintBoard } from './targetkit.js';
+import { FACE_OFFSET } from './signkit.js';
+import { lampGlow } from './lampglow.js';
+import { edgeBricks } from './pathedge.js';
 import { FENCE, FENCE_RUNS, fenceXs } from './spruce.js';
 import { lotGeometry, lotPaintGeometry } from './lotkit.js';
 import { shedGeometry } from './shedkit.js';
@@ -278,7 +281,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     const signTex = canvasTex(2048,256,(g,w,h)=>archPaint(g,w,h,archName,current));
     // Share the entrance canvas so the field-facing sign changes on the
     // same reveal frame, including the handover to the crew.
-    const signMat = new THREE.MeshBasicMaterial({ map: signTex });
+    const signMat = new THREE.MeshBasicMaterial({ map: signTex, ...FACE_OFFSET });
     const pos = SIGN_BY_ID['deck.marquee'].pos;
     const marquee = tagSign(mesh(new THREE.PlaneGeometry(12.7,1.42),signMat,pos.x,pos.y,pos.z),'deck.marquee');
     marquee.name = 'deck-marquee';
@@ -403,19 +406,13 @@ export function createScenery(scene, { lowDetail = false } = {}) {
       const c = Math.cos(m.rotation.y), sn = Math.sin(m.rotation.y);
       for (const p of boardFrameParts()) frames.push({ ...p, x: -63.5 + p.x * c + p.z * sn, y: 2.3 + p.y, z: z - p.x * sn + p.z * c, ry: m.rotation.y });
     }
-    const fm = new THREE.Mesh(mergeParts(frames), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2319 }));
+    const fm = new THREE.Mesh(mergeParts(frames), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2319, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 }));   // behind the faces, which hang 1 cm in front
     fm.name = 'yardage-frames'; root.add(fm);
   }
 
   // ---------- 8. Path edging and lamp posts ----------
-  const lamps = { halo: null };
+  let glow;
   {
-    const pts = ENTRANCE.path;
-    const segD = (px, pz, ax, az, bx, bz) => {
-      const dx = bx - ax, dz = bz - az;
-      const u = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
-      return Math.hypot(px - (ax + u * dx), pz - (az + u * dz));
-    };
     const bricks = [];
     const step = lowDetail ? 1.2 : 0.62;
     const brickCols = [0xb65d34, 0xc56741, 0xde8550, 0xbf653a];
@@ -424,29 +421,14 @@ export function createScenery(scene, { lowDetail = false } = {}) {
         bricks.push({ p: [-49.5 + i, 0.023, WALK_Z + side * 0.84], s: [1.95, 0.55, 1], c: brickCols[i % 4] });
       }
     }
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
-      const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
-      const ux = dx / len, uz = dz / len;
-      for (let d = 0.3; d < len; d += step) {
-        for (const side of [-1, 1]) {
-          const x = ax + ux * d - uz * 1.13 * side, z = az + uz * d + ux * 1.13 * side;
-          if (x > 17 && z < 8) continue;                       // keep clear of the stand end
-          let clear = true;
-          for (let j = 0; j < pts.length - 1 && clear; j++) {
-            if (segD(x, z, pts[j][0], pts[j][1], pts[j + 1][0], pts[j + 1][1]) < 1.0) clear = false;
-          }
-          if (clear) bricks.push({ p: [x, 0.03, z], s: [step * 1.9, 1, 1], ry: Math.atan2(-dz, dx), c: brickCols[(rnd() * 4) | 0] });
-        }
-      }
-    }
+    edgeBricks(ENTRANCE.path, step).forEach((b, i) => bricks.push({ p: [b.x, 0.03, b.z], s: [b.len / 0.5, 1, 1], ry: b.ry, c: brickCols[(i * 7 + (i >> 2)) % 4] }));
+    for (let i = 0; i < (lowDetail ? 96 : 182); i++) rnd();   // the old bricks' colours took these draws: the flowers and birds below keep their places
     inst(new THREE.BoxGeometry(0.5, 0.05, 0.15), lambert(0xffffff), bricks);
 
     const spots = [[-10.2, 33.5], [-8, 29.2], [-5.2, 17], [-0.8, 17], [-0.8, 25], [-12, 7], [15, 7]];   // layout lane: the two yard lamps moved off the gate
     inst(new THREE.CylinderGeometry(0.05, 0.07, 3.2, 6).translate(0, 1.6, 0), TEX.mat('metal', 0x2e3034, { repeat: [1, 4] }), spots.map(([x, z]) => ({ p: [x, 0, z] })));
     inst(new THREE.SphereGeometry(0.18, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffdc8f }), spots.map(([x, z]) => ({ p: [x, 3.3, z] })));
-    lamps.halo = new THREE.MeshBasicMaterial({ color: 0xffb860, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false });
-    inst(new THREE.SphereGeometry(0.55, 8, 6), lamps.halo, spots.map(([x, z]) => ({ p: [x, 3.3, z] })));
+    glow = lampGlow(spots, 3.3); root.add(glow.mesh);
   }
 
   // ---------- 9. Flora: bushes, planters, flower beds ----------
@@ -576,7 +558,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
       haze.mat.opacity = 0.55 + 0.45 * timeOfDay01;
       haze.mat.color.copy(hazeCol);
       windows.material.color.lerpColors(sunGlass, litGlass, THREE.MathUtils.smoothstep(timeOfDay01, 0.66, 0.93));
-      lamps.halo.opacity = 0.12 + 0.3 * timeOfDay01;
+      glow.dusk(timeOfDay01);
       const fa = Math.max(0, Math.min(1, (timeOfDay01 - 0.75) / 0.12));
       flies.mesh.visible = fa > 0;
       if (fa > 0) {

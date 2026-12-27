@@ -360,18 +360,16 @@ export function setupRound2(ctx) {
       from: { pos: camera.position.clone(), quat: camera.quaternion.clone() } };
     SFX.jackpot();
   }
-  const REVEAL_POS = new THREE.Vector3(20, 6, 22), REVEAL_LOOK = new THREE.Vector3(18, 2.5, 8);
+  const REVEAL_POS = new THREE.Vector3(15, 6, 22), REVEAL_LOOK = new THREE.Vector3(15, 2.5, 8);   // the jumbotron's west leg (x 20.6, z 16.2) stands at the edge of the frame, clear of the Board
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion();
   // Council round 12 #3c/#3d (builder 3): the reveal's last shot. The Lift: ~15 m off the car on the range's side,
   // looking up at its roof as it climbs (Gary rides it during the beat's card 2). The case: beside the return on the
   // crew's side, Gary and the glass case in one frame. Each holds until its card has played (capped at CAP s).
   const REVEAL_POSE = {
-    LIFT_POS: new THREE.Vector3(MAP.LIFT.x + 12, 4, MAP.LIFT.z + 9), LIFT_RISE: 0.6, CASE_OFF: new THREE.Vector3(-5.5, 2.0, -0.6),
-    // 4d: the Board (BANK 26, 7.2 at 35°) from the field side, 7 m off at its −x end. A grid search over poses (projected
-    // at fov 70, 800 × 600) found this the widest Board (≈ 285 px) with the Stadium jumbotron's three posts (x 20.6,
-    // 26, 31.4 at z 14) all outside the middle band (x 250–550); the old pose (20, 6, 22) put its left post at x ≈ 500. Map
-    // review R4 moved the jumbotron back to z 16.2 (signs.js JUMBO): its posts project further out still.
-    BOARD_POS: new THREE.Vector3(19, 5.5, 6), BOARD_LOOK: new THREE.Vector3(26, 5.2, 7.2) };
+    LIFT_POS: new THREE.Vector3(MAP.LIFT.x + 12, 4, MAP.LIFT.z + 9), LIFT_RISE: 0.6, CASE_OFF: new THREE.Vector3(-4.3, 2.0, -0.6),
+    // 4d: the Board, square on from the field side: east of the Upper Deck's corner post (x 19.85, z 6), which filled the
+    // middle of the frame from the old pose, and with the jumbotron's legs beside it.
+    BOARD_POS: new THREE.Vector3(22, 5.5, 2.5), BOARD_LOOK: new THREE.Vector3(26, 5.2, 7.2) };
   const shotPos = new THREE.Vector3(), shotLook = new THREE.Vector3(), shotQ = new THREE.Quaternion(), revealPos = new THREE.Vector3();
   function shotPose(r) {
     if (r.shot === 'board') { shotPos.copy(REVEAL_POSE.BOARD_POS); shotLook.copy(REVEAL_POSE.BOARD_LOOK); }

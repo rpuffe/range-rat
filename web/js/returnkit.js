@@ -60,7 +60,7 @@ export function landmark(put, { x, z, H, ballR, signY, signW, signH, signYaw = 0
   } else put(new THREE.IcosahedronGeometry(ballR, 2), KIT.BALL, M(x, ballY, z));
   // the sign: a bevelled red frame and the two printed faces
   // Both printed faces must clear the full diameter of the striped pole.
-  const depth = 2 * mr + 0.04, face = depth / 2 + 0.005;
+  const depth = 2 * mr + 0.04, face = depth / 2 + 0.025;   // any closer and, from down the range, the frame broke through the words
   put(softBox(signW + 0.14, signH + 0.14, depth, 0.1, 0.025), KIT.WHITE, M(x, signY, z, 0, signYaw));
   put(new THREE.PlaneGeometry(signW, signH), 0xffffff, M(x - face * Math.sin(signYaw), signY, z - face * Math.cos(signYaw), 0, signYaw + Math.PI), 'sign');   // faces -z (the range)
   put(new THREE.PlaneGeometry(signW, signH), 0xffffff, M(x + face * Math.sin(signYaw), signY, z + face * Math.cos(signYaw), 0, signYaw), 'sign');             // and +z (the hub)

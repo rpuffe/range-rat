@@ -12,6 +12,7 @@ import { CABIN, TOYS, CORNER, SHACK, cabinTier, cabinLook, lookKey, toyAt, promp
 import { mergeKit } from '../returnkit.js';
 import { spruceTier, SPRUCE } from '../spruce.js';
 import { tagSign } from '../signs.js';
+import { FACE_OFFSET } from '../signkit.js';
 import { shelfOf, shelfKey, SHELF_FROM_TIER } from '../trophyrules.js';   // wave 4 (trophy lane): the trophy shelf in the window
 import { trophyShelfParts } from './trophyshelf.js';
 
@@ -107,12 +108,14 @@ function cabinParts(L, low) {
     box(0.4, 0.06, 1.1, C.wood, S.x0 - 0.28, P.h + 0.42, 6.05);   // the bench, against the wall
     for (const z of [5.6, 6.5]) box(0.36, 0.42, 0.06, C.woodDark, S.x0 - 0.28, P.h + 0.21, z);
   }
-  if (L.lights) {     // string lights, sagging along the porch roof's edge (they glow; no real lights)
+  if (L.lights) {     // round bulbs along the outside of the porch roof's edge, over head height, none over the door (they glow; no real lights)
     const edgeY = H - 0.38, step = low ? 0.7 : 0.35, spans = [[S.z0 + 0.1, zc], [zc, S.z1 - 0.1]];
     let i = 0;
     for (const [a, b] of spans) for (let z = a + step / 2; z < b; z += step) {
       const f = (z - a) / (b - a);
-      box(0.09, 0.12, 0.09, C.bulbs[i++ % C.bulbs.length], P.x0 - 0.12, edgeY - 0.12 - 0.2 * Math.sin(Math.PI * f), z, 0, 0, 0, glow);
+      const c = C.bulbs[i++ % C.bulbs.length];
+      if (z > S.DOOR.z0 - 0.15 && z < S.DOOR.z1 + 0.15) continue;
+      glow.push([new THREE.SphereGeometry(0.055, low ? 6 : 8, low ? 4 : 6), c, T(P.x0 - 0.24, edgeY + 0.1 - 0.06 * Math.sin(Math.PI * f), z)]);
     }
   }
   if (L.bunting) {    // Spruce up's bunting, along the top of the front wall
@@ -203,7 +206,7 @@ export default {
       const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
       paint(cv.getContext('2d'));
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, ...FACE_OFFSET }));
       m.rotation.y = -Math.PI / 2;
       return m;
     }

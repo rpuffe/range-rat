@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { mergeParts } from '../boxmerge.js';
 import { winchParts } from '../lift.js';
-import { standParts, paintGutters, paintLines, FACE_Z } from '../signkit.js';
+import { standParts, aBoardParts, aFace, ABOARD, paintGutters, paintAd, paintLines, FACE_Z } from '../signkit.js';
 import { MAP } from '../map.js';
 import { TUBE } from '../dive.js';
 import { POND } from '../sim.js';
@@ -25,12 +25,12 @@ import { cabinTier } from '../cabin.js';
 
 const CYAN = 0x2ad4ff, RED = 0xd23a2a, GREEN = 0x2e9e57, YELLOW = 0xf2c230, STEEL = 0x8b939c, DARK = 0x2a2d33, WHITE = 0xf4f1e8;
 
-// The label atlas: one row per label (text, background, ink). LINKED GUTTERS is a picture (signkit.js), two rows high.
+// The label atlas: one row per label (text, background, ink). LINKED GUTTERS and the A-board are pictures (signkit.js), two and four rows high.
 const LABELS = [
   ['LINKED GUTTERS', '#1590c0', '#ffffff', 2],
   ['FHI · BALL TUBE', '#c0392b', '#fff8ec'],
   ['POND PUMP', '#1d7a43', '#ffffff'],
-  ['HIT MORE BALLS!', '#f2c230', '#1a1a1a'],
+  ['HIT MORE BALLS!', '#fbf1dc', '#16604f', 4],
   ['98.7 THE RAT · ON AIR', '#22262c', '#ffd34a'],
   ['RANGE RAT', '#1e5fa8', '#ffffff'],
   ['EV CHARGE', '#1d7a43', '#ffffff'],
@@ -50,6 +50,7 @@ function atlas(low) {
   LABELS.forEach(([text, bg, ink], i) => {
     const y = ROW0[i] * row;
     if (i === L.GUTTERS) { paintGutters(g, y, W, 2 * row); return; }
+    if (i === L.AD) { paintAd(g, y, W, 4 * row); return; }
     g.fillStyle = bg; g.fillRect(0, y, W, row);
     g.strokeStyle = ink; g.lineWidth = Math.max(2, row / 16); g.strokeRect(g.lineWidth, y + g.lineWidth, W - 2 * g.lineWidth, row - 2 * g.lineWidth);
     paintLines(g, W, [[text, y + row / 2 + 1, Math.round(row * 0.56), ink]]);
@@ -58,13 +59,15 @@ function atlas(low) {
   return tex;
 }
 
-// Label quads in one geometry: [row, x, y, z, w, h, yaw]. yaw 0 faces +z (toward the road); Math.PI faces -z (the field).
+// Label quads in one geometry: [row, x, y, z, w, h, yaw, tilt]. yaw 0 faces +z (toward the road); Math.PI faces -z (the field).
+// tilt: how far its top leans back.
 function labelGeo(list) {
   const pos = [], uv = [], idx = [];
-  list.forEach(([row, x, y, z, w, h, yaw], k) => {
+  list.forEach(([row, x, y, z, w, h, yaw, tilt = 0], k) => {
     const c = Math.cos(yaw), s = Math.sin(yaw), v0 = 1 - (ROW0[row] + (LABELS[row][3] ?? 1)) / ROWS, v1 = 1 - ROW0[row] / ROWS;
     for (const [lx, ly, u, v] of [[-w / 2, -h / 2, 0, v0], [w / 2, -h / 2, 1, v0], [w / 2, h / 2, 1, v1], [-w / 2, h / 2, 0, v1]]) {
-      pos.push(x + lx * c, y + ly, z - lx * s); uv.push(u, v);
+      const back = ly * Math.sin(tilt);
+      pos.push(x + lx * c - back * s, y + ly * Math.cos(tilt), z - lx * s - back * c); uv.push(u, v);
     }
     const o = k * 4; idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
   });
@@ -113,11 +116,10 @@ const BUILD = {
       rod({ x: p.x, y: y0 + 0.3, z: p.z - 0.25 }, { x: p.x - 0.2, y: -1.2, z: POND.DOCK.z - 3 }, 0.07, DARK),   // the hose, down into the pond
     ], labels: [[L.PUMP, p.x, y0 + 0.25, p.z + 0.26, 0.56, 0.14, 0]] };
   },
-  'ads:1'() {
+  'ads:1'(low) {
     const a = SPOTS.AD_BOARD;
-    return { parts: [
-      B(1.5, 1.7, 0.06, a.x, 0.82, a.z - 0.32, YELLOW, { rx: 0.22 }), B(1.5, 1.7, 0.06, a.x, 0.82, a.z + 0.32, YELLOW, { rx: -0.22 }),
-    ], labels: [[L.AD, a.x, 1.0, a.z - 0.34, 1.4, 0.36, Math.PI], [L.AD, a.x, 1.0, a.z + 0.34, 1.4, 0.36, 0]] };
+    return { parts: aBoardParts(low).map(p => ({ ...p, x: (p.x ?? 0) + a.x, z: (p.z ?? 0) + a.z })),
+      labels: [-1, 1].map(s => { const f = aFace(s); return [L.AD, a.x, f.y, a.z + f.z, ABOARD.W, ABOARD.H, s > 0 ? 0 : Math.PI, f.tilt]; }) };
   },
   'ads:2'() {
     const m = SPOTS.MAST, parts = [B(2.2, 2.0, 2.2, m.x, 1.0, m.z + 2, STEEL)];

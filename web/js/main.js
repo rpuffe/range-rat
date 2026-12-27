@@ -36,7 +36,7 @@ import { createKnifeView } from './knife.js';
 import { WASH_TARGETS } from './washtargets.js';   // fb2-washables: the weird things the spray can reach
 import { BOOTS, bootsPrompt } from './washrules.js';
 import { createBayLine } from './bayline.js';                                          // round 11 (owner): Build more bays
-import { createBayKit, numberGeometry } from './baykit.js';
+import { createBayKit, crewBay, numberGeometry } from './baykit.js';
 import { fixtureBuilt, LINE_Z } from './bays.js';
 import { SIM, MATS, LINE, advanceBall, atStand, clampToField, SHOP, nextPrice, shopShows, tierLock, shopDay, shopVday as SHOP_VDAY, priceScale, perks,
   CART, BAYS, atBay, underReels, stepCart, cartBurst, gearPerks, WASH, money, SPRINT, sprintSecs, FIXTURES, FIXTURE_BY_ID, POND, inPond, onDock, FRIES, atShed, KIND_NAMES, KIND_BLURB, debutFloat, lobbyTagline,
@@ -409,13 +409,9 @@ const floods = [-14, 0, 14].map(x => {
 });
 
 // Crew bays: orange mats with a little flag, for hitting balls at the cart.
-for (const b of BAYS) {
-  const mat = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.05, 1.8), TEX.mat('turf', 0xd9822b));
-  mat.position.set(b.x, 0.025, b.z); mat.receiveShadow = true; scene.add(mat);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6), lambert(0xeeeeee));
-  pole.position.set(b.x - 0.9, 0.8, b.z + 0.9); scene.add(pole);
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.35), new THREE.MeshLambertMaterial({ color: 0xff7a1a, side: THREE.DoubleSide }));
-  flag.position.set(b.x - 0.6, 1.45, b.z + 0.9); scene.add(flag);
+{
+  const geo = crewBay(perf.low), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  for (const b of BAYS) { const m = new THREE.Mesh(geo, mat); m.name = 'crew-bay'; m.position.set(b.x, 0, b.z); m.receiveShadow = true; scene.add(m); }
 }
 
 // The wash station: a pressure washer on a cart-sized concrete pad, with a hose reel.

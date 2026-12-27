@@ -107,6 +107,26 @@ export function paintPond(g, l1, l2) {
   g.fillStyle = '#e04e37'; g.fillRect(0, 122, 512, 74);
   paintLines(g, 512, [[l1, 66, 112, '#16604f'], [l2, 161, 48, '#fbf1dc'], ['FHI GROUNDS  ·  THANK YOU FOR YOUR SYNERGY', 226, 22, '#4a4438', 700]]);
 }
+// The A-board by the road sign: HIT MORE BALLS!, in a w x h box at (0, y).
+export function paintAd(g, y, w, h) {
+  g.fillStyle = '#fbf1dc'; g.fillRect(0, y, w, h);
+  g.fillStyle = '#e04e37'; g.fillRect(0, y + h * 0.52, w, h * 0.48);
+  paintLines(g, w, [['HIT MORE', y + h * 0.28, Math.round(h * 0.4), '#16604f'], ['BALLS!', y + h * 0.77, Math.round(h * 0.46), '#fbf1dc']]);
+}
+// An A-board standing at (0, 0, 0): two leaning slabs, face w x h with its middle at height y, joined under a gold bar. aFace(s)
+// is where the words go on side s (+1 faces +z): { y, z, tilt }, the tilt being how far its top leans back.
+export const ABOARD = Object.freeze({ W: 1.7, H: 0.85, Y: 0.86, TILT: 0.2, D: 0.1, GAP: 0.17 });
+export const aFace = s => ({ y: ABOARD.Y + Math.sin(ABOARD.TILT) * (ABOARD.D / 2 + 0.012), z: s * (ABOARD.GAP + Math.cos(ABOARD.TILT) * (ABOARD.D / 2 + 0.012)), tilt: ABOARD.TILT });
+export function aBoardParts(low = false) {
+  const A = ABOARD, P = [], c = Math.cos(A.TILT), sn = Math.sin(A.TILT), half = A.H / 2 + RIM;
+  for (const s of [-1, 1]) {
+    P.push({ g: slab(A.W + 2 * RIM, 2 * half, A.D, 0.1, low), color: TOY.teal, y: A.Y, z: s * A.GAP, rx: -s * A.TILT });
+    const len = (A.Y - half * c) / c + 0.03, d = half + len / 2 - 0.03;
+    for (const x of [-0.72, 0.72]) P.push({ w: 0.14, h: len, d: 0.08, color: TOY.cream, x, y: A.Y - d * c, z: s * (A.GAP + d * sn), rx: -s * A.TILT });
+  }
+  P.push({ w: A.W - 0.2, h: 0.09, d: 0.26, color: TOY.gold, y: A.Y + half * c + 0.01 });
+  return P;
+}
 // LINKED GUTTERS, in a w x h box at (0, y): three cups on one pipe, as the upgrade works, over the name.
 export function paintGutters(g, y, w, h) {
   g.fillStyle = '#1590c0'; g.fillRect(0, y, w, h);
