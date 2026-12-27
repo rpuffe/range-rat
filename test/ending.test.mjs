@@ -519,3 +519,19 @@ test('10.2: a Rat idle for 20 s counts as present and holding (19 s does not)', 
   run(3.1);
   assert.ok(done(c));
 });
+
+test('the ending: a Rat whose line dropped a moment ago is still watching, so the others cannot start the day over them', () => {
+  const end = players => { const r = room({ day: 30, venue: 5, venueDay: 2, outstanding: 0, up: { cart: 1 } }, players); r.c.readyUp(r.ps[0]); r.run(1); r.c.endShift(true); return r; };
+  let { c, run, ps: [a, b] } = end(['A', 'B']);
+  assert.ok(c.endingHeld(), 'the end card has not had its time yet');
+  c.disconnect(b); c.readyUp(a); run(1);
+  assert.equal(c.phase, 'report', 'B dropped a second ago');
+  c.connect(b); run(1);
+  assert.equal(c.phase, 'report', 'B is back and has not pressed');
+  c.readyUp(b);
+  assert.equal(c.phase, 'shift', 'both pressed');
+
+  ({ c, run, ps: [a, b] } = end(['A', 'B']));
+  c.disconnect(b); c.readyUp(a); run(12);
+  assert.equal(c.phase, 'shift', 'B really left: A is not kept waiting');
+});

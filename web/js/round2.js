@@ -276,13 +276,22 @@ export function setupRound2(ctx) {
         // Council round 11 #4: the end card waits on the finale (the note may hold it); a rejoin into it: at once.
         if (e.phase === 'report' && e.report?.ending) (bank?.done ?? Promise.resolve())
           .then(() => ctx.whenPaIdle?.(END_PA_WAIT)).then(() => showEndCard(e.report));   // council round 12 4c: no PA card under it
-        if (e.phase === 'shift') { if (endingCard) ctx.centre?.release('end'); endingCard?.remove?.(); endingCard = null; ending.crack(null); bankEnd(); finaleUp = false; finale.stop(); giantsHome = null; oneOpen = false; }
+        if (e.phase === 'shift') endOver();
         break;
     }
   }
 
   // ---- snapshot ---------------------------------------------------------------------
+  // The report is over: the end card and whatever is left of the ending go with it.
+  function endOver() {
+    if (endingCard) ctx.centre?.release('end');
+    endingCard?.remove?.(); endingCard = null;
+    ending.crack(null); bankEnd(); finaleUp = false; finale.stop(); giantsHome = null; oneOpen = false;
+  }
+  let phaseWas = null;
   function onSnapshot(s) {
+    if (phaseWas === 'report' && s.phase !== 'report') endOver();   // a dropped line can miss the 'shift' event
+    phaseWas = s.phase;
     if (owners) clearStage();   // main.js has just shown them again
     lbAt = now();                     // the huddle sweep runs on locally from here (sweepNow)
     if (s.venue !== venueShown || !!s.endless !== endlessShown) {
@@ -479,6 +488,7 @@ export function setupRound2(ctx) {
 
   function showEndCard(report) {
     const c = crew();
+    if (endingCard || c?.phase !== 'report') return;   // already up, or the day moved on while the ending played
     // loop 11 (A M5): each Rat's whole game (report.ending.careers), not the last shift's ledger
     const players = (report.ledger ?? []).map(l => { const g = report.ending?.careers?.[l.id] ?? l; return { name: l.name, color: l.color, banked: g.banked, cash: g.cash, knockdowns: g.knockdowns }; });
     ctx.centre?.request({ id: 'end', pri: PRI.END, kind: 'END', hold: true });   // round 13 #2a: the end card holds the centre (priority 0)
@@ -486,7 +496,10 @@ export function setupRound2(ctx) {
   }
 
   // Hotfix (playtest round 10 C #1): a rejoin into the ending report rebuilds the end card (its Ready).
-  function rejoin(report) { if (endCardOnRejoin(crew()?.phase, report, !!endingCard)) showEndCard(report); }
+  function rejoin(report) {
+    if (endCardOnRejoin(crew()?.phase, report, !!endingCard)) showEndCard(report);
+    else if (crew()?.phase === 'report' && endingCard?.querySelector('[data-in]')) link()?.act({ t: 'start' });   // I had pressed: say it again, the press may be lost
+  }
 
   // ---- per frame ----------------------------------------------------------------------
   // The Last Bucket: one persistent line that says where Ball No. 1 is and who the stand is waiting for.

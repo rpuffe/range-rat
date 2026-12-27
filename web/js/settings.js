@@ -177,25 +177,30 @@ export function hintText(id, pad) { return HINTS[id]?.[pad ? 'pad' : 'kb'] ?? ''
 
 // One ticker for main.js: call tick(dt, { playing, venue, pad, show }) every frame.
 export function createHinter({ storage } = {}) {
+  // old: the tips for what a crew already had when I joined it. For this crew only, so it is never saved.
+  let old = [], known = [];
   let seen = loadSeen(storage), playSecs = 0, sinceLast = Infinity, bought = null;   // bought: { id, left }
+  const learn = () => { known = [...seen, ...old]; };
+  learn();
   const h = {
+    joined(ids) { old = ids ?? []; learn(); },
     tick(dt, { playing, venue = 0, pad = false, show, ...ctx }) {
       if (bought && (bought.left -= dt) <= 0) bought = null;
       if (!playing) return null;
       playSecs += dt; sinceLast += dt;
-      const id = nextHint({ ...ctx, seen, playSecs, venue, sinceLast, bought: bought?.id ?? null });
+      const id = nextHint({ ...ctx, seen: known, playSecs, venue, sinceLast, bought: bought?.id ?? null });
       if (!id) return null;
       if (id === bought?.id) bought = null;
-      seen = [...seen, id]; sinceLast = 0; saveSeen(seen, storage);
+      seen = [...seen, id]; learn(); sinceLast = 0; saveSeen(seen, storage);
       show?.(hintText(id, pad), id);
       return id;
     },
     // A purchase (shop item id): its tip, if it has one, comes next (playthrough 4 A16).
-    bought(itemId) { const id = BOUGHT_HINT[itemId]; if (id && !seen.includes(id)) bought = { id, left: BOUGHT_SECS }; },
+    bought(itemId) { const id = BOUGHT_HINT[itemId]; if (id && !known.includes(id)) bought = { id, left: BOUGHT_SECS }; },
     // Round 11, skip ahead (test): the tips a crew at the starting point would already have seen (web/js/skip.js tipsFor).
-    markSeen(ids) { const add = (ids ?? []).filter(id => id in HINTS && !seen.includes(id)); if (add.length) { seen = [...seen, ...add]; saveSeen(seen, storage); } },
+    markSeen(ids) { const add = (ids ?? []).filter(id => id in HINTS && !seen.includes(id)); if (add.length) { seen = [...seen, ...add]; learn(); saveSeen(seen, storage); } },
     get seen() { return seen; },
-    again(id) { if (HINTS[id]?.again && seen.includes(id)) seen = seen.filter(x => x !== id); },   // council round 11 #2 (armAgain)
+    again(id) { if (HINTS[id]?.again && seen.includes(id)) { seen = seen.filter(x => x !== id); learn(); } },   // council round 11 #2 (armAgain)
   };
   hinters.add(h);
   return h;

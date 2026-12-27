@@ -709,7 +709,7 @@ function onMsg(m) {
     if (restarted) { storyCard.clear(); sayer.clear(); }   // the lost shift's cards and memos go with it
     midShift = false;
     applySnapshot(m.s);
-    if (joined) { joined = false; hinter.markSeen(ownedTips(m.s)); }
+    if (joined) { joined = false; hinter.joined(ownedTips(m.s)); }
     const mine = m.s.players.find(p => p.id === me.id);
     if (mine && !me.placed) { me.x = mine.x; me.z = mine.z; me.yaw = mine.yaw; me.placed = true; }
     $('code').textContent = m.code;
@@ -1669,6 +1669,7 @@ async function enter(how, preset) {
     seat = how === 'create' ? await NET.createCrew(name) : how === 'skip' ? await NET.skipCrew(name, preset) : await NET.joinCrew(code, name);
   } catch (e) { if (/No crew/.test(e.message)) { if (code === NET.codeFromUrl() || code === NET.lastUsed().code) crewClosed(); else wrongCode('No crew with that code. Check it and try again.'); } else $('join-error').textContent = e.message; return; }
   if (seat.tips) { hinter.markSeen(seat.tips); delete seat.tips; }   // round 11: skip ahead (test): old things' tips are seen
+  joined = true;
   rejoining = null;   // a rejoin still trying for the old crew stops at its next step
   NET.rememberUsed(seat.code, name);
   go();
@@ -1685,7 +1686,6 @@ function crewClosed() {
 
 function go() {
   link?.close();
-  joined = true;
   me.placed = false;
   link = NET.connect(seat, onMsg, status => {
     if (status === 'lost' || status === 'kicked') rejoin();
@@ -1698,7 +1698,7 @@ function go() {
 // After a deploy or a long nap the server may not have this crew loaded (or
 // may have dropped this player). Joining again loads the crew from its save
 // and gets a seat, the same one if it still exists.
-let rejoining = null, midShift = false, joined = false;   // midShift: the line dropped during a shift; joined: the next welcome is a new seat's first
+let rejoining = null, midShift = false, joined = true;   // midShift: the line dropped during a shift; joined: the next welcome is this page's first from that crew
 function rejoin() {
   if (rejoining) return rejoining;
   midShift = crew.phase === 'shift';

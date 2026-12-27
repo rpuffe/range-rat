@@ -870,12 +870,14 @@ export class Crew {
     if (!this.readyAt && !endHeld) this.readyAt = this.now();
     const online = this.online();
     this.events.push({ t: 'ready', n: this.ready.size, of: online.length, t0: this.readySecs(), ...(this.promoHolds() || endHeld ? { held: true } : {}) });
-    if (online.every(o => this.ready.has(o.id)) && !this.promoHolds()) this.startShift();
+    if (endHeld ? this.endingAgreed() : online.every(o => this.ready.has(o.id)) && !this.promoHolds()) this.startShift();
   }
 
   // Council round 14 6.7: the ending report holds the countdown until the end card has had its 10 s, so one Rat can't cut
   // it short for the rest; the countdown is 30 s. A crew that has all pressed starts at once: nobody is left to protect.
   endingHeld() { return this.phase === 'report' && !!this.report?.ending && this.now() < (this.endingHold ?? 0); }
+  // Everyone has pressed. A Rat whose line dropped a moment ago is still watching, so they count (signers).
+  endingAgreed() { return this.ready.size > 0 && this.onlineCount() > 0 && !this.promoHolds() && this.signers().every(o => this.ready.has(o.id)); }
   readySecs() { return this.report?.ending ? ENDING_READY_SECS : READY_SECS; }
 
   // A promotion is ready to sign and not every online Rat has signed: { n, of }, else null.
@@ -2851,6 +2853,7 @@ export class Crew {
     // Rat has signed, the ones who signed carry it (one Rat gone idle at the keyboard can't stall the crew for ever);
     // with nobody signed it waits for a signature or a "Not yet".
     if (this.phase === 'report' && this.readyAt && now - this.readyAt >= READY_HOLD_SECS * 1000 && this.promoHolds() && this.signed.size > 0) this.promote();
+    if (this.endingHeld() && this.endingAgreed()) this.startShift();   // the last one who had not pressed has left
     // round 14 6.7: the ending's hold over, early presses start the countdown (or the shift, if everyone pressed)
     if (this.phase === 'report' && !this.readyAt && this.ready.size && this.report?.ending && !this.endingHeld()) {
       this.readyAt = now;

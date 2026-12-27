@@ -189,3 +189,14 @@ test('joining a crew past day 2 does not explain what it already owns; a new cre
   assert.deepEqual(ownedTips({ day: 2, up: { cart: 1 } }), []);
   assert.deepEqual(ownedTips({ day: 1 }), []);
 });
+
+test('what a crew already owned is skipped for that crew only, and a tip still to come survives a reconnect', () => {
+  const kept = {}, storage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
+  const run = (h, c) => { const o = []; for (let i = 0; i < 2000; i++) h.tick(0.1, { playing: true, pad: true, cash: 0, ...c, show: (m, id) => o.push(id) }); return o; };
+  const visit = createHinter({ storage });
+  visit.joined(ownedTips({ day: 9, up: { cart: 1, shed: 1 } }));
+  assert.ok(!run(visit, { venue: 1, day: 9, up: { cart: 1, shed: 1 } }).includes('cart'), 'the old crew knows its cart');
+  const own = createHinter({ storage });
+  own.bought('cart');
+  assert.ok(run(own, { venue: 0, day: 3, up: { cart: 1 } }).includes('cart'), 'my own new crew still gets the tip');
+});
