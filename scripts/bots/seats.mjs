@@ -1,7 +1,7 @@
-// Playtest round 11, reviewer A (copied from pt10a-seats) (review only): three bot seats that join a LIVE crew over the real HTTP/SSE API, the
+// Three bot seats that join a LIVE crew over the real HTTP/SSE API, the
 // way a browser seat does, so a 4P sofa crew can be played from one fronted browser seat.
 //
-//   node scripts/bots/pt10a-seats.mjs <base url> <crew code> [n=3] [--ready early|late|off] [--nobank] [--hand hands]
+//   node scripts/bots/seats.mjs <base url> <crew code> [n=3] [--ready early|late|off] [--nobank] [--hand hands]
 //
 // Each seat: joins, streams the snapshots, tracks the range balls (welcome + spawn/rest/gone), and plays a simple
 // policy: an event's hands-balls first (any venue module whose snapshot has `balls`: the Gold Rush, the Tournament,
@@ -19,7 +19,7 @@ const REPO = new URL('../../', import.meta.url).href;
 const { nearestReturn } = await import(REPO + 'web/js/layout.js');
 const { SIM, gearPerks } = await import(REPO + 'web/js/sim.js');
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-const CREDS = (await import('node:path')).join((await import('node:os')).tmpdir(), 'pt11a-seats-' + code + '.json');
+const CREDS = (await import('node:path')).join((await import('node:os')).tmpdir(), 'rr-seats-' + code + '.json');
 const SAVED = existsSync(CREDS) ? JSON.parse(readFileSync(CREDS, 'utf8')) : {};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
