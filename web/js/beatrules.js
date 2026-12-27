@@ -13,7 +13,7 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 // The ledger award's number (crew.mjs ledger(): [title, shift key]) in words: "212 balls banked".
 const AWARD_WORDS = { banked: 'balls banked', knockdowns: 'times flat', dived: 'dives', cooked: 'portions cooked', scrubbed: 'balls scrubbed',
-  hosed: 'sprays and cleans', pings: 'cart pings', mowed: 'times mown down', lastOrders: 'last orders filled', targets: 'TARGETs landed' };
+  hosed: 'things hosed', pings: 'cart pings', mowed: 'times mown down', lastOrders: 'last orders filled', targets: 'TARGETs landed' };
 export const awardLine = (key, n) => (AWARD_WORDS[key] && num(n) > 0 ? singular(`${num(n).toLocaleString('en-US')} ${AWARD_WORDS[key]}`) : '');
 
 // rats: [{ id, name, color, spent, bought, runSpent, runBought, award, awardLine, badges: [{ id, n }], banked }]

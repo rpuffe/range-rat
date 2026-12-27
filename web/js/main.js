@@ -99,7 +99,7 @@ import { createPace } from './pace.js'; const pace = createPace({ search: locati
 import { setHeavyRate } from './venues.js';
 import { createProps } from './props.js';
 import { uploadFirst } from './upload.js';
-import { tipCtx, createTipPointer, tipsAllowed, emptyBasketRat, withBasketAlarm } from './tips.js'; const tipPointer = createTipPointer();   // owner notes: a tip per new thing, and the arrow
+import { tipCtx, createTipPointer, tipsAllowed, ownedTips, emptyBasketRat, withBasketAlarm } from './tips.js'; const tipPointer = createTipPointer();   // owner notes: a tip per new thing, and the arrow
 import { PAYFLOAT, payRoute, createRoller, createHudPop } from './payfloat.js';   // council round 6 #7: only your own cash floats over you
 import { bvLine, ceilingOf, priceOf, popupLine, reportRow, sealRow, gainText, signedMoney, targetStamp, kpiNoteOf, debrisHomeText } from './bvtext.js';
 import { checkGate } from './morning.js';   // council round 12, 9.4 (builder 4): the checklist's quiet gate
@@ -276,7 +276,7 @@ scene.getObjectByName('scenery')?.traverse(o => { if (!rightNet && o.isMesh && !
 // The Board (Ball Value, KPIs, quota, Balls Outstanding) and the ball silo: the bank, on the old stand's spot.
 const confetti = sharedConfetti(scene);
 const fun = createFun({ scene, camera, confetti, SFX, meId: () => me.id, crew: () => crew, low: () => perf.low, reduceMotion: () => SET.get().reduceMotion });
-let cineOn = false;
+let cineOn = false, onStage = false;   // onStage: a view drew its own scene last frame (the Rat Shack)
 const MATE_NEAR = 0.7;   // m: a crewmate closer than this would show the inside of their head
 const funSt = { x: 0, z: 0, foot: false, sprinting: false, driving: false, turbo: false, block: false, moving: false };   // fun.tick's frame state, reused
 const board = createBoard(scene, { low: perf.low, x: BANK.x, z: BANK.z + 1.2, onCross: d => { if (d === 'up') SFX.cash(1); }, minGap: perf.low ? 0.5 : 0 });   // the perf lane: Low redraws the Board at most 2 a second   // round 6 #3: the target ding
@@ -702,7 +702,13 @@ function onMsg(m) {
     clearBalls();
     for (const b of m.balls) addBall(b);
     report = m.report;
+    // The server came back from its save mid-shift: the day starts again, so the lobby says why I am in it.
+    const restarted = midShift && m.s.phase === 'lobby';
+    $('lobby-note').textContent = restarted ? 'The range restarted. Your cash is safe. Today starts over.' : '';
+    if (restarted) { storyCard.clear(); sayer.clear(); }   // the lost shift's cards and memos go with it
+    midShift = false;
     applySnapshot(m.s);
+    if (joined) { joined = false; hinter.joined(ownedTips(m.s)); }
     const mine = m.s.players.find(p => p.id === me.id);
     if (mine && !me.placed) { me.x = mine.x; me.z = mine.z; me.yaw = mine.yaw; me.placed = true; }
     $('code').textContent = m.code;
@@ -952,7 +958,7 @@ function onEvent(e) {
       if (e.by === 'robot') { feed(robotSpotless(e.target)); break; }   // fb4-robot: Gerald's cleans go to the feed, not the centre
       SFX.jackpot();
       if (!/^(mat|cart)/.test(e.target ?? '') || once.today('spotless:' + e.target.replace(/\d+$/, ''))) toast(e.target && !/^cart\d?$/.test(e.target)
-        ? `Spotless ${e.target.startsWith('mat') ? 'mat' : e.target}! The range is cleaner.`
+        ? `Spotless ${e.target.startsWith('mat') ? 'mat' : e.target === 'stand' ? 'return' : e.target}! The range is cleaner.`
         : 'Spotless cart! The range is cleaner.', 3);   // owner playtest 3 §1.4: the one price
       // §1.3: "+$0.05 a ball" over the fixture, green, for the hoser only (world text; the others see its pip turn green).
       if (e.gain && e.by === me.id && FIXTURE_BY_ID[e.target]) board.floatText(FIXTURE_BY_ID[e.target].x, 2.2, FIXTURE_BY_ID[e.target].z, gainText(e.gain), '#6fd36f');
@@ -1513,7 +1519,7 @@ function wandLine(b) {
 }
 function swingLine(pad) {
   const how = `${pad ? 'Pull back, push through' : 'Flick'} to swing`;
-  return me.pocket > 0 ? `${how} · ${(crew.venue ?? 0) >= 2 ? 'land it in a green' : 'hit the cart'} (${me.pocket})` : `${how} · land close to a flag`;
+  return me.pocket > 0 ? `${how} · ${(crew.venue ?? 0) >= 2 ? 'aim for a green' : 'hit the cart'} (${me.pocket})` : `${how} · land close to a flag`;
 }
 const pickNow = () => actPick({ near: nearestBall(), carrying: carrying(), pocket: gp.pocket, scoop: !!gp.scoop, holdingOne: me.one });
 const ACTS = {
@@ -1662,6 +1668,7 @@ async function enter(how, preset) {
     seat = how === 'create' ? await NET.createCrew(name) : how === 'skip' ? await NET.skipCrew(name, preset) : await NET.joinCrew(code, name);
   } catch (e) { if (/No crew/.test(e.message)) { if (code === NET.codeFromUrl() || code === NET.lastUsed().code) crewClosed(); else wrongCode('No crew with that code. Check it and try again.'); } else $('join-error').textContent = e.message; return; }
   if (seat.tips) { hinter.markSeen(seat.tips); delete seat.tips; }   // round 11: skip ahead (test): old things' tips are seen
+  joined = true;
   rejoining = null;   // a rejoin still trying for the old crew stops at its next step
   NET.rememberUsed(seat.code, name);
   go();
@@ -1690,9 +1697,10 @@ function go() {
 // After a deploy or a long nap the server may not have this crew loaded (or
 // may have dropped this player). Joining again loads the crew from its save
 // and gets a seat, the same one if it still exists.
-let rejoining = null;
+let rejoining = null, midShift = false, joined = true;   // midShift: the line dropped during a shift; joined: the next welcome is this page's first from that crew
 function rejoin() {
   if (rejoining) return rejoining;
+  midShift = crew.phase === 'shift';
   $('net').textContent = 'Reconnecting…';
   const code = seat.code, mine = rejoining = (async () => {
     for (let i = 0; ; i++) {
@@ -2843,7 +2851,7 @@ function frameBody(now) {
   cartHoldTick(dt);        // council round 10 §D: LB / F held at an autopilot cart, or for the drones
   dusk.tick(dt);           // the end-of-day walk-off: last word on the camera while it runs
   tickMyStars(camera, !drivingNow && !r2?.cctvOn && !r2?.revealing && !deckCam.on && !dusk.active ? dzK : 0, sceneT);   // fb4-dizzy: my own stars, in view
-  hinter.tick(dt, { playing: !!playing() && !menuOpen() && tipsAllowed(crew, me.id) && sayer.centre.quietFor() && !storyCard.up,   // round 13 #2a: a tip never queues   // tips.js (playthrough 4 A15: a carried-over day's finished checklist no longer blocks them)
+  hinter.tick(dt, { playing: !!playing() && !menuOpen() && tipsAllowed(crew, me.id) && !drivingNow && me.down <= 0 && !onStage && sayer.centre.quietFor() && !storyCard.up,   // round 13 #2a: a tip never queues   // tips.js (playthrough 4 A15: a carried-over day's finished checklist no longer blocks them)
     // (owner notes: venue/pad/show used to sit inside the comment above, so every hint was marked seen and never shown)
     venue: crew.venue ?? 0, pad: document.body.classList.contains('pad'), show: (msg, id) => { showHint(msg); tipPointer.point(id); },
     day: crew.day, cash: crew.cash, signMud: crew.fixtures?.sign ?? 0, pocketFull: gp.pocket > 0 && carrying() >= gp.pocket, washerCash: crew.washer?.credit ?? 0, onDock: dockOpen(me), beers: beersPoured, deckOrder: !!crew.mods?.deck?.order,
@@ -2930,7 +2938,7 @@ function frameBody(now) {
   perf.tick(now);
   window.rr?.shotCam?.(camera);   // ?debug only: overview shots place the camera here (nothing sets it in play)
   vr.place();
-  const stage = views?.stage();   // Range Rat²: a view may show its own scene instead of the range (views/ratsq.js)
+  const stage = views?.stage(); onStage = !!stage;   // Range Rat²: a view may show its own scene instead of the range (views/ratsq.js)
   for (const o of others.values()) o.body.visible = !!stage || cineOn || deckCam.on || drivingNow || o.down > 0 || Math.hypot(o.g.position.x - me.x, o.g.position.z - me.z) > MATE_NEAR;
   if (!chestCheck.isOpen || vr.presenting) renderer.render(stage?.scene ?? scene, stage ? vr.stageCam(stage.camera) ?? stage.camera : camera);   // fb4 chest: the check's overlay covers the whole screen; skip the 3D frame under it
   doubleVision.tick(vr.presenting || chestCheck.isOpen || stage ? 0 : dblK, sceneT, !!SET.get().reduceMotion);   // seeing double: a shifted copy of the frame just drawn (concussview.js); never in a headset

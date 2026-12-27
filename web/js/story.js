@@ -293,6 +293,7 @@ export function createStoryModel({ now = () => Date.now() / 1000, secs = STORY.C
       if (now() - at < minOf(c)) { want ??= 'next'; return c; }
       return next();
     },
+    clear() { queue.length = 0; return end(); },   // the shift they belong to is gone
     skip() {
       const c = cur();
       if (beat && now() - at < minOf(c)) { want = 'skip'; return c; }

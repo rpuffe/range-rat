@@ -255,7 +255,7 @@ const BEAT = {
       check('crash', res.shared === 0, `alone in the centre (${res.shared} shared samples)`);
     } finally { await b.close(); }
   },
-  // 5. The bank to the end card: 0 overlaps, and the end card holds ≥ 10 s with Ready pressed early.
+  // 5. The bank to the end card: 0 overlaps, and Ready from everyone opens the next day at once.
   async bank(port) {
     const b = await beatPage(port, 'lastbucket-4p');
     try {
@@ -281,7 +281,6 @@ const BEAT = {
       const card = await b.waitFor("!!document.getElementById('endcard') && __smoke.up().some(x => x.id === 'endcard')", 240, 200);
       check('bank', !!card, 'the end card comes up' + (card ? '' : ' ' + await where(b) + ' ' + await b.ev("JSON.stringify({ lb: rr.crew.lastBucket, me: [rr.me.x, rr.me.z].map(Math.round) })").catch(e => e.message)));
       if (!card) return;
-      const cardAt = Date.now();
       await b.ev('rr.interactRelease(), true');
       // a world-space pay float drifting through the centre box is logged, not failed: the gate is text on text
       const ov = await b.ev(`(() => { const all = __centre.log.slice(); const text = all.filter(o => !o.up.some(u => /^payfloat/.test(u)));
@@ -297,11 +296,12 @@ const BEAT = {
       const again = back && await b.waitFor("!!document.getElementById('endcard') && __smoke.up().some(x => x.id === 'endcard')", 20, 200);
       check('bank', !!again, 'a rejoin at the end card gets the end card back' + (again ? '' : ' ' + await where(b)));
       if (!again) return;
-      await b.ev('rr.startShift(), true');   // Ready, early: the server still holds the card its 10 s
+      const pressed = Date.now();
+      await b.ev('rr.startShift(), true');   // the only Rat here is ready: nobody is left to wait for
       const on = await b.waitFor("rr.crew.phase === 'shift'", 60, 250);
-      const held = (Date.now() - cardAt) / 1000;
-      check('bank', !!on, `the rejoined seat's Ready starts endless day 1 (${held.toFixed(1)} s after the card)`);
-      check('bank', held >= 10, `the end card held ${held.toFixed(1)} s with an early Ready (≥ 10)`);
+      const held = (Date.now() - pressed) / 1000;
+      check('bank', !!on, `the rejoined seat's Ready starts endless day 1 (${held.toFixed(1)} s after the press)`);
+      check('bank', held < 5, `everyone pressed, so the next day opens at once (${held.toFixed(1)} s, under 5)`);
     } finally { await b.close(); }
   },
 };

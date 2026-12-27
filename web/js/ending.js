@@ -29,7 +29,7 @@ const CSS = `
   background: radial-gradient(circle at 50% 55%, rgba(255, 236, 170, 0.75), rgba(255, 179, 71, 0.25) 45%, rgba(255, 179, 71, 0) 75%); }
 #ending-huddle { position: fixed; top: 9%; left: 50%; transform: translateX(-50%); z-index: 30; pointer-events: none; text-align: center;
   background: rgba(28, 22, 40, 0.86); color: #fff8ec; border: 0.12em solid #ffb347; border-radius: 0.5em; padding: 0.3em 1em;
-  font-size: clamp(16px, min(5vmin, 4.2vw), 64px); font-weight: 800; letter-spacing: 0.08em; text-shadow: 0 0.06em 0.25em #000a; max-width: calc(100vw - 32px);
+  font-size: clamp(16px, min(4vmin, 2.1vw), 52px); font-weight: 800; letter-spacing: 0.06em; text-shadow: 0 0.06em 0.25em #000a; max-width: calc(100vw - 32px);
   white-space: nowrap; }
 #ending-huddle b { color: #ffb347; }
 #endcard { z-index: 85; background: linear-gradient(rgba(14, 12, 28, 0.82), rgba(14, 12, 28, 0.95)); }
@@ -196,7 +196,11 @@ export function createEnding({ scene, root, camera }) {
     if (upNow('pa-card')) { cardEl.style.visibility = 'hidden'; whenClear(['pa-card']).then(() => { if (cardEl) { cardEl.style.visibility = ''; btn0()?.focus(); } }); }
     document.body.appendChild(cardEl);
     const btn = cardEl.querySelector('#clock-in');
-    btn.addEventListener('click', () => { if (typeof onClockIn === 'function') onClockIn(); });
+    btn.addEventListener('click', () => {
+      if (btn.dataset.in) return;
+      btn.dataset.in = '1'; btn.textContent = 'Clocked in. Waiting for the crew…';
+      if (typeof onClockIn === 'function') onClockIn();
+    });
     setTimeout(() => btn.focus(), 0);
     return cardEl;
   }

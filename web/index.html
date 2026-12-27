@@ -118,7 +118,8 @@
   #prompt { position: absolute; left: 0; right: 0; top: 58%; text-align: center; text-shadow: 0 0.06em 0.25em #000c; }
   /* Outside #hud on purpose: the lobby hides the HUD, and a dropped connection has to show there too. Over every card. */
   #net { position: fixed; z-index: 95; left: 50%; bottom: 4%; transform: translateX(-50%); padding: 0.3em 1.1em; border-radius: 1em; background: #5c1f24; color: var(--ink); font-weight: 700; white-space: nowrap; pointer-events: none; }
-  #net:empty { display: none; }
+  #net:empty, #lobby-note:empty { display: none; }
+  #lobby-note { font-weight: 700; color: #ffd23f; }
   /* What is under an open menu would show through its scrim: the same words twice, slightly offset. */
   body:has(#pause:not(.hidden), #settings:not(.hidden), #controls:not(.hidden), #market:not(.hidden), #drinks:not(.hidden)) :is(#jobs, #pa-card, #lobby),
   body:has(#endcard) #lobby, body.cine-on :is(#jobs, #spraycount, #cash, #value) { visibility: hidden; }
@@ -332,6 +333,7 @@
 
 <div id="lobby" class="card hidden">
   <p><span class="test-tag">TEST CREW</span></p>
+  <p id="lobby-note" role="status"></p>
   <p>Your crew code</p>
   <div class="big" id="lobby-code"></div>
   <p>Friends join with this code, from any browser (Edge on Xbox too). Up to 6.</p>

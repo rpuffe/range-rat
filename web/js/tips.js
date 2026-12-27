@@ -2,6 +2,7 @@
 // them, and a soft pointer at the thing a tip names (main.js reuses the day-1 yellow arrow for it).
 // Pure: no three, no DOM (test/tips.test.mjs).
 import { FIXTURES, WASH, WASHER_HANDLES, FRIES, POND, BAYS, LINE } from './sim.js';
+import { BOUGHT_HINT } from './settings.js';
 import { TUBE } from './dive.js';
 import { LIFT } from './orbit.js';
 import { MAP, creekProject } from './map.js';
@@ -21,8 +22,13 @@ const MAT_FX = FIXTURES.filter(f => f.id.startsWith('mat'));
 
 // Playthrough 4 A15: tips may play in a shift unless a checklist step is still open (a carried-over day keeps a
 // finished checklist: that must not silence them), my nudge slot holds a line, or I'm up the Lift.
-export const tipsAllowed = (crew, meId) => crew?.phase === 'shift' && !crew.todo?.some(t => !t.done)
+// Ball No. 1 has come down: the last errand of the game is no time for a tip.
+export const tipsAllowed = (crew, meId) => crew?.phase === 'shift' && !crew.lastBucket && !crew.todo?.some(t => !t.done)
   && !crew.mods?.nudge?.[meId] && !crew.mods?.orbit?.r?.[meId];   // no ball-washer tips at 120 m
+
+// Joining a crew that is past its first two days: what it already owns is old news, so those tips count as seen. A thing
+// bought from here on still gets its tip (settings.js bought).
+export const ownedTips = crew => ((crew?.day ?? 1) <= 2 ? [] : Object.keys(BOUGHT_HINT).filter(k => (crew.up?.[k] ?? 0) >= 1).map(k => BOUGHT_HINT[k]));
 
 // The extra hint context from a snapshot and me (spread into hinter.tick's ctx in main.js).
 export function tipCtx(crew, me) {

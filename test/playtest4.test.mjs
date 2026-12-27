@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Crew } from '../server/crew.mjs';
 import { actPick } from '../web/js/actpick.js';
-import { tipsAllowed } from '../web/js/tips.js';
+import { tipsAllowed, ownedTips } from '../web/js/tips.js';
 import { nextHint, createHinter, hintText, HINT_GAP, BOUGHT_HINT, EARLY_HINTS } from '../web/js/settings.js';
 import { GARY_LINE_HOLD } from '../web/js/nudge.js';
 import { wordCount } from '../web/js/say.js';
@@ -131,6 +131,7 @@ test('A15: tips play on a carried-over day (a finished checklist), not while a s
   assert.equal(tipsAllowed({ ...base, todo: null, mods: { nudge: { me: 'hose' } } }, 'me'), false, 'my nudge line holds the slot');
   assert.equal(tipsAllowed({ ...base, todo: null, mods: { orbit: { r: { me: [1, 2] } } } }, 'me'), false, 'up the Lift');
   assert.equal(tipsAllowed({ phase: 'report', todo: null }, 'me'), false);
+  assert.equal(tipsAllowed({ ...base, todo: null, lastBucket: { phase: 'down' } }, 'me'), false, 'Ball No. 1 is down');
 });
 
 // ---- A16 -----------------------------------------------------------------------------------------------------------
@@ -181,4 +182,21 @@ test('A18: solo Gary warns for 60 s and inspects only the two muddiest mats in p
   toWarn(m2);
   assert.ok(Math.abs(m2.crew.gary.t - GARY.WARN_SECS) < 0.2);
   assert.equal(m2.crew.gary.mats, undefined);
+});
+
+test('joining a crew past day 2 does not explain what it already owns; a new crew still gets every tip', () => {
+  assert.deepEqual(ownedTips({ day: 9, up: { cart: 2, shed: 1, washer: 0 } }).sort(), ['cart', 'shed']);
+  assert.deepEqual(ownedTips({ day: 2, up: { cart: 1 } }), []);
+  assert.deepEqual(ownedTips({ day: 1 }), []);
+});
+
+test('what a crew already owned is skipped for that crew only, and a tip still to come survives a reconnect', () => {
+  const kept = {}, storage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
+  const run = (h, c) => { const o = []; for (let i = 0; i < 2000; i++) h.tick(0.1, { playing: true, pad: true, cash: 0, ...c, show: (m, id) => o.push(id) }); return o; };
+  const visit = createHinter({ storage });
+  visit.joined(ownedTips({ day: 9, up: { cart: 1, shed: 1 } }));
+  assert.ok(!run(visit, { venue: 1, day: 9, up: { cart: 1, shed: 1 } }).includes('cart'), 'the old crew knows its cart');
+  const own = createHinter({ storage });
+  own.bought('cart');
+  assert.ok(run(own, { venue: 0, day: 3, up: { cart: 1 } }).includes('cart'), 'my own new crew still gets the tip');
 });

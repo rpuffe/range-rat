@@ -89,19 +89,18 @@ test('6.9 / 6.10 / 6.11: "To reach …", the Stadium memo, one auto step a minut
   assert.equal(n, 1);
 });
 
-test('6.7: on the ending report early Ready presses wait for the end card; a normal report is unchanged', async () => {
+test('6.7: on the ending report one early Ready waits for the end card, all of them do not; a normal report is unchanged', async () => {
   const { Crew } = await import('../server/crew.mjs');
   const clock = { t: 1e6 };
   const crew = new Crew('END7', { venue: 5, day: 18, venueDay: 2 }, { seed: 7, now: () => clock.t });
   const a = crew.join('A'), b = crew.join('B'); crew.connect(a); crew.connect(b);
   crew.startShift(); crew.endShift(true);
   assert.ok(crew.report.ending && crew.phase === 'report');
-  crew.readyUp(a); crew.readyUp(b);
-  assert.equal(crew.phase, 'report', 'all ready, but the end card has not had its 10 s');
+  crew.readyUp(a);
+  assert.equal(crew.phase, 'report', 'one press never cuts the ending short for the other Rat');
   assert.equal(crew.readyAt, 0, 'no countdown yet');
-  const step = secs => { for (let i = 0; i < secs * 10; i++) { clock.t += 100; for (const p of [a, b]) p.seenAt = clock.t; crew.tick(0.1); } };
-  step(ENDCARD_AT + ENDCARD_HOLD - 2); assert.equal(crew.phase, 'report');
-  step(3); assert.equal(crew.phase, 'shift', 'everyone had pressed: the shift starts once the hold is over');
+  crew.readyUp(b);
+  assert.equal(crew.phase, 'shift', 'everyone has pressed: nobody is left waiting on a hidden clock');
   // a normal report: all ready starts at once
   const n = new Crew('END8', null, { seed: 7, now: () => clock.t }); const p = n.join('A'); n.connect(p);
   n.startShift(); n.endShift(); n.readyUp(p); assert.equal(n.phase, 'shift');

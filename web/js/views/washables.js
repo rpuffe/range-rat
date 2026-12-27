@@ -179,7 +179,7 @@ export default {
           mesh.updateMatrix();
           if (u === 1) salute = null;
         }
-        const me = ctx.me, on = me.pitch < BOOTS.SHOW_DOWN && ctx.playing() && !ctx.driving() && me.down <= 0 && !me.diving;
+        const me = ctx.me, on = me.pitch < BOOTS.SHOW_DOWN && ctx.crew()?.phase === 'shift' && ctx.playing() && !ctx.driving() && me.down <= 0 && !me.diving;
         if (on || myBoots[0].visible) showBoots(on, me);
       },
     };
