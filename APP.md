@@ -282,7 +282,7 @@ of 0.5. A fine never takes the crew below $0 (`crew.payCash`). The commendations
 pushed after the module's tick. A fine never takes more than the shift has earned so far. His cash is paid at most once
 in two days (`save.mods.garypay.day`), so leaving his goal open to bring him back daily earns nothing, and a day played
 again is not paid twice. The view
-(`web/js/views/garypay.js`) says it as an alert queued behind the verdict's own, in the feed, and on the report.
+(`web/js/views/garypay.js`) says it in the verdict's own alert and on the report.
 `scripts/jobs-check.mjs --gary --day 5 --secs 300` waits for his verdict on the real game (a fine); add `--clean` and
 the script hoses the sign and the stand first, for a payout. His cash is whole dollars; a fine cut short by the $0 floor
 says its cents.

@@ -2,7 +2,7 @@
 // plays a little (banks balls the way a Rat does, swings from a crew bay), and looks at three places.
 //   node scripts/jobs-check.mjs --shots <dir>     the HUD list mid-shift, the pause card with the jobs panel, the end-of-shift card
 //   --secs 80      the shift's length (the check waits for the bell)      --day 2   the crew's first day (how many jobs are dealt)
-//   --gary [--clean] --day 5 --secs 300      wait for Gary's verdict instead: his cash line in the centre, the feed and the report
+//   --gary [--clean] --day 5 --secs 300      wait for Gary's verdict instead: his cash line in the centre and the report
 //   --size 1920x1080 | 1280x720    the page size (run both: the list must clear the other HUD pieces at each)
 // Run it through a path with no dot-folder in it (the dev server refuses those): see APP.md, "Range Rat² (the mouse hole)".
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -33,9 +33,9 @@ try {
   const serverAt = (x, z) => b.waitFor(`(() => { const p = rr.crew.players.find(q => q.id === rr.me.id); return !!p && Math.hypot(p.x - ${x}, p.z - ${z}) < 1; })()`, 20, 150);
   const goto = async (x, z) => { await b.ev(`(() => { rr.me.x = ${x}; rr.me.z = ${z}; })()`); await serverAt(x, z); };
 
-  // --gary: wait for Gary's verdict and look for his cash line in the centre of the screen and in the feed.
+  // --gary: wait for Gary's verdict and look for his cash line in the centre of the screen.
   if (args.includes('--gary')) {
-    const seen = { centre: null, feed: null };
+    const seen = { centre: null };
     if (args.includes('--clean')) {   // the morning muddies the sign and the stand whatever the save says: hose them, as a Rat would
       await goto(WASH.STATION.x, WASH.STATION.z + 1);
       await b.ev("rr.link.act({ t: 'hand', to: 'washer' }), true"); await sleep(400);
@@ -48,16 +48,14 @@ try {
     }
     const RE = /(Gary pays \+\$[\d,]+|Gary fines you \$[\d,]+|No bonus, no fine|Nothing left to fine|No cash this time)/;
     const t1 = Date.now();
-    while (Date.now() - t1 < (SECS + 20) * 1000 && !(seen.centre && seen.feed)) {
+    while (Date.now() - t1 < (SECS + 20) * 1000 && !seen.centre) {
       const txt = await b.ev("JSON.stringify({ c: [...document.querySelectorAll('#toast, #say, .say, #centre')].map(e => e.innerText).join(' | '), f: document.getElementById('feed')?.innerText ?? '', all: document.body.innerText })").then(JSON.parse);
-      if (!seen.feed && RE.test(txt.f)) seen.feed = txt.f.match(RE)[0];
       const rest = txt.all.replace(txt.f, '');
       if (!seen.centre && RE.test(rest)) { seen.centre = rest.match(RE)[0]; await shot('04-gary-cash'); }
       await sleep(200);
     }
     out.gary = { ...seen, wire: await b.ev('JSON.stringify(rr.crew.mods?.garypay ?? null)').then(JSON.parse), verdict: await b.ev("JSON.stringify(rr.crew.gary ? { phase: rr.crew.gary.phase, checks: rr.crew.gary.checks } : null)").then(JSON.parse) };
     ok("Gary's cash line shows in the centre of the screen", !!seen.centre, JSON.stringify(out.gary));
-    ok("Gary's cash line shows in the feed", !!seen.feed, JSON.stringify(out.gary));
     ok('the bell comes', await b.waitFor("rr.crew.phase === 'report'", SECS + 30), 'no report');
     await b.waitFor("document.getElementById('report') && !document.getElementById('report').classList.contains('hidden')", 40);
     for (let i = 0; i < 12 && (await b.st()).beats; i++) { await tap(b, 'Escape'); await sleep(500); }
