@@ -452,3 +452,12 @@ test('server: a stored save past its reveal catches up on its venue\'s arrival b
   assert.match(src, /async function loadCrew[\s\S]{0,300}catchUp: true/, 'a stored save is loaded with catchUp');
   assert.doesNotMatch(src.slice(src.indexOf('async function devApi')), /catchUp/, 'a dev preset is not');
 });
+
+test('a restart mid-shift clears the story card that is up and the ones waiting', () => {
+  const m = createStoryModel({ now: () => 0 });
+  const ids = BEATS.filter(b => !b.delay).slice(0, 2).map(b => b.id);
+  for (const id of ids) assert.ok(m.add(id));
+  m.begin(); assert.ok(m.up);
+  m.clear();
+  assert.ok(!m.up && m.pending === 0);
+});

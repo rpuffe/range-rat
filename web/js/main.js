@@ -704,7 +704,9 @@ function onMsg(m) {
     for (const b of m.balls) addBall(b);
     report = m.report;
     // The server came back from its save mid-shift: the day starts again, so the lobby says why I am in it.
-    $('lobby-note').textContent = midShift && m.s.phase === 'lobby' ? 'The range restarted. Your cash is safe. Today starts over.' : '';
+    const restarted = midShift && m.s.phase === 'lobby';
+    $('lobby-note').textContent = restarted ? 'The range restarted. Your cash is safe. Today starts over.' : '';
+    if (restarted) storyCard.clear();
     midShift = false;
     applySnapshot(m.s);
     if (joined) { joined = false; hinter.markSeen(ownedTips(m.s)); }

@@ -173,6 +173,7 @@ export function createStoryCard({ sayer, keys = () => ({ next: 'Space', skip: 'E
   const iv = tick && typeof setInterval !== 'undefined' ? setInterval(step, tick) : null;
   return {
     add, press, skip, step,
+    clear() { model.clear(); holdFrom = null; held = null; step(); },
     get up() { return model.up; },
     get card() { return holdFrom != null ? null : model.card; },
     get waiting() { return holdFrom != null; },   // round 13 #7b: a card is waiting on its camera cue
