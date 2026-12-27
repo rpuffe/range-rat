@@ -81,3 +81,15 @@ test('the weird things under the Upper Deck stand midway between its legs', asyn
   assert.equal(under.length, 5);
   for (const w of under) assert.ok(Math.min(...legs.map(x => Math.abs(x - w.x))) > 1.5, `${w.id} at x ${w.x} is behind a leg`);
 });
+
+test('a Rat on foot is kept out of the stairs, and only the stairs', async () => {
+  const { offStairs } = await import('../web/js/deckkit.js');
+  const at = (x, z) => { const p = { x, z }; return [offStairs(p), p]; };
+  for (const [x, z] of [[-24.9, 4], [-22, 2.6], [-22, 5.4], [-21, 4]]) {
+    const [moved, p] = at(x, z);
+    assert.ok(moved, `${x}, ${z} is on the stairs`);
+    assert.equal(offStairs(p), false, 'moved right out');
+    assert.ok(Math.hypot(p.x - x, p.z - z) < 1.9, 'to the nearest side');
+  }
+  for (const [x, z] of [[-22, 1.5], [-22, 6.2], [-26, 4], [-18, 4], [0, 4]]) assert.equal(at(x, z)[0], false, `${x}, ${z} is open ground`);
+});

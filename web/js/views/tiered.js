@@ -39,9 +39,10 @@ export default {
       const col = FLAG[b.flag] ?? 0xffffff;
       const g = new THREE.Group(); g.position.set(b.x, 0, b.z);
       const mk = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = y; g.add(m); return m; };
-      // The green itself and its rings are painted by targetkit.js.
-      mk(new THREE.CircleGeometry(b.cup * 1.1, 24), new THREE.MeshBasicMaterial({ color: 0x0a0a12 }), 0.04);
-      const glass = mk(new THREE.RingGeometry(b.cup * 1.1, b.cup * 1.35, 24), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.55, depthWrite: false }), 0.06);
+      // The green itself and its rings are painted by targetkit.js, pulled toward the eye by 6: the cup by more, or the paint covers it.
+      const over = u => ({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -u });
+      mk(new THREE.CircleGeometry(b.cup * 1.1, 24), new THREE.MeshBasicMaterial({ color: 0x0a0a12, ...over(8) }), 0.04);
+      const glass = mk(new THREE.RingGeometry(b.cup * 1.1, b.cup * 1.35, 24), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.55, depthWrite: false, ...over(9) }), 0.06);
       glass.visible = false;
       const pinMat = new THREE.MeshBasicMaterial({ color: col });
       const px = 0;   // round 10 #6: the pin stands at the green's centre, where the cup is (the landmark flag's spot)

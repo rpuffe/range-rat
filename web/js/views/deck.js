@@ -16,6 +16,7 @@ import { DECK, fallPose, bannerFor, money, mugTone, ordinal } from '../deck.js';
 import { UPPER } from '../customers.js';
 import { DECKCAM, fallRate } from '../deckcam.js';
 import { mergeParts } from '../boxmerge.js';
+import { offStairs } from '../deckkit.js';
 
 // The beer line (council round 10 §2): a post on the kitchen's roof -> the deck's right corner post, then along the rail to the seat.
 export const LINE = { FROM: { x: 40.7, y: 3.6, z: 7.25 }, TO: { x: 20, y: 4.6, z: 2.3 }, ZIP_SECS: 1.5, SLIDE: 20, RAIL_Y: 4.6, RAIL_Z: 2.3, DROP_SECS: 0.2 };
@@ -210,6 +211,7 @@ export default {
         }
       },
 
+      clamp(m) { if (root.visible && !ctx.driving?.()) offStairs(m); return null; },
       tick(dt, t) {
         if (!shown) return;
         const tone = mugTone(drinks);

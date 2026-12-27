@@ -2316,6 +2316,7 @@ function renderTodo(dt) {
     const dist = Math.hypot(tg.x - me.x, tg.z - me.z), far = dist > 8 ? dist / 8 : Math.max(0.45, dist / 8);   // grows with distance; small when you're on it
     tg.s *= far; tg.y *= Math.sqrt(far);
     todoArrow.g.position.set(tg.x, tg.y + bob * far, tg.z); todoArrow.g.scale.setScalar(tg.s * 0.62);
+    if (dist < 1.4) todoArrow.g.visible = false;   // I'm standing on it: it would fill the screen, and the ring still shows the spot
     const dir = document.getElementById('todo-dir');
     if (dir) { let rel = Math.atan2(-(tg.x - me.x), -(tg.z - me.z)) - me.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); H.turn(dir, -rel); }   // wave 2: 5° steps, on change
     todoArrow.ring.position.set(tg.x, 0.05, tg.z); todoArrow.ring.scale.setScalar(tg.s * (1 + 0.15 * Math.sin(todoT * 4)));

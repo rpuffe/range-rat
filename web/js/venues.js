@@ -237,7 +237,7 @@ export function createVenues(scene, { low = () => false } = {}) {
     },
     endless() {
       const g = grp('endless');
-      g.add(standSign('forsale', 'FOR SALE', { w: 1.2, h: 0.6, y: 1.3, frame: TOY.cream, bg: '#e04e37', at: [10, 11] }));
+      g.add(standSign('forsale', 'FOR SALE', { w: 1.2, h: 0.6, y: 1.3, frame: TOY.cream, bg: '#e04e37', at: [7.8, 11] }));
     },
   };
 
