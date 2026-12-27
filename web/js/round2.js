@@ -4,6 +4,7 @@
 // the New Hire Kit, Corporate CCTV, and the Last Bucket ending.
 // main.js hands over a context of the things it owns and calls these hooks.
 
+import { revealCam, BOARD_CAM } from './signs.js';
 import * as THREE from 'three';
 import { WASHER_HANDLES, WASHER, atHandle, WASH, VENUE_RULES, money, FIXTURES, SIM, POND, revealCards, BALLS_OUTSTANDING } from './sim.js';
 import { createPA } from './pa.js';
@@ -360,19 +361,15 @@ export function setupRound2(ctx) {
       from: { pos: camera.position.clone(), quat: camera.quaternion.clone() } };
     SFX.jackpot();
   }
-  const REVEAL_POS = new THREE.Vector3(15, 6, 22), REVEAL_LOOK = new THREE.Vector3(15, 2.5, 8);   // the jumbotron's west leg (x 20.6, z 16.2) stands at the edge of the frame, clear of the Board
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion();
   // Council round 12 #3c/#3d (builder 3): the reveal's last shot. The Lift: ~15 m off the car on the range's side,
   // looking up at its roof as it climbs (Gary rides it during the beat's card 2). The case: beside the return on the
   // crew's side, Gary and the glass case in one frame. Each holds until its card has played (capped at CAP s).
   const REVEAL_POSE = {
-    LIFT_POS: new THREE.Vector3(MAP.LIFT.x + 12, 4, MAP.LIFT.z + 9), LIFT_RISE: 0.6, CASE_OFF: new THREE.Vector3(-4.3, 2.0, -0.6),
-    // 4d: the Board, square on from the field side: east of the Upper Deck's corner post (x 19.85, z 6), which filled the
-    // middle of the frame from the old pose, and with the jumbotron's legs beside it.
-    BOARD_POS: new THREE.Vector3(22, 5.5, 2.5), BOARD_LOOK: new THREE.Vector3(26, 5.2, 7.2) };
+    LIFT_POS: new THREE.Vector3(MAP.LIFT.x + 12, 4, MAP.LIFT.z + 9), LIFT_RISE: 0.6, CASE_OFF: new THREE.Vector3(-4.3, 2.0, -0.6) };
   const shotPos = new THREE.Vector3(), shotLook = new THREE.Vector3(), shotQ = new THREE.Quaternion(), revealPos = new THREE.Vector3();
   function shotPose(r) {
-    if (r.shot === 'board') { shotPos.copy(REVEAL_POSE.BOARD_POS); shotLook.copy(REVEAL_POSE.BOARD_LOOK); }
+    if (r.shot === 'board') { shotPos.copy(BOARD_CAM.pos); shotLook.copy(BOARD_CAM.look); }
     else if (r.shot === 'lift') {
       const carY = venues.parts?.carY ?? 1.5;   // the camera climbs with the car (0.6 m a metre): Gary stays ≥ 50 px tall
       shotPos.copy(REVEAL_POSE.LIFT_POS); shotPos.y += REVEAL_POSE.LIFT_RISE * carY;
@@ -390,8 +387,8 @@ export function setupRound2(ctx) {
   function tickReveal() {
     const r = reveal;
     const { w, s: sw, done } = revealStep(r, now() / 1000);   // wall-clock: a slow frame jumps, never lags (round 13 #7b)
-    tmpM.lookAt(REVEAL_POS, REVEAL_LOOK, camera.up); tmpQ.setFromRotationMatrix(tmpM);
-    revealPos.copy(REVEAL_POS);
+    const cam = revealCam(r.venue);
+    revealPos.copy(cam.pos); tmpM.lookAt(revealPos, shotLook.copy(cam.look), camera.up); tmpQ.setFromRotationMatrix(tmpM);
     if (sw > 0) { shotPose(r); tmpQ.slerp(shotQ, sw); revealPos.lerp(shotPos, sw); }
     camera.position.copy(r.from.pos).lerp(revealPos, w);
     camera.quaternion.copy(r.from.quat).slerp(tmpQ, w);
