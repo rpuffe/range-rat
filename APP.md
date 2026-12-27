@@ -150,7 +150,9 @@ no crew upgrades yet, so field returns default to tier zero.
 The simple golfers (`distantGolfer` and `golferMaterial` in `pocketmuni.js`)
 hold two pairs of arms in one mesh, hanging and on a club. The instanced
 `aPose` picks one, leans the body and turns the swing in the shader, so
-all of them stay one draw. Their colours come from `seedColors`, the same
+all of them stay one draw. Away from the mat the same angle swings the legs
+and arms, stepped by the distance walked, and a baked golf bag shows on
+the walk in and out. Their colours come from `seedColors`, the same
 draw `buildPerson` makes, so a golfer keeps their clothes when `rank` in
 `crowd.js` gives them a full figure. `rank` counts height and what is
 behind the camera, and swaps one figure a pass.
@@ -169,7 +171,8 @@ the mattress upgrade. Reduce Motion skips the impact animations.
 
 The yard oddities use a separate wash rule. Their meter reads the crew's
 integer dirt percentage from `mods.washables.d` and reaches clean at zero
-after the server applies `DIRT_DONE`. Each model uses one indexed draw and
+after the server applies `DIRT_DONE`. The one under the Upper Deck stands
+at `UNDER_DECK_X`, midway between two of its legs. Each model uses one indexed draw and
 a local 32³ byte rinse volume in `washcoat.js`. Exact jet tracks stay local.
 The crew shares progress, completion and the tip. The Xbox washables
 scenario aims at the Club cart using its coordinates in `washrules.js`.
