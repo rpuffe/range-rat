@@ -82,6 +82,7 @@ export function connect(seat, onMsg, onStatus = () => {}) {
       const res = await fetch(`${base}/input`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (res.ok) onMsg({ k: 'ack', ...(await res.json()) });
       else if (res.status === 403 || res.status === 404) onStatus('kicked');
+      else if (res.status === 502 || res.status === 503) actions = a.concat(actions);   // the game never got them (a deploy): try again
     } catch { actions = a.concat(actions); }   // offline blip: try those again
     inflight = false;
   }

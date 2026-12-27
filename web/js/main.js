@@ -355,9 +355,10 @@ const pondWater = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48),
 pondWater.rotation.x = -Math.PI / 2; pondWater.position.set(POND.x, 0.03, POND.z); scene.add(pondWater);
 const pondBed = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48), TEX.mat('stones', 0x3b3322, { world: 1.2, mode: 'top' }));
 pondBed.rotation.x = -Math.PI / 2; pondBed.position.set(POND.x, POND.BOTTOM - 0.06, POND.z); scene.add(pondBed);
-const pondWall = new THREE.Mesh(new THREE.CylinderGeometry(POND.r, POND.r, -POND.BOTTOM + 0.1, 48, 1, true, WALL_ARC.start, WALL_ARC.length),
+const pondWall = new THREE.Mesh(new THREE.CylinderGeometry(POND.r, POND.r, -POND.BOTTOM + 0.2, 48, 1, true, WALL_ARC.start, WALL_ARC.length),
   TEX.mat('dirt', 0x4a3f2a, { side: THREE.BackSide, repeat: [12, 1] }));
-pondWall.position.set(POND.x, POND.BOTTOM / 2, POND.z); scene.add(pondWall);
+pondWall.position.set(POND.x, POND.BOTTOM / 2 - 0.05, POND.z);   // its foot goes below the bed, so no line of sky shows between them
+scene.add(pondWall);
 {
   const dock = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.15, 3.6), TEX.mat('wood', 0x8b6b45, { world: 1.2 }));
   dock.position.set(POND.DOCK.x, 0.25, POND.DOCK.z - 0.6); dock.castShadow = true; scene.add(dock);
