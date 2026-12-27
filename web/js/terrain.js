@@ -46,7 +46,7 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   let venue = 0;
 
   const lambert = (color, extra) => new THREE.MeshLambertMaterial({ color, ...extra });
-  const decal = f => ({ polygonOffset: true, polygonOffsetFactor: -f, polygonOffsetUnits: -f });
+  const decal = f => ({ polygonOffset: true, polygonOffsetFactor: -Math.min(f, 2), polygonOffsetUnits: -f });
   const flatCircle = (r, seg = 24) => new THREE.CircleGeometry(r, seg).rotateX(-Math.PI / 2);
 
   // ---- Bake: many primitives -> one vertex-coloured, flat-shaded mesh --------------------------------------

@@ -28,7 +28,7 @@ export default {
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -pull, polygonOffsetUnits: -pull }));
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -pull }));
       m.renderOrder = 1; m.frustumCulled = false; return m;
     };
     group.add(ribbon(0, T.w / 2, 0xb5482f, 0.02, 5));

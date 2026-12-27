@@ -118,7 +118,7 @@ export default {
     // each. The lawns are pulled forward in depth, past the rough's own offset (scenery.js), or from the air the two flicker.
     const low = !!ctx.perf?.low, statics = new THREE.Group(); statics.name = 'county-statics'; root.add(statics);
     const standing = mergeParts([...yardParts(Y, low), ...houseParts(low)]); standing.computeBoundingSphere();
-    statics.add(new THREE.Mesh(lawnGeometry(Y, low), mat(0xffffff, { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })),
+    statics.add(new THREE.Mesh(lawnGeometry(Y, low), mat(0xffffff, { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 })),
       new THREE.Mesh(standing, mat(0xffffff, { vertexColors: true })));
     addYardNumbers(statics, Y);
     mergeStatic(statics);

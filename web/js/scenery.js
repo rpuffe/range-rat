@@ -77,7 +77,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
   };
   const flatPlane = () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const flatCircle = (seg = 20) => new THREE.CircleGeometry(1, seg).rotateX(-Math.PI / 2);
-  const decalOpts = (f) => ({ polygonOffset: true, polygonOffsetFactor: -f, polygonOffsetUnits: -f });
+  const decalOpts = (f) => ({ polygonOffset: true, polygonOffsetFactor: -Math.min(f, 2), polygonOffsetUnits: -f });
 
   // Shared materials
   const woodDark = TEX.mat('wood', 0x6b5a45, { world: 1 });

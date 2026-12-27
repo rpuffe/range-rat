@@ -15,11 +15,11 @@ export function shadeTexture() {
 }
 
 // Just over the highest flat thing on the grass (the target greens, the County lawns and the Ping Track).
-export const SHADE_Y = 0.026;
+export const SHADE_Y = 0.034;
 
 export function groundShade(scene, map, capacity = 192) {
   const mat = new THREE.MeshBasicMaterial({ map, color: 0x112440, opacity: 0.46, transparent: true,
-    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });   // over the lawns, the greens and the Ping Track
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });   // over the lawns, the greens and the Ping Track
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, capacity);
   mesh.name = 'range-shade';
   mesh.count = 0;

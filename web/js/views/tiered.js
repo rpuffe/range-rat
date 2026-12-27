@@ -39,8 +39,7 @@ export default {
       const col = FLAG[b.flag] ?? 0xffffff;
       const g = new THREE.Group(); g.position.set(b.x, 0, b.z);
       const mk = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = y; g.add(m); return m; };
-      mk(new THREE.CircleGeometry(b.r, 48), new THREE.MeshBasicMaterial({ color: 0x1c5a3a, transparent: true, opacity: 0.45, depthWrite: false }), 0.02);
-      mk(new THREE.RingGeometry(b.r - 0.35, b.r, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false }), 0.03);
+      // The green itself and its rings are painted by targetkit.js.
       mk(new THREE.CircleGeometry(b.cup * 1.1, 24), new THREE.MeshBasicMaterial({ color: 0x0a0a12 }), 0.04);
       const glass = mk(new THREE.RingGeometry(b.cup * 1.1, b.cup * 1.35, 24), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.55, depthWrite: false }), 0.06);
       glass.visible = false;
