@@ -12,6 +12,15 @@ export const DECK_ART = Object.freeze({
   RAIL_Z: 2.15, BEAM_Y: 4.86,                 // the bay posts at the front, and the beam over them
   STAIR_X0: -24.55, STEP: 0.9, RISE: 0.5, STEPS: 6, STAIR_Z: 4, STAIR_D: 3,   // the stairs at the left end, rising toward +x
 });
+// The stairs are for the loungers: a Rat on foot walks round them (views/deck.js clamp), as round the cabin's walls.
+const R = 0.35, STAIRS = { x0: DECK_ART.STAIR_X0 - DECK_ART.STEP / 2 - R, x1: DECK_ART.X0 + 0.3 + R, z0: DECK_ART.STAIR_Z - DECK_ART.STAIR_D / 2 - R, z1: DECK_ART.STAIR_Z + DECK_ART.STAIR_D / 2 + R };
+export function offStairs(p) {
+  const S = STAIRS;
+  if (!p || p.x <= S.x0 || p.x >= S.x1 || p.z <= S.z0 || p.z >= S.z1) return false;
+  const w = p.x - S.x0, e = S.x1 - p.x, s = p.z - S.z0, n = S.z1 - p.z, m = Math.min(w, e, s, n);
+  if (m === w) p.x = S.x0; else if (m === e) p.x = S.x1; else if (m === s) p.z = S.z0; else p.z = S.z1;
+  return true;
+}
 const CREAM = 0xfbf1dc, RED = 0xe04e37, TEAL = 0x1d7f6b, TEAL_D = 0x16604f, GOLD = 0xf3b63a, STONE = 0xdccfb6, BOARD = 0xf5e6c8;
 const box = (w, h, d, color, x, y, z, o = {}) => ({ w, h, d, color, x, y, z, ...o });
 

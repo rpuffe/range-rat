@@ -137,7 +137,10 @@ function shell(b, look) {
   const trim = { plywood: C.plyDark, cream: C.white, red: C.white, panel: C.brass, gold: C.velvet }[look.pick.wall] ?? C.plyDark;
   for (const z of [-HL + 0.04, HL - 0.04]) { b.box(ROOM.W, 0.12, 0.05, trim, 0, 0.06, z); if (look.pick.wall !== 'plywood') b.box(ROOM.W, 0.06, 0.05, trim, 0, 0.98, z); }
   for (const x of [-HW + 0.04, HW - 0.04]) { b.box(0.05, 0.12, ROOM.L, trim, x, 0.06, 0); if (look.pick.wall !== 'plywood') b.box(0.05, 0.06, ROOM.L, trim, x, 0.98, 0); }
-  if (look.pick.wall === 'plywood' && !look.low) for (let z = -HL + 1.2; z < HL; z += 1.2) for (const x of [-HW + 0.012, HW - 0.012]) b.box(0.02, H, 0.03, C.plyDark, x, H / 2, z);
+  if (look.pick.wall === 'plywood' && !look.low) for (let z = -HL + 1.2; z < HL; z += 1.2) for (const x of [-HW + 0.012, HW - 0.012]) {
+    const Wn = AT.WINDOW, spans = x < 0 && z > Wn.z0 - 0.1 && z < Wn.z1 + 0.1 ? [[0, Wn.y0], [Wn.y1, H]] : [[0, H]];   // not across the window
+    for (const [y0, y1] of spans) b.box(0.02, y1 - y0, 0.03, C.plyDark, x, (y0 + y1) / 2, z);
+  }
   for (const z of [-4.6, -1.5, 1.6, 4.7]) b.box(ROOM.W, 0.16, 0.14, C.woodDark, 0, H - 0.08, z);   // ceiling beams
 }
 
@@ -186,7 +189,7 @@ function tv(b, s, look, at) {
 
 function seating(b, look) {
   const t = levelOf(look.own, 'seat'), T = AT.TABLE, seg = look.low ? 8 : 14;
-  if (t >= 1) b.cyl(1.9, 1.9, 0.015, look.low ? 12 : 24, t === 2 ? C.velvet : C.teal, T.x, 0.008, T.z);   // a rug
+  if (t >= 1) b.cyl(1.9, 1.9, 0.015, look.low ? 12 : 24, t === 2 ? C.velvet : tint(C.gold, 0.8), T.x, 0.008, T.z);   // a rug, no floor's colour
   if (t === 0) {   // a card table on three good legs, and whatever was lying around
     b.box(0.9, 0.04, 0.9, 0x4d6b52, T.x, 0.7, T.z, 0.08);
     for (const [dx, dz] of [[-0.38, -0.38], [0.38, -0.38], [-0.38, 0.38]]) b.box(0.04, 0.7, 0.04, C.steelDark, T.x + dx, 0.35, T.z + dz);
@@ -346,7 +349,7 @@ function workbench(b, s, look) {
 
 function games(b, s, look, at) {
   const S = WALL.S, D = AT.DARTS, G = AT.GREEN;
-  b.cyl(D.r + 0.06, D.r + 0.06, 0.04, look.low ? 12 : 20, C.woodDark, D.x, D.y, S + 0.03, Math.PI / 2);
+  b.box(D.r * 2 + 0.12, D.r * 2 + 0.12, 0.04, C.woodDark, D.x, D.y, S + 0.03);
   s.quad('darts', D.r * 2, D.r * 2, D.x, D.y, S + 0.056, 0);
   b.box(0.9, 0.012, 0.06, C.white, D.x, 0.006, D.oche);                                             // the line you throw from
   b.cyl(0.16, 0.13, 0.26, 8, C.steelDark, D.x + 0.75, 0.13, S + 0.3); for (let i = 0; i < (look.low ? 2 : 5); i++) b.ball(0.045, 6, C.white, D.x + 0.72 + (i % 3) * 0.04, 0.27 + Math.floor(i / 3) * 0.05, S + 0.28 + (i % 2) * 0.05);
@@ -388,7 +391,7 @@ function extras(b, s, look, at) {
     const sn = Math.sin(A.ry), cs = Math.cos(A.ry);
     b.box(0.75, 1.75, 0.75, 0x2b2f6b, A.x, 0.875, A.z, A.ry); b.box(0.78, 0.3, 0.8, C.gold, A.x, 1.9, A.z, A.ry);
     b.box(0.7, 0.08, 0.3, C.black, A.x + sn * 0.42, 0.95, A.z + cs * 0.42, A.ry, -0.2); b.ball(0.035, 6, C.red, A.x + sn * 0.45, 1.03, A.z + cs * 0.45);
-    s.quad('arcade', 0.6, 0.84, A.x + sn * 0.381, 1.42, A.z + cs * 0.381, A.ry, 0, true);
+    s.quad('arcade', 0.6, 0.76, A.x + sn * 0.381, 1.355, A.z + cs * 0.381, A.ry, 0, true);
   } else site(b, s, A.x + 0.2, A.z + 0.2, A.ry);
   // Plants: the dead fern is always there.
   const pl = levelOf(own, 'plants'), P = AT.PLANTS;

@@ -132,6 +132,7 @@ test('A15: tips play on a carried-over day (a finished checklist), not while a s
   assert.equal(tipsAllowed({ ...base, todo: null, mods: { orbit: { r: { me: [1, 2] } } } }, 'me'), false, 'up the Lift');
   assert.equal(tipsAllowed({ phase: 'report', todo: null }, 'me'), false);
   assert.equal(tipsAllowed({ ...base, todo: null, lastBucket: { phase: 'down' } }, 'me'), false, 'Ball No. 1 is down');
+  assert.equal(tipsAllowed({ ...base, todo: null, mower: { kind: 'boss', phase: 'hunt' } }, 'me'), false, 'fighting MOW-E');
 });
 
 // ---- A16 -----------------------------------------------------------------------------------------------------------

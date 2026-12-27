@@ -72,7 +72,9 @@ Gary can trail a player during the warning. The server picks once per visit
 using an independent seeded draw in `server/garyspot.mjs`. The detour uses
 the existing cart coordinates and finishes at the gate before the timed
 inspection. Only actual inspection stops allow chat. The snapshot's
-`inspecting` flag cues the clipboard for everyone.
+`inspecting` flag cues the clipboard for everyone. It is set at every parked
+stop too. After the verdict each screen drives him back to the gate by
+itself (`garyView.leaving` in `main.js`). He salutes only on a pass.
 
 The crew and nearby golfers use the Pocket Muni proportions in
 `web/js/people.js`. The seated driver is baked from the same parts on a
@@ -396,7 +398,9 @@ dividers are one InstancedMesh of a small merged panel, and
 the low rail and the beam. The budgets are pinned in
 `test/deckkit.test.mjs`. The panels on the stairs' sides (`stairSide`) are
 flat faces inside the treads' overhang, so the stairs are no wider. Low
-gets fewer of them.
+gets fewer of them. Players cannot climb
+the stairs: `offStairs` keeps a Rat on foot out of them (`clamp` in
+`views/deck.js`).
 
 ## The washer's nozzles
 
@@ -593,7 +597,9 @@ clumps, the pond's dirt bank and the foot plank's boards as one merged mesh
 scenery only: nothing in it is in the rules. Stones stay out of the water
 and under `DRESS.STONE_H`, and nothing is placed near a bridge or in the
 pond. The pond's stones (`shoreSpots`) also keep off the jetty and the east
-side, where divers use the grotto. The seed is fixed so every client sees the same creek. The budget is
+side, where divers use the grotto. The seed is fixed so every client sees the same creek. In `terrain.js`
+the water runs 0.7 m on under the pond's edge and the banks 0.3 m: longer
+banks show as a brown bar across the stream. The budget is
 pinned in `test/creekkit.test.mjs`.
 
 ## The County's yards, the rock and the tractor
@@ -715,7 +721,9 @@ mesh and the blades another (`mowekit.js`), shown only in the fight. Every
 round warning on the grass is an instance of one disc (`mowe-marks`) and
 the clumps are one instanced mesh (`mowe-clumps`), so the fight adds four
 draw calls at most. `mower.js` exposes `shake`. `main.js` moves the eye by
-it, and skips it in a headset and with Reduce Motion on.
+it, and skips it in a headset and with Reduce Motion on. The job list, the spray
+count and tips stay away while the boss bar is up, and the washer ignores
+the yard's oddities.
 
 `node scripts/bots/mowefight.mjs` plays scripted fights on the pure rules
 and prints who wins, how long it takes and what hit them.

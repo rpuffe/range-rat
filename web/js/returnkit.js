@@ -10,7 +10,7 @@ import * as THREE from 'three';
 export const KIT = {
   // The hub's ball clears the Board's top (6.6 m) from across the range; the field ones clear their tube (3.8 m).
   hub: { mast: [-0.82, 0.46], mastH: 7.6, ballR: 1.0, signY: 4.6, signW: 3.3, signH: 1.14, funnel: { y0: 0.98, y1: 1.47, r0: 0.2, r1: 0.47 } },
-  field: { mast: [-0.72, -0.3], mastH: 5.2, ballR: 0.72, signY: 3.0, signW: 1.8, signH: 0.46 },
+  field: { mast: [-0.72, -0.3], mastH: 5.2, ballR: 0.72, signY: 3.0, signW: 1.8, signH: 0.46, signX: -0.68 },
   RED: 0xe83c20, WHITE: 0xf7f4ec, STEEL: 0x9aa1a7, TEE: 0xffb22e, BLUE: 0x2f6fbf, BALL: 0xffffff, DARK: 0x2a2418,
 };
 
@@ -38,7 +38,7 @@ export function softBox(w, h, d, r = 0.06, bevel = 0.03, opening = 0) {
 // The landmark: a striped mast at (x, z) local, height H, a tee and a faceted ball on top, and the sign plate pair
 // at signY. put(geo, colour, matrix, uv): uv 'sign' for the plate faces (the caller maps them to its atlas row),
 // anything else plain (vertex colour only).
-export function landmark(put, { x, z, H, ballR, signY, signW, signH, signYaw = 0 }) {
+export function landmark(put, { x, z, H, ballR, signY, signW, signH, signYaw = 0, signX = 0 }) {
   // the mast: red and white bands, 0.5 m each, then a steel cap
   const bands = Math.floor((H - 0.4) / 0.5);
   const mr = H > 6 ? 0.18 : 0.09;   // a stouter mast for the tall one
@@ -61,9 +61,9 @@ export function landmark(put, { x, z, H, ballR, signY, signW, signH, signYaw = 0
   // the sign: a bevelled red frame and the two printed faces
   // Both printed faces must clear the full diameter of the striped pole.
   const depth = 2 * mr + 0.04, face = depth / 2 + 0.025;   // any closer and, from down the range, the frame broke through the words
-  put(softBox(signW + 0.14, signH + 0.14, depth, 0.1, 0.025), KIT.WHITE, M(x, signY, z, 0, signYaw));
-  put(new THREE.PlaneGeometry(signW, signH), 0xffffff, M(x - face * Math.sin(signYaw), signY, z - face * Math.cos(signYaw), 0, signYaw + Math.PI), 'sign');   // faces -z (the range)
-  put(new THREE.PlaneGeometry(signW, signH), 0xffffff, M(x + face * Math.sin(signYaw), signY, z + face * Math.cos(signYaw), 0, signYaw), 'sign');             // and +z (the hub)
+  put(softBox(signW + 0.14, signH + 0.14, depth, 0.1, 0.025), KIT.WHITE, M(x + signX, signY, z, 0, signYaw));
+  put(new THREE.PlaneGeometry(signW, signH), 0xffffff, M(x + signX - face * Math.sin(signYaw), signY, z - face * Math.cos(signYaw), 0, signYaw + Math.PI), 'sign');   // faces -z (the range)
+  put(new THREE.PlaneGeometry(signW, signH), 0xffffff, M(x + signX + face * Math.sin(signYaw), signY, z + face * Math.cos(signYaw), 0, signYaw), 'sign');             // and +z (the hub)
   // the sign's bracket arms
   for (const dy of [-signH / 2 - 0.02, signH / 2 + 0.02]) put(new THREE.BoxGeometry(0.06, 0.05, 0.14), KIT.STEEL, M(x, signY + dy, z));
   return ballY + ballR;   // the ball's top (for tests and name tags)
@@ -99,7 +99,7 @@ export function fieldParts(put, X, Z, { W, H, D }) {
   const F = KIT.field;
   put(softBox(W, H, D, 0.08, 0.03), KIT.RED, M(X, 0.08 + H / 2, Z));
   put(new THREE.BoxGeometry(W + 0.04, 0.1, D + 0.04), KIT.WHITE, M(X, 0.08 + H * 0.72, Z));                 // a white band: FHI livery
-  return landmark(put, { x: X + F.mast[0], z: Z + F.mast[1], H: F.mastH, ballR: F.ballR, signY: F.signY, signW: F.signW, signH: F.signH });
+  return landmark(put, { x: X + F.mast[0], z: Z + F.mast[1], H: F.mastH, ballR: F.ballR, signY: F.signY, signW: F.signW, signH: F.signH, signX: F.signX });
 }
 
 // Merge parts into one non-indexed geometry with vertex colours and uvs. sign(u, v) maps a sign face's uv into the

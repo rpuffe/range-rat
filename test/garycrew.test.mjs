@@ -182,3 +182,20 @@ test('spot checks skip some visits and return early when the Rat leaves, dives o
     assert.equal(g.x,GARY.START.x);
   }
 });
+
+test('Gary has his clipboard out while he is parked at a stop, and not while he drives or talks', () => {
+  const { crew: c, p } = make({ day: 5 }, 1);
+  c.startShift(); quiet(c);
+  Object.assign(p, { x: GARY.START.x, z: -25 });
+  c.shiftT = c.shiftSecs * GARY.AT;
+  let parked = 0, driving = 0;
+  for (let i = 0; i < 4000 && c.gary?.phase !== 'done'; i++) {
+    c.stepGary(0.1);
+    const g = c.gary, out = !!c.snapshot().gary.inspecting;
+    if (g.phase !== 'drive') continue;
+    if (g.talked) assert.equal(out, false, 'no notes through his speech');
+    else if (g.pause > 0) { parked++; assert.equal(out, true, 'parked at ' + g.checks.at(-1)?.stop); }
+    else { driving++; assert.equal(out, false); }
+  }
+  assert.ok(parked > 40 && driving > 20, `${parked} parked, ${driving} driving`);
+});

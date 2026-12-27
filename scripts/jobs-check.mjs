@@ -46,11 +46,11 @@ try {
       out.mud = await b.ev('JSON.stringify({ sign: rr.crew.fixtures.sign, stand: rr.crew.fixtures.stand })').then(JSON.parse);
       ok('the script hosed the sign and the stand clean', out.mud.sign < 0.1 && out.mud.stand < 0.1, JSON.stringify(out.mud));
     }
-    const RE = /(Gary pays \+\$[\d,]+|Gary fines you \$[\d,]+|No bonus, no fine|Nothing left to fine|No cash this time)/;
+    const RE = /(Gary approves[^\n]*|Gary found \d problems?[^\n]*)/;   // garypay.js verdictLine: the centre, not the report's own line
     const t1 = Date.now();
     while (Date.now() - t1 < (SECS + 20) * 1000 && !seen.centre) {
-      const txt = await b.ev("JSON.stringify({ c: [...document.querySelectorAll('#toast, #say, .say, #centre')].map(e => e.innerText).join(' | '), f: document.getElementById('feed')?.innerText ?? '', all: document.body.innerText })").then(JSON.parse);
-      const rest = txt.all.replace(txt.f, '');
+      const txt = await b.ev("JSON.stringify({ c: [...document.querySelectorAll('#toast, #say, .say, #centre')].map(e => e.innerText).join(' | '), f: document.getElementById('feed')?.innerText ?? '', r: document.getElementById('report')?.innerText ?? '', all: document.body.innerText })").then(JSON.parse);
+      const rest = txt.all.replace(txt.f, '').replace(txt.r, '');
       if (!seen.centre && RE.test(rest)) { seen.centre = rest.match(RE)[0]; await shot('04-gary-cash'); }
       await sleep(200);
     }
@@ -61,7 +61,7 @@ try {
     for (let i = 0; i < 12 && (await b.st()).beats; i++) { await tap(b, 'Escape'); await sleep(500); }
     await sleep(1200);
     out.report = await b.ev("document.getElementById('report')?.innerText ?? ''");
-    ok("the report repeats Gary's cash line", RE.test(out.report), out.report);
+    ok("the report repeats Gary's cash line", /Gary pays \+\$[\d,]+|Gary fines you \$[\d,]+|No bonus, no fine|Nothing left to fine|No cash this time/.test(out.report), out.report);
     await shot('05-gary-report');
     throw { done: true };
   }

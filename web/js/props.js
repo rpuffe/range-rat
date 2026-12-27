@@ -230,7 +230,7 @@ export function createProps({ scene, camera, renderer, perf, sky, me, cartViews 
     const blobs = [
       [SIM.STAND.x, SIM.STAND.z, 2.8, 2.0], [WASHER_POS.x, WASHER_POS.z, 1.4, 1.4], [WASH.STATION.x, WASH.STATION.z, 1.6, 1.3],
       [FRIES.SHED.x, FRIES.SHED.z + 2.25, 4.0, 3.4], [23.5, 8.5, 1.4, 1.2], [-40, 8.7, 2.2, 0.9], [-24, 8.7, 2.2, 0.9], [47, 8.4, 2.2, 0.9],
-      [-37.6, 8.8, 0.9, 0.9], [-22.5, 8.7, 0.9, 0.9], [50.5, 8.7, 0.9, 0.9], [14, 8.8, 0.9, 0.9], [BANK.x, BANK.z + 1.2, 1.4, 1.4], [BASKET.x, BASKET.z, 0.9, 0.9],
+      [-37.6, 8.8, 0.9, 0.9], [-22.5, 8.7, 0.9, 0.9], [50.5, 8.7, 0.9, 0.9], [17.8, 8.8, 0.9, 0.9], [BANK.x, BANK.z + 1.2, 1.4, 1.4], [BASKET.x, BASKET.z, 0.9, 0.9],
     ];
     const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ map: softDot, color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), blobs.length);

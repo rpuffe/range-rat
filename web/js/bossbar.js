@@ -60,7 +60,7 @@ function dom() {
 // Call every frame with the mower snapshot; it writes only on change.
 export function bossBarTick(snap) {
   const s = bossBarSpec(snap);
-  if (!s.on) { if (shown) { shown = false; el.classList.remove('on'); lastPct = -1; } return; }
+  if (!s.on) { if (shown) { shown = false; el.classList.remove('on'); lastPct = -1; lastSide = sideEl.textContent = ''; } return; }
   if (!dom()) return;
   if (hot !== !!snap.enraged) { hot = !!snap.enraged; el.classList.toggle('hot',hot); }
   if (angry !== (s.stage === 2)) { angry = s.stage === 2; el.classList.toggle('s2',angry); }

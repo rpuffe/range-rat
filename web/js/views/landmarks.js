@@ -18,6 +18,8 @@ import * as THREE from 'three';
 import { bellFrame, bellCup, BELL_ART } from '../bellkit.js';
 import { BELL, BELL_PROMPT, BELL_VENUES, bellStateOf, LANDMARK, landmarkTier, STAR, STAR_CARD, STAR_TILT, STAR_PLAQUE, starStrokes } from '../landmarks.js';
 import { starTiltWeight } from '../caserules.js';
+import { mergeParts } from '../boxmerge.js';
+import { twoFaces } from '../signkit.js';
 import { MAP } from '../map.js';
 import { SECTIONS } from '../stadium.js';
 import { CASE } from '../caserules.js';
@@ -45,6 +47,27 @@ function glowTexture() {
   r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.22, 'rgba(255,246,200,0.95)'); r.addColorStop(0.5, 'rgba(255,214,110,0.35)'); r.addColorStop(1, 'rgba(255,200,80,0)');
   g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
+}
+// The Tap Wall, thickness along x: a framed dark panel and, on both sides, six brass taps with coloured handles over a drip tray.
+const HANDLES = [0xe04e37, 0xf3b63a, 0x1d7f6b, 0xfbf1dc, 0x3d7fd6, 0xe04e37];
+export function tapWallGeometry() {
+  const P = [{ w: 0.2, h: 1.8, d: 3.2, color: 0x1b1d24, y: 0.9 }], BRASS = 0xd9a441;
+  for (const y of [0.05, 1.79]) P.push({ w: 0.28, h: 0.1, d: 3.3, color: 0xfbf1dc, y });
+  for (const z of [-1.62, 1.62]) P.push({ w: 0.28, h: 1.84, d: 0.1, color: 0x1d7f6b, y: 0.92, z });
+  for (const s of [-1, 1]) {
+    P.push({ w: 0.05, h: 0.12, d: 2.8, color: BRASS, x: s * 0.125, y: 0.86 }, { w: 0.24, h: 0.05, d: 2.8, color: BRASS, x: s * 0.2, y: 0.36 });
+    HANDLES.forEach((color, i) => {
+      const z = -1.15 + i * 0.46;
+      P.push({ w: 0.16, h: 0.07, d: 0.07, color: BRASS, x: s * 0.2, y: 0.84, z }, { w: 0.06, h: 0.16, d: 0.06, color: BRASS, x: s * 0.26, y: 0.75, z }, { w: 0.08, h: 0.24, d: 0.1, color, x: s * 0.23, y: 1.0, z });
+    });
+  }
+  return mergeParts(P);
+}
+function neonTexture() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 138;
+  const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 104px ui-rounded, system-ui, sans-serif';
+  g.shadowColor = '#ff3fae'; g.shadowBlur = 22; g.fillStyle = '#ff7cc8'; g.fillText('dimpl', 256, 66); g.shadowBlur = 8; g.fillStyle = '#ffe3f3'; g.fillText('dimpl', 256, 66);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 // The plaque at the Lift's base: a brass plate on a short post, tipped back, facing the bays (+x).
 function plaqueMesh() {
@@ -77,10 +100,10 @@ export default {
     bell.add(new THREE.Mesh(bellFrame(ctx.perf?.low), bellMat), cup);
     let swingT = -1;
 
-    // 2. The Tap Wall: a dark panel with a row of brass taps and a pink neon "dimpl" bar, at the deck's bar end.
+    // 2. The Tap Wall: a dark panel with a row of brass taps and a pink neon "dimpl" on both sides, at the deck's bar end.
     const wall = new THREE.Group(); wall.position.set(19.2, 3, 3.6); root.add(wall);
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.8, 3.2), new THREE.MeshLambertMaterial({ color: 0x1b1d24 })); panel.position.y = 0.9; wall.add(panel);
-    const neon = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 2.6), new THREE.MeshBasicMaterial({ color: 0xff3fae })); neon.position.set(-0.12, 1.55, 0); wall.add(neon);
+    wall.add(new THREE.Mesh(tapWallGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2319 })));
+    const neon = new THREE.Mesh(twoFaces(2.3, 0.62).rotateY(Math.PI / 2).scale(1.2, 1, 1), new THREE.MeshBasicMaterial({ map: neonTexture(), transparent: true, depthWrite: false })); neon.position.y = 1.38; wall.add(neon);
 
     // 3. The racks: three on each stand roof (one InstancedMesh), and the sparks.
     const racks = new THREE.InstancedMesh(new THREE.BoxGeometry(1.2, 0.8, 3), new THREE.MeshLambertMaterial({ color: 0x444a55 }), 6);
@@ -165,7 +188,7 @@ export default {
       },
       tick(dt, t) {
         if (swingT >= 0) { swingT += dt; cup.rotation.x = Math.sin(swingT * 14) * 0.5 * Math.max(0, 1 - swingT / 1.5); if (swingT > 1.5) swingT = -1; }
-        if (wall.visible) neon.material.color.setHSL(0.9 + 0.04 * Math.sin(t * 2), 1, 0.6);
+        if (wall.visible) neon.material.color.setScalar(0.92 + 0.08 * Math.sin(t * 2));
         if (volley >= 0) {                                         // a GRAND SLAM: six rockets, a third of a second apart
           const k = Math.floor(volley / 0.33); volley += dt;
           if (Math.floor(volley / 0.33) !== k && k < 6) rocket(k);

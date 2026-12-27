@@ -115,7 +115,7 @@ export const SIGNS = [
   { id: 'county', file: 'venues.js', from: 4, pos: { x: -118.9, y: 2.6, z: -30 }, normal: { x: 1, y: 0, z: 0 },
     viewers: ['kerbLeft', at(0, 4)] },
   // Endless: FOR SALE by the road sign.
-  { id: 'forsale', file: 'venues.js', endless: true, pos: { x: 10, y: 1.3, z: 11 }, normal: SOUTH, viewers: ['spawn', at(10, 4)] },
+  { id: 'forsale', file: 'venues.js', endless: true, pos: { x: 7.8, y: 1.3, z: 11 }, normal: SOUTH, viewers: ['spawn', at(7.8, 4)] },
 ];
 export const SIGN_BY_ID = Object.fromEntries(SIGNS.map(s => [s.id, s]));
 

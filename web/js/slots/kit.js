@@ -214,7 +214,7 @@ export function buildSlots(low = false, { textures = true } = {}) {
   const signs = new THREE.Mesh(G.signs, new THREE.MeshBasicMaterial({ map: textures ? canvasTex(SIGN.W, SIGN.H, paintSigns) : null })); signs.name = 'slots-signs';
   const bulbs = new THREE.Mesh(G.bulbs, new THREE.MeshBasicMaterial({ color: 0xf3b63a })); bulbs.name = 'slots-bulbs';
   const n = low ? KIT.PRIZE_LOW : KIT.PRIZE;
-  const prize = new THREE.InstancedMesh(G.ball, new THREE.MeshBasicMaterial({ color: 0xf6c544 }), n); prize.name = 'slots-prize';
+  const prize = new THREE.InstancedMesh(G.ball, new THREE.MeshLambertMaterial({ color: 0xf6c544, emissive: 0x4a3208 }), n); prize.name = 'slots-prize';
   prize.visible = false; prize.frustumCulled = false; prize.count = 0;
   for (const m of [cabinet, lever, reels, signs, bulbs, prize]) { m.castShadow = false; m.receiveShadow = false; group.add(m); }
 

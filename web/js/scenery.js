@@ -369,7 +369,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     inst(new THREE.BoxGeometry(0.08, 0.5, 0.45), TEX.mat('metal', 0x3d3d40, { world: 0.8 }), legs);
 
     // trash cans
-    const cans = [[-37.6, 8.8], [-22.5, 8.7], [50.5, 8.7], [14, 8.8]];
+    const cans = [[-37.6, 8.8], [-22.5, 8.7], [50.5, 8.7], [17.8, 8.8]];
     inst(new THREE.CylinderGeometry(0.3, 0.25, 0.8, 8), TEX.mat('paint', 0x3b5a3a, { world: 0.6 }), cans.map(([x, z]) => ({ p: [x, 0.4, z] })));
     inst(new THREE.CylinderGeometry(0.33, 0.33, 0.06, 8), TEX.mat('metal', 0x6e747a, { world: 0.8 }), cans.map(([x, z]) => ({ p: [x, 0.83, z] })));
 

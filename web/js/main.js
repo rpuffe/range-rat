@@ -355,9 +355,10 @@ const pondWater = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48),
 pondWater.rotation.x = -Math.PI / 2; pondWater.position.set(POND.x, 0.03, POND.z); scene.add(pondWater);
 const pondBed = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48), TEX.mat('stones', 0x3b3322, { world: 1.2, mode: 'top' }));
 pondBed.rotation.x = -Math.PI / 2; pondBed.position.set(POND.x, POND.BOTTOM - 0.06, POND.z); scene.add(pondBed);
-const pondWall = new THREE.Mesh(new THREE.CylinderGeometry(POND.r, POND.r, -POND.BOTTOM + 0.1, 48, 1, true, WALL_ARC.start, WALL_ARC.length),
+const pondWall = new THREE.Mesh(new THREE.CylinderGeometry(POND.r, POND.r, -POND.BOTTOM + 0.2, 48, 1, true, WALL_ARC.start, WALL_ARC.length),
   TEX.mat('dirt', 0x4a3f2a, { side: THREE.BackSide, repeat: [12, 1] }));
-pondWall.position.set(POND.x, POND.BOTTOM / 2, POND.z); scene.add(pondWall);
+pondWall.position.set(POND.x, POND.BOTTOM / 2 - 0.05, POND.z);   // its foot goes below the bed, so no line of sky shows between them
+scene.add(pondWall);
 {
   const dock = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.15, 3.6), TEX.mat('wood', 0x8b6b45, { world: 1.2 }));
   dock.position.set(POND.DOCK.x, 0.25, POND.DOCK.z - 0.6); dock.castShadow = true; scene.add(dock);
@@ -479,6 +480,7 @@ function buildGary() {
   v.bubble = textSprite({ w: 512, scale: 2.6, bg: '#fbf6e8', fg: '#2a2418', italic: true }); v.bubble.sprite.position.y = 3.15; v.bubble.sprite.visible = false; v.g.add(v.bubble.sprite);
   v.bubbleEnd = 0;   // seconds left of "Right, then."
   v.salute = 0;
+  v.leaving = false;   // the verdict is in and he is driving off (this screen saw it)
   v.notes = 0;     // council round 8 #2: a stall, "taking notes": the same arm up as a clipboard for GARY.STALL s
   return v;
 }
@@ -904,7 +906,8 @@ function onEvent(e) {
     case 'verdict':
       if (e.gained) SFX.jackpot();
       garySays = null; { const won = !!(e.moweWon ?? crew.moweBeat); setTimeout(() => feed('Gary: “' + garyBye(crew.venue, won) + '”'), 4200); }   // round 12: "Saw the mower" once after a Club win (builder 1's moweBeat)   // round 12: his sign-off (the feed: edge text), after his verdict line
-      if (e.huddle && garyView) garyView.salute = 1;   // round 6 #5: hat up, arm up (round2.js adds the confetti puff)
+      if (garyView) garyView.leaving = true;   // he drives off once he has said it
+      if (e.huddle && e.fails <= 1 && garyView) garyView.salute = 1;   // round 6 #5: hat up, arm up (round2.js adds the confetti puff)
       say('ALERT', verdictLine(e), { key: 'gary', secs: 4 });   // views/garypay.js adds the cash to this same line
       break;
     case 'fueled':
@@ -1136,7 +1139,8 @@ function applySnapshot(s) {
   const gw = (s.gary && !(s.gary.phase === 'done' && s.garyIntro?.ride) ? s.gary : null) ?? (s.garyIntro ? { ...s.garyIntro, phase: 'intro' } : null);
   if (gw) {
     if (!garyView) { garyView = buildGary(); Object.assign(garyPose, { x: gw.x, z: gw.z, yaw: gw.yaw }); }
-    garyView.g.visible = gw.phase === 'drive' || gw.phase === 'warn' || gw.phase === 'intro' || garyView.salute > 0;   // he stays for his salute
+    garyView.g.visible = gw.phase === 'drive' || gw.phase === 'warn' || gw.phase === 'intro' || garyView.salute > 0 || (garyView.leaving && gw.phase === 'done');   // he stays for his salute, then drives off
+    if (gw.phase !== 'done' && gw.phase !== 'drive') garyView.leaving = false;
     garyView.to = gw;
     garyView.plate.set(garyPlate(!!gw.first));
   } else if (garyView) garyView.g.visible = false;
@@ -2315,6 +2319,7 @@ function renderTodo(dt) {
     const dist = Math.hypot(tg.x - me.x, tg.z - me.z), far = dist > 8 ? dist / 8 : Math.max(0.45, dist / 8);   // grows with distance; small when you're on it
     tg.s *= far; tg.y *= Math.sqrt(far);
     todoArrow.g.position.set(tg.x, tg.y + bob * far, tg.z); todoArrow.g.scale.setScalar(tg.s * 0.62);
+    if (dist < 1.4) todoArrow.g.visible = false;   // I'm standing on it: it would fill the screen, and the ring still shows the spot
     const dir = document.getElementById('todo-dir');
     if (dir) { let rel = Math.atan2(-(tg.x - me.x), -(tg.z - me.z)) - me.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); H.turn(dir, -rel); }   // wave 2: 5° steps, on change
     todoArrow.ring.position.set(tg.x, 0.05, tg.z); todoArrow.ring.scale.setScalar(tg.s * (1 + 0.15 * Math.sin(todoT * 4)));
@@ -2403,6 +2408,7 @@ function hud(dt = 0) {
     : bossFighting(crew.mower) && me.pack && !me.wand && !driving() && !me.diving ? (!knifeOut(me.hand, my.knife) ? BOSS_LINES.needWasher(hbtn)   // fb3-rev: Y does nothing in a cart or the pond   // fb2-washer: how to start washing
       : knifeFrom === 'washer' ? BOSS_LINES.needWasher(B('knife')) : BOSS_LINES.knifeAway(B('knife')))   // fb4 answers: the knife away first (R3 / V goes back to where it came from)
     : bossFighting(crew.mower) && me.wand && Math.hypot(crew.mower.x - me.x, crew.mower.z - me.z) > (my.washReach ?? WASH.RANGE) + 1.5 + BOSS.BODY_R ? BOSS_LINES.closer
+    : bossFighting(crew.mower) && me.wand && !driving() && !me.diving ? BOSS_LINES.spray(btn)   // not "wash the vending machine"
     : crew.lastBucket?.phase === 'huddle' ? ''          // round 6 #5: the banner says HOLD Ⓐ TOGETHER (one text)
     : me.one ? ''   // the Last Bucket banner says it
     : r2?.hauling() ? r2.prompt(btn)   // the dock haul's progress
@@ -2499,7 +2505,7 @@ function updateSpray(dt, now) {
     for (const fx of FIXTURES) if (fixtureBuilt(fx.id, crew?.nMats ?? 10)) consider(fx.id, fx.x, fx.id === 'sign' ? 2.0 : fx.id === 'stand' ? 0.6 : 0.1, fx.z, fx.r);   // round 11: no unbuilt bay
     if (crew?.venue === 4) for (const b of balls.values()) if (b.rest && (b.kind === 'hazard' || b.kind === 'hazwet')) consider('h:' + b.id, b.x, 0.1, b.z, 0.7);   // round 11: County hazards
     if (bossFighting(crew?.mower)) consider('mower', crew.mower.x, 0.9 * mowe.size, crew.mower.z, 1.5 * mowe.size);   // the boss is drawn bigger than the pet
-    for (const w of WASH_TARGETS) if (w.dirt > 0) consider('w:' + w.id, w.x, w.y, w.z, w.r);   // fb2-washables: this venue's weird things (the server checks the reach)
+    if (!bossFighting(crew?.mower)) for (const w of WASH_TARGETS) if (w.dirt > 0) consider('w:' + w.id, w.x, w.y, w.z, w.r);   // fb2-washables: this venue's weird things (the server checks the reach)
     if (me.pitch < BOOTS.LOOK_DOWN && (me.grime ?? 0) > 0) best = 'self';   // looking down at your boots: the server rinses a layer every 1.5 s (washrules BOOTS.LOOK_DOWN)
     if (best) { if (washTarget !== best) { flushWash(now); washTarget = best; } washSecs += dt; }
     sprayHit = best;
@@ -2884,15 +2890,22 @@ function frameBody(now) {
   }
   if (garyView?.g.visible && garyView.to) {
     const kg = 1 - Math.exp(-dt * 8);
-    garyPose.x += (garyView.to.x - garyPose.x) * kg; garyPose.z += (garyView.to.z - garyPose.z) * kg;
-    let dy = garyView.to.yaw - garyPose.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); garyPose.yaw += dy * kg;
+    let yawTo = garyView.to.yaw;
+    if (garyView.leaving && garyView.to.phase === 'done') {   // the verdict is in: back out the way he came, on this screen only
+      const dx = GARY.START.x - garyPose.x, dz = GARY.START.z - garyPose.z, d = Math.hypot(dx, dz);
+      if (garyView.salute <= 0) {
+        if (d < 0.5) garyView.leaving = garyView.g.visible = false;
+        else { const k = Math.min(1, GARY.SPEED * dt / d); garyPose.x += dx * k; garyPose.z += dz * k; yawTo = Math.atan2(-dx, -dz); }
+      }
+    } else { garyPose.x += (garyView.to.x - garyPose.x) * kg; garyPose.z += (garyView.to.z - garyPose.z) * kg; }
+    let dy = yawTo - garyPose.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); garyPose.yaw += dy * kg;
     garyView.g.position.set(garyPose.x, 0, garyPose.z); garyView.g.rotation.y = garyPose.yaw;
     let kSalute = 0, kNotes = 0;
     if (garyView.salute > 0) {   // round 6 #5: the salute, ~1.2 s: the arm comes up to the brim and the hat lifts
       garyView.salute = Math.max(0, garyView.salute - dt / 1.2);
       const k = Math.sin(Math.PI * (1 - garyView.salute));
       kSalute = k;
-      if (garyView.salute <= 0 && garyView.to.phase !== 'drive') garyView.g.visible = false;
+      if (garyView.salute <= 0 && garyView.to.phase !== 'drive' && !garyView.leaving) garyView.g.visible = false;
     } else if (garyView.notes > 0) {   // round 8 #2: stalled, the arm up in front of him (his clipboard), then down
       garyView.notes = Math.max(0, garyView.notes - dt);
       const k = Math.min(1, garyView.notes * 3, (GARY.STALL - garyView.notes) * 3);

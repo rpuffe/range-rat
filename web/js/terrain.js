@@ -83,8 +83,9 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   // ---- the creek ribbon -------------------------------------------------------------------------------------
   // A strip along a branch's centreline, offset by hw each side. Tangents are averaged at the joints so it bends
   // without gaps; uv.v runs with distance (4 m a repeat) for the flowing-water texture.
+  // `under`: metres it runs on beneath the pond's round edge, so no wedge of lawn shows beside a square end.
   // `strips` cuts it into bands side by side: [left, right] edges as shares of hw, coloured by colorFn's last argument.
-  function ribbon(hw, y, colorFn, strips = [[1, -1]], sway = 0) {
+  function ribbon(hw, y, colorFn, strips = [[1, -1]], sway = 0, under = 0) {
     const pos = [], uv = [], col = [], idx = [];
     for (const branch of ['in', 'out']) {
       const len = creekLength(branch), base = pos.length / 3;
@@ -98,10 +99,10 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
         const p = creekPoint(branch, s), a = creekPoint(branch, s - 0.02), b = creekPoint(branch, s + 0.02);
         let tx = a.dx + b.dx, tz = a.dz + b.dz; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
         const nx = -tz, nz = tx, miter = 1 / Math.max(0.55, Math.abs(nx * -p.dz + nz * p.dx));
-        const w = hw * Math.min(1.6, miter);
+        const w = hw * Math.min(1.6, miter), on = branch === 'in' && s === len ? under : branch === 'out' && s === 0 ? -under : 0;
         strips.forEach((edges, j) => {
           const c = colorFn(s, k, branch, j);
-          for (const e of edges) { const o = w * (Math.abs(e) < 1 ? e + sway * Math.sin(s * 0.7) : e); pos.push(p.x + nx * o, y, p.z + nz * o); uv.push((1 - e) / 2, s / 4); col.push(c.r, c.g, c.b); }
+          for (const e of edges) { const o = w * (Math.abs(e) < 1 ? e + sway * Math.sin(s * 0.7) : e); pos.push(p.x + nx * o + p.dx * on, y, p.z + nz * o + p.dz * on); uv.push((1 - e) / 2, s / 4); col.push(c.r, c.g, c.b); }
           if (k > 0) { const i1 = base + (k * strips.length + j) * 2, i0 = i1 - strips.length * 2; idx.push(i0, i1, i0 + 1, i0 + 1, i1, i1 + 1); }
         });
       });
@@ -120,7 +121,7 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
 
   // banks: a dirt verge, wetter and darker once the water is on
   const bankMat = TEX.mat('dirt', 0x9c8e6c, { world: 1.2, mode: 'top', vertexColors: true, ...decal(2) });
-  const bank = new THREE.Mesh(ribbon(HW + 1.1, 0.02, (s, k) => tint(0xffffff, 0.92 + 0.08 * ((k * 7) % 3) / 2)), bankMat);
+  const bank = new THREE.Mesh(ribbon(HW + 1.1, 0.02, (s, k) => tint(0xffffff, 0.92 + 0.08 * ((k * 7) % 3) / 2), undefined, 0, 0.3), bankMat);
   bank.name = 'creek-bank'; bank.frustumCulled = false;
   root.add(bank);
   root.add(buildCreekDressing(low));   // stones on the banks, reeds, the foot plank's boards: one mesh (creekkit.js)
@@ -166,7 +167,7 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
     ? new THREE.MeshBasicMaterial({ color: 0xffffff, map: flowTex, transparent: true, opacity: LOW_WATER.CREEK_OPACITY, ...decal(5) })
     : new THREE.MeshLambertMaterial({ color: 0xffffff, map: flowTex, transparent: true, opacity: 0.84, emissive: 0x0c2a38, ...decal(5) });
   if (!flowTex) waterMat.color.set(low ? LOW_WATER.CREEK : 0x4f9fc0);
-  const water = new THREE.Mesh(ribbon(HW, 0.05, () => new THREE.Color(1, 1, 1)), waterMat);
+  const water = new THREE.Mesh(ribbon(HW, 0.05, () => new THREE.Color(1, 1, 1), undefined, 0, 0.7), waterMat);
   water.name = 'creek-water'; water.frustumCulled = false;
   waterMat.side = THREE.DoubleSide; waterMat.forceSinglePass = true;   // council round 10 #5: seen from below by a creek diver
   wet.add(water);
@@ -204,18 +205,6 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
     trench.name = 'creek-trench'; trench.frustumCulled = false;
     wet.add(trench);
   }
-  // foam where the inflow meets the pond: a pale ring on the Delta, the diver's pile, drawn on the water and not the banks
-  {
-    const { x, z, r } = MAP.DELTA, g = new THREE.RingGeometry(r - 0.25, r, 40).rotateX(-Math.PI / 2), P = g.attributes.position;
-    const onWater = i => { const px = P.getX(i) + x, pz = P.getZ(i) + z; return Math.hypot(px - MAP.POND.x, pz - MAP.POND.z) < MAP.POND.r - 0.1 || creekProject(px, pz).d < HW - 0.05; };
-    const ix = [...g.index.array], keep = []; for (let i = 0; i < ix.length; i += 3) if (ix.slice(i, i + 3).every(onWater)) keep.push(...ix.slice(i, i + 3));
-    g.setIndex(keep);
-    const ring = new THREE.Mesh(g,
-      new THREE.MeshBasicMaterial({ color: 0xeaf6fa, transparent: true, opacity: 0.4, depthWrite: false, ...decal(6) }));
-    ring.position.set(MAP.DELTA.x, 0.07, MAP.DELTA.z); ring.name = 'delta-ring';
-    wet.add(ring);
-  }
-
   // ---- the drained pond (Muni): a mud flat behind CLOSED tape, and its sign ----------------------------------
   {
     const { x, z, r } = MAP.POND;

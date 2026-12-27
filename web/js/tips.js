@@ -9,6 +9,7 @@ import { MAP, creekProject } from './map.js';
 import { LINE_Z } from './bays.js';
 import { creekOpen } from './creekdive.js';   // the creek tip waits for the day the creek can be dived (Club day 3)
 import { worldVday } from './clubdays.js';
+import { fightMuted } from './centrehooks.js';
 
 export const TIP = {
   NEAR_MAT: 7,        // m: a muddy mat this close to me is "near you"
@@ -24,7 +25,7 @@ const MAT_FX = FIXTURES.filter(f => f.id.startsWith('mat'));
 // finished checklist: that must not silence them), my nudge slot holds a line, or I'm up the Lift.
 // Ball No. 1 has come down: the last errand of the game is no time for a tip.
 export const tipsAllowed = (crew, meId) => crew?.phase === 'shift' && !crew.lastBucket && !crew.todo?.some(t => !t.done)
-  && !crew.mods?.nudge?.[meId] && !crew.mods?.orbit?.r?.[meId];   // no ball-washer tips at 120 m
+  && !fightMuted(crew.mower) && !crew.mods?.nudge?.[meId] && !crew.mods?.orbit?.r?.[meId];   // no ball-washer tips at 120 m
 
 // Joining a crew that is past its first two days: what it already owns is old news, so those tips count as seen. A thing
 // bought from here on still gets its tip (settings.js bought).

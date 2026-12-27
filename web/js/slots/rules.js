@@ -179,7 +179,7 @@ export const LINES = {
   cash: 'Insufficient funds. The machine does not offer credit.',
   lose: ['No win. Morale is its own reward.', 'No win. Your contribution is noted.', 'No win. Past results do not predict anything.', 'No win. The machine thanks you.'],
   miss: 'So close. The machine is not sorry.',
-  win: (what, cash) => `${what}. ${cash}`,
+  win: (what, cash) => `${what}. ${cash}.`,
   feedBig: (name, what, cash) => `${name} hit ${what.toLowerCase()} on the slots: ${cash}.`,
   feedJackpot: (name, cash) => `JACKPOT. ${name} lined up three gold balls: ${cash}. Accounting has been notified.`,
   alertJackpot: cash => `JACKPOT · ${cash}`,
