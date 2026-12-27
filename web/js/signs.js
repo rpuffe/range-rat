@@ -33,7 +33,7 @@ export const VIEWERS = {
   walkway: at(-3, 4),                             // just inside the gate
   path: at(12, 5.5),                              // the customers' path along the yard (scenery.js ENTRANCE.path)
   lotPath: at(-3, 28),                            // outside: the path from the lot to the gate
-  reveal: { x: 20, y: 6, z: 22 },                 // the promotion reveal camera (round2.js REVEAL_POS)
+  reveal: { x: 15, y: 6, z: 22 },                 // the promotion reveal camera (round2.js REVEAL_POS)
   fieldBack: at(BANK.x, -40),                     // out on the range, turned round to the yard
   fieldMid: at(0, -20),
   kerbLeft: at(MAP.FIELD.xMin, -30),
@@ -64,7 +64,8 @@ export const SIGNS = [
   // Turned 35° toward the gate (playtest: it was edge-on to anyone walking the path from the lot); it
   // now also reads far better from the middle of the mat line.
   // Owner layout: the Board stays at the bank (BANK, the old stand spot) and reads from the ball return in front.
-  { id: 'board.front', file: 'board.js', pos: { x: BANK.x, y: 5, z: BANK.z + 1.26 }, normal: facing(BOARD_YAW), viewers: ['reveal'] },
+  { id: 'board.front', file: 'board.js', pos: { x: BANK.x, y: 5, z: BANK.z + 1.26 }, normal: facing(BOARD_YAW),
+    viewers: [at(20, 22, 6)] },   // over the road. The reveal camera sees it too, at a slant: it stands further west, clear of the jumbotron's leg
   { id: 'board.back', file: 'board.js', pos: { x: BANK.x, y: 5, z: BANK.z + 1.14 }, normal: facing(BOARD_YAW + Math.PI),
     viewers: ['spawn', 'standFront', 'fieldBack', 'path', 'teeCentre'] },
   // The ball washer, on the pipe between the return and the bank (owner layout): BALL WASHER angled toward the

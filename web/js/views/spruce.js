@@ -54,9 +54,9 @@ export default {
           caps.instanceMatrix.needsUpdate = true;
         };
         caps.frustumCulled = false; g.add(caps);
-        // the rail runs in the same three stretches as the fence's own, a little proud of it
-        const rails = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.1, 0.1), lam(0xf4f1e8), 3);
-        FENCE_RUNS.forEach(([x, len], i) => { m.makeScale(len, 1, 1); m.setPosition(x, 0.95, FENCE.z + 0.02); rails.setMatrixAt(i, m); });
+        // the rail runs in the same three stretches as the fence's own, sleeved over it
+        const rails = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.13, 0.13), lam(0xf4f1e8), 3);
+        FENCE_RUNS.forEach(([x, len], i) => { m.makeScale(len, 1, 1); m.setPosition(x, 0.95, FENCE.z); rails.setMatrixAt(i, m); });
         rails.frustumCulled = false; g.add(rails);
         return g;
       },

@@ -26,7 +26,8 @@ export function shedParts() {
   b(0.2, 2.85, d, -hw + 0.1, 1.425, 0, WALL2); b(0.2, 2.85, d, hw - 0.1, 1.425, 0, WALL2);
   for (let i = 0; i < 8; i++) b(0.06, 2.85, 0.05, -hw + 0.6 + i * 1.12, 1.425, hd - 0.22, 0xd09756);   // battens
   // front posts and the header beam (open front)
-  b(0.3, 3.5, 0.3, -hw + 0.15, 1.75, -hd + 0.15, 0x0a615a); b(0.3, 3.5, 0.3, hw - 0.15, 1.75, -hd + 0.15, 0x0a615a);
+  const postX = hw - 0.11, postZ = -hd + 0.11;   // 4 cm proud of the walls and the beam: flush, the two flickered
+  for (const side of [-1, 1]) b(0.3, 3.5, 0.3, side * postX, 1.75, postZ, 0x0a615a);
   b(w, 0.8, 0.3, 0, 3.1, -hd + 0.15, 0x10504c);   // the header beam: the sign board
   // roof: a shallow pitch, high at the front, with a deep eave over the bay
   b(w + 0.8, 0.18, d + 1.2, 0, 3.55, -0.1, ROOF, { rx: 0.12 });
@@ -39,8 +40,8 @@ export function shedParts() {
   for (const side of [-1, 1]) {
     b(0.25, 1, d, side * (hw - 0.1), 0.58, 0, ROOF);
     b(0.25, 0.12, d, side * (hw - 0.1), 1.17, 0, RED);
-    b(0.4, 0.56, 0.42, side * (hw - 0.15), 0.35, -hd + 0.15, 0xffbe22);
-    for (const y of [0.53, 2.53]) b(0.36, 0.13, 0.38, side * (hw - 0.15), y, -hd + 0.15, 0xffebba);
+    b(0.4, 0.56, 0.42, side * postX, 0.35, postZ, 0xffbe22);
+    for (const y of [0.53, 2.53]) b(0.36, 0.13, 0.38, side * postX, y, postZ, 0xffebba);
     b(1.5, 0.09, 0.32, side * 2.4, 3.26, -0.9, 0xfff1b8);
     for (let i = 0; i < 3; i++) {
       const x = side * (2.13 + 0.53 * i);
