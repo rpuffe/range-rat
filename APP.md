@@ -396,7 +396,9 @@ dividers are one InstancedMesh of a small merged panel, and
 the low rail and the beam. The budgets are pinned in
 `test/deckkit.test.mjs`. The panels on the stairs' sides (`stairSide`) are
 flat faces inside the treads' overhang, so the stairs are no wider. Low
-gets fewer of them.
+gets fewer of them. Players cannot climb
+the stairs: `offStairs` keeps a Rat on foot out of them (`clamp` in
+`views/deck.js`).
 
 ## The washer's nozzles
 
@@ -593,7 +595,9 @@ clumps, the pond's dirt bank and the foot plank's boards as one merged mesh
 scenery only: nothing in it is in the rules. Stones stay out of the water
 and under `DRESS.STONE_H`, and nothing is placed near a bridge or in the
 pond. The pond's stones (`shoreSpots`) also keep off the jetty and the east
-side, where divers use the grotto. The seed is fixed so every client sees the same creek. The budget is
+side, where divers use the grotto. The seed is fixed so every client sees the same creek. In `terrain.js`
+the water runs 0.7 m on under the pond's edge and the banks 0.3 m: longer
+banks show as a brown bar across the stream. The budget is
 pinned in `test/creekkit.test.mjs`.
 
 ## The County's yards, the rock and the tractor
