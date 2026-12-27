@@ -143,7 +143,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     gridTex.wrapS = gridTex.wrapT = THREE.RepeatWrapping;
     gridTex.anisotropy = 4;
     const netMat = new THREE.MeshBasicMaterial({
-      map: gridTex, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false,
+      map: gridTex, transparent: true, opacity: 0.4, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false,
     });
     const netGeo = (len, h) => {
       const g = new THREE.PlaneGeometry(len, h);

@@ -87,7 +87,7 @@ export async function startServer({ env = {} } = {}) {
   const port = await freePort();
   const proc = spawn(process.execPath, [join(ROOT, 'server', 'server.mjs')], { env: { ...process.env, PORT: String(port), RR_DEV: '1', ...env }, stdio: ['ignore', 'ignore', 'pipe'] });
   const base = `http://localhost:${port}`, errs = [];
-  proc.stderr.on('data', d => { for (const l of String(d).split(/\r?\n/)) if (l.trim() && errs.length < 500) errs.push(l.slice(0, 300)); });
+  proc.stderr.on('data', d => { for (const l of String(d).split(/\r?\n/)) if (l.trim() && !/localstorage-file|ExperimentalWarning|trace-warnings/.test(l) && errs.length < 500) errs.push(l.slice(0, 300)); });
   for (let i = 0; i < 100; i++) { try { if ((await http('GET', base + '/healthz')).status === 200) return { base, proc, errs, kill: () => proc.kill() }; } catch {} await sleep(100); }
   proc.kill();
   throw new Error('the game server did not come up');

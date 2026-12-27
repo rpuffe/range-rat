@@ -20,6 +20,7 @@ import { distantGolfer, golferMaterial } from './pocketmuni.js';
 import { seedColors } from './people.js';
 import { bagForLook } from './baykit.js';
 import { custPos, CUST } from './customers.js';
+import { uploadFirst } from './upload.js';
 
 const LOOKS = 64;        // different customers
 const RANK = { EVERY: 0.2, STICK: 5, HEIGHT: 4, BEHIND: 14 };   // s between passes; metres: a full figure's hold on its place, a metre of height, the far side of the camera
@@ -224,8 +225,8 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
       }
     }
     lites.count = nLite;
-    lites.instanceMatrix.needsUpdate = true;
-    pose.needsUpdate = true;
+    uploadFirst(lites.instanceMatrix, nLite);
+    uploadFirst(pose, nLite);
   }
 
   function clear() { for (const f of [...figs.values()]) drop(f); synced = false; }

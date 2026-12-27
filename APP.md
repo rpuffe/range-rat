@@ -42,8 +42,7 @@ report and the lobby, and Shop on the pause card.
 
 `node scripts/padnav-check.mjs` drives every card on the real game three
 times: a gamepad, key events only, and a PC keyboard and mouse. It also
-fails if any control on a card cannot be reached or traps focus. Run it
-through a symlink from a worktree, as for `ratsq-check.mjs` below. Add
+fails if any control on a card cannot be reached or traps focus. Add
 `--trace` to print each press. On a console, load the game with `?padlog`:
 the overlay prints the buttons, the last key event and the focused control.
 
@@ -209,7 +208,7 @@ bays are inside the spot. On foot, Interact at the pump works as before. The car
 story card is up, and it closes at the bell. The shed hint in the prompt gives way to a dry tank and a full hopper.
 
 `node scripts/cartcare-check.mjs --shots <dir>` drives all of it on the real game, once with a pad and once with a
-keyboard. Run it through a symlink from a worktree, as for `ratsq-check.mjs` below. Its scripted driver goes in
+keyboard. Its scripted driver goes in
 straight lines: keep its routes off the tee line, where it runs customers over and dents the cart.
 
 ## Range Rat² (the mouse hole)
@@ -247,10 +246,6 @@ porch. `--run` on the check script pictures a run and reports its cost.
 
 `node scripts/ratsq-check.mjs --shots <dir>` takes the pictures on the
 real game; `--perf` measures frames, draw calls and leaks in and out.
-The dev server refuses any path with a dot-folder in it, so from a
-worktree under `.claude/` run it through a symlink:
-`ln -s "$PWD" /tmp/rr`, then
-`NODE_OPTIONS="--preserve-symlinks --preserve-symlinks-main" node /tmp/rr/scripts/ratsq-check.mjs ...`.
 
 ## The finale's cast
 
@@ -289,7 +284,7 @@ controls), a toast per finished job, and the end-of-shift lines. A finished job 
 before the views hear a snapshot, so the view puts its lines in once if the card did not print them.
 
 `node scripts/jobs-check.mjs --shots <dir> [--size 1280x720]` plays a short shift on the real game and takes the three pictures.
-It fails if the list covers another HUD piece. Run it through a symlink from a worktree, as for `ratsq-check.mjs`.
+It fails if the list covers another HUD piece.
 
 Job text never names the mouse hole. The cabin's inside is "the Rat Cabin" and nothing else, in every row, toast and report
 line (`test/jobs.test.mjs` reads them all).
@@ -360,8 +355,7 @@ per-Rat counters `careerByName` never kept (`RAT_KEYS` in `history.js`), counted
 Almost everything shown is read from existing save fields (`totals`, `careerByName`, `trophies`, `lostFound`, `mowe`).
 
 `node scripts/shack-check.mjs --shots <dir>` takes the pictures on the real game (`--look bare|mid|full`), `--perf`
-measures frames, draw calls and leaks in and out, and `--mp` runs two seats through the room together. From a worktree
-under `.claude/`, run it through a symlink as for Range Rat² above. After a script moves a Rat by setting `rr.me`, the
+measures frames, draw calls and leaks in and out, and `--mp` runs two seats through the room together. After a script moves a Rat by setting `rr.me`, the
 server needs a moment to believe the walk before the door will open (`serverAt` in the script).
 
 ## Stadium stands
@@ -512,8 +506,7 @@ Xbox tier with more full golfers from further away (`profileFor`).
 Auto on a Quest is still the Xbox tier.
 
 `node scripts/vr-check.mjs --shots <dir>` drives the mode with a fake
-headset (run it through a symlink from a worktree, as for
-`ratsq-check.mjs`). `--lefty` runs it left-handed. It proves the wiring only. Frame rate and comfort
+headset. `--lefty` runs it left-handed. It proves the wiring only. Frame rate and comfort
 need a real headset.
 
 Graphics Auto gives a Quest's browser the Xbox tier (`isQuest` in
@@ -577,8 +570,7 @@ flowers and birds keep their places. The budgets are pinned in
 
 `node scripts/scenery-check.mjs --shots <dir>` pictures all three pieces from
 fixed spots and prints the cost of each view (`--ua xbox --graphics auto` for
-the Xbox build, `--dusk <file>` for the real walk to the cars). Run it through
-a symlink, as for `ratsq-check.mjs`.
+the Xbox build, `--dusk <file>` for the real walk to the cars).
 
 ## The downrange targets and yardage boards
 
@@ -660,7 +652,7 @@ hops, spins, flashes and sway. Budgets and determinism are pinned in
 `node scripts/living-check.mjs --shots <dir>` pictures the tour and every
 moment on the real game. `--perf` compares frames, draw calls and triangles
 with the living world on and muted in the same page. `--day N` picks who is
-in. Run it through a symlink, as for the check script above.
+in.
 `rr.living.force(id, seconds)` holds a moment, `rr.living.mute(true)` turns
 everything off, and `?noliving` never builds it.
 
@@ -734,7 +726,7 @@ bounty. Retune against that table.
 `node scripts/mowe-check.mjs --shots <dir>` pictures every stage and attack
 on the real game (`--crew 4 --spray` for a crew that wins). `--perf` reports
 the draw calls and triangles of the frame and of MOW-E's own objects on
-Xbox Auto. Run it through a symlink, as for `ratsq-check.mjs`.
+Xbox Auto.
 
 ## The closed pond and the last-minute clock
 
@@ -799,8 +791,7 @@ refills, because positions arrive in steps.
 
 `node scripts/ufo-check.mjs --shots <dir>` forces a visit with two seats,
 plays the claim through the real Interact key and prints the cost. `--calm`
-checks Reduce Motion. Run it through a symlink, as for the check scripts
-above. `rr.ufo.force()` starts one from the console on a dev server.
+checks Reduce Motion. `rr.ufo.force()` starts one from the console on a dev server.
 
 The claim's line on the report is a view line (`reportLines` in `web/js/views/ufo.js`, from the `row` event sent at the
 bell). It is not a module report row, because only two of those show.
@@ -845,8 +836,7 @@ not a card on purpose: it must not take the controls from a Rat who is driving o
 give in hand from the snapshot, not the event. `main.js` knows only that `drinks` is a card (two lists).
 `settings.js` has `addRow` for a feature's own rows.
 
-`node scripts/drinks-check.mjs --shots <dir>` runs three seats through it on the real game (through a symlink from a
-worktree, as for `ratsq-check.mjs`). The dev routes `/api/dev/dragon` and `/api/dev/dizzy` are the dragon and the
+`node scripts/drinks-check.mjs --shots <dir>` runs three seats through it on the real game. The dev routes `/api/dev/dragon` and `/api/dev/dizzy` are the dragon and the
 knockdown, and the `force` action is the jackpot.
 
 ## Fairway Futures (the betting board)
@@ -913,7 +903,7 @@ strip and the settlement sheet on the report. `main.js` knows only that `market`
 stays quiet for markets the bell itself settles.
 
 `node scripts/market-check.mjs --shots <dir>` runs two seats through it on the real game and throws the fries
-market (through a symlink from a worktree, as for `ratsq-check.mjs`). `scripts/padnav-check.mjs` drives the board
+market. `scripts/padnav-check.mjs` drives the board
 with a controller at the end of each pass.
 
 ## Golf Ball Slots
@@ -970,8 +960,7 @@ steady, pours no balls and never washes the screen gold. In a headset the machin
 but the HTML panel is not shown (the pay table is painted on the cabinet) and the chip cannot be stepped.
 
 `node scripts/slots-check.mjs --shots <dir>` plays a loss, a returned stake, a win and the jackpot with two seats
-through the real Interact key, checks the bank after each and prints the cost. `--calm` runs it with Reduce Motion.
-Run it through a symlink, as for the check scripts above. `rr.slots.rig('jackpot')` sets the next result on a dev
+through the real Interact key, checks the bank after each and prints the cost. `--calm` runs it with Reduce Motion. `rr.slots.rig('jackpot')` sets the next result on a dev
 server.
 
 ## Words on the screen
@@ -1024,7 +1013,7 @@ fills the baskets. `frameColor` paints the cabinet only (the endless crew's colo
 fewer segments. The budgets are pinned in `test/signkit.test.mjs`.
 
 `node scripts/boards-check.mjs --shots <dir> --presets muni3,endless` pictures every sign in `signs.js` from both sides
-and prints what the framed ones cost to draw. Run it through a symlink, as for `ratsq-check.mjs`. Crewmates' name tags
+and prints what the framed ones cost to draw. Crewmates' name tags
 draw through everything, so small white dashes on a sign are a Rat far behind it.
 
 A face hung 1 to 2 cm off its backing shows the backing through it from down the range. Give one of the two a polygon offset
@@ -1043,6 +1032,6 @@ mesh, leave 2.5 cm. Two faces in the same plane flicker at any distance.
 - The entrance path's bricks come from `web/js/pathedge.js`, cut to fill each run from corner to corner. `scenery.js` still
   burns the old bricks' colour draws.
 
-The promotion reveal's camera (`REVEAL_POS` in `round2.js`, copied in `signs.js` `VIEWERS`) stands west of the jumbotron's leg.
-`BOARD_POS` and `CASE_OFF` stand east of the Upper Deck's corner post. Check all four reveals on the real game after moving any
+The promotion reveal's camera (`revealCam` in `signs.js`) stands west of the jumbotron's leg.
+`BOARD_CAM` (`signs.js`) and `CASE_OFF` (`round2.js`) stand east of the Upper Deck's corner post. Check all four reveals on the real game after moving any
 of them, the deck or the jumbotron.

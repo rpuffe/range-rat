@@ -252,7 +252,7 @@ export function createWasher(scene, opts = {}) {
   const curve = new THREE.CatmullRomCurve3([chuteStart, new THREE.Vector3().lerpVectors(chuteStart, chuteEnd, 0.2).add(new THREE.Vector3(0, -0.12, 0)), mid,
     new THREE.Vector3().lerpVectors(chuteStart, chuteEnd, 0.8).add(new THREE.Vector3(0, -0.02, 0)), chuteEnd]);
   const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.095, 8, false),
-    new THREE.MeshLambertMaterial({ color: 0xcfeaf5, transparent: true, opacity: 0.28, depthWrite:false, side: THREE.DoubleSide }));
+    new THREE.MeshLambertMaterial({ color: 0xcfeaf5, transparent: true, opacity: 0.28, depthWrite:false, side: THREE.DoubleSide, forceSinglePass: true }));
   fitPipe(tube,true);
   scene.add(tube);
   const chuteBalls = Array.from({length:CHUTE_POOL},()=>({t:0,delay:0,on:false,fall:0}));

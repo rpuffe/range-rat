@@ -58,7 +58,7 @@ export function createGiants(scene, { ballTexture } = {}) {
   const dust = [];
   let quakeT = 0, quakeAmp = 0;
   function land(x, z, near = 1) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 40), new THREE.MeshBasicMaterial({ color: 0xd9c6a3, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 40), new THREE.MeshBasicMaterial({ color: 0xd9c6a3, transparent: true, opacity: 0.85, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.07, z); group.add(ring);
     const n = 40, pos = new Float32Array(n * 3), vel = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {

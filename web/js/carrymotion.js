@@ -20,7 +20,7 @@ export function carryMotion(scene, camera, low, reduced) {
   scene.add(mesh);
   // A short brass glint off the lip when the first ball arrives.
   const rim = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 28),
-    new THREE.MeshBasicMaterial({ color: 0xffdc52, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    new THREE.MeshBasicMaterial({ color: 0xffdc52, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
   rim.name = 'bank-glint';
   rim.position.copy(hub);
   rim.rotation.x = -Math.PI / 2;

@@ -5,9 +5,8 @@ one ball by hand, then work your way up to a fleet of picker carts, and keep
 going until the range is absurd. Up to 6 players share one range, and it works
 on an Xbox controller in Edge.
 
-Deployed on [flightdeck](./CLAUDE.md): dev at
-`https://range-rat-dev.fd.robertpuffe.com`, prod at
-`https://range-rat.fd.robertpuffe.com`.
+Deployed on [flightdeck](./CLAUDE.md): dev is at
+`https://range-rat-dev.fd.robertpuffe.com`. There is no prod deployment yet.
 
 The design lives in [design/game-design.md](design/game-design.md).
 
