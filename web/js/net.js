@@ -73,9 +73,10 @@ export function connect(seat, onMsg, onStatus = () => {}) {
   };
   open();
 
-  // Nothing got through: keep the presses for the next try, each one once. Four taps on Buy while the game restarts are one
-  // Rat waiting, not four orders.
-  const again = a => { const seen = new Set(); actions = a.concat(actions).filter(x => { const k = JSON.stringify(x); return !seen.has(k) && seen.add(k); }); };
+  // Nothing got through: keep the presses for the next try, in order. Only a purchase is kept once: four taps on Buy while the
+  // game restarts are one Rat waiting, not four orders. Anything else may be a switch (on, off, on), so it all goes again.
+  const isBuy = x => x.t === 'buy' || x.k === 'buy';
+  const again = a => { const seen = new Set(); actions = a.concat(actions).filter(x => { if (!isBuy(x)) return true; const k = JSON.stringify(x); return !seen.has(k) && seen.add(k); }); };
   async function flush() {
     if (inflight || closed || (!actions.length && !pos)) return;
     inflight = true;

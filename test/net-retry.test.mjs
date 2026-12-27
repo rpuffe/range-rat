@@ -29,3 +29,8 @@ test('impatient taps while the game restarts are one press, and a long queue goe
   assert.ok(got.every(a => a.length <= 8), 'the server reads eight from one post');
   assert.deepEqual(got.flat(), [buy, ...others]);
 });
+
+test('presses that switch something on and off all go again, in order: the last one has to win', async () => {
+  const hold = on => ({ t: 'clockout', on }), list = [hold(1), hold(0), hold(1), hold(0), { t: 'serve' }, { t: 'serve' }];
+  assert.deepEqual((await press([503, 502], list)).slice(2).flat(), list);
+});
