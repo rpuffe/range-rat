@@ -1,6 +1,6 @@
 // Static scenery in one draw call: merge boxes (and any other three.js primitive) into a single vertex-coloured geometry.
-// part = { g?: BufferGeometry (default a box from w/h/d), w, h, d, x, y, z, rx, ry, rz, color }. Positions are in the
-// group's local frame. Shared by the repair shed (garageview.js) and the on-cart dents (cartwear.js). No per-frame cost.
+// part = { g?: BufferGeometry (default a box from w/h/d), w, h, d, x, y, z, rx, ry, rz, color }. Without `color`, a g that
+// carries its own vertex colours keeps them. Positions are in the group's local frame. Shared by the repair shed (garageview.js) and the on-cart dents (cartwear.js). No per-frame cost.
 import * as THREE from 'three';
 
 const M = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), N = new THREE.Matrix3(), C = new THREE.Color();
@@ -15,10 +15,11 @@ export function mergeParts(parts) {
     M.compose(V.set(p.x ?? 0, p.y ?? 0, p.z ?? 0), Q.setFromEuler(E.set(p.rx ?? 0, p.ry ?? 0, p.rz ?? 0)), ONE);
     N.getNormalMatrix(M);
     C.set(p.color ?? 0xffffff);
-    const P = g.attributes.position, Nn = g.attributes.normal, n = P.count;
+    const P = g.attributes.position, Nn = g.attributes.normal, own = p.color === undefined ? g.attributes.color : null, n = P.count;
     for (let i = 0; i < n; i++) {
       V.fromBufferAttribute(P, i).applyMatrix4(M); pos[(vo + i) * 3] = V.x; pos[(vo + i) * 3 + 1] = V.y; pos[(vo + i) * 3 + 2] = V.z;
       V.fromBufferAttribute(Nn, i).applyMatrix3(N).normalize(); nor[(vo + i) * 3] = V.x; nor[(vo + i) * 3 + 1] = V.y; nor[(vo + i) * 3 + 2] = V.z;
+      if (own) C.fromBufferAttribute(own, i);
       col[(vo + i) * 3] = C.r; col[(vo + i) * 3 + 1] = C.g; col[(vo + i) * 3 + 2] = C.b;
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) idx[io + i] = g.index.getX(i) + vo; else for (let i = 0; i < n; i++) idx[io + i] = vo + i;

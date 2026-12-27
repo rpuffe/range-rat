@@ -225,10 +225,10 @@ export function sweepStep(times, t) {
 // toward the net (it stays PORCH_GAP clear of it). Pure numbers; views/countyhouses.js builds them.
 export const HOUSE = { X: 98.8, DEPTH: 9, MAX_W: 16, END_PAD: 4, PORCH: 1.7, PORCH_GAP: 0.5 };
 export const HOUSE_LOOKS = [
-  { wall: 0xe8d9b5, trim: 0xfbf7ee, roof: 0x5b4636, door: 0x2e6b4a, storeys: 1, extra: 'chimney', yard: 'porch' },
-  { wall: 0x9fc3d9, trim: 0xf4f6f8, roof: 0x3d4752, door: 0xb23a2e, storeys: 2, extra: 'ac', yard: 'patio' },
-  { wall: 0xd98b6b, trim: 0xfaf1e4, roof: 0x4a3a32, door: 0x1f3d66, storeys: 1, extra: 'ac', yard: 'porch' },
-  { wall: 0xbcd8a6, trim: 0xf7f9f2, roof: 0x55524c, door: 0x7a4a2a, storeys: 2, extra: 'chimney', yard: 'patio' },
+  { wall: 0xf6e2ad, trim: 0xfbf7ee, roof: 0xc4583c, door: 0x1d7f6b, storeys: 1, extra: 'chimney', yard: 'porch' },
+  { wall: 0x9fd2e8, trim: 0xf4f6f8, roof: 0x3f6a8c, door: 0xe04e37, storeys: 2, extra: 'ac', yard: 'patio' },
+  { wall: 0xf0a37e, trim: 0xfaf1e4, roof: 0x8a5238, door: 0x2f6fc4, storeys: 1, extra: 'ac', yard: 'porch' },
+  { wall: 0xbfe0a0, trim: 0xf7f9f2, roof: 0x2a7a66, door: 0xf3b63a, storeys: 2, extra: 'chimney', yard: 'patio' },
 ];
 // The four houses: [{ i, zc, w, ...look }], one per yard (fences split the yards).
 export function houseLayout(Y = MAP.YARDS) {
