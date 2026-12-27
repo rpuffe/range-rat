@@ -143,7 +143,7 @@ There are zero npm dependencies. You need Node 20 or newer.
 node server/server.mjs                 # http://localhost:8080
 SHIFT_SECS=90 node server/server.mjs   # short days, for testing
 DEV_START_CASH=500 node server/server.mjs  # new crews start with cash, to try the shop
-./test.sh                              # or: node --test test/*.test.mjs
+sh test.sh                             # or: node --test test/*.test.mjs
 ```
 
 Open a second browser tab to be a second player. Add `?debug` to the URL to
@@ -165,7 +165,7 @@ balls and the Stadium crowd.
 - **The Xbox profile** is Low plus the console's cuts: 720 rows with dynamic
   resolution, 4 full customers within 20 m, and venue animation at 15 Hz.
 
-Scenery density is chosen at page load. The rest changes live.
+Scenery density, textures and some models are chosen at page load. The rest changes live.
 
 **Measuring.** Add `?perf` to the URL for the overlay (P toggles it): frame ms
 average, p50, p95 and worst over 5 s, draw calls, triangles, heap where the
