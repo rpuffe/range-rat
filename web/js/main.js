@@ -278,6 +278,7 @@ scene.getObjectByName('scenery')?.traverse(o => { if (!rightNet && o.isMesh && !
 // The Board (Ball Value, KPIs, quota, Balls Outstanding) and the ball silo: the bank, on the old stand's spot.
 const confetti = sharedConfetti(scene);
 const fun = createFun({ scene, camera, confetti, SFX, meId: () => me.id, crew: () => crew, low: () => perf.low, reduceMotion: () => SET.get().reduceMotion });
+let cineOn = false;
 const funSt = { x: 0, z: 0, foot: false, sprinting: false, driving: false, turbo: false, block: false, moving: false };   // fun.tick's frame state, reused
 const board = createBoard(scene, { low: perf.low, x: BANK.x, z: BANK.z + 1.2, onCross: d => { if (d === 'up') SFX.cash(1); }, minGap: perf.low ? 0.5 : 0 });   // the perf lane: Low redraws the Board at most 2 a second   // round 6 #3: the target ding
 // The pipe from the return to the silo (through the washer once it's bought), and the customers' basket.
@@ -1614,7 +1615,7 @@ const ACTS = {
   haul: { can: () => playing() && !me.diving && dockOpen(me) && (crew.pond?.line ?? 0) > 0, say: b => `Hold ${b}  Haul up the bag (${crew.pond.line})`, press: () => r2?.haulBegin() },   // hold to haul the bag up
   tube: { can: () => playing() && !me.diving && crew.pond?.unlocked && hasTube(crew.up) && atTube(me) && (carrying() > 0 || !!me.treasure), say: b => `${b}  Feed the tube${crew.pond.tube ? ` (${crew.pond.tube} in flight)` : ''}`, press: () => link.act({ t: 'feed' }) },
   fieldret: { can: () => playing() && !me.diving && atFieldRet(me) && (carrying() > 0 || !!me.treasure), say: b => `${b}  Send them home`, press: () => link.act({ t: 'feed' }) },   // council round 10 §C (3 words)
-  deposit: { can: () => playing() && !me.diving && atStand(me) && (carrying() > 0 || me.one || !!me.treasure), say: b => (carrying() ? `${b}  Drop ${carrying()} in the bucket` : null), press: () => link.act({ t: 'deposit' }) },   // Ball No. 1 rides outside the pocket
+  deposit: { can: () => playing() && !me.diving && atStand(me) && (carrying() > 0 || me.one || !!me.treasure), say: b => (carrying() ? `${b}  Bank ${carrying()} ball${carrying() === 1 ? '' : 's'}` : null), press: () => link.act({ t: 'deposit' }) },   // Ball No. 1 rides outside the pocket
 };
 const canDo = id => !!ACTS[id].can();
 const pickUse = () => pickFirst(USE, canDo), pickInteract = () => pickFirst(INTERACT, canDo);
@@ -1716,15 +1717,18 @@ async function enter(how, preset) {
   const name = $('name').value.trim();
   const code = $('join-code').value.trim().toUpperCase();
   $('join-error').textContent = '';
+  if (how === 'join' && !code) return wrongCode('Type a crew code first.');
   try {
     seat = how === 'create' ? await NET.createCrew(name) : how === 'skip' ? await NET.skipCrew(name, preset) : await NET.joinCrew(code, name);
-  } catch (e) { if (/No crew/.test(e.message)) crewClosed(); else $('join-error').textContent = e.message; return; }
+  } catch (e) { if (/No crew/.test(e.message)) { if (code === NET.codeFromUrl()) crewClosed(); else wrongCode('No crew with that code. Check it and try again.'); } else $('join-error').textContent = e.message; return; }
   if (seat.tips) { hinter.markSeen(seat.tips); delete seat.tips; }   // round 11: skip ahead (test): old things' tips are seen
   rejoining = null;   // a rejoin still trying for the old crew stops at its next step
   NET.rememberUsed(seat.code, name);
   go();
 }
 
+// A typed code nobody has is a typo far more often than a closed crew: keep it, to be fixed.
+function wrongCode(line) { $('join-error').textContent = line; $('join-code').focus(); }
 // Playthrough 5 A9: a stale code (an old link, a crew that closed) says so kindly and offers the way on.
 function crewClosed() {
   $('join-error').textContent = 'That crew has closed. Start a new one?';
@@ -2879,6 +2883,7 @@ function frameBody(now) {
     if (k > 0 && !vr.presenting && !SET.get().reduceMotion) { camera.position.x += Math.sin(sceneT * 71) * k * 0.3; camera.position.y += Math.sin(sceneT * 93 + 1) * k * 0.4; camera.rotation.z += Math.sin(sceneT * 57) * k * 0.03; } }
 
   funSt.x = me.x; funSt.z = me.z; funSt.sprinting = sprinting; funSt.driving = drivingNow; funSt.turbo = drivingNow && (crewCarts()[myCartIdx()]?.boost ?? 0) > 0;
+  if (cineOn !== !!r2?.revealing) document.body.classList.toggle('cine-on', cineOn = !!r2?.revealing);   // a reveal or a flyover: the job list steps aside
   funSt.foot = !drivingNow && !!playing() && me.down <= 0 && !me.diving && !wetPond(me) && !creekDiving(me); funSt.block = !!r2?.cctvOn || !!r2?.revealing || deckCam.on;
   fun.tick(dt, funSt);   // wave 3: the sprint's wider view, the hop's dip, the dash, the loafers' squeak, the coins
   if (scuba.group.visible) {
