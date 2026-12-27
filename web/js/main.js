@@ -12,6 +12,7 @@ import { washerTool, retriever, pickerGrip } from './equipment.js';
 import { fairwayGeometry } from './landscape.js';
 import { KIT } from './returnkit.js';
 import { groundShade, shadeTexture } from './groundshade.js';
+import { deckY } from './decks.js';
 import { createSky } from './sky.js';
 import { readPad, BTN, navTargets, navPick, aimTurn } from './pad.js';
 import { createVR } from './vr.js';
@@ -135,7 +136,7 @@ import { rowOf, rowIcons, gainNote } from './badgerules.js';   // wave 4 (report
 import { createBadgeRow } from './badgeview.js';
 import { createDayBeats } from './daybeats.js';   // wave 4 (report lane): the end of the day, one thing at a time
 import { createRecap, reportRowsHtml } from './recap.js';  // round 11 (builder "today"): the night card, contracts, the locker; round 14 #0b: module rows
-import { duskLevel, duskBall, liftStep, LOW_WATER, lowPondColor } from './lookrules.js';
+import { duskLevel, duskBall, liftStep, LOW_WATER, lowPondColor, waterLight } from './lookrules.js';
 import { installLowSigns } from './signlook.js';
 import { skyK, floodsOn, lookHex } from './today.js';       // round 11 (builder "today"): Night Range, the cosmetics
 import { initCredits } from './creditsui.js';                // fb4-polish: join-screen credits
@@ -531,7 +532,7 @@ function drawBalls() {
   const level = crew?.phase === 'shift' ? duskLevel(skyK(crew.today, crew.shiftT / crew.shiftSecs), (crew.shiftSecs ?? 0) - (crew.shiftT ?? 0)) : 0;
   const db = duskBall(level, driving()), dusk = db.scale > 1, lift = liftStep(db.lift);
   if (lift !== duskLift) { duskLift = lift; ballMesh.material.emissive.setScalar(lift); squareMesh.material.emissive.setScalar(lift); }
-  const cx = camera.position.x, cz = camera.position.z, far2 = db.farM * db.farM;
+  const cx = camera.position.x, cz = camera.position.z, far2 = db.farM * db.farM, pondIsOpen = !!crew?.pond?.unlocked;
   // Council round 12 #3a (builder 3): Ball No. 1's gold beam takes the first beacon instance: 25 m on the ball while it's
   // down, a 4 m pillar over its carrier (drawn where I see them) while it's carried. No new draw call.
   const ob = oneBeam(crew, balls.values(), oneBeamAt);
@@ -549,15 +550,16 @@ function drawBalls() {
     // A real ball is sub-pixel past ~40 m; grow far ones so the field reads as dots.
     const s = Math.max(1, Math.hypot(b.x - me.x, b.z - me.z) / 25) * (b.kind === 'glow' ? 1.3 : 1)
       * (dusk && b.rest && (b.x - cx) * (b.x - cx) + (b.z - cz) * (b.z - cz) > far2 ? db.scale : 1);
+    const deck = b.y > 0 && b.y < 0.5 && !b.drifting && !b.creek ? deckY(b.x, b.z, pondIsOpen) : 0;
     if (b.rest && b.y > 0 && b.y < 0.14 && (b.x - cx) ** 2 + (b.z - cz) ** 2 < 144)
-      shade.ball(b.x, b.z, SIM.BALL_R * s);
-    ballM.compose(ballP.set(b.x, b.y, b.z), ballQ, ballS.set(s, s, s));
+      shade.ball(b.x, b.z, SIM.BALL_R * s, deck);
+    ballM.compose(ballP.set(b.x, deck ? Math.max(b.y, deck + SIM.BALL_R) : b.y, b.z), ballQ, ballS.set(s, s, s));
     if (b.kind === 'glow') glowMesh.setMatrixAt(g++, ballM);
     else if (b.kind === 'square') { if (q < squareMesh.instanceMatrix.count) squareMesh.setMatrixAt(q++, ballM); }
     else { ballMesh.setColorAt(i, kindColor[b.kind] ?? kindColor.range); ballMesh.setMatrixAt(i++, ballM); }
     if ((b.kind === 'gold' || b.kind === 'souvenir') && b.rest && beacons < 8) {   // round 11: a souvenir's gold ring
       const pulse = 1 + 0.08 * Math.sin(performance.now() / 300 + beacons);
-      ballM.compose(ballP.set(b.x, 0, b.z), ballQ, ballS.set(pulse, 1, pulse));
+      ballM.compose(ballP.set(b.x, deck, b.z), ballQ, ballS.set(pulse, 1, pulse));
       beaconMesh.setMatrixAt(beacons++, ballM);
     }
   }
@@ -2694,7 +2696,7 @@ function frameBody(now) {
       let dy = c.yaw - P.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       P.yaw += dy * kc;
     }
-    v.g.position.set(P.x, 0, P.z);
+    v.g.position.set(P.x, deckY(P.x, P.z), P.z);
     v.g.rotation.y = P.yaw;
     v.calm = SET.get().reduceMotion;
     const spin = mine ? P.v : 0;
@@ -2745,13 +2747,14 @@ function frameBody(now) {
   const k = 1 - Math.exp(-dt * 12);
   for (const o of others.values()) {
     walkAt(o, performance.now(), o.g.position);
-    o.g.position.y += ((o.to.jy ?? 0) - o.g.position.y) * k;   // fb2 input: their hop (snapshot jy)
+    const deck = deckY(o.g.position.x, o.g.position.z, !!crew.pond?.unlocked);
+    o.g.position.y += ((o.to.jy ?? 0) + deck - o.g.position.y) * k;   // fb2 input: their hop (snapshot jy)
     if (o.launch && o.flight < BOSS.FLIGHT) {
       const u = Math.min(1,(o.flight += dt)/BOSS.FLIGHT);
       o.g.position.set(o.launch.x+(o.to.x-o.launch.x)*u, 6*u*(1-u), o.launch.z+(o.to.z-o.launch.z)*u);
     }
     o.body.rotation.y += Math.atan2(Math.sin(o.to.yaw - o.body.rotation.y), Math.cos(o.to.yaw - o.body.rotation.y)) * k;   // turn, do not snap
-    if (o.g.visible) shade.person(o.g.position.x, o.g.position.z, 0, o.helper ? 0.88 : 1, o.down > 0);
+    if (o.g.visible) shade.person(o.g.position.x, o.g.position.z, deck, o.helper ? 0.88 : 1, o.down > 0);
     const speed = Math.hypot(o.g.position.x - o.last.x, o.g.position.z - o.last.z) / Math.max(dt, 1e-3);
     o.last.x = o.g.position.x; o.last.z = o.g.position.z;
     const mode = o.down > 0 ? 'knocked' : speed > 0.4 ? (o.gearLevel === 2 ? 'carry' : 'walk') : 'idle';
@@ -2773,7 +2776,7 @@ function frameBody(now) {
   // Movement resumes from the server's landing spot. Only the view interpolates the flight.
   const flight = me.launch ? Math.min(1,(me.flight += dt)/BOSS.FLIGHT) : 1;
   fall += ((me.down > 0 && flight > .72 ? 1 : 0) - fall) * Math.min(1, dt * (me.down > 0 ? 12 : 4));
-  if (lowSigns) lowSigns.setLight(skyKNow);
+  if (lowSigns) { lowSigns.setLight(skyKNow); terrain.setLight(waterLight(skyKNow)); scuba.setLight(waterLight(skyKNow)); }
   if (pondSheen) { pondSheen.offset.x += dt * 0.012; pondSheen.offset.y += dt * 0.007; }   // the pond's ripple
   sky.follow(skyAt.set(me.x, 0, me.z));
   if (drivingNow) {

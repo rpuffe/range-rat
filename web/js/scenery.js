@@ -77,7 +77,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
   };
   const flatPlane = () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const flatCircle = (seg = 20) => new THREE.CircleGeometry(1, seg).rotateX(-Math.PI / 2);
-  const decalOpts = (f) => ({ polygonOffset: true, polygonOffsetFactor: -f, polygonOffsetUnits: -f });
+  const decalOpts = (f) => ({ polygonOffset: true, polygonOffsetFactor: -Math.min(f, 2), polygonOffsetUnits: -f });
 
   // Shared materials
   const woodDark = TEX.mat('wood', 0x6b5a45, { world: 1 });
@@ -112,7 +112,7 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     // gravel strip under the fence (broken at the entrance gap and cart gap)
     inst(flatPlane(), TEX.mat('gravel', 0xb7a98a, { world: 0.6, mode: 'top', ...decalOpts(3) }),
       FENCE_RUNS.map(([x, len]) => ({ p: [x, 0.012, FENCE.z], s: [len, 1, 1.5] })));
-    // subtle decals on the field: target greens and dark tufts (flat, y <= 0.02)
+    // subtle decals on the field: target greens (flat, y <= 0.02)
     const greens = [];
     const flagSpots = [];
     for (const { x, z, r } of MAP.FLAGS.map((f, i) => ({ ...f, r: [6, 7, 7][i] ?? 6 }))) {
@@ -123,13 +123,12 @@ export function createScenery(scene, { lowDetail = false } = {}) {
     }
     inst(flatCircle(28), TEX.mat('mow', 0xffffff, { world: 2, mode: 'top', macro: 0.3, ...decalOpts(4) }), greens);
     flags.items = []; flags.mesh = null;   // the flags themselves are terrain.js's (Dimple Creek)
-    const tufts = [];
+    // Dark tufts lay here and read as holes. Their numbers are still drawn, so the seeded scenery after this keeps its places.
     for (let i = 0; i < (lowDetail ? 14 : 28); i++) {
       const x = R(-56, 56), z = R(-180, -12);
-      if (Math.hypot(x + 12, z + 78) < 12 || creekProject(x, z).d < MAP.CREEK.HW + 1.5) continue;   // not in the pond or the creek
-      tufts.push({ p: [x, 0.017, z], s: [R(0.5, 1.2), 1, R(0.4, 0.9)], ry: R(0, 3) });
+      if (Math.hypot(x + 12, z + 78) < 12 || creekProject(x, z).d < MAP.CREEK.HW + 1.5) continue;
+      R(0, 1); R(0, 1); R(0, 1);
     }
-    inst(flatCircle(10), TEX.mat('grass', 0x4e7c2e, { world: 2, mode: 'top', macro: 0.3, ...decalOpts(4) }), tufts);
   }
 
   // ---------- 1. Range boundaries ----------

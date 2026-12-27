@@ -1328,11 +1328,13 @@ export function createScuba(scene, camera, POND, opts = {}) {
   const lookFor = (clar, wx, wz, wy) => mode === 'eva'
     ? { surface: 0x05070f, fog: 0x02030a, far: 22, near: 0.5 }
     : waterLook(clar, wx, wz, wy);
+  let light = 1;   // the evening on the unlit surface (Low only: main.js)
+  function setLight(v) { if (v !== light) { light = v; tintClar = -1; } }
   function applyTint() {
     if (Math.abs(tintClar - clarCur) < 0.004) return;
     tintClar = clarCur;
     const look = lookFor(clarCur);
-    if (waterMesh?.material?.color) waterMesh.material.color.setHex(mode === 'eva' ? look.surface : lowPondColor(clarCur));   // a blue ramp, never brown (lookrules.js)
+    if (waterMesh?.material?.color) waterMesh.material.color.setHex(mode === 'eva' ? look.surface : lowPondColor(clarCur)).multiplyScalar(light);   // a blue ramp, never brown (lookrules.js)
     surfMat.uniforms.uTint.value.setHex(look.fog);
     U.uClar.value = clarCur;
     refreshAmt();
@@ -1444,7 +1446,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
     // the original API
     setUnder, tick, dispose, group: root, trophyPos,
     // Scuba v2
-    attach, setClarity, setFound, setTreasure, plunge, surface, ping, placeCase, setMode,
+    attach, setLight, setClarity, setFound, setTreasure, plunge, surface, ping, placeCase, setMode,
     setMates, sendBag, reveal,   // round 6 #9
     caseGroup: caseG,
     get mode() { return mode; },
