@@ -1,5 +1,5 @@
-// Council round 13 #0e: THE calls-a-minute tally. One ruler for every bot (muni, mid, late11, boss, pt7c-endless), so
-// the cross-venue table compares like with like. It replaces pt8a-tap.mjs and the testers' private tallies.
+// Council round 13 #0e: THE calls-a-minute tally. One ruler for every bot (muni, mid, late11, boss), so
+// the cross-venue table compares like with like.
 //
 // A call (council-round13.md §1.4) is a moment that asks a Rat to go to a specific place, and that costs something
 // if nobody goes:

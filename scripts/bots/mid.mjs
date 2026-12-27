@@ -17,7 +17,7 @@ const DK = await import(REPO + 'web/js/deck.js');
 const L = await import(REPO + 'web/js/layout.js');
 const CD = await import(REPO + 'web/js/creekdive.js');
 const { makeClassifier } = await import('./classify.mjs');
-// council round 13 #0: the shared calls tally, the policy hooks, the shift caps, and the boss shortcut (from pt8b-mid)
+// council round 13 #0: the shared calls tally, the policy hooks, the shift caps, and the boss shortcut
 const { CallTally } = await import('./calls.mjs');
 const { loadPolicies } = await import('./policies.mjs');
 const { capCheck } = await import('./snap.mjs');
