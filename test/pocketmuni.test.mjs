@@ -142,8 +142,8 @@ test('Pocket Muni figures retain swing targets, interchangeable gear and indepen
 });
 
 test('distant golfers and lobed tree crowns keep small, finite shared meshes', () => {
-  for (const g of [treeCrown(), distantGolfer()]) {
-    assert.ok(g.index.count / 3 <= 250);
+  for (const [g, max] of [[treeCrown(), 250], [distantGolfer(), 310]]) {
+    assert.ok(g.index.count / 3 <= max, `${g.index.count / 3} triangles`);
     for (const attr of Object.values(g.attributes)) assert.ok(attr.array.every(Number.isFinite));
     g.dispose();
   }
@@ -775,6 +775,98 @@ test('a nearby customer shoulders their own bag between turns and switches to th
   update('leave');
   assert.ok(bag.visible && !club.visible);
   c.clear();
+});
+
+// Ten golfers on the mats and two on the Upper Deck, seen by a camera that looks along yaw (0: down the range).
+async function lineOf(maxFull) {
+  const { createCrowd } = await import('../web/js/crowd.js');
+  const { UPPER } = await import('../web/js/customers.js');
+  const people = await import('../web/js/people.js');
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), mats = [];
+  const c = createCrowd({ scene, people, maxFull });
+  for (let i = 0; i < 10; i++) mats[i] = { cust: i + 1, st: 'playing', t0: -9, look: i };
+  for (const k of [2, 3]) mats[UPPER.FROM + k] = { cust: 90 + k, st: 'playing', t0: -9, look: k };
+  c.sync(mats, 1);
+  const body = new THREE.Group(); body.add(camera);
+  const rig = (x, z) => body.position.set(x, 0, z);
+  const full = () => { const l = []; c.each(f => { if (f.full) l.push(f.cust); }); return l.sort((a, b) => a - b); };
+  const look = (x, y, z, yaw, secs = 1.2) => { camera.position.set(x, y, z); camera.rotation.y = yaw; for (let t = 0; t < secs; t += 0.05) c.update(0.05, camera); return full(); };
+  return { c, look, full, scene, rig };
+}
+
+test('the full golfers are the ones I can see: my level, ahead of me, and steady as I move and turn', async () => {
+  const { c, look, full } = await lineOf(4);
+  const under = look(0, 1.65, 7, 0);
+  assert.equal(under.length, 4);
+  assert.ok(under.every(id => id < 90), 'nobody on the deck overhead: ' + under);
+  assert.ok(look(0, 4.65, 5, 0).some(id => id >= 90), 'up on the deck, the golfers beside me');
+  look(0, 1.65, 7, 0);
+  assert.deepEqual(look(1.5, 1.65, 7, 0.4), look(0, 1.65, 7, -0.4), 'a step and a glance change nobody');
+  // A quick turn swaps one figure a pass, never four in one frame.
+  look(0, 1.65, -2, Math.PI / 2);
+  let was = full(), now;
+  for (let i = 0; i < 40; i++, was = now) { now = look(0, 1.65, -2, -Math.PI / 2, 0.05); assert.ok(now.filter(id => !was.includes(id)).length <= 1, `${was} > ${now}`); }
+  // Between two groups of golfers, the ones I face win.
+  const west = look(0, 1.65, -2, Math.PI / 2), east = look(0, 1.65, -2, -Math.PI / 2);
+  assert.ok(west.filter(id => id > 6 && id < 90).length === 0 && Math.min(...east) >= 5, `${west} | ${east}`);
+  c.clear();
+});
+
+test('in a headset the golfers beside me count, not the ones beside the middle of the range', async () => {
+  const { c, look, rig } = await lineOf(4), flat = look(-12, 1.65, 7, 0);
+  rig(-12, 7);   // the headset moves the rig; its camera only holds the head
+  assert.deepEqual(look(0, 1.65, 0, 0), flat);
+  c.clear();
+});
+
+// Some part of this person is painted this colour.
+const wears = (person, colour) => {
+  let hit = false;
+  person.root.traverse(o => { const a = o.geometry?.attributes.color; for (let i = 0; a && !hit && i < a.count; i++) hit = Math.hypot(a.getX(i) - colour.r, a.getY(i) - colour.g, a.getZ(i) - colour.b) < 1e-3; });
+  return hit;
+};
+
+test('a simple golfer lets go of the club and turns for a bit', async () => {
+  const { c, look, scene } = await lineOf(0);
+  look(0, 1.65, 7, 0, 1);
+  c.setBits(() => ({ mode: 'photo', k: 0, yaw: Math.PI, lean: 0, roll: 0, hop: 0, speed: 0 }));
+  look(0, 1.65, 7, 0, 1);
+  const m = scene.getObjectByName('crowd-lites'), at = new THREE.Matrix4(), f = new THREE.Vector3(0, 0, -1);
+  m.getMatrixAt(0, at); f.transformDirection(at);
+  let yaw; c.each(q => { if (q.cust === 1) yaw = q.yaw; });
+  assert.equal(m.geometry.attributes.aPose.getX(0), 0, 'hands free');
+  assert.ok(f.distanceTo(new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw))) < 1e-6, 'facing right round, not side-on');
+  c.clear();
+});
+
+test('a simple golfer holds a club only on the mat, and wears the colours of their full figure', async () => {
+  const { c, look, scene } = await lineOf(0);
+  look(0, 1.65, 7, 0, 1);
+  const m = scene.getObjectByName('crowd-lites'), pose = m.geometry.attributes.aPose;
+  assert.equal(m.count, 12);
+  assert.equal(pose.getX(0), 1, 'addressing the ball');
+  const shirt = new THREE.Color().fromArray(m.instanceColor.array, 3);
+  const { buildPerson } = await import('../web/js/people.js');
+  assert.ok(wears(buildPerson({ seed: 'c1', pocket: true }), shirt), 'the shirt of customer 1');
+  assert.ok(!wears(buildPerson({ seed: 'c1', pocket: true }), new THREE.Color(0x123456)));
+  c.onMatShot(0); look(0, 1.65, 7, 0, 0.12);
+  assert.ok(pose.getY(0) > 1, 'the club goes back');
+  look(0, 1.65, 7, 0, 1.2);
+  assert.equal(pose.getY(0), 0, 'and comes to rest');
+  c.sync([{ cust: 1, st: 'leave', t0: 2, look: 0 }], 3); look(0, 1.65, 7, 0, 1);
+  assert.equal(pose.getX(0), 0, 'no club on the walk out');
+  c.clear();
+});
+
+test("the finale's regulars swing on every mat whatever the server says, then go home", async () => {
+  const { c, look, scene } = await lineOf(0);
+  c.stage(10); c.sync([], 50); look(0, 1.65, -10, 0, 1);
+  assert.equal(c.size, 10);
+  const pose = scene.getObjectByName('crowd-lites').geometry.attributes.aPose, swung = new Set();
+  for (let t = 0; t < 8; t += 0.05) { look(0, 1.65, -10, 0, 0.05); for (let i = 0; i < 10; i++) if (Math.abs(pose.getY(i)) > 1) swung.add(i); }
+  assert.equal(swung.size, 10, 'everyone swings');
+  c.stage(0); c.sync([], 60);
+  assert.equal(c.size, 0);
 });
 
 const { gateGeometry, houseGeometry, deckCrown, valance, replaceShape, liveries } = await import('../web/js/venueart.js');

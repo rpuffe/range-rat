@@ -21,6 +21,7 @@ import { createGiants } from './giants.js';                                     
 import { GIANT, homeSpot } from './giantrules.js';
 import { createFinale } from './finale.js';                                     // fb4-finale: the cinematic before the $∞ flash
 import { finaleShots } from './finalerules.js';
+import { buildPerson, animatePerson, releasePerson } from './people.js';
 import { createCCTV } from './cctv.js';
 import { createHuddleRing, createGatherBeacon, roar } from './huddle.js';                          // round 6 #5: the huddle beat
 import { HUDDLE, ringSlots, garyRingSlots, sweepNow, lastBucketLine } from './huddlerules.js';
@@ -36,6 +37,8 @@ import { endCardOnRejoin } from './dayend.js';   // hotfix: the end card on a re
 import { newReveal, revealStep, revealStory as revealStoryOf, cueReady as cueReadyOf } from './revealclock.js';   // council round 13 #7b: one clock
 import { createFlyview } from './flyview.js';   // fb4 story: the arrival flyover
 import { flyOk } from './flyover.js';
+
+const OWNERS = { GAP: 0.8, OUT: 1.4 };   // m between the Rats in the finale's line-up, and out from the return
 
 export function setupRound2(ctx) {
   const { scene, camera, $, toast, board, SFX, nameOf, me } = ctx;
@@ -140,11 +143,37 @@ export function setupRound2(ctx) {
     const shots = finaleShots({ up: c.up ?? {}, w: { venue: c.venue ?? 5, endless: true, nMats: c.nMats ?? 10, pondOpen: !!c.pond?.unlocked },
       helpers: c.helpers ?? [] });
     return finale.play(shots, { onShot: s => {
+      lineUp(s.id === 'rats');
+      if (s.id === 'crowd') ctx.crowd?.stage(c.nMats ?? 10);
       if (s.id === 'deed') { ctx.arch?.(VENUE_RULES[5]?.name,5); setTimeout(() => { repaintSign(6); SFX.cash?.(10); }, 1800); }   // the arch flips to Range Rats LLC
       if (s.id === 'rats' || s.id === 'gold') { ending.crack(null); oneOpen = false; }   // Ball No. 1 whole again, home on the return
       if (s.id === 'gold') SFX.bell?.(523.25);
-    } });
+    } }).finally(() => { lineUp(false); ctx.crowd?.stage(0); });
   }
+  // The owners' shot: the crew in a row in front of the return, this screen's own Rat too. Whoever really stands about
+  // there (the hired help, mates who wandered off) is out of the picture until the cut.
+  let owners = null;
+  const mates = () => ctx.others?.values() ?? [];
+  function lineUp(on) {
+    if (on === !!owners) return;
+    if (on) {
+      const rats = (crew()?.players ?? []).filter(p => p.online);
+      owners = rats.map((p, i) => {
+        const rat = buildPerson(ctx.workerLook(p));
+        rat.setHardHat(!!crew().up?.hardhat);
+        rat.root.position.set(SIM.STAND.x + (i - (rats.length - 1) / 2) * OWNERS.GAP, 0, SIM.STAND.z - OWNERS.OUT);
+        scene.add(rat.root);
+        return rat;
+      });
+      for (const o of mates()) o.offstage = o.g.visible;
+      clearStage();
+    } else {
+      for (const rat of owners) { scene.remove(rat.root); releasePerson(rat); }
+      owners = null;
+      for (const o of mates()) o.g.visible = o.offstage ?? o.g.visible;
+    }
+  }
+  function clearStage() { for (const o of mates()) o.g.visible = false; }
   function bankEnd() {
     if (!bank) return;
     bank.timers.forEach(clearTimeout);
@@ -253,6 +282,7 @@ export function setupRound2(ctx) {
 
   // ---- snapshot ---------------------------------------------------------------------
   function onSnapshot(s) {
+    if (owners) clearStage();   // main.js has just shown them again
     lbAt = now();                     // the huddle sweep runs on locally from here (sweepNow)
     if (s.venue !== venueShown || !!s.endless !== endlessShown) {
       if (!reveal) {                  // a reveal flips the sign mid-sequence instead
@@ -542,6 +572,7 @@ export function setupRound2(ctx) {
     tickHush();   // council round 12 #3b
     if (shake.lengthSq() > 0) camera.position.add(shake);
     if (reveal) tickReveal();
+    if (owners) owners.forEach((rat, i) => animatePerson(rat, dt, { mode: ctx.settings?.()?.reduceMotion || (finale.t + i * 0.9) % 3.6 > 2.1 ? 'idle' : 'cheer' }));
     finale.tick(dt);   // fb4-finale: the cinematic drives the camera while it plays
     fly.tick(dt);   // fb4 story: after the reveal (an arrival's first card waits for it to let go: cue 'fly')
     if (cctv.isOn) {

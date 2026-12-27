@@ -59,7 +59,7 @@ test('fb4 answers: R3 / V for the knife, Y / Q swap collection and the washer, r
 
 test('hints are generated from the table, for both devices', () => {
   assert.match(titleHint('pad'), /Ⓐ jump/); assert.match(titleHint('key'), /Space jump/);
-  assert.match(storeHint('pad'), /D-pad ↑/); assert.match(storeHint('key'), /Tab store/);
+  assert.match(storeHint('pad'), /D-pad ↑/); assert.match(storeHint('key'), /Tab shop/);
   assert.match(hintHtml('jump'), /<span class="kb">Space<\/span><span class="gp">Ⓐ<\/span>/);
   assert.match(HINTS.cart.pad, /Ⓧ gets in/); assert.match(HINTS.cart.kb, /E gets in/);
   assert.match(HINTS.wand.pad, /Ⓧ/); assert.match(HINTS.wand.kb, /\bE\b/);   // fb4 controls: the station is Interact

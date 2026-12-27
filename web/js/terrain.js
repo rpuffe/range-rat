@@ -12,13 +12,14 @@
 import * as THREE_NS from 'three';
 import { SIGN_BY_ID, yawOf, tagSign } from './signs.js';
 import { LOW_WATER } from './lookrules.js';
-import { MAP, creekPoint, creekLength, inPondArea } from './map.js';
+import { MAP, creekPoint, creekLength, creekProject, inPondArea } from './map.js';
 import { CREEK_DIVE } from './dive.js';
 import { crossingMarkers, MARKER, MOWER_SHED_BOX, caveMarkers } from './wayfinding.js';   // map review R2, R3, R11: baked into the bridges, the props and the wet rails
 import * as TEX from './textures.js';   // the shared textures (preloaded behind the title card)
 import { mergeParts } from './boxmerge.js';
 import { TARGET, poleParts, pennantGeometry, buildBullseyes } from './targetkit.js';
 import { buildCreekDressing } from './creekkit.js';
+import { fieldParts } from './fieldkit.js';
 import { standParts, twoFaces, paintPond, FACE_OFFSET } from './signkit.js';
 
 const TAU = Math.PI * 2;
@@ -82,7 +83,8 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   // ---- the creek ribbon -------------------------------------------------------------------------------------
   // A strip along a branch's centreline, offset by hw each side. Tangents are averaged at the joints so it bends
   // without gaps; uv.v runs with distance (4 m a repeat) for the flowing-water texture.
-  function ribbon(hw, y, colorFn) {
+  // `strips` cuts it into bands side by side: [left, right] edges as shares of hw, coloured by colorFn's last argument.
+  function ribbon(hw, y, colorFn, strips = [[1, -1]], sway = 0) {
     const pos = [], uv = [], col = [], idx = [];
     for (const branch of ['in', 'out']) {
       const len = creekLength(branch), base = pos.length / 3;
@@ -97,10 +99,11 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
         let tx = a.dx + b.dx, tz = a.dz + b.dz; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
         const nx = -tz, nz = tx, miter = 1 / Math.max(0.55, Math.abs(nx * -p.dz + nz * p.dx));
         const w = hw * Math.min(1.6, miter);
-        pos.push(p.x + nx * w, y, p.z + nz * w, p.x - nx * w, y, p.z - nz * w);
-        uv.push(0, s / 4, 1, s / 4);
-        const c = colorFn(s, k, branch); col.push(c.r, c.g, c.b, c.r, c.g, c.b);
-        if (k > 0) { const i0 = base + (k - 1) * 2; idx.push(i0, i0 + 2, i0 + 1, i0 + 1, i0 + 2, i0 + 3); }
+        strips.forEach((edges, j) => {
+          const c = colorFn(s, k, branch, j);
+          for (const e of edges) { const o = w * (Math.abs(e) < 1 ? e + sway * Math.sin(s * 0.7) : e); pos.push(p.x + nx * o, y, p.z + nz * o); uv.push((1 - e) / 2, s / 4); col.push(c.r, c.g, c.b); }
+          if (k > 0) { const i1 = base + (k * strips.length + j) * 2, i0 = i1 - strips.length * 2; idx.push(i0, i1, i0 + 1, i0 + 1, i1, i1 + 1); }
+        });
       });
     }
     const g = new THREE.BufferGeometry();
@@ -122,25 +125,23 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   root.add(bank);
   root.add(buildCreekDressing(low));   // stones on the banks, reeds, the foot plank's boards: one mesh (creekkit.js)
 
-  // the dry bed: gravel, mottled along its length
-  const gravel = new THREE.Mesh(ribbon(HW, 0.03, (s, k) => tint(0xaea288, 0.86 + 0.14 * (((k * 5) % 4) / 3))), TEX.mat('stones', 0xffffff, { world: 0.9, mode: 'top', bump: 1, vertexColors: true, ...decal(3) }));
-  gravel.name = 'creek-gravel'; gravel.frustumCulled = false;
-  dry.add(gravel);
-  // pebbles and a few bigger cobbles, merged
+  // the dry bed: flat sand, with a few chunky stones lying in it
   {
-    const b = new Bake(), geo = new THREE.IcosahedronGeometry(1, 0);
-    const greys = [0x8d8678, 0x9b9484, 0x7c766a, 0xb0a894, 0x6f6a60];
+    const parts = [{ g: ribbon(HW, 0.03, (s, k, b, j) => tint(j === 1 ? 0xcfae74 : 0xe8d29c, 0.96 + 0.04 * (((k * 5) % 4) / 3)), [[1, 0.45], [0.45, -0.4], [-0.4, -1]], 0.18) }];
+    const hues = [0xdccfb6, 0xc4b698, 0xa9a08c, 0xe9dfc9, 0x9a917f];
     for (const branch of ['in', 'out']) {
       const len = creekLength(branch);
       for (let i = 0; i < 70; i++) {
         const s = R(0, len), p = creekPoint(branch, s), off = R(-1, 1) * (HW - 0.2);
         const x = p.x - p.dz * off, z = p.z + p.dx * off;
         if (inPondArea(x, z, 0.8)) continue;
-        const r = R(0.07, 0.22);
-        b.add(geo, greys[(rnd() * greys.length) | 0], [x, 0.04 + r * 0.25, z], [R(0, 3), R(0, TAU), R(0, 3)], [r, r * 0.55, r * R(0.8, 1.3)]);
+        const r = R(0.07, 0.22), color = hues[(rnd() * hues.length) | 0], rx = R(0, 3) * 0.1, ry = R(0, TAU), rz = R(0, 3) * 0.1, wide = R(0.8, 1.3);
+        // Every stone still draws its numbers, so the seeded scenery after this keeps its places.
+        if (i % 3 === 0) parts.push({ g: new THREE.IcosahedronGeometry(1, 0).scale(r + 0.14, 0.05 + r * 0.45, (r + 0.14) * wide), color, x, y: 0.05, z, rx, ry, rz });
       }
     }
-    const m = b.build(); m.name = 'creek-pebbles'; dry.add(m);
+    const bed = new THREE.Mesh(mergeParts(parts), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...decal(3) }));
+    bed.name = 'creek-bed'; bed.frustumCulled = false; dry.add(bed);
   }
 
   // the running water: a streaky texture scrolled along the flow at the creek's own DRIFT speed
@@ -203,9 +204,13 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
     trench.name = 'creek-trench'; trench.frustumCulled = false;
     wet.add(trench);
   }
-  // foam where the inflow meets the pond: a pale ring on the Delta, the diver's pile
+  // foam where the inflow meets the pond: a pale ring on the Delta, the diver's pile, drawn on the water and not the banks
   {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(MAP.DELTA.r - 0.25, MAP.DELTA.r, 28).rotateX(-Math.PI / 2),
+    const { x, z, r } = MAP.DELTA, g = new THREE.RingGeometry(r - 0.25, r, 40).rotateX(-Math.PI / 2), P = g.attributes.position;
+    const onWater = i => { const px = P.getX(i) + x, pz = P.getZ(i) + z; return Math.hypot(px - MAP.POND.x, pz - MAP.POND.z) < MAP.POND.r - 0.1 || creekProject(px, pz).d < HW - 0.05; };
+    const ix = [...g.index.array], keep = []; for (let i = 0; i < ix.length; i += 3) if (ix.slice(i, i + 3).every(onWater)) keep.push(...ix.slice(i, i + 3));
+    g.setIndex(keep);
+    const ring = new THREE.Mesh(g,
       new THREE.MeshBasicMaterial({ color: 0xeaf6fa, transparent: true, opacity: 0.4, depthWrite: false, ...decal(6) }));
     ring.position.set(MAP.DELTA.x, 0.07, MAP.DELTA.z); ring.name = 'delta-ring';
     wet.add(ring);
@@ -302,58 +307,26 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   const rd = railsDry.build(); rd.name = 'rails-dry'; dry.add(rd);
   const rw = railsWet.build(); rw.name = 'rails-wet'; wet.add(rw);
 
-  // ---- Dimples Rock, in its necktie; the Old Tractor ---------------------------------------------------------------
-  const props = new Bake();
-  {
-    const o = MAP.ROCKS[0];
-    const g = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), p = g.attributes.position;
-    const h = (x, y, z) => { const v = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return v - Math.floor(v); };
-    for (let i = 0; i < p.count; i++) { const k = 1 + (h(p.getX(i), p.getY(i), p.getZ(i)) - 0.5) * 0.14; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); }
-    g.computeVertexNormals();
-    props.add(g, 0x8d8f8b, [o.x, o.h * 0.45, o.z], [0, 0.6, 0], [o.r, o.h * 0.55, o.r]);
-    props.add(g, 0x9c9e99, [o.x - 0.7, o.h * 0.3, o.z - 0.6], [0, 1.9, 0], [o.r * 0.55, o.h * 0.4, o.r * 0.55]);   // a smaller lump, so it isn't an egg
-    // the 1962 promotional necktie, facing the mats (+z)
-    const tz = o.z + o.r * 0.9;
-    props.box(0.34, 0.3, 0.2, 0xb3262b, [o.x, 1.62, tz - 0.05], [0.25, 0, 0]);          // knot
-    props.box(0.46, 1.15, 0.12, 0xc4372c, [o.x, 0.95, tz + 0.04], [0.14, 0, 0]);         // blade
-    props.box(0.46, 0.14, 0.13, 0xf2efe6, [o.x, 0.78, tz + 0.06], [0.14, 0, 0]);         // a stripe
-    props.add(new THREE.ConeGeometry(0.23, 0.28, 3), 0xc4372c, [o.x, 0.3, tz + 0.11], [Math.PI + 0.14, 0, 0], [1, 1, 0.5]);   // the point
-  }
-  {
-    const t = MAP.BOXES[0], X = t.x, Z = t.z;
-    const green = 0x56784a, rust = 0x8a5a38, dark = 0x2b2b2b, glass = 0x7fa6b4;
-    // faces +x (toward the field's middle); 3.2 x 1.8 footprint, 2 m to the roof
-    props.box(2.5, 0.45, 0.8, rust, [X + 0.1, 0.8, Z]);
-    props.box(1.2, 0.7, 0.85, green, [X + 0.95, 1.3, Z]);
-    props.box(0.5, 0.5, 0.7, rust, [X + 1.35, 0.98, Z]);                                // grille
-    props.box(1.05, 1.0, 1.0, green, [X - 0.7, 1.6, Z]);
-    props.box(0.9, 0.55, 1.02, glass, [X - 0.7, 1.7, Z]);
-    props.box(1.25, 0.08, 1.25, rust, [X - 0.7, 2.1, Z]);                               // roof, a hair over 2 m
-    for (const sz of [-1, 1]) {
-      props.cyl(0.82, 0.82, 0.32, 10, dark, [X - 0.85, 0.82, Z + sz * 0.72], [Math.PI / 2, 0, 0]);
-      props.cyl(0.4, 0.4, 0.33, 8, 0x6a6a64, [X - 0.85, 0.82, Z + sz * 0.72], [Math.PI / 2, 0, 0]);   // hub
-      props.cyl(0.45, 0.45, 0.24, 8, dark, [X + 1.1, 0.46, Z + sz * 0.7], [Math.PI / 2, 0, 0]);
-    }
-    props.cyl(0.05, 0.05, 0.75, 5, 0x44403a, [X + 1.0, 2.0, Z + 0.3]);                 // exhaust
-    props.box(1.0, 0.04, 0.5, 0x5f7f50, [X - 0.7, 0.66, Z], null);                      // a sagging mudguard line, mostly
-  }
+  // ---- Dimples Rock, in its necktie; the Old Tractor (fieldkit.js); MOW-E's shed: one mesh ---------------------------
+  const props = fieldParts(low);
   {
     // Map review R3 (wayfinding.js MOWER_SHED_BOX): MOW-E's shed, open to the east, where mower.js hangs its rattling
     // door. Walls, a roof with an overhang, a concrete floor, and a hazard stripe over the doorway. Baked here.
     const S = MOWER_SHED_BOX, D = S.DOOR, cx = (S.x0 + S.x1) / 2, cz = (S.z0 + S.z1) / 2, W = S.x1 - S.x0, L = S.z1 - S.z0, T = 0.15;
+    const box = (w, h, d, color, [x, y, z], [rx, ry, rz] = [0, 0, 0]) => props.push({ w, h, d, color, x, y, z, rx, ry, rz });
     const wall = 0x6f7f6a, trim = 0xe8e2d0, roof = 0x8a5a38;
     const dz0 = MAP.MOWER_SHED.z - D.W / 2, dz1 = MAP.MOWER_SHED.z + D.W / 2;
-    props.box(W + 0.4, 0.08, L + 0.4, 0x8d8f96, [cx, 0.04, cz]);                                   // the floor slab
-    props.box(T, S.H, L, wall, [S.x0 + T / 2, S.H / 2, cz]);                                      // the back wall (west)
-    for (const z of [S.z0 + T / 2, S.z1 - T / 2]) props.box(W, S.H, T, wall, [cx, S.H / 2, z]);  // the side walls
-    props.box(T, S.H, dz0 - S.z0, wall, [S.x1 - T / 2, S.H / 2, (S.z0 + dz0) / 2]);              // the front, either side of the door
-    props.box(T, S.H, S.z1 - dz1, wall, [S.x1 - T / 2, S.H / 2, (dz1 + S.z1) / 2]);
-    props.box(T, S.H - D.H, D.W, wall, [S.x1 - T / 2, (S.H + D.H) / 2, MAP.MOWER_SHED.z]);       // over the door
-    for (let i = 0; i < 6; i++) props.box(0.04, 0.22, D.W / 6, i % 2 ? 0x1c1a18 : 0xf2c230, [S.x1 + 0.03, D.H + 0.14, dz0 + D.W / 6 * (i + 0.5)]);
-    for (const z of [dz0, dz1]) props.box(0.12, D.H, 0.12, trim, [S.x1 + 0.02, D.H / 2, z]);      // the door posts
-    props.box(W + 0.8, 0.12, L + 0.8, roof, [cx, S.H + 0.06, cz], [0, 0, -0.08]);                 // the roof, falling to the east
+    box(W + 0.4, 0.08, L + 0.4, 0x8d8f96, [cx, 0.04, cz]);                                   // the floor slab
+    box(T, S.H, L, wall, [S.x0 + T / 2, S.H / 2, cz]);                                      // the back wall (west)
+    for (const z of [S.z0 + T / 2, S.z1 - T / 2]) box(W, S.H, T, wall, [cx, S.H / 2, z]);  // the side walls
+    box(T, S.H, dz0 - S.z0, wall, [S.x1 - T / 2, S.H / 2, (S.z0 + dz0) / 2]);              // the front, either side of the door
+    box(T, S.H, S.z1 - dz1, wall, [S.x1 - T / 2, S.H / 2, (dz1 + S.z1) / 2]);
+    box(T, S.H - D.H, D.W, wall, [S.x1 - T / 2, (S.H + D.H) / 2, MAP.MOWER_SHED.z]);       // over the door
+    for (let i = 0; i < 6; i++) box(0.04, 0.22, D.W / 6, i % 2 ? 0x1c1a18 : 0xf2c230, [S.x1 + 0.03, D.H + 0.14, dz0 + D.W / 6 * (i + 0.5)]);
+    for (const z of [dz0, dz1]) box(0.12, D.H, 0.12, trim, [S.x1 + 0.02, D.H / 2, z]);      // the door posts
+    box(W + 0.8, 0.12, L + 0.8, roof, [cx, S.H + 0.06, cz], [0, 0, -0.08]);                 // the roof, falling to the east
   }
-  const propMesh = props.build(); propMesh.name = 'rock-and-tractor'; root.add(propMesh);
+  const propMesh = new THREE.Mesh(mergeParts(props), new THREE.MeshLambertMaterial({ vertexColors: true })); propMesh.frustumCulled = false; propMesh.name = 'rock-and-tractor'; root.add(propMesh);
 
   // ---- the three flags (targetkit.js): striped 6 m poles, pennants that flutter, a bullseye painted on each green --
   const FLAG_COL = TARGET.COL;

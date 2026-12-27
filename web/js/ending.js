@@ -181,16 +181,17 @@ export function createEnding({ scene, root, camera }) {
     const players = stats.players ?? [];
     cardEl = document.createElement('div');
     cardEl.id = 'endcard'; cardEl.className = 'card';
+    const n = v => Math.round(v ?? 0).toLocaleString('en-US'), many = (v, w) => `${n(v)} ${w}${Math.round(v ?? 0) === 1 ? '' : 's'}`;
     const lines = players.map(p => `<div class="rat" style="color:${safeColor(p.color)}"><b>${esc(p.name)}</b>
-      <span>${p.banked ?? 0} ball${p.banked === 1 ? '' : 's'} · $${Math.round(p.cash ?? 0).toLocaleString('en-US')} · ${p.knockdowns ?? 0} knockdowns</span></div>`).join('');
+      <span>${many(p.banked, 'ball')} · $${n(p.cash)} · ${many(p.knockdowns, 'knockdown')}</span></div>`).join('');
     cardEl.innerHTML = `<div class="sheet">
       <h1>Site 12 is yours</h1>
       <div class="sig">Range Rats, a final report for Fairway Holdings International</div>
       ${lines}
-      <div class="tot"><span>Days worked</span><b>${stats.days ?? 0}</b></div>
-      <div class="tot"><span>Balls banked</span><b>${stats.banked ?? 0}</b></div>
-      <div class="tot"><span>Commendations</span><b>${stats.commendations ?? 0}</b></div>
-      <div class="tot"><span>Daily targets hit</span><b>${stats.quotas ?? 0}</b></div>
+      <div class="tot"><span>Days worked</span><b>${n(stats.days)}</b></div>
+      <div class="tot"><span>Balls banked</span><b>${n(stats.banked)}</b></div>
+      <div class="tot"><span>Commendations</span><b>${n(stats.commendations)}</b></div>
+      <div class="tot"><span>Daily targets hit</span><b>${n(stats.quotas)}</b></div>
       <div class="zero">Balls Outstanding: 0.</div>
     </div>
     <div class="row"><button type="button" id="clock-in">Clock in tomorrow</button></div>`;

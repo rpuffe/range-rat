@@ -3,8 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='8' cy='8' r='6' fill='%238a7f8c'/%3E%3Ccircle cx='24' cy='8' r='6' fill='%238a7f8c'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23f3a6a0'/%3E%3Ccircle cx='24' cy='8' r='3' fill='%23f3a6a0'/%3E%3Ccircle cx='16' cy='18' r='12' fill='%23a59aa8'/%3E%3Ccircle cx='11' cy='16' r='2' fill='%231e1c38'/%3E%3Ccircle cx='21' cy='16' r='2' fill='%231e1c38'/%3E%3Ccircle cx='16' cy='23' r='4' fill='%23fff8ec'/%3E%3C/svg%3E">
 <title>Range Rat</title>
+<meta name="description" content="Run a run-down driving range with your friends. Pick up the balls, hose the mud, survive the mower. Free in the browser, no install.">
+<meta name="theme-color" content="#1e1c38">
+<meta property="og:title" content="Range Rat">
+<meta property="og:description" content="Run a run-down driving range with your friends. Pick up the balls, hose the mud, survive the mower.">
+<meta property="og:type" content="website">
 <style>
   :root { --ink: #fff8ec; --dim: #e8d6bd; --panel: rgba(28, 22, 40, 0.82); --accent: #ffb347; --bad: #ff8a7a; --good: #6fcf7c; --gold: #ffd34a;
     --safe-x: 5vw; --safe-y: 5vh; --hud-x: max(16px, 3vw); --hud-y: max(16px, 3vh); }   /* design/ui-style.md: the colours and the TV safe area */
@@ -50,6 +55,7 @@
   #hud .top > span:not(:empty) { background: #103d38; border-radius: 0.55em; padding: 0 0.55em;
     font-weight: 800; font-variant-numeric: tabular-nums; text-shadow: none; box-shadow: 0 0.11em #092b29; }
   #cash { color: #ffda61; }
+  #hud .top #cash-pop { position: absolute; left: 0; top: 0; color: #ffd54a; font-weight: 800; white-space: nowrap; z-index: 1; }
   #pocket { letter-spacing: 0.055em; position: relative; }
   #pocket[data-guard]::after {
     content: attr(data-guard); position: absolute; top: calc(100% + 0.45em); left: 50%; transform: translateX(-50%);
@@ -87,7 +93,7 @@
   #report > .split > :empty { display: none; }
   #report > .split .sheet, #report-extra .ledger, #report-extra .promo, #report #recap-panel .sheet { min-width: 0; width: auto; }
   #report > .keys:not(.crew-save) { display: none; }   /* "Anyone can buy…": the shop and Ready say it; one footer line */
-  body.report-open #hud > :not(#net) { display: none; }   /* the report shows the bank; the HUD's numbers sat over it */
+  body.report-open #hud > * { display: none; }   /* the report shows the bank; the HUD's numbers sat over it */
   #report > .row { flex: none; padding: 0.2em 0; }   /* Next shift always on screen */
   #report > .keys, #report > #fee-head { flex: none; }
   #crewline small { color: var(--dim); font-weight: 500; }
@@ -110,7 +116,14 @@
   #prompt.driving:not(:empty) { width: fit-content; max-width: 65vw; margin: auto; padding: 0.22em 0.8em;
     background: #103d38; border-radius: 0.55em; }
   #prompt { position: absolute; left: 0; right: 0; top: 58%; text-align: center; text-shadow: 0 0.06em 0.25em #000c; }
-  #net { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; color: var(--bad); text-shadow: 0 0.06em 0.25em #000c; }
+  /* Outside #hud on purpose: the lobby hides the HUD, and a dropped connection has to show there too. Over every card. */
+  #net { position: fixed; z-index: 95; left: 50%; bottom: 4%; transform: translateX(-50%); padding: 0.3em 1.1em; border-radius: 1em; background: #5c1f24; color: var(--ink); font-weight: 700; white-space: nowrap; pointer-events: none; }
+  #net:empty { display: none; }
+  /* What is under an open menu would show through its scrim: the same words twice, slightly offset. */
+  body:has(#pause:not(.hidden), #settings:not(.hidden), #controls:not(.hidden), #market:not(.hidden), #drinks:not(.hidden)) :is(#jobs, #pa-card, #lobby),
+  body:has(#endcard) #lobby, body.cine-on :is(#jobs, #spraycount, #cash, #value) { visibility: hidden; }
+  body:has(#flyover.on) #hud { visibility: hidden; }
+  .logo { margin: 0 auto; line-height: 0; } .logo svg { width: min(7.6em, 62vw); height: auto; filter: drop-shadow(0 0.08em 0.12em #0007); }
   #toast { position: fixed; z-index: 90; left: 50%; bottom: 12%; transform: translate(-50%, 1em); opacity: 0; transition: 0.25s;
     background: var(--panel); padding: 0.4em 1em; border-radius: 0.6em; pointer-events: none; text-align: center; max-width: calc(100vw - 32px); }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -165,7 +178,7 @@
   .shop-tabs .tab i.goal { color: var(--gold); } .shop-tabs .tab.on i.goal { color: #7a4b00; }
   .shop-tabs .bump { font-size: 0.85em; font-weight: 800; color: var(--ink); border: 2px solid rgba(255, 248, 236, 0.4); border-radius: 0.4em; padding: 0.05em 0.4em; }
   .shop-tabs .pageno { margin-left: auto; color: var(--dim); font-size: 0.85em; white-space: nowrap; }
-  .shop-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; }
+  .shop-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; padding: 0.3em; margin: -0.3em; }   /* room for the focus ring */
   .shop-grid { flex: 1; display: grid; gap: 0.6em; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 3), minmax(0, 1fr)); min-height: 0; }
   .tile { display: flex; flex-direction: column; gap: 0.15em; text-align: left; padding: 0.5em 0.75em; border-radius: 0.6em; min-height: 0; overflow: hidden;
     background: rgba(255, 248, 236, 0.07); color: var(--ink); border: 2px solid transparent; font-weight: 600; }
@@ -177,13 +190,13 @@
   .tile .t-goal { color: var(--gold); font-size: 0.8em; font-weight: 800; white-space: nowrap; }
   .tile .t-next { font-size: 0.85em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile .t-lv { margin-left: 0.5em; color: var(--dim); font-weight: 500; }
-  .tile .t-desc { font-size: 0.85em; color: var(--dim); font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .tile .t-desc { font-size: 0.85em; color: var(--dim); font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
   .tile.s-buy { background: rgba(255, 179, 71, 0.16); }
   .tile.s-poor .t-price { color: var(--dim); }
   .tile.s-locked { opacity: 0.6; }
   .tile:focus, .tile:focus-visible { outline: 0.18em solid var(--ink); outline-offset: 0.1em; border-color: var(--accent); }
   .owned { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--olines, 10), minmax(0, 1fr));
-    grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); column-gap: 1.2em; align-content: start; }
+    grid-auto-columns: minmax(0, 1fr); column-gap: 1.2em; align-content: start; }   /* only as many columns as there are, sharing the width */
   .owned li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.5em; align-self: center; }
   .owned li span { color: var(--dim); font-weight: 500; }
   .owned li i { font-style: normal; color: var(--dim); font-size: 0.85em; margin-left: 0.3em; }
@@ -267,7 +280,22 @@
 <canvas id="c" tabindex="-1" aria-label="The driving range, first-person view"></canvas>
 
 <div id="title" class="card">
-  <h1>Range Rat</h1>
+  <h1 class="logo" aria-label="Range Rat"><svg viewBox="0 0 640 256" aria-hidden="true">
+    <g stroke="#123f36" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="254" cy="44" r="36" fill="#8d8390"/><circle cx="386" cy="44" r="36" fill="#8d8390"/>
+      <circle cx="254" cy="45" r="21" fill="#f3a6a0" stroke="none"/><circle cx="386" cy="45" r="21" fill="#f3a6a0" stroke="none"/>
+      <rect x="22" y="112" width="596" height="132" rx="26" fill="#1d7560"/>
+      <rect x="40" y="128" width="560" height="100" rx="14" fill="#fff3d6" stroke-width="5"/>
+      <path d="M264 62 C270 30 294 18 320 18 C346 18 370 30 376 62 C378 84 344 126 320 126 C296 126 262 84 264 62 Z" fill="#8d8390"/>
+      <path d="M311 122 H329 V141 H311 Z M320 124 V140" fill="#fffdf4" stroke-width="4"/>
+      <path d="M292 98 L236 88 M294 106 L240 108 M348 98 L404 88 M346 106 L400 108" fill="none" stroke-width="4"/>
+      <ellipse cx="320" cy="112" rx="13" ry="10" fill="#f07f86" stroke-width="5"/>
+    </g>
+    <circle cx="297" cy="64" r="9" fill="#1e1c38"/><circle cx="343" cy="64" r="9" fill="#1e1c38"/>
+    <circle cx="300" cy="61" r="3" fill="#fff"/><circle cx="346" cy="61" r="3" fill="#fff"/>
+    <path d="M42.500 210 H597.500 V214 A11.500 11.500 0 0 1 586 225.500 H54 A11.500 11.500 0 0 1 42.500 214 Z" fill="#e8503a"/>
+    <text x="320" y="201" text-anchor="middle" textLength="520" lengthAdjust="spacingAndGlyphs" font-size="70" font-weight="900" fill="#155446">RANGE RAT</text>
+  </svg></h1>
   <p>The customers hit them. Your crew picks them up.</p>
   <p class="own-screen">Each Rat plays on their own screen: an Xbox, a PC or a laptop. Up to 6 per crew.</p>
   <div id="loadbar" role="progressbar" aria-label="Mowing the range" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div><span>Mowing the range…</span></div>
@@ -298,9 +326,9 @@
   <div id="stamina" class="hidden"><div></div></div>
   <div id="air" class="hidden"><div></div></div>
   <div id="storehint"><span class="kb" id="storehint-kb"></span><span class="gp" id="storehint-gp"></span></div>
-  <div id="net"></div>
   <button id="clockout" class="hidden" type="button" tabindex="-1"></button>
 </div>
+<div id="net" role="status"></div>
 
 <div id="lobby" class="card hidden">
   <p><span class="test-tag">TEST CREW</span></p>

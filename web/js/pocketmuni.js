@@ -166,22 +166,68 @@ export function pushPicker() {
   return picker.clone();
 }
 
-// The distant crowd shares one instance buffer. Keep the cap, hands, shirt
-// and trousers legible after the animated golfer leaves the detail budget.
+// The distant crowd: one instanced draw of a small golfer with a face, a cap and sloped shoulders, facing -z. The mesh
+// holds two pairs of arms, hanging and on a club. aPose picks one per golfer, so a walker carries no club.
+// aPart = (tint: 0 none, 1 shirt, 2 trousers, 3 skin, 4 cap; role: 0 legs, 1 upper body, 2 address, 3 walking, 4 brim).
+const HIP = 0.8, SHOULDER = 1.2, LEAN = 0.32;
 export function distantGolfer() {
-  const skin = 0xffc591, pants = 0x334463;
-  const parts = [
-    rod(0xfff7da, 0, 0.97, 0, 0.23, 0.54, 0, 0, 8),
-    { color: skin, y: 1.45, g: new THREE.SphereGeometry(0.26, 8, 5) },
-    rod(0xeb5433, 0, 1.625, 0, 0.266, 0.143),
-    box(0xeb5433, 0, 1.58, -0.23, 0.38, 0.04, 0.22),
-  ];
-  for (const s of [-1, 1]) {
-    parts.push(box(pants, s * 0.123, 0.41, 0, 0.197, 0.67, 0.22),
-      box(cream, s * 0.123, 0.07, -0.05, 0.211, 0.14, 0.32),
-      box(skin, s * 0.253, 0.918, -0.08, 0.108, 0.45, 0.13, 0.36));
+  const parts = [], white = 0xffffff, c = Math.cos(LEAN), s = Math.sin(LEAN);
+  const add = (tint, role, part) => parts.push({ tint, role, ...part });
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
+  const limb = (color, from, to, r0, r1, sides = 5) => {
+    a.set(...from); b.set(...to);
+    const g = new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), sides, 1, true);
+    g.applyQuaternion(q.setFromUnitVectors(up, b.clone().sub(a).normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    return { color, g };
+  };
+  // Where a point of the finished address pose sits before the shader leans the upper body forward.
+  const lean = (x, y, z) => [x, HIP + (y - HIP) * c - z * s, (y - HIP) * s + z * c];
+  add(3, 1, { color: white, y: 1.47, g: new THREE.SphereGeometry(0.26, 8, 5) });
+  add(4, 1, { color: white, y: 1.53, g: new THREE.SphereGeometry(0.288, 8, 2, 0, Math.PI * 2, 0, half).scale(1, 0.82, 1) });
+  add(4, 4, box(white, 0, 1.55, -0.31, 0.36, 0.035, 0.22, 0.12));
+  add(1, 1, { color: white, g: new THREE.LatheGeometry([[0.2, 0.74], [0.235, 0.9], [0.21, 1.16], [0.1, 1.29]].map(p => new THREE.Vector2(...p)), 8) });
+  for (const k of [-1, 1]) {
+    add(0, 1, { color: 0x2a211d, x: k * 0.092, y: 1.455, z: -0.226, ry: Math.PI - k * 0.39, g: new THREE.CircleGeometry(0.036, 5).scale(0.8, 1.25, 1) });
+    add(2, 0, limb(white, [k * 0.12, 0.08, 0], [k * 0.105, 0.82, 0], 0.095, 0.125));
+    add(0, 0, box(cream, k * 0.125, 0.06, -0.05, 0.18, 0.12, 0.31));
+    const top = [k * 0.2, SHOULDER, 0];
+    add(1, 3, limb(white, top, [k * 0.28, 0.99, -0.01], 0.085, 0.09)); add(3, 3, limb(white, [k * 0.27, 1.02, -0.01], [k * 0.3, 0.7, -0.05], 0.06, 0.07));
+    const elbow = lean(k * 0.17, 0.98, -0.31), hand = lean(k * 0.02, 0.77, -0.37);
+    add(1, 2, limb(white, top, elbow, 0.085, 0.085)); add(3, 2, limb(white, elbow, hand, 0.06, 0.07));
   }
-  return mergeParts(parts);
+  add(0, 2, limb(steel, lean(0, 0.8, -0.35), lean(0, 0.05, -0.58), 0.018, 0.016, 3));
+  const head = lean(0, 0.05, -0.6);
+  add(0, 2, box(ink, head[0], head[1], head[2], 0.07, 0.07, 0.15, -LEAN));
+  const g = mergeParts(parts), part = new Float32Array(g.attributes.position.count * 2);
+  for (const p of parts) for (let i = p.start; i < p.end; i++) part.set([p.tint, p.role], g.index.getX(i) * 2);
+  g.setAttribute('aPart', new THREE.BufferAttribute(part, 2));
+  return g;
+}
+
+// aPose, per golfer = (address 0..1, swing in radians, cap or bare head). The shirt is the instance colour.
+export function golferMaterial() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+attribute vec2 aPart; attribute vec3 aPose, aSkin, aPants, aHat;
+vec3 golferTurn(vec3 v) {
+  float c, s;
+  if (aPart.y > 1.5 && aPart.y < 2.5) { c = cos(aPose.y); s = sin(aPose.y); v.y -= ${SHOULDER - HIP}; v.xy = vec2(c*v.x - s*v.y, s*v.x + c*v.y); v.y += ${SHOULDER - HIP}; }
+  if (aPart.y > .5) {
+    c = cos(aPose.y*.3); s = sin(aPose.y*.3); v.xz = vec2(c*v.x - s*v.z, s*v.x + c*v.z);
+    c = cos(aPose.x*${LEAN}); s = sin(aPose.x*${LEAN}); v.yz = vec2(c*v.y + s*v.z, c*v.z - s*v.y);
+  }
+  return v;
+}`)
+      .replace('#include <color_vertex>', `vColor = color;
+vColor *= aPart.x < .5 ? vec3(1.) : aPart.x < 1.5 ? instanceColor : aPart.x < 2.5 ? aPants : aPart.x < 3.5 ? aSkin : aHat;`)
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = golferTurn(normal) - golferTurn(vec3(0.));')
+      .replace('#include <begin_vertex>', `vec3 transformed = golferTurn(position - vec3(0., ${HIP}, 0.)) + vec3(0., ${HIP}, 0.);
+if ((aPart.y == 2. && aPose.x < .5) || (aPart.y == 3. && aPose.x >= .5) || (aPart.y == 4. && aPose.z < .5)) transformed = vec3(0., 1., 0.);`);
+  };
+  m.customProgramCacheKey = () => 'rr-distant-golfer';
+  return m;
 }
 
 // Full crowns share the existing instanced tree draw. Dark undersides and

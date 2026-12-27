@@ -46,8 +46,6 @@ export function paintSign(x, w, h, venue) {
 }
 
 const lambert = (color, extra) => new THREE.MeshLambertMaterial({ color, ...extra });
-export const DECK_CUT = 0.35;   // council round 12, 4a: the Tiered deck floor's opacity while the camera is under it
-export const DECK_NEAR = 4;     // council round 13 #6: the cutaway starts this far out from the deck's footprint
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 
 function textPlane(text, w, h, bg, fg, px, flip) {
@@ -155,18 +153,9 @@ export function createVenues(scene, { low = () => false } = {}) {
       // The Upper Deck: x +-20 (it used to run to 23.5, over the ball washer at 21.5), z 2..6, top y 3.
       // The stairs climb from x -25 to the deck's left end at -20. The deck loungers stand at its rail (z 2.4).
       const g = grp('tiered');
-      // Council round 12, 4a (builder 4): the black slab. The underside read as a void (black-on-black under a top-lit
-      // deck), so the decking glows a warm wood (emissive, one material, no new draw call) and the back wall is a mid
-      // grey. And a cutaway: while the camera is under the deck the floor fades to 35 % (DECK_CUT), set in the floor's
-      // own onBeforeRender, so it needs no hook in main.js and costs nothing per frame beyond two compares.
-      const deckMat = TEX.mat('wood', 0xa98157, { world: 1.6, emissive: 0x2a2218, transparent: true });
-      const floor = box(40, 0.3, 4, deckMat, 0, 2.85, 4);         // floor slab x -20..20, z 2..6, top y 3: decking
-      floor.onBeforeRender = (_r, _s, cam) => {
-        // council round 13 #6 (builder 3): and within DECK_NEAR m of its footprint (the late rows look past its right end)
-        const p = cam.position, under = p.y < 2.75 && p.x > -20 - DECK_NEAR && p.x < 20 + DECK_NEAR && p.z > 2 - DECK_NEAR && p.z < 6 + DECK_NEAR;
-        const o = under ? DECK_CUT : 1;
-        if (deckMat.opacity !== o) { deckMat.opacity = o; deckMat.depthWrite = o >= 1; }
-      };
+      // The floor is solid from below too: deckkit.js paints a light ceiling under it. (It used to fade while the camera
+      // was beneath, which left the mats, the bags and the golfers up there floating on brown slabs.)
+      const floor = box(40, 0.3, 4, TEX.mat('wood', 0xa98157, { world: 1.6, emissive: 0x2a2218 }), 0, 2.85, 4);   // x -20..20, z 2..6, top y 3: decking
       g.add(floor);
       // Pocket Muni (deckkit.js): the legs, the back wall, the bay posts, the striped beam, the rail and the stairs are
       // one vertex-coloured mesh (they were seven draws of grey concrete). A little emissive: the wall's +z face and
