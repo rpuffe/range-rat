@@ -3006,6 +3006,7 @@ r2 = setupRound2({
   views: () => views, menu: () => menuOpen(),   // fb4 story: no flyover over a menu
   ratPose: id => { if (id === me.id) return me; const o = others.get(id); return o ? { x: o.g.position.x, z: o.g.position.z, yaw: o.g.rotation.y } : null; },   // fb4-finale: who holds a giant
   settings: SET.get,   // fb4-finale: reduce motion calms the quake
+  crowd, others, workerLook,   // the finale's cast: the regulars on the mats, the crew at the return
   perfLow: () => perf.low,   // round 6 #5: half the confetti on the low tier
 });
 // Round 4: the venue views (views/index.js). Everything a view may touch comes in through this ctx.

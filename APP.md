@@ -148,6 +148,14 @@ crown only beside the yard. The return landmarks project into the same
 bounded ground shadow buffer as the players. The first lobby frames have
 no crew upgrades yet, so field returns default to tier zero.
 
+The simple golfers (`distantGolfer` and `golferMaterial` in `pocketmuni.js`)
+hold two pairs of arms in one mesh, hanging and on a club. The instanced
+`aPose` picks one, leans the body and turns the swing in the shader, so
+all of them stay one draw. Their colours come from `seedColors`, the same
+draw `buildPerson` makes, so a golfer keeps their clothes when `rank` in
+`crowd.js` gives them a full figure. `rank` counts height and what is
+behind the camera, and swaps one figure a pass.
+
 Full Pocket Muni characters in `web/js/people.js` share nine expression
 buffers. The face is one child mesh of the procedural head, so headgear
 swaps keep the expression and seated drivers still bake to one draw.
@@ -166,6 +174,9 @@ after the server applies `DIRT_DONE`. Each model uses one indexed draw and
 a local 32³ byte rinse volume in `washcoat.js`. Exact jet tracks stay local.
 The crew shares progress, completion and the tip. The Xbox washables
 scenario aims at the Club cart using its coordinates in `washrules.js`.
+Full dirt is thick mud in big blotches over a thin film (`washcoat.js`).
+Keep the real colours showing through both, or every oddity reads as a
+hay bale. The jet has to clear the film too.
 
 Spruce up celebrations reuse the crew's deposit and named wash events.
 A plain hopper wash also sends `washed`, without an item id. Keep it out
@@ -237,6 +248,13 @@ The dev server refuses any path with a dot-folder in it, so from a
 worktree under `.claude/` run it through a symlink:
 `ln -s "$PWD" /tmp/rr`, then
 `NODE_OPTIONS="--preserve-symlinks --preserve-symlinks-main" node /tmp/rr/scripts/ratsq-check.mjs ...`.
+
+## The finale's cast
+
+The bell has already sent everyone home when the cinematic plays, so it brings its own people (`playFinale` in
+`web/js/round2.js`). `crowd.stage(n)` puts regulars on the mats from the crowd shot to the end. `lineUp` builds the
+crew in front of the return for the owners' shot, this screen's own Rat included, and hides the real mates and the hired
+help until the cut.
 
 ## Shift jobs
 
@@ -373,7 +391,9 @@ in `test/lift.test.mjs`.
 
 `web/js/deckkit.js` merges the deck's legs, back wall, bay posts, striped
 beam, rail and stairs into one mesh. The floor stays its own mesh in
-`venues.js` because it fades while the camera is under it. The bay
+`venues.js` for its wood texture. It is solid from below, where the frame
+carries a painted ceiling. Do not fade it: the mats, bags and golfers on
+top then float in mid-air. The bay
 dividers are one InstancedMesh of a small merged panel, and
 `live.setBays` still sets its count. Keep the bay openings clear between
 the low rail and the beam. The budgets are pinned in

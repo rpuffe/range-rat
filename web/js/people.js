@@ -496,6 +496,15 @@ const HAT_STYLES = new Set(['none', 'cap', 'visor', 'bucket', 'straw']);
 //  hat: number|Color|css string -> a cap in that colour; 'cap'|'visor'|'bucket'|'straw'|'none'
 //       -> that style; false -> bare head (hair); undefined/true -> seeded
 //  staff: orange Range Rat vest + a cap in the shirt's colour
+// draw in a fixed order so an override never shifts the other picks
+const draws = seed => { const r = rng(seed); return Array.from({ length: 16 }, () => r()); };
+const pick = (arr, v) => arr[Math.min(arr.length - 1, Math.floor(v * arr.length))];
+const BARE = 0.34;   // this share of the customers wear no hat
+// The colours buildPerson({ seed }) gives a customer, for their simple figure further off (crowd.js).
+export function seedColors(seed) {
+  const rv = draws(seed), hat = rv[7] >= BARE;
+  return { shirt: pick(SHIRTS, rv[2]), pants: pick(PANTS, rv[3]), skin: pick(SKINS, rv[4]), hat, head: hat ? pick(HATS, rv[8]) : pick(HAIRS, rv[6]) };
+}
 export function buildPerson(opts = {}) {
   const was = _collect, refs = _collect = [];   // recs #8: the cache entries this person takes
   try {
@@ -506,10 +515,7 @@ export function buildPerson(opts = {}) {
 }
 function buildPersonNow(opts) {
   const { seed = 0, staff = false, pocket = false } = opts;
-  const r = rng(seed);
-  // draw in a fixed order so an override never shifts the other picks
-  const rv = Array.from({ length: 16 }, () => r());
-  const pick = (arr, v) => arr[Math.min(arr.length - 1, Math.floor(v * arr.length))];
+  const rv = draws(seed);
   const height = 1 + (rv[0] * 2 - 1) * 0.08;
   const build = 0.92 + rv[1] * 0.2;
   const shirt = opts.shirt != null ? hexOf(opts.shirt) : pick(staff ? STAFF_SHIRTS : SHIRTS, rv[2]);
@@ -523,7 +529,7 @@ function buildPersonNow(opts) {
   else if (ho === false) hatStyle = 'none';
   else if (typeof ho === 'string' && HAT_STYLES.has(ho)) hatStyle = ho;
   else if (ho != null && ho !== true) { hatStyle = 'cap'; hatCol = hexOf(ho); }
-  else hatStyle = hv < 0.34 ? 'none' : hv < 0.66 ? 'cap' : hv < 0.78 ? 'visor' : hv < 0.9 ? 'bucket' : 'straw';
+  else hatStyle = hv < BARE ? 'none' : hv < 0.66 ? 'cap' : hv < 0.78 ? 'visor' : hv < 0.9 ? 'bucket' : 'straw';
   if (opts.hatColor != null && hatStyle !== 'none') hatCol = hexOf(opts.hatColor);   // a named colour for a named style (Gary's green hat)
   const sleeve = rv[9] < 0.3 ? shirt : null;          // long sleeves on some
   const shorts = rv[10] < 0.18;

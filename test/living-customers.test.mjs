@@ -160,7 +160,7 @@ test('the crowd hook: nothing set changes nothing; a provider poses, never moves
     SWING_IMPACT: 0.55, SWING_SECS: 1.6,
   };
   const mats = [{ cust: 5, st: 'playing', t0: 0, look: 1 }];
-  const cam = { position: { x: 0, z: 30 } };
+  const cam = new THREE.PerspectiveCamera(); cam.position.set(0, 1.65, 30);
   const drive = (setup, n = 80) => {
     const crowd = createCrowd({ scene: new THREE.Group(), people, maxFull: 2 }); crowd.sync(mats, 20); setup?.(crowd);
     const out = []; calls.length = 0;
