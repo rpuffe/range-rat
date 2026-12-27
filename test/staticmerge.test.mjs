@@ -31,5 +31,4 @@ test('the County yards are built into a statics group and merged; the moving par
   const src = readFileSync(new URL('../web/js/views/county.js', import.meta.url), 'utf8');
   assert.match(src, /mergeStatic\(statics\)/);
   for (const moving of ['root.add(van)', 'root.add(fhi.root)', 'root.add(patch)', 'root.add(beam)', 'root.add(e.g)']) assert.ok(src.includes(moving), moving);
-  assert.ok(!/root\.add\(fence\(/.test(src) && /statics\.add\(fence\(/.test(src));
 });

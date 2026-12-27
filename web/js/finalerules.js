@@ -83,7 +83,7 @@ function stopShot(s) {
 export function finaleShots({ up = {}, w = {}, helpers = [], stand = SIM.STAND } = {}) {
   const shots = [];
   shots.push({ id: 'deed', secs: FINALE.DEED, cap: CAPS.deed, kind: 'dolly', a: V(ARCH.x - 1.5, 2.2, ARCH.z + 17), b: V(ARCH.x, 3.4, ARCH.z + 9), look: V(ARCH.x, ARCH.y - 0.4, ARCH.z) });
-  shots.push({ id: 'rats', secs: FINALE.RATS, cap: CAPS.rats, kind: 'orbit', c: V(stand.x, 1.1, stand.z), r: 7, h: 2.6, a0: -2.2, a1: -0.9 });
+  shots.push({ id: 'rats', secs: FINALE.RATS, cap: CAPS.rats, kind: 'orbit', c: V(stand.x, 1.1, stand.z), r: 7, h: 2.6, a0: -1.9, a1: -0.9 });
   // The regulars: a dolly along the mats from the field side, the camera low, the golfers turning past.
   shots.push({ id: 'crowd', secs: FINALE.CROWD, cap: CAPS.crowd, kind: 'dolly',
     a: V(-14, 1.9, MATS_Z - 8), b: V(10, 2.1, MATS_Z - 8), look: V(-8, 1.1, MATS_Z), lookB: V(16, 1.1, MATS_Z) });

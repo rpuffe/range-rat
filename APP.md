@@ -148,6 +148,14 @@ crown only beside the yard. The return landmarks project into the same
 bounded ground shadow buffer as the players. The first lobby frames have
 no crew upgrades yet, so field returns default to tier zero.
 
+The simple golfers (`distantGolfer` and `golferMaterial` in `pocketmuni.js`)
+hold two pairs of arms in one mesh, hanging and on a club. The instanced
+`aPose` picks one, leans the body and turns the swing in the shader, so
+all of them stay one draw. Their colours come from `seedColors`, the same
+draw `buildPerson` makes, so a golfer keeps their clothes when `rank` in
+`crowd.js` gives them a full figure. `rank` counts height and what is
+behind the camera, and swaps one figure a pass.
+
 Full Pocket Muni characters in `web/js/people.js` share nine expression
 buffers. The face is one child mesh of the procedural head, so headgear
 swaps keep the expression and seated drivers still bake to one draw.
@@ -166,6 +174,9 @@ after the server applies `DIRT_DONE`. Each model uses one indexed draw and
 a local 32³ byte rinse volume in `washcoat.js`. Exact jet tracks stay local.
 The crew shares progress, completion and the tip. The Xbox washables
 scenario aims at the Club cart using its coordinates in `washrules.js`.
+Full dirt is thick mud in big blotches over a thin film (`washcoat.js`).
+Keep the real colours showing through both, or every oddity reads as a
+hay bale. The jet has to clear the film too.
 
 Spruce up celebrations reuse the crew's deposit and named wash events.
 A plain hopper wash also sends `washed`, without an item id. Keep it out
@@ -237,6 +248,13 @@ The dev server refuses any path with a dot-folder in it, so from a
 worktree under `.claude/` run it through a symlink:
 `ln -s "$PWD" /tmp/rr`, then
 `NODE_OPTIONS="--preserve-symlinks --preserve-symlinks-main" node /tmp/rr/scripts/ratsq-check.mjs ...`.
+
+## The finale's cast
+
+The bell has already sent everyone home when the cinematic plays, so it brings its own people (`playFinale` in
+`web/js/round2.js`). `crowd.stage(n)` puts regulars on the mats from the crowd shot to the end. `lineUp` builds the
+crew in front of the return for the owners' shot, this screen's own Rat included, and hides the real mates and the hired
+help until the cut.
 
 ## Shift jobs
 
@@ -373,7 +391,9 @@ in `test/lift.test.mjs`.
 
 `web/js/deckkit.js` merges the deck's legs, back wall, bay posts, striped
 beam, rail and stairs into one mesh. The floor stays its own mesh in
-`venues.js` because it fades while the camera is under it. The bay
+`venues.js` for its wood texture. It is solid from below, where the frame
+carries a painted ceiling. Do not fade it: the mats, bags and golfers on
+top then float in mid-air. The bay
 dividers are one InstancedMesh of a small merged panel, and
 `live.setBays` still sets its count. Keep the bay openings clear between
 the low rail and the beam. The budgets are pinned in
@@ -564,11 +584,30 @@ an obstacle and `MAP.FLAGS` is unchanged. The budgets are pinned in
 ## The creek's dressing
 
 `web/js/creekkit.js` adds the stones on Dimple Creek's banks, the reed
-clumps and the foot plank's boards as one merged mesh (`terrain.js`). It is
+clumps, the pond's dirt bank and the foot plank's boards as one merged mesh
+(`terrain.js`). The bank is 7 cm high and open where the creek runs through. It is
 scenery only: nothing in it is in the rules. Stones stay out of the water
 and under `DRESS.STONE_H`, and nothing is placed near a bridge or in the
-pond. The seed is fixed so every client sees the same creek. The budget is
+pond. The pond's stones (`shoreSpots`) also keep off the jetty and the east
+side, where divers use the grotto. The seed is fixed so every client sees the same creek. The budget is
 pinned in `test/creekkit.test.mjs`.
+
+## The County's yards, the rock and the tractor
+
+`web/js/countykit.js` builds the four lawns, the kerb, fences, mailboxes, the
+Gnome, the pool and the drones. `views/countyhouses.js` gives the houses as
+parts for the same mesh, with detail on the yard side only. The whole set is
+three draws: the lawns (a decal with a polygon offset, or they flicker from the
+tee), everything that stands, and the painted words (`yardnums.js`). The lawn's
+stripes sit side by side and never overlap. A drone is a body, one instanced
+mesh of four rotors and a basket. All drones share geometry and materials.
+
+`web/js/fieldkit.js` builds Dimples Rock and the Old Tractor, which share one
+mesh with MOW-E's shed in `terrain.js`. Keep each as big as its circle or box in
+`map.js`. The budgets are pinned in `test/countykit.test.mjs` and
+`test/fieldkit.test.mjs`.
+
+A `mergeParts` part with no `color` keeps its geometry's own vertex colours.
 
 ## The Living World
 
@@ -937,6 +976,14 @@ a banner or the HUD says it, add no words. Say a thing in one place: an alert or
   `.split` is shrunk to fit.
 - The betting ticker speaks only when somebody on the crew has a stake, and the settlement shows only when somebody bet.
 - `body.jobs-up` and `body.slots-open` say the job list or the slots panel is up, so other pieces can move clear.
+
+`#net` ("Reconnecting…") sits outside `#hud`, so it shows over the lobby and every card. `body.cine-on` is set during a
+reveal, a flyover and the security cameras: hide a HUD piece there with that class. An open menu hides the job list, the
+PA card and the lobby under it (the `:has` rule in `web/index.html`), so a new card that opens over them joins that list.
+Shop words that state a number are checked against the rules in `test/polishwords.test.mjs`. Never quote a dollar price
+per ball: it differs by venue.
+
+At a crew bay the pad's right stick is the club, and a sideways push turns the view (`aimTurn` in `web/js/pad.js`).
 
 ## Server rules that are easy to break
 

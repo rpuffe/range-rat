@@ -31,14 +31,15 @@ export function washCoat(color, bounds) {
       if (mudLevel > 0.) {
         vec3 uvw = (localP - corner) / span;
         float wet = texture(rinseMap, uvw).r;
-        float blotch = texture(grainMap, localP * vec3(.18,.115,.18)).r;
-        float grit = texture(grainMap, localP * .97).r;
-        float fleck = texture(grainMap, localP * 3.7).r;
-        float mask = .62*blotch + .24*grit + .14*fleck + .19*(uvw.y-.5);
-        float edge = .255 + .433*mudLevel - mask - wet*.64;
-        vec3 clay = mix(vec3(.31,.095,.027), mudColor, .46) * (.34 + grit*.96 + fleck*.48);
-        clay += vec3(.31,.145,.04)*(1.-smoothstep(.0,.048,abs(edge)));
-        diffuseColor.rgb = mix(diffuseColor.rgb*(1.+.26*wet), clay, smoothstep(-.02,.025,edge));
+        float blotch = texture(grainMap, localP * vec3(.085,.07,.085)).r;
+        float grit = texture(grainMap, localP * .42).r;
+        // Thick mud in big soft blotches, a thin film on the rest: the real colours show through both, and the jet takes both off.
+        float edge = .24 + .33*mudLevel - .8*blotch - .2*grit - .12*(uvw.y-.5) - wet*.9;
+        float thick = smoothstep(-.03, .07, edge), film = sqrt(mudLevel) * (1.-smoothstep(.08, .5, wet));
+        vec3 clay = mix(vec3(.31,.095,.027), mudColor, .46) * (.72 + grit*.5);
+        clay += vec3(.12,.06,.02)*(1.-smoothstep(.0,.06,abs(edge-.02)));
+        vec3 grubby = mix(diffuseColor.rgb*(1.+.26*wet), clay*.9, .38*film);
+        diffuseColor.rgb = mix(grubby, clay, .9*thick);
       }
     `);
   };

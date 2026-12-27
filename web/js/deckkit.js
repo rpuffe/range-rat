@@ -1,7 +1,7 @@
 // The Upper Deck's structure and the bay dividers (Pocket Muni). Built for the Xbox first: everything fixed on the deck
 // (legs, back wall, rail posts, the striped beam, the stairs) is ONE vertex-coloured mesh, and the dividers are ONE
-// InstancedMesh of a small merged panel. Nothing here runs per frame. The deck's floor stays its own mesh in venues.js
-// (it fades while the camera is under it). Budgets are pinned in test/deckkit.test.mjs.
+// InstancedMesh of a small merged panel. Nothing here runs per frame. The deck's floor stays its own mesh in venues.js,
+// for its wood texture. Budgets are pinned in test/deckkit.test.mjs.
 import * as THREE from 'three';
 import { mergeParts } from './boxmerge.js';
 import { flat } from './toyparts.js';
@@ -12,7 +12,7 @@ export const DECK_ART = Object.freeze({
   RAIL_Z: 2.15, BEAM_Y: 4.86,                 // the bay posts at the front, and the beam over them
   STAIR_X0: -24.55, STEP: 0.9, RISE: 0.5, STEPS: 6, STAIR_Z: 4, STAIR_D: 3,   // the stairs at the left end, rising toward +x
 });
-const CREAM = 0xfbf1dc, RED = 0xe04e37, TEAL = 0x1d7f6b, TEAL_D = 0x16604f, GOLD = 0xf3b63a, STONE = 0xdccfb6;
+const CREAM = 0xfbf1dc, RED = 0xe04e37, TEAL = 0x1d7f6b, TEAL_D = 0x16604f, GOLD = 0xf3b63a, STONE = 0xdccfb6, BOARD = 0xf5e6c8;
 const box = (w, h, d, color, x, y, z, o = {}) => ({ w, h, d, color, x, y, z, ...o });
 
 // The deck's fixed structure, in the range's frame. 1 draw call.
@@ -26,6 +26,13 @@ export function deckGeometry(low = false) {
   // A fascia round the floor's edge.
   P.push(box(len + 0.1, 0.34, 0.08, TEAL, xc, A.Y - 0.15, A.Z0 - 0.04));
   for (const s of [-1, 1]) P.push(box(0.08, 0.34, A.Z1 - A.Z0, TEAL, s * (len / 2 + 0.04), A.Y - 0.15, (A.Z0 + A.Z1) / 2));
+  // The ceiling over the walk behind the mats: painted boards and a teal joist a post. From below, the floor is this.
+  for (let i = 0; i < 40; i++) P.push(flat(1, A.Z1 - A.Z0, i % 2 ? CREAM : BOARD, { x: A.X0 + i + 0.5, y: A.Y - 0.31, z: (A.Z0 + A.Z1) / 2, rx: Math.PI / 2 }));
+  for (let i = 0; i <= 10; i++) {
+    const x = -19.6 + i * 3.92, z = (A.Z0 + A.Z1) / 2, d = A.Z1 - A.Z0;
+    P.push(flat(0.2, d, TEAL, { x, y: A.Y - 0.47, z, rx: Math.PI / 2 }));
+    for (const s of [-1, 1]) P.push(flat(d, 0.17, TEAL, { x: x + s * 0.1, y: A.Y - 0.385, z, ry: s * Math.PI / 2 }));
+  }
   // The back wall: a teal wainscot, cream boards between teal pilasters, a cap, and a red and cream parapet.
   P.push(box(len, 0.9, 0.3, TEAL, xc, A.Y + 0.45, A.WALL_Z), box(len, 1.84, 0.26, CREAM, xc, A.Y + 1.82, A.WALL_Z), box(len + 0.2, 0.16, 0.42, CREAM, xc, A.Y + 2.82, A.WALL_Z));
   for (let i = 0; i < 20; i++) P.push(box(len / 20, 0.3, 0.3, i % 2 ? CREAM : RED, A.X0 + (i + 0.5) * len / 20, A.WALL_TOP - 0.15, A.WALL_Z));

@@ -7,7 +7,7 @@ import { upkeepMet } from './bvtext.js';   // owner playtest 3 §1.4
 // Every line is one centre toast: 8 words or fewer.
 export const RALLY_LINES = {
   gauge: {                                   // by venue: the fourth gauge is under QUOTA_KPI
-    2: 'Bowls judged at 2:30! Shoot them clear!',   // round 11: the bowls are read at Last Call (T-2:30): a buzzer-beater
+    2: 'Cups judged at 2:30! Shoot them clear!',   // round 11: the bowls are read at Last Call (T-2:30): a buzzer-beater
     3: 'The crowd is bored. Lap the Track!',
     4: "Zoning's low! Bag hazards, fetch strays!",   // council round 11 #2: hazards are usually the bigger term now
     5: 'Debris overhead. Everyone up the Lift!',   // round 8 #4: the crank is gone, so every Rat rides
@@ -27,7 +27,7 @@ export const RALLY_LINES = {
 
 // The report's miss line when the gauge, not Upkeep, cost the stamp (by venue).
 export const GAUGE_MISS = {
-  2: 'Missed: the bowls were full at 2:30.',   // round 11: the bowls are read at Last Call (T-2:30)
+  2: 'Missed: the cups were full at 2:30.',   // round 11: the bowls are read at Last Call (T-2:30)
   3: 'Missed: the crowd was bored.',
   4: 'Missed: strays in the Yards.',
   5: 'Missed: too much debris overhead.',

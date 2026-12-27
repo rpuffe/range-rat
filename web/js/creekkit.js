@@ -1,10 +1,11 @@
-// Dimple Creek's dressing (Pocket Muni): rounded stones along both banks, a few clumps of reeds with cattails, and
-// boards and kerbs on the foot plank. ONE vertex-coloured mesh, built once, nothing per frame. It is scenery only:
+// Dimple Creek's dressing (Pocket Muni): rounded stones along both banks, a few clumps of reeds with cattails, a dirt
+// bank with stones round the pond, and boards and kerbs on the foot plank. ONE vertex-coloured mesh, built once, nothing per frame. It is scenery only:
 // nothing here is in the rules, and the stones sit on the banks, outside the water, so a drifting ball stays in view.
 // The seed is fixed, so every client sees the same creek. Budgets are pinned in test/creekkit.test.mjs.
 import * as THREE from 'three';
 import { mergeParts } from './boxmerge.js';
-import { MAP, creekPoint, creekLength, inPondArea } from './map.js';
+import { poly } from './toyparts.js';
+import { MAP, creekPoint, creekLength, creekProject, inPondArea } from './map.js';
 
 export const DRESS = Object.freeze({
   STONE_EVERY: 3.0, STONE_EVERY_LOW: 5.5,     // metres of bank per stone
@@ -12,10 +13,11 @@ export const DRESS = Object.freeze({
   BANK_IN: 0.25, BANK_OUT: 0.95,              // how far outside the water's edge a stone sits
   CLEAR: 1.2,                                 // metres kept clear either side of a bridge's deck
   STONE_H: 0.2,                               // no stone is taller than this
+  RIM: [[-0.16, 0.0], [0.06, 0.07], [0.5, 0.06], [1.0, 0.0]],   // the pond's bank: [metres outside the water's edge, height]
 });
 
 const STONES = [0xdccfb6, 0xc4b698, 0xa9a08c, 0xe6dcc6, 0x8f8a7c];
-const REED = [0x4f9a3a, 0x6ab04a, 0x3f8a3a], HEAD = 0x7a4a2a, DECK_HI = 0xb88a55, DECK_LO = 0x96703f, KERB = 0xfbf1dc, RED = 0xe04e37;
+const REED = [0x4f9a3a, 0x6ab04a, 0x3f8a3a], HEAD = 0x7a4a2a, DIRT = [0x7c5c38, 0xa57f4e, 0xb8945c], DECK_HI = 0xb88a55, DECK_LO = 0x96703f, KERB = 0xfbf1dc, RED = 0xe04e37;
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (Math.imul(1664525, s) + 1013904223) >>> 0; return s / 4294967296; }; }
 
@@ -27,6 +29,33 @@ export function nearBridge(x, z, pad = DRESS.CLEAR) {
     if (Math.abs(along) < b.len / 2 + (b.cart ? 2.2 : 0.6) + pad && Math.abs(across) < b.w / 2 + pad) return true;
   }
   return false;
+}
+
+// The pond's bank stops where the creek runs in and out, and its stones keep off the bridges, the jetty and the east side,
+// where divers come and go by the grotto.
+const pondAt = (a, out) => ({ x: MAP.POND.x + Math.cos(a) * (MAP.POND.r + out), z: MAP.POND.z + Math.sin(a) * (MAP.POND.r + out) });
+const mouth = (a, pad) => { const p = pondAt(a, 0); return creekProject(p.x, p.z).d < MAP.CREEK.HW + pad; };
+export function shoreSpots(low = false) {
+  const out = [], r = rng(907), n = low ? 9 : 16;
+  for (let i = 0; i < n; i++) {
+    const a = (i + 0.2 + r() * 0.6) / n * Math.PI * 2, d = 0.55 + r() * 0.35, rad = 0.2 + r() * 0.2, yaw = r() * 6.28, { x, z } = pondAt(a, d);
+    if (!mouth(a, 1.4) && !nearBridge(x, z) && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 0.5 && !(z > MAP.POND.z && Math.abs(x - MAP.POND.x) < 2)) out.push({ kind: 'shore', x, z, r: rad, yaw });
+  }
+  return out;
+}
+export function pondBank(low) {
+  const n = low ? 32 : 48, P = [], R = DRESS.RIM, step = Math.PI * 2 / n, runs = [];
+  for (let i = 0; i < n; i++) {   // a length that meets the creek is cut in quarters, so the bank ends at the water
+    const parts = mouth(i * step, 0.1) || mouth((i + 1) * step, 0.1) ? 4 : 1, d = step / parts;
+    for (let j = 0; j < parts; j++) if (!mouth(i * step + (j + 0.5) * d, 0.1)) runs.push([i * step + j * d, i * step + (j + 1) * d]);
+  }
+  for (const [a, b] of runs) {
+    for (let k = 0; k < R.length - 1; k++) {
+      const [[o0, y0], [o1, y1]] = [R[k], R[k + 1]], at = (t, o, y) => { const p = pondAt(t, o); return [p.x, y, p.z]; };
+      P.push(poly(DIRT[k], at(a, o0, y0), at(b, o0, y0), at(b, o1, y1), at(a, o1, y1)));
+    }
+  }
+  return P;
 }
 
 // Every stone and clump: [{ kind: 'stone' | 'reed', x, z, r, yaw }]. Pure, so the tests can read it.
@@ -54,9 +83,9 @@ export function dressingSpots(low = false) {
 
 // The parts for one merged mesh, world frame.
 export function dressingParts(low = false) {
-  const P = [], r = rng(811);
-  for (const d of dressingSpots(low)) {
-    if (d.kind === 'stone') {
+  const P = pondBank(low), r = rng(811);
+  for (const d of [...dressingSpots(low), ...shoreSpots(low)]) {
+    if (d.kind !== 'reed') {
       const h = Math.min(DRESS.STONE_H / 2, d.r * 0.5);
       P.push({ g: new THREE.IcosahedronGeometry(1, 0).scale(d.r, h, d.r * (0.75 + r() * 0.4)), color: STONES[(r() * STONES.length) | 0], x: d.x, y: h * 0.7, z: d.z, ry: d.yaw });
     } else {
