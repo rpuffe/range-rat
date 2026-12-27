@@ -216,6 +216,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
         _p.set(f.x, f.y + (bit ? bit.hop : 0), f.z);
         const golfing = f.speed < 0.35 && (c.act === 'set' || c.act === 'play') && (!bit?.mode || bit.mode === 'address' || bit.mode === 'swing'), look = f.look % LOOKS;
         f.address += Math.sign(golfing - f.address) * Math.min(Math.abs(golfing - f.address), dt * 3);
+        if (golfing && t - f.shot < 1.1) f.address = 1;   // a shot cuts a bit short: until they face the ball, the club's angle would swing the legs
         const stride = Math.sin(f.step) * Math.min(1, f.speed) * (reduceMotion ? STRIDE.CALM : STRIDE.SWING);
         pose.setXYZ(nLite, f.address, golfing ? liteSwing(t - f.shot) : stride, looks[look].hat + (f.st === 'playing' ? 0 : 2));
         lites.setMatrixAt(nLite, _m.compose(_p, _q.setFromAxisAngle(_up, f.yaw - f.address * Math.PI / 2 + (bit ? bit.yaw : 0)), _s));   // side-on to the ball

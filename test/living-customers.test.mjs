@@ -235,3 +235,19 @@ test('a simple golfer walks when they move, in step with the ground, and stands 
   assert.ok(full.moving.every(p => p.bag), 'the bag goes home with them');
   assert.ok(peak(calm.moving) > 0.15 && peak(calm.moving) < peak(full.moving), 'Reduce Motion: smaller steps, still steps');
 });
+
+test('a shot that cuts a bit short swings the club, never the legs', () => {
+  const people = { buildPerson: () => assert.fail('no full figures here'), animatePerson() {}, SWING_IMPACT: 0.4, SWING_SECS: 1.2 };
+  const scene = new THREE.Scene(), crowd = createCrowd({ scene, people, maxFull: 0 }), camera = new THREE.PerspectiveCamera();
+  camera.position.set(0, 2, 12); camera.updateMatrixWorld(true);
+  const pose = scene.getObjectByName('crowd-lites').geometry.attributes.aPose;
+  crowd.sync([{ cust: 7, st: 'playing', t0: 90, look: 3, inc: null }], 100);
+  let bit = { yaw: 0, hop: 0, mode: 'idle' }; crowd.setBits(() => bit);
+  for (let i = 0; i < 90; i++) crowd.update(1 / 60, camera, false);
+  assert.equal(pose.getX(0), 0, 'the bit has turned them from the ball');
+  bit = null; crowd.onMatShot(0);
+  for (let i = 0; i < 60; i++) {
+    crowd.update(1 / 60, camera, false);
+    if (Math.abs(pose.getY(0)) > 0.5) assert.equal(pose.getX(0), 1, 'the angle is the club\'s: ' + pose.getY(0));
+  }
+});
