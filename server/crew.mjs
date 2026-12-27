@@ -1925,7 +1925,7 @@ export class Crew {
     this.tubeClock += dt;
     for (const p of this.players.values()) {
       // Council round 10 #5: 2 s in the running creek and you duck under; out of the channel sideways, you surface.
-      creekStep(p, dt, this.world(), this.driving(p) || !!p.one);
+      creekStep(p, dt, this.world(), this.driving(p) || !!p.one || this.phase !== 'shift');   // nobody ducks under once the bell has gone
       const wet = (inPond(p) || (p.diving && inCaveOnly(p.x, p.z)) || !!p.creekDiving) && !this.driving(p) && !p.one;
       if (wet !== p.diving) {
         p.diving = wet; p.afloat = wet && !!p.floatOn && !p.creekDiving;   // fb3-rev: a float sent in the same message as the step in counts once you are under

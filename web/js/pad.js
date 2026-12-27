@@ -78,7 +78,7 @@ export function stepStickSwing(s, stick, now, { over = false, allowed = true } =
   const depth = Math.max(0, stick.y), push = Math.max(0, -stick.y), mag = Math.hypot(stick.x, stick.y);
   const p = stickPower(depth, over);
   if (s.phase === 'idle') {
-    if (allowed && p > SWING.rise && push === 0) { Object.assign(s, { phase: 'back', back: p, tTop: now }); return { type: 'begin', back: p }; }
+    if (allowed && p > SWING.rise && push === 0 && !aimTurn(stick.x, stick.y)) { Object.assign(s, { phase: 'back', back: p, tTop: now }); return { type: 'begin', back: p }; }
     return null;
   }
   if (s.phase === 'back') {

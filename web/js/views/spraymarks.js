@@ -190,7 +190,7 @@ export default {
         for (let i = 0; i < n; i++) { const d = Math.hypot(slots[i].x - mx, slots[i].z - mz); if (d < bd) { bd = d; best = slots[i]; } }
         target = best;
       }
-      H.style(arrow, 'visibility', target ? 'visible' : 'hidden');
+      H.style(arrow, 'visibility', target ? '' : 'hidden');
       turnArrow();
     }
     function turnArrow() {

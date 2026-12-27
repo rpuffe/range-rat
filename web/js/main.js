@@ -1109,6 +1109,7 @@ let hudPopEl = null, hudPopOn = false, hudPopWash = false;
 function hudPopDraw() {
   const now = performance.now() / 1000, o = hudPop.opacity(now);
   if (!hudPopEl) { hudPopEl = document.createElement('span'); hudPopEl.id = 'cash-pop'; $('cash')?.after(hudPopEl); }
+  if (!hudPopEl.textContent) hudPopEl.style.left = `calc(${$('cash').offsetLeft + $('cash').offsetWidth}px + 0.4em)`;   // beside the cash, measured once a pop
   hudPopEl.textContent = o > 0 ? `+${money(hudPop.value(now))}${hudPopWash ? ' + wash' : ''}` : '';
   hudPopEl.style.opacity = String(o);
   if (o > 0) requestAnimationFrame(hudPopDraw); else { hudPopOn = false; hudPopWash = false; }
@@ -1723,7 +1724,7 @@ async function enter(how, preset) {
   if (how === 'join' && !code) return wrongCode('Type a crew code first.');
   try {
     seat = how === 'create' ? await NET.createCrew(name) : how === 'skip' ? await NET.skipCrew(name, preset) : await NET.joinCrew(code, name);
-  } catch (e) { if (/No crew/.test(e.message)) { if (code === NET.codeFromUrl()) crewClosed(); else wrongCode('No crew with that code. Check it and try again.'); } else $('join-error').textContent = e.message; return; }
+  } catch (e) { if (/No crew/.test(e.message)) { if (code === NET.codeFromUrl() || code === NET.lastUsed().code) crewClosed(); else wrongCode('No crew with that code. Check it and try again.'); } else $('join-error').textContent = e.message; return; }
   if (seat.tips) { hinter.markSeen(seat.tips); delete seat.tips; }   // round 11: skip ahead (test): old things' tips are seen
   rejoining = null;   // a rejoin still trying for the old crew stops at its next step
   NET.rememberUsed(seat.code, name);
@@ -2193,7 +2194,7 @@ function pollPad(dt) {
   rtSpray = pb.rtSpray;
   if (pb.sprint) padSprint = true;
   if (pb.knife) toggleKnife();   // fb4 answers: R3, never at a crew bay (the right stick is the club there)
-  if (swing.enabled) { swing.stepPad(pad, dt, performance.now()); if (swing.state.phase === 'idle' && !vr.presenting) me.yaw -= aimTurn(pad.rx, pad.ry) * dt * SET.get().look; }   // sideways aims, back starts the swing
+  if (swing.enabled) { swing.stepPad(pad, dt, performance.now()); if (swing.state.phase === 'idle' && !vr.presenting && !r2?.capturing()) me.yaw -= aimTurn(pad.rx, pad.ry) * dt * SET.get().look; }   // sideways aims, back starts the swing
   else if (!driving() && !r2?.capturing() && !views?.lockLook()) {
     me.yaw -= pad.rx * 2.6 * dt * SET.get().look;
     me.pitch = Math.max(PITCH_MIN, Math.min(1.2, me.pitch - pad.ry * 1.8 * dt * SET.get().look * (SET.get().invertY ? -1 : 1)));
@@ -3000,7 +3001,7 @@ function frameBody(now) {
   window.rr?.shotCam?.(camera);   // ?debug only: overview shots place the camera here (nothing sets it in play)
   vr.place();
   const stage = views?.stage();   // Range Rat²: a view may show its own scene instead of the range (views/ratsq.js)
-  for (const o of others.values()) o.body.visible = !!stage || cineOn || drivingNow || o.down > 0 || Math.hypot(o.g.position.x - me.x, o.g.position.z - me.z) > MATE_NEAR;
+  for (const o of others.values()) o.body.visible = !!stage || cineOn || deckCam.on || drivingNow || o.down > 0 || Math.hypot(o.g.position.x - me.x, o.g.position.z - me.z) > MATE_NEAR;
   if (!chestCheck.isOpen || vr.presenting) renderer.render(stage?.scene ?? scene, stage ? vr.stageCam(stage.camera) ?? stage.camera : camera);   // fb4 chest: the check's overlay covers the whole screen; skip the 3D frame under it
   doubleVision.tick(vr.presenting || chestCheck.isOpen || stage ? 0 : dblK, sceneT, !!SET.get().reduceMotion);   // seeing double: a shifted copy of the frame just drawn (concussview.js); never in a headset
 }
