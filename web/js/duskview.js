@@ -165,6 +165,7 @@ export function createDusk({ scene, camera, me, others, balls, crew, buildPerson
         w.yaw += Math.sign(dy) * Math.min(Math.abs(dy), 6 * dt);
         w.p.root.position.set(at.x, 0, at.z); w.p.root.rotation.y = w.yaw;
       }
+      if (w.id === me.id) w.p.root.visible = camera.position.distanceToSquared(w.p.root.position) > 9;   // the camera starts in my own head: my figure waits until it has risen clear
       animatePerson(w.p, dt, go ? { mode: 'walk', speed: DUSK.WALK_SPEED } : { mode: 'idle' });
     }
     if ((run.fillT -= dt) <= 0) { run.fillT = 0.5; fillGlow(); run.count = countLeft(run.left); if (label) label.textContent = leftLine(run.count); }

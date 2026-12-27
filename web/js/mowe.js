@@ -154,7 +154,7 @@ export const BOSS_LINES = {
   whistle: btn => `${btn}: take MOW-E's whistle`,   // at the post
   blow: btn => `${btn}: whistle MOW-E here`,         // out in the field, carrying it
   // the feed (edge text)
-  took: name => `${name} has the whistle.`,
+  took: name => `${name} ${name === 'You' ? 'have' : 'has'} the whistle.`,
   blew: name => `${name} whistled. MOW-E's on his way.`,
   brought: n => `MOW-E brought ${n} home.`,
   coughed: n => `MOW-E coughed up ${n} ball${n === 1 ? '' : 's'}: ×${BOSS.PAYX} each.`,

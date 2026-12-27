@@ -27,6 +27,7 @@ const CSS = `
   font:900 clamp(12px,1.54vw,25px)/1.1 system-ui,sans-serif;letter-spacing:.025em;color:#fff4d1;
   padding:.36em .69em .46em;border:.12em solid #ffe3a0;background:#113f38;border-radius:.86em;box-shadow:0 .21em #092b29}
 #mowe-bar.on{opacity:1}
+body:has(#mowe-bar.on) #value{visibility:hidden}
 #mowe-bar .hd{display:flex;justify-content:space-between;align-items:center;margin:0 .18em .3em}
 #mowe-bar .nm{color:#ffcf56}
 #mowe-bar.s2{background:#5a3a14;border-color:#ffb84a}

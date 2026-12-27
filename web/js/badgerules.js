@@ -14,7 +14,7 @@ import { shortMoney } from './bvtext.js';
 export const BADGES = Object.freeze([
   { id: 'spent', min: 1, icon: '💰', name: 'Big Spender', line: n => `${shortMoney(n)} spent` },
   { id: 'cooked', min: 3, icon: '🌭', name: 'Kitchen Boss', line: n => `${n} portions cooked` },
-  { id: 'hosed', min: 5, icon: '💦', name: 'Washer Ace', line: n => `${n} sprays and cleans` },
+  { id: 'hosed', min: 5, icon: '💦', name: 'Washer Ace', line: n => `${n} things hosed` },
   { id: 'scrubbed', min: 10, icon: '🔧', name: 'Crank Champ', line: n => `${n.toLocaleString('en-US')} balls cranked clean` },
   { id: 'carted', min: 20, icon: '🚜', name: 'Cart Hauler', line: n => `${n.toLocaleString('en-US')} balls scooped by cart` },
   { id: 'picked', min: 20, icon: '⛳', name: 'Ball Picker', line: n => `${n.toLocaleString('en-US')} balls picked` },
