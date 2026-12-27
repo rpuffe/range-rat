@@ -4,7 +4,7 @@
 // figure: walk with a bucket, grab it at the stand, set it down, swing when the mat
 // fires a ball, sulk on a refusal, walk out.
 //
-// Budget: at most `maxFull` full people.js figures (the nearest ones), the rest are
+// Budget: at most `maxFull` full people.js figures (rank(): near, on my level, ahead of me), the rest are
 // low-poly golfers, all of them ONE instanced draw (wave 2 perf lane: they were a draw call each). Nothing casts a shadow. Full figures animate every frame within
 // `nearM` metres of the camera and every third frame beyond.
 //
@@ -12,14 +12,17 @@
 //   crowd.sync(snap.mats, snap.ct);          // on every snapshot (cheap)
 //   crowd.update(dt, camera);                // every frame
 //   crowd.onMatShot(i);                      // when a ball leaves mat i
+//   crowd.stage(n);                          // the finale: n regulars swinging, snapshots ignored; stage(0) ends it
 //   crowd.clear();                           // new shift / phase reset
 
 import * as THREE from 'three';
-import { distantGolfer } from './pocketmuni.js';
+import { distantGolfer, golferMaterial } from './pocketmuni.js';
+import { seedColors } from './people.js';
 import { bagForLook } from './baykit.js';
 import { custPos, CUST } from './customers.js';
 
-const PASTELS = [0xf2b6c0, 0xb8d8f0, 0xc9e4b5, 0xf5dfa0, 0xd5c3ec, 0xf4c7a4, 0xa9dcd6, 0xe3e3e3];
+const LOOKS = 64;        // different customers
+const RANK = { EVERY: 0.2, STICK: 5, HEIGHT: 4, BEHIND: 14 };   // s between passes; metres: a full figure's hold on its place, a metre of height, the far side of the camera
 const TURN = 7;          // rad/s a figure may turn
 const CHASE = 3;         // m/s a figure may close on its deterministic spot (absorbs snapshot jitter)
 
@@ -29,20 +32,37 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
   const release = p => { root.remove(p.root); people.releasePerson?.(p); };   // recs #8: its looks' geometry may be evicted once nobody holds it
   const root = new THREE.Group(); root.name = 'crowd'; scene.add(root);
   const figs = new Map();                              // cust id -> figure
-  let t = 0, synced = false, frame = 0, rankT = 0;
+  let t = 0, synced = false, frame = 0, rankT = 0, staged = 0, swung = 0;
   let bitsFn = null;                                     // living/regulars.js: (f, t) -> null | { mode, k, yaw, lean, roll, hop, speed } (a customer's little bit)
   const EACH = { cust: 0, mat: 0, st: '', x: 0, y: 0, z: 0, yaw: 0, look: 0, full: false };
   const liteGeo = distantGolfer();
   const LITE_MAX = 128;
-  const lites = new THREE.InstancedMesh(liteGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), LITE_MAX);
+  const lites = new THREE.InstancedMesh(liteGeo, golferMaterial(), LITE_MAX);
   lites.name = 'crowd-lites'; lites.count = 0; lites.frustumCulled = false; lites.castShadow = false; lites.receiveShadow = false;
+  const perLite = (name, n = 3) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(LITE_MAX * n), n); liteGeo.setAttribute(name, a); return a; };
+  const pose = perLite('aPose'), skins = perLite('aSkin'), pants = perLite('aPants'), hats = perLite('aHat');
+  lites.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(LITE_MAX * 3), 3);
   root.add(lites);
-  const liteCols = PASTELS.map(c => new THREE.Color(c));
+  const looks = Array.from({ length: LOOKS }, (_, i) => { const c = seedColors('c' + i), of = h => new THREE.Color(h); return { shirt: of(c.shirt), pants: of(c.pants), skin: of(c.skin), head: of(c.head), hat: c.hat ? 1 : 0 }; });
+  const worn = new Int8Array(LITE_MAX).fill(-1);          // the look each slot is painted in
+  function dress(i, look) {
+    if (worn[i] === look) return;
+    const c = looks[worn[i] = look];
+    c.shirt.toArray(lites.instanceColor.array, i * 3); c.skin.toArray(skins.array, i * 3); c.pants.toArray(pants.array, i * 3); c.head.toArray(hats.array, i * 3);
+    lites.instanceColor.needsUpdate = skins.needsUpdate = pants.needsUpdate = hats.needsUpdate = true;
+  }
+  // The simple golfer's swing, in radians: the club is at the top when the ball leaves (onMatShot), as on the full figure.
+  function liteSwing(s) {
+    if (s < 0 || s > 1.1) return 0;
+    if (s < 0.12) return 2 * s / 0.12;
+    if (s < 0.3) return 2 - 4.2 * (s - 0.12) / 0.18;
+    return s < 0.6 ? -2.2 : -2.2 * (1.1 - s) / 0.5;
+  }
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _up = new THREE.Vector3(0, 1, 0);
   // A lite is a slot in the instanced golfers: { visible }, placed each frame by update().
   const makeLite = () => ({ visible: false });
   function makeFull(f) {
-    const p = buildPerson({ seed: 'c' + (f.look % 64), pocket: true });
+    const p = buildPerson({ seed: 'c' + (f.look % LOOKS), pocket: true });
     p.setClub(f.st === 'playing', f.look % 2 ? 'iron' : 'driver');
     // Reuse the bay bag on the walk in and out, in place of the loose club.
     const bag = p.parts.bag;
@@ -58,7 +78,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
   function upsert(cust, mat, st, t0, look, hold) {
     let f = figs.get(cust);
     if (!f) {
-      f = { cust, mat, st, t0, look, hold, x: 0, y: 0, z: 0, yaw: 0, carry: false, k: -1, shot: -99, acc: 0, speed: 0, lite: null, person: null, placed: false, d: 0, mug: 0 };
+      f = { cust, mat, st, t0, look, hold, x: 0, y: 0, z: 0, yaw: 0, carry: false, k: -1, shot: -99, acc: 0, speed: 0, lite: null, person: null, placed: false, d: 0, pick: false, address: st === 'playing' ? 1 : 0, mug: 0 };
       figs.set(cust, f);
     } else { f.mat = mat; f.st = st; f.t0 = t0; f.hold = hold; }
     return f;
@@ -71,6 +91,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
 
   // Per snapshot: mats[i] = { cust, st, t0, look, inc: {cust, look, t0} | null }, serverT = the shared clock.
   function sync(mats, serverT) {
+    if (staged) return;
     if (!synced || Math.abs(serverT - t) > 0.75) { t = serverT; synced = true; } else t += (serverT - t) * 0.25;
     const seen = new Set();
     mats.forEach((w, i) => {
@@ -89,6 +110,13 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
     }
   }
 
+  // The finale's regulars: a customer on each of the first n mats, swinging in turn, whatever the server says (the range
+  // has closed by then). stage(0) sends them home and the snapshots take over again.
+  function stage(n) {
+    clear(); staged = n; rankT = 0;
+    for (let i = 0; i < n; i++) upsert(-1 - i, i, 'playing', t - CUST.SETUP, i * 7 + 3, false);
+  }
+
   // A provider that throws is dropped: the customers carry on as before.
   function askBit(f) { try { return bitsFn(f, t); } catch (e) { console.warn('[crowd] bits', e); bitsFn = null; return null; } }
 
@@ -96,25 +124,47 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
     for (const f of figs.values()) if (f.mat === i && f.st === 'playing') { f.k = SWING_IMPACT * 0.8; f.shot = t; }   // a real swing always cancels a bit
   }
 
-  // nearest maxFull get a full figure (a little hysteresis so the same two don't swap every pass)
+  // The maxFull customers who show most get a full figure: near, on my level and in front of the camera. One who has a
+  // figure keeps it until another is clearly better placed.
+  const at = new THREE.Vector3(), ahead = new THREE.Vector3();   // my eye and the way it looks, on the range (a headset's camera sits inside its rig)
   function rank(cam) {
-    const list = [...figs.values()];
-    for (const f of list) f.d = Math.hypot(f.x - cam.position.x, f.z - cam.position.z);
-    list.sort((a, b) => (a.d - (a.person ? 6 : 0)) - (b.d - (b.person ? 6 : 0)));
-    list.forEach((f, n) => {
-      const full = n < maxFull;
-      if (full && !f.person) { f.person = makeFull(f); f.placed = false; if (f.lite) f.lite.visible = false; }
-      else if (!full && f.person) { release(f.person); f.person = null; }
-      if (!full && !f.lite) f.lite = makeLite(f);
-    });
+    cam.getWorldDirection(ahead);
+    for (const f of figs.values()) {
+      const x = f.x - at.x, y = (f.y + 1.2 - at.y) * RANK.HEIGHT, z = f.z - at.z;
+      const facing = (x * ahead.x + z * ahead.z) / Math.max(0.1, Math.hypot(x, z));   // 1 ahead, 0 beside me, -1 behind
+      f.d = Math.hypot(x, y, z) + RANK.BEHIND * Math.min(1, Math.max(0, 0.5 - facing) * 2) - (f.person ? RANK.STICK : 0);
+      f.pick = false;
+    }
+    for (let n = 0; n < maxFull; n++) {
+      let best = null;
+      for (const f of figs.values()) if (!f.pick && (!best || f.d < best.d)) best = f;
+      if (!best) break;
+      best.pick = true;
+    }
+    // One figure changes hands a pass, so a quick turn never builds four people in one frame. The first ones come at once.
+    let first = true;
+    for (const f of figs.values()) if (f.person) first = false;
+    do {
+      let on = null, off = null;
+      for (const f of figs.values()) {
+        if (f.pick && !f.person && (!on || f.d < on.d)) on = f;
+        if (!f.pick && f.person && (!off || f.d > off.d)) off = f;
+      }
+      if (off) { release(off.person); off.person = null; off.address = off.st === 'playing' ? 1 : 0; off.lite ??= makeLite(); }
+      if (!on) break;
+      on.person = makeFull(on); on.placed = false; if (on.lite) on.lite.visible = false;
+    } while (first);
   }
 
   function update(dt, camera, reduceMotion = false) {
     dt = Math.min(dt, 0.1); t += dt; frame++;
-    if ((rankT -= dt) <= 0) { rankT = 0.4; if (camera) rank(camera); }
+    if (camera) camera.getWorldPosition(at);
+    if ((rankT -= dt) <= 0) { rankT = RANK.EVERY; if (camera) rank(camera); }
+    const turn = Math.floor(t / 0.35);
+    if (staged && turn !== swung) onMatShot(Math.floor((swung = turn) * 0.618 % 1 * staged));
     let nLite = 0;
     for (const f of figs.values()) {                         // drop() deletes only the current entry: safe while iterating
-      if (!f.person && !f.lite) f.lite = makeLite(f);        // before the first rank pass
+      if (!f.person && !f.lite) f.lite = makeLite();        // before the first rank pass
       const dx = f.person ? f.person.ball.x : CUST.PLAY_DX;
       const c = custPos(f, t, { dx });
       if (c.done) { drop(f); continue; }
@@ -130,7 +180,7 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
       f.speed += (moved / Math.max(dt, 1e-3) - f.speed) * Math.min(1, dt * 8);
       f.carry = c.carry;
 
-      const dCam = camera ? Math.hypot(f.x - camera.position.x, f.z - camera.position.z) : 0;
+      const dCam = camera ? Math.hypot(f.x - at.x, f.z - at.z) : 0;
       const show = dCam < farM;
       const bit = bitsFn && (c.act === 'play' || c.act === 'set') && !(f.person ? f.k >= 0 : t - f.shot < SWING_SECS) ? askBit(f) : null;
       if (show && dCam < 65) shade?.person(f.x, f.z, f.y + 0.04, 1);
@@ -162,18 +212,21 @@ export function createCrowd({ scene, people, shade, maxFull: maxFull0 = 14, near
         f.lite.visible = show;
         if (!show || nLite >= LITE_MAX) continue;
         _p.set(f.x, f.y + (f.speed > 0.35 ? 0.03 * Math.abs(Math.sin(t * 7 + f.cust)) : 0) + (bit ? bit.hop : 0), f.z);
-        lites.setMatrixAt(nLite, _m.compose(_p, _q.setFromAxisAngle(_up, f.yaw + (bit ? bit.yaw : 0)), _s));
-        lites.setColorAt(nLite++, liteCols[f.look % liteCols.length]);
+        const golfing = f.speed < 0.35 && (c.act === 'set' || c.act === 'play') && (!bit?.mode || bit.mode === 'address' || bit.mode === 'swing'), look = f.look % LOOKS;
+        f.address += Math.sign(golfing - f.address) * Math.min(Math.abs(golfing - f.address), dt * 3);
+        pose.setXYZ(nLite, f.address, golfing ? liteSwing(t - f.shot) : 0, looks[look].hat);
+        lites.setMatrixAt(nLite, _m.compose(_p, _q.setFromAxisAngle(_up, f.yaw - f.address * Math.PI / 2 + (bit ? bit.yaw : 0)), _s));   // side-on to the ball
+        dress(nLite++, look);
       }
     }
     lites.count = nLite;
     lites.instanceMatrix.needsUpdate = true;
-    if (lites.instanceColor) lites.instanceColor.needsUpdate = true;
+    pose.needsUpdate = true;
   }
 
   function clear() { for (const f of [...figs.values()]) drop(f); synced = false; }
   return {
-    sync, update, onMatShot, clear, root,
+    sync, update, onMatShot, stage, clear, root,
     setBits(fn) { bitsFn = fn || null; },
     each(fn) { for (const f of figs.values()) { EACH.cust = f.cust; EACH.mat = f.mat; EACH.st = f.st; EACH.x = f.x; EACH.y = f.y; EACH.z = f.z; EACH.yaw = f.yaw; EACH.look = f.look; EACH.full = !!f.person; fn(EACH); } },
     setBudget(b = {}) { if (Number.isFinite(b.maxFull)) maxFull = Math.max(0, b.maxFull | 0); if (Number.isFinite(b.nearM)) nearM = Math.max(1, b.nearM); },
