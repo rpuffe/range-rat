@@ -46,7 +46,7 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   let venue = 0;
 
   const lambert = (color, extra) => new THREE.MeshLambertMaterial({ color, ...extra });
-  const decal = f => ({ polygonOffset: true, polygonOffsetFactor: -f, polygonOffsetUnits: -f });
+  const decal = f => ({ polygonOffset: true, polygonOffsetFactor: -Math.min(f, 2), polygonOffsetUnits: -f });
   const flatCircle = (r, seg = 24) => new THREE.CircleGeometry(r, seg).rotateX(-Math.PI / 2);
 
   // ---- Bake: many primitives -> one vertex-coloured, flat-shaded mesh --------------------------------------
@@ -149,7 +149,7 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   if (typeof document !== 'undefined') {
     const c = document.createElement('canvas'); c.width = 64; c.height = 128;
     const g = c.getContext('2d');
-    g.fillStyle = '#6fb6d4'; g.fillRect(0, 0, 64, 128);
+    g.fillStyle = '#4dbbd2'; g.fillRect(0, 0, 64, 128);
     const r2 = seeded(77);
     for (let i = 0; i < 26; i++) {
       const x = r2() * 64, y = r2() * 128, h = 10 + r2() * 26;
@@ -366,6 +366,8 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
     dry.visible = !isWet; wet.visible = isWet;
     bankMat.color.set(isWet ? 0x6e5f40 : 0x9c8e6c).multiplyScalar(TEX.lift(bankMat.userData.rrTex));   // lifted for its dirt texture
   }
+  // Low's unlit water follows the evening (lookrules.js waterLight).
+  const setLight = v => { if (low && waterMat.color.r !== v) waterMat.color.setScalar(v); };
   function tick(dt, t = 0) {
     if (flowTex && wet.visible) flowTex.offset.y -= dt * MAP.CREEK.DRIFT / 4;   // 4 m per texture repeat, at the real current
     for (const p of flagMeshes) p.rotation.y = 0.28 * Math.sin(t * 2.2 + p.userData.ph) + 0.12 * Math.sin(t * 5.1 + p.userData.ph * 2);
@@ -376,5 +378,5 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   setVenue(0);
 
   const setPond = open => { pondDry.visible = !open; };
-  return { setVenue, setPond, tick, landmarkLabels, setFlags, root, meshes: [root], get venue() { return venue; }, groups: { dry, wet, pondDry } };
+  return { setVenue, setPond, setLight, tick, landmarkLabels, setFlags, root, meshes: [root], get venue() { return venue; }, groups: { dry, wet, pondDry } };
 }

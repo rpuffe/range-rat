@@ -38,14 +38,12 @@ export const LOW_WATER = {
   CREEK: 0x4aa8d0,                       // the creek, unlit, under the streak texture
   POND_CLEAR: 0x3bb4cc, POND_MURKY: 0x2a6f8a,   // the pond: clear teal-blue to a darker blue, never the Muni's brown
   POND_OPACITY: 0.9, CREEK_OPACITY: 0.92,
-  DUSK_TINT: 0xff9a7a,                   // a little warm light on the water at sunset
+  DUSK: 0.5,                             // unlit water at sunset, as a share of its noon colour
 };
-// Surface colour for the pond on Low at this clarity (0..1) and light level (dusk level 0..1).
-export function lowPondColor(clarity, dusk = 0) {
-  const c = lerpHex(LOW_WATER.POND_MURKY, LOW_WATER.POND_CLEAR, clamp01(clarity ?? 1));
-  return lerpHex(c, lerpHex(c, LOW_WATER.DUSK_TINT, 0.18), clamp01(dusk));
-}
-export const lowCreekColor = (dusk = 0) => lerpHex(LOW_WATER.CREEK, lerpHex(LOW_WATER.CREEK, LOW_WATER.DUSK_TINT, 0.18), clamp01(dusk));
+// Surface colour for the pond at this clarity (0..1).
+export const lowPondColor = clarity => lerpHex(LOW_WATER.POND_MURKY, LOW_WATER.POND_CLEAR, clamp01(clarity ?? 1));
+// Multiplier on unlit water, by the sky's fraction of the day, in steps so the colour is not re-set every frame.
+export const waterLight = k => Math.round((1 - (1 - LOW_WATER.DUSK) * smooth(0.4, 1, k ?? 0)) * 40) / 40;
 // Blue must stay blue: the channel balance of any Low water colour (b is the biggest channel).
 export const isBlueish = hex => (hex & 255) > (hex >> 16 & 255) && (hex & 255) >= (hex >> 8 & 255) * 0.9;
 

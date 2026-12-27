@@ -18,7 +18,7 @@ export default {
     const T = MAP.TRACK;
     const group = new THREE.Group(); group.name = 'ping_track';
     // ---- the paint: a flat ribbon round the centreline ellipse, with a white line at each edge
-    const ribbon = (off, half, color, y) => {
+    const ribbon = (off, half, color, y, pull) => {
       const N = 96, pos = [], idx = [];
       for (let i = 0; i <= N; i++) {
         const t = (i / N) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
@@ -28,11 +28,11 @@ export default {
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -pull }));
       m.renderOrder = 1; m.frustumCulled = false; return m;
     };
-    group.add(ribbon(0, T.w / 2, 0xb5482f, 0.04));
-    group.add(ribbon(T.w / 2 - 0.1, 0.1, 0xfff8ec, 0.05)); group.add(ribbon(-T.w / 2 + 0.1, 0.1, 0xfff8ec, 0.05));
+    group.add(ribbon(0, T.w / 2, 0xb5482f, 0.02, 5));
+    group.add(ribbon(T.w / 2 - 0.1, 0.1, 0xfff8ec, 0.022, 6)); group.add(ribbon(-T.w / 2 + 0.1, 0.1, 0xfff8ec, 0.022, 6));
     ctx.scene.add(group);
 
     // ---- the jumbotron: its black plane becomes a 512 x 300 canvas (readable from the field side, -z)

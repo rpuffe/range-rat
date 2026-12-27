@@ -23,7 +23,7 @@ export const TARGET = Object.freeze({
 });
 
 const flat = g => g.rotateX(-Math.PI / 2);
-const paint = extra => new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2319, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, ...extra });
+const paint = extra => new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2319, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, ...extra });
 
 // The bullseyes, in world x and z at y 0. low: fewer segments (Xbox Auto).
 export function bullseyeGeometry(low = false, flags = MAP.FLAGS) {

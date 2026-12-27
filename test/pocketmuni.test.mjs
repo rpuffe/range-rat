@@ -118,16 +118,18 @@ test('Pocket Muni faces share buffers and recover independently after a hit or p
 
 test('Pocket Muni figures retain swing targets, interchangeable gear and independent poses', () => {
   const opts = { seed: 'crew', staff: true, low: true };
-  const classic = buildPerson(opts);
   const a = buildPerson({ ...opts }), b = buildPerson({ ...opts });
   assert.equal(a.parts.headMesh.geometry, b.parts.headMesh.geometry);
   assert.ok(a.parts.head.scale.x > 2);
+  const reach = {};
   for (const kind of ['iron', 'driver']) {
-    a.setClub(true, kind); classic.setClub(true, kind);
-    assert.deepEqual(a.ball, classic.ball);
+    a.setClub(true, kind);
+    reach[kind] = a.ball.x;
+    assert.deepEqual([a.ball.y, a.ball.z], [0, 0]);
     for (let i = 0; i < 12; i++) animatePerson(a, 0.05, { mode: 'swing', k: SWING_IMPACT });
     assert.ok(a.parts.club.visible);
   }
+  assert.ok(reach.iron > 0.4 && reach.driver > reach.iron && reach.driver < 1.4, `the ball sits a club away: ${JSON.stringify(reach)}`);
   a.setClub(false);
   a.setHardHat(true); a.setBoots(2); a.setDive(2); a.setMattress(true); a.setSuit(true);
   a.setCarry('bucket');
@@ -138,7 +140,7 @@ test('Pocket Muni figures retain swing targets, interchangeable gear and indepen
   }
   assert.ok(a.parts.bucket.visible);
   assert.ok(!b.parts.bucket.visible && !b.hard && !b.suit);
-  for (const p of [a, b, classic]) releasePerson(p);
+  for (const p of [a, b]) releasePerson(p);
 });
 
 test('distant golfers and lobed tree crowns keep small, finite shared meshes', () => {

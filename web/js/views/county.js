@@ -115,10 +115,10 @@ export default {
     const root = new THREE.Group(); root.name = 'county'; root.visible = false;
     ctx.scene.add(root);
     // The yards and the houses never move: the lawns, everything that stands on them, and the words on the signs are a draw
-    // each. The lawns are pulled forward in depth, or from across the range they flicker with the grass 2 cm under them.
+    // each. The lawns are pulled forward in depth, past the rough's own offset (scenery.js), or from the air the two flicker.
     const low = !!ctx.perf?.low, statics = new THREE.Group(); statics.name = 'county-statics'; root.add(statics);
     const standing = mergeParts([...yardParts(Y, low), ...houseParts(low)]); standing.computeBoundingSphere();
-    statics.add(new THREE.Mesh(lawnGeometry(Y, low), mat(0xffffff, { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    statics.add(new THREE.Mesh(lawnGeometry(Y, low), mat(0xffffff, { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 })),
       new THREE.Mesh(standing, mat(0xffffff, { vertexColors: true })));
     addYardNumbers(statics, Y);
     mergeStatic(statics);

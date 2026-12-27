@@ -36,7 +36,7 @@ export function addYardNumbers(statics, Y) {
   if (typeof document === 'undefined') return;
   const tex = atlas();
   const paint = new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.3, depthWrite: false,
-    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -7 });
   const S = YARD_NUMS.SIGN, L = YARD_NUMS.LAWN;
   for (const s of yardNumberSpots(Y)) {
     for (const side of [1, -1]) {   // both faces of the board, a hair off it
