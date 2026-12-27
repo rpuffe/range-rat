@@ -42,7 +42,7 @@ export default {
       return { p, swingT: -1 };
     });
 
-    const beams = new THREE.InstancedMesh(beamGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }), MAXB);
+    const beams = new THREE.InstancedMesh(beamGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), MAXB);
     beams.frustumCulled = false; beams.count = 0; beams.renderOrder = 3; root.add(beams);
 
     // The caddie carts: a white body and a navy canopy, one instance each per ball being claimed (or driving home).

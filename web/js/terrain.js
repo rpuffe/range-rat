@@ -168,7 +168,7 @@ export function createTerrain({ scene, THREE = THREE_NS, low = false } = {}) {
   if (!flowTex) waterMat.color.set(low ? LOW_WATER.CREEK : 0x4f9fc0);
   const water = new THREE.Mesh(ribbon(HW, 0.05, () => new THREE.Color(1, 1, 1)), waterMat);
   water.name = 'creek-water'; water.frustumCulled = false;
-  waterMat.side = THREE.DoubleSide;   // council round 10 #5: seen from below by a creek diver
+  waterMat.side = THREE.DoubleSide; waterMat.forceSinglePass = true;   // council round 10 #5: seen from below by a creek diver
   wet.add(water);
   // Council round 10 #5: the creek's trench, for divers. A bed strip at CREEK_DIVE.BED plus two walls from the grass
   // down to it, one geometry, ONE mesh (+1 draw call). From above the ground plane hides it; from below (back-face

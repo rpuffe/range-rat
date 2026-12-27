@@ -15,9 +15,10 @@ import { buildPerson, animatePerson } from '../people.js';
 import { DECK, fallPose, bannerFor, money, mugTone, ordinal } from '../deck.js';
 import { UPPER } from '../customers.js';
 import { DECKCAM, fallRate } from '../deckcam.js';
+import { mergeParts } from '../boxmerge.js';
 
-// The beer line (council round 10 §2): shed roof -> the deck's right end, then along the rail to the seat.
-export const LINE = { FROM: { x: 42, y: 3.6, z: 6 }, TO: { x: 20, y: 4.6, z: 3.4 }, ZIP_SECS: 1.5, SLIDE: 20, RAIL_Y: 4.6, RAIL_Z: 2.3, DROP_SECS: 0.2 };
+// The beer line (council round 10 §2): a post on the kitchen's roof -> the deck's right corner post, then along the rail to the seat.
+export const LINE = { FROM: { x: 40.7, y: 3.6, z: 7.25 }, TO: { x: 20, y: 4.6, z: 2.3 }, ZIP_SECS: 1.5, SLIDE: 20, RAIL_Y: 4.6, RAIL_Z: 2.3, DROP_SECS: 0.2 };
 // The ledge: the low rail's top (venues.js: a bar at y 3.5, z 2.1). Six stein slots right of each bay's ball.
 export const LEDGE = { Y: 3.55, Z: 2.1, DX: 0.45, STEP: 0.24, H: 0.3, R: 0.075, SLOTS: 6 };
 export const steinAt = (seat, j) => ({ x: DECK.SEATS[seat] + LEDGE.DX + j * LEDGE.STEP, y: LEDGE.Y + LEDGE.H / 2, z: LEDGE.Z });
@@ -73,6 +74,19 @@ export function flightAt(s, seat, j) {
   return { x: end.x, y: LINE.RAIL_Y + (end.y - LINE.RAIL_Y) * u, z: LINE.RAIL_Z + (end.z - LINE.RAIL_Z) * u, done: u >= 1 };
 }
 
+// The cable, the post it leaves the kitchen's roof from, and a brass ring at each end. One mesh.
+export function lineGeometry() {
+  const A = LINE.FROM, B = LINE.TO, a = new THREE.Vector3(A.x, A.y, A.z), b = new THREE.Vector3(B.x, B.y, B.z), foot = 2.6, top = A.y + 0.12;
+  const cable = new THREE.CylinderGeometry(0.02, 0.02, a.distanceTo(b), 4)
+    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()))
+    .translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
+  const ring = p => ({ color: 0xf3b63a, x: p.x, y: p.y, z: p.z, g: new THREE.CylinderGeometry(0.17, 0.17, 0.09, 10) });
+  return mergeParts([{ color: 0x2a2a2a, g: cable }, ring(A), ring(B),
+    { color: 0x1d7f6b, x: A.x, y: (foot + top) / 2, z: A.z, g: new THREE.CylinderGeometry(0.065, 0.08, top - foot, 8) },
+    { color: 0x1d7f6b, x: A.x, y: 2.74, z: A.z, w: 0.36, h: 0.12, d: 0.36 },
+    { color: 0xf3b63a, x: A.x, y: top + 0.05, z: A.z, g: new THREE.SphereGeometry(0.11, 8, 6) }]);
+}
+
 export default {
   id: 'deck',
   venue: DECK.FROM_VENUE,
@@ -96,13 +110,7 @@ export default {
     };
 
     // ---- the beer line: the cable (1 mesh) and the pooled mugs (1 InstancedMesh) ---------------------------------
-    {
-      const a = new THREE.Vector3(LINE.FROM.x, LINE.FROM.y, LINE.FROM.z), b = new THREE.Vector3(LINE.TO.x, LINE.TO.y, LINE.TO.z);
-      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, a.distanceTo(b), 4), new THREE.MeshBasicMaterial({ color: 0x2a2a2a }));
-      cable.position.copy(a).add(b).multiplyScalar(0.5);
-      cable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-      root.add(cable);
-    }
+    root.add(new THREE.Mesh(lineGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true })));
     const flyMugs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.08, 0.22, 8), new THREE.MeshLambertMaterial({ color: 0xf2b630, emissive: 0x3a2400 }), MAX_FLIGHTS);
     flyMugs.frustumCulled = false; flyMugs.count = 0; root.add(flyMugs);
     const flights = [];          // { seat, slot, s, kind, n, k }

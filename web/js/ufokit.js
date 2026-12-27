@@ -129,7 +129,7 @@ export function buildUfo(low = false) {
   const group = new THREE.Group(); group.name = 'ufo';
   const mat = toyMat();
   const saucer = new THREE.Mesh(geoOf('saucer', saucerGeo, low), mat); saucer.name = 'ufo-saucer'; saucer.rotation.order = 'YXZ';
-  const beam = new THREE.Mesh(geoOf('beam', beamGeo, low), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const beam = new THREE.Mesh(geoOf('beam', beamGeo, low), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false }));
   beam.name = 'ufo-beam'; beam.renderOrder = 6;
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(SAUCER.R, low ? 10 : 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0b1410, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   shadow.name = 'ufo-shadow'; shadow.position.y = 0.04; shadow.renderOrder = 2;

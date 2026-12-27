@@ -391,7 +391,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
   const SHAFTS = 6;
   const shaftMat = keep(new THREE.ShaderMaterial({
     uniforms: { uTime: U.uTime, uClar: U.uClar }, vertexShader: SHAFT_VERT, fragmentShader: SHAFT_FRAG,
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
   }));
   const shaftGeo = keep(new THREE.CylinderGeometry(0.25, 1.1, 1.2, 14, 1, true));
   shaftGeo.translate(0, -0.55, 0);
@@ -887,7 +887,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
   // --- the surface from below ---
   const surfMat = keep(new THREE.ShaderMaterial({
     uniforms: { uTime: U.uTime, uTint: { value: new THREE.Color(WATER_FOG0) }, uClar: U.uClar }, vertexShader: SURF_VERT, fragmentShader: SURF_FRAG,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
   }));
   const surf = new THREE.Mesh(keep(new THREE.CircleGeometry(R, 48)), surfMat);
   surf.rotation.x = -Math.PI / 2; surf.position.y = SURF - 0.02; surf.renderOrder = 3; surf.frustumCulled = false;
@@ -924,7 +924,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
   let signCtx = null, signTex = null;
   {
     const wood = keep(new THREE.MeshLambertMaterial({ color: 0x5a3a1e })), brass = keep(new THREE.MeshLambertMaterial({ color: 0xc9a23a, emissive: 0x3a2a05 }));
-    const glass = keep(new THREE.MeshLambertMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }));
+    const glass = keep(new THREE.MeshLambertMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
     const felt = keep(new THREE.MeshLambertMaterial({ color: 0x1f3a2a }));
     const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(keep(new THREE.BoxGeometry(w, h, d)), m); o.position.set(x, y, z); caseG.add(o); return o; };
     box(CASE.W + 0.14, CASE.BASE, CASE.D + 0.14, wood, 0, CASE.BASE / 2, 0);
@@ -1029,7 +1029,7 @@ export function createScuba(scene, camera, POND, opts = {}) {
     const geo = keep(new THREE.RingGeometry(0.82, 1, 44)); geo.rotateX(-Math.PI / 2);
     const pool = [];
     for (let i = 0; i < n; i++) {
-      const mat = keep(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      const mat = keep(new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
       const m = new THREE.Mesh(geo, mat); m.visible = false; m.frustumCulled = false; m.renderOrder = 4;
       parent.add(m); pool.push({ m, age: 9, dur: 1, r0: 0.1, r1: 1, a: 1, delay: 0 });
     }

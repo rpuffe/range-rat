@@ -64,6 +64,7 @@ export const BOOT_LINES = {
 export const bootLine = level => (level >= 3 ? BOOT_LINES.caked : level === 2 ? BOOT_LINES.filthy : level === 1 ? BOOT_LINES.muddy : null);
 
 // ---- 2. the weird things --------------------------------------------------------------------------------------------
+const UNDER_DECK_X = -13.72;   // midway between two of the Upper Deck's legs (deckkit.js), so no post hides it
 // venue: 0..5 is the venue; 6 is the endless Owner's range. (x, z) is where it stands in the yard, west of the gate
 // (the customers' path runs the other way, east of it, so nothing is in their way); r the extra reach for
 // its size; secs the spray-seconds that wash it (at the plain nozzle, one Rat); tip the balls' worth of cash for the crew
@@ -78,22 +79,22 @@ export const WEIRD = [
   { id: 'vending', venue: 1, name: 'vending machine', x: -15, z: 6.6, r: 0.8, secs: 6, tip: 20, grime: 0x7fc24a, msg: 'Still sells one sandwich. Do not.' },
   { id: 'crest', venue: 1, name: 'club crest', x: -46, z: 6.2, r: 1.2, secs: 6, tip: 20, grime: 0x6b6f4a, msg: "Members Only. It's just the Rats." },
   // Tiered
-  { id: 'bigball', venue: 2, name: 'golf ball monument', x: -15, z: 5.8, r: 1.4, secs: 9, tip: 30, grime: 0x6a4a2a, msg: 'The giant ball is still hollow.' },
+  { id: 'bigball', venue: 2, name: 'golf ball monument', x: UNDER_DECK_X, z: 5.8, r: 1.4, secs: 9, tip: 30, grime: 0x6a4a2a, msg: 'The giant ball is still hollow.' },
   { id: 'kegs', venue: 2, name: 'keg stack', x: -29, z: 6.2, r: 1.2, secs: 7, tip: 25, grime: 0x6b8a3a, msg: 'Keg seven is still full.' },
   // the Stadium
-  { id: 'scoreboard', venue: 3, name: 'scoreboard', x: -16, z: 6, r: 1.6, secs: 9, tip: 30, grime: 0xe8e4d4, msg: 'HOME 0 · PIGEONS 14' },
+  { id: 'scoreboard', venue: 3, name: 'scoreboard', x: UNDER_DECK_X, z: 6, r: 1.6, secs: 9, tip: 30, grime: 0xe8e4d4, msg: 'HOME 0 · PIGEONS 14' },
   { id: 'finger', venue: 3, name: 'foam finger', x: -29, z: 5.8, r: 1.0, secs: 6, tip: 25, grime: 0x5b3a1e, msg: 'We are number one. Apparently.' },
   { id: 'trophy', venue: 3, name: 'trophy', x: -42, z: 6, r: 1.0, secs: 7, tip: 30, grime: 0x3d4a2a, msg: 'Best Mowed Range, 1994. Barely.' },
   // the County
-  { id: 'scarecrow', venue: 4, name: 'scarecrow', x: -15, z: 5.8, r: 1.1, secs: 7, tip: 30, grime: 0x6a5a2a, msg: 'The scarecrow wears a tiny tie.' },
+  { id: 'scarecrow', venue: 4, name: 'scarecrow', x: UNDER_DECK_X, z: 5.8, r: 1.1, secs: 7, tip: 30, grime: 0x6a5a2a, msg: 'The scarecrow wears a tiny tie.' },
   { id: 'hydrant', venue: 4, name: 'fire hydrant', x: -28, z: 6.2, r: 0.8, secs: 5, tip: 20, grime: 0x3a3a46, msg: 'It was a gold hydrant all along.' },
   { id: 'seal', venue: 4, name: 'county seal', x: -41, z: 6.2, r: 1.2, secs: 7, tip: 30, grime: 0x4a5a3a, msg: 'County motto: We Tried.' },
   // the Orbital
-  { id: 'dish', venue: 5, name: 'satellite dish', x: -16, z: 5.8, r: 1.6, secs: 9, tip: 35, grime: 0x7cff5a, msg: 'The dish is picking up Gary.' },
+  { id: 'dish', venue: 5, name: 'satellite dish', x: UNDER_DECK_X, z: 5.8, r: 1.6, secs: 9, tip: 35, grime: 0x7cff5a, msg: 'The dish is picking up Gary.' },
   { id: 'rover', venue: 5, name: 'moon rover', x: -29, z: 5.8, r: 1.3, secs: 8, tip: 30, grime: 0xa6a094, msg: 'The rover left a tiny flag.' },
   { id: 'rock', venue: 5, name: 'space rock', x: -36, z: 6.2, r: 1.2, secs: 7, tip: 30, grime: 0x3ad8a0, msg: 'The rock is warm. It hums.' },
   // the endless range
-  { id: 'owner', venue: 6, name: 'golden Owner', x: -15, z: 5.8, r: 1.1, secs: 8, tip: 35, grime: 0x8a8a8a, msg: 'The Owner is solid gold. Shh.' },
+  { id: 'owner', venue: 6, name: 'golden Owner', x: UNDER_DECK_X, z: 5.8, r: 1.1, secs: 8, tip: 35, grime: 0x8a8a8a, msg: 'The Owner is solid gold. Shh.' },
   { id: 'billboard', venue: 6, name: 'rival billboard', x: -30, z: 7, r: 1.8, secs: 9, tip: 35, grime: 0xc43a3a, msg: 'SITE 13: they copied our sign.' },
   { id: 'piggy', venue: 6, name: 'giant piggy bank', x: -37, z: 5.8, r: 1.3, secs: 8, tip: 40, grime: 0xc8a0c0, msg: 'Something rattles inside. Coins.' },
 ];

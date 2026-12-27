@@ -213,3 +213,41 @@ test('notice: standing behind a customer for two seconds earns a glance, at most
   assert.ok(first !== null && first - 20 >= 1.9 && first - 20 < 3.5, 'glances after about 2 s: ' + first);
   assert.ok(starts >= 2 && starts <= 4, 'about once per 30 s: ' + starts);
 });
+
+test('a simple golfer walks when they move, in step with the ground, and stands still when they stop', () => {
+  const people = { buildPerson: () => assert.fail('no full figures here'), animatePerson() {}, SWING_IMPACT: 0.4, SWING_SECS: 1.2 };
+  const mat = (st, t0) => [{ cust: 7, st, t0, look: 3, inc: null }];
+  const walk = calm => {
+    const scene = new THREE.Scene(), crowd = createCrowd({ scene, people, maxFull: 0 }), camera = new THREE.PerspectiveCamera();
+    camera.position.set(0, 2, 12); camera.updateMatrixWorld(true);
+    const pose = scene.getObjectByName('crowd-lites').geometry.attributes.aPose;
+    const run = secs => { const a = []; for (let i = 0; i < secs * 60; i++) { crowd.update(1 / 60, camera, calm); a.push({ angle: pose.getY(0), bag: pose.getZ(0) >= 1.5 }); } return a; };
+    crowd.sync(mat('playing', 90), 100); run(1);
+    const still = run(1);
+    crowd.sync(mat('leave', 102), 102); run(1);
+    return { still, moving: run(3) };
+  };
+  const full = walk(false), calm = walk(true), peak = r => Math.max(...r.map(p => p.angle)), low = r => Math.min(...r.map(p => p.angle));
+  assert.ok(full.still.every(p => p.angle === 0 && !p.bag), 'at the mat: no stride, no bag');
+  assert.ok(peak(full.moving) > 0.3 && low(full.moving) < -0.3, 'both legs swing');
+  const steps = full.moving.filter((p, i, a) => i && Math.sign(p.angle) !== Math.sign(a[i - 1].angle)).length;
+  assert.ok(steps >= 4 && steps <= 7, 'about 1.7 steps a second: ' + steps);
+  assert.ok(full.moving.every(p => p.bag), 'the bag goes home with them');
+  assert.ok(peak(calm.moving) > 0.15 && peak(calm.moving) < peak(full.moving), 'Reduce Motion: smaller steps, still steps');
+});
+
+test('a shot that cuts a bit short swings the club, never the legs', () => {
+  const people = { buildPerson: () => assert.fail('no full figures here'), animatePerson() {}, SWING_IMPACT: 0.4, SWING_SECS: 1.2 };
+  const scene = new THREE.Scene(), crowd = createCrowd({ scene, people, maxFull: 0 }), camera = new THREE.PerspectiveCamera();
+  camera.position.set(0, 2, 12); camera.updateMatrixWorld(true);
+  const pose = scene.getObjectByName('crowd-lites').geometry.attributes.aPose;
+  crowd.sync([{ cust: 7, st: 'playing', t0: 90, look: 3, inc: null }], 100);
+  let bit = { yaw: 0, hop: 0, mode: 'idle' }; crowd.setBits(() => bit);
+  for (let i = 0; i < 90; i++) crowd.update(1 / 60, camera, false);
+  assert.equal(pose.getX(0), 0, 'the bit has turned them from the ball');
+  bit = null; crowd.onMatShot(0);
+  for (let i = 0; i < 60; i++) {
+    crowd.update(1 / 60, camera, false);
+    if (Math.abs(pose.getY(0)) > 0.5) assert.equal(pose.getX(0), 1, 'the angle is the club\'s: ' + pose.getY(0));
+  }
+});

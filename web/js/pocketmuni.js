@@ -167,8 +167,8 @@ export function pushPicker() {
 }
 
 // The distant crowd: one instanced draw of a small golfer with a face, a cap and sloped shoulders, facing -z. The mesh
-// holds two pairs of arms, hanging and on a club. aPose picks one per golfer, so a walker carries no club.
-// aPart = (tint: 0 none, 1 shirt, 2 trousers, 3 skin, 4 cap; role: 0 legs, 1 upper body, 2 address, 3 walking, 4 brim).
+// holds two pairs of arms, hanging and on a club, and a golf bag. aPose picks them per golfer, so a walker carries no club.
+// aPart = (tint: 0 none, 1 shirt, 2 trousers, 3 skin, 4 cap; role: -1 left leg, -2 right leg, 1 upper body, 2 address, 3 walking, 4 brim, 5 bag).
 const HIP = 0.8, SHOULDER = 1.2, LEAN = 0.32;
 export function distantGolfer() {
   const parts = [], white = 0xffffff, c = Math.cos(LEAN), s = Math.sin(LEAN);
@@ -188,8 +188,8 @@ export function distantGolfer() {
   add(1, 1, { color: white, g: new THREE.LatheGeometry([[0.2, 0.74], [0.235, 0.9], [0.21, 1.16], [0.1, 1.29]].map(p => new THREE.Vector2(...p)), 8) });
   for (const k of [-1, 1]) {
     add(0, 1, { color: 0x2a211d, x: k * 0.092, y: 1.455, z: -0.226, ry: Math.PI - k * 0.39, g: new THREE.CircleGeometry(0.036, 5).scale(0.8, 1.25, 1) });
-    add(2, 0, limb(white, [k * 0.12, 0.08, 0], [k * 0.105, 0.82, 0], 0.095, 0.125));
-    add(0, 0, box(cream, k * 0.125, 0.06, -0.05, 0.18, 0.12, 0.31));
+    add(2, k < 0 ? -1 : -2, limb(white, [k * 0.12, 0.08, 0], [k * 0.105, 0.82, 0], 0.095, 0.125));
+    add(0, k < 0 ? -1 : -2, box(cream, k * 0.125, 0.06, -0.05, 0.18, 0.12, 0.31));
     const top = [k * 0.2, SHOULDER, 0];
     add(1, 3, limb(white, top, [k * 0.28, 0.99, -0.01], 0.085, 0.09)); add(3, 3, limb(white, [k * 0.27, 1.02, -0.01], [k * 0.3, 0.7, -0.05], 0.06, 0.07));
     const elbow = lean(k * 0.17, 0.98, -0.31), hand = lean(k * 0.02, 0.77, -0.37);
@@ -198,13 +198,17 @@ export function distantGolfer() {
   add(0, 2, limb(steel, lean(0, 0.8, -0.35), lean(0, 0.05, -0.58), 0.018, 0.016, 3));
   const head = lean(0, 0.05, -0.6);
   add(0, 2, box(ink, head[0], head[1], head[2], 0.07, 0.07, 0.15, -LEAN));
+  const bag = (color, u, v, r) => add(0, 5, limb(color, [0.12 + u * 0.16, 0.56 + u * 0.64, 0.24 + u * 0.12], [0.12 + v * 0.16, 0.56 + v * 0.64, 0.24 + v * 0.12], r, r));
+  bag(green, 0, 0.9, 0.12); bag(cream, 0.88, 1.03, 0.13);
+  add(0, 5, box(steel, 0.29, 1.3, 0.37, 0.14, 0.24, 0.08));
   const g = mergeParts(parts), part = new Float32Array(g.attributes.position.count * 2);
   for (const p of parts) for (let i = p.start; i < p.end; i++) part.set([p.tint, p.role], g.index.getX(i) * 2);
   g.setAttribute('aPart', new THREE.BufferAttribute(part, 2));
   return g;
 }
 
-// aPose, per golfer = (address 0..1, swing in radians, cap or bare head). The shirt is the instance colour.
+// aPose, per golfer = (address 0..1, angle in radians, cap 1 + bag 2). The angle is the club's swing at address and the
+// stride (the legs' swing) when not. The shirt is the instance colour.
 export function golferMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = sh => {
@@ -212,7 +216,11 @@ export function golferMaterial() {
       .replace('#include <common>', `#include <common>
 attribute vec2 aPart; attribute vec3 aPose, aSkin, aPants, aHat;
 vec3 golferTurn(vec3 v) {
-  float c, s;
+  float c, s, stride = aPose.y * (1. - aPose.x), pivot = 0., a = 0.;
+  if (aPart.y < 0.) a = aPart.y < -1.5 ? stride : -stride;
+  if (aPart.y == 3.) { a = position.x < 0. ? stride : -stride; pivot = ${SHOULDER - HIP}; }
+  if (a != 0.) { c = cos(a); s = sin(a); v.y -= pivot; v.yz = vec2(c*v.y - s*v.z, s*v.y + c*v.z); v.y += pivot; }
+  if (aPart.y > .5) { c = cos(stride*.12); s = sin(stride*.12); v.xy = vec2(c*v.x - s*v.y, s*v.x + c*v.y); }
   if (aPart.y > 1.5 && aPart.y < 2.5) { c = cos(aPose.y); s = sin(aPose.y); v.y -= ${SHOULDER - HIP}; v.xy = vec2(c*v.x - s*v.y, s*v.x + c*v.y); v.y += ${SHOULDER - HIP}; }
   if (aPart.y > .5) {
     c = cos(aPose.y*.3); s = sin(aPose.y*.3); v.xz = vec2(c*v.x - s*v.z, s*v.x + c*v.z);
@@ -224,7 +232,9 @@ vec3 golferTurn(vec3 v) {
 vColor *= aPart.x < .5 ? vec3(1.) : aPart.x < 1.5 ? instanceColor : aPart.x < 2.5 ? aPants : aPart.x < 3.5 ? aSkin : aHat;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = golferTurn(normal) - golferTurn(vec3(0.));')
       .replace('#include <begin_vertex>', `vec3 transformed = golferTurn(position - vec3(0., ${HIP}, 0.)) + vec3(0., ${HIP}, 0.);
-if ((aPart.y == 2. && aPose.x < .5) || (aPart.y == 3. && aPose.x >= .5) || (aPart.y == 4. && aPose.z < .5)) transformed = vec3(0., 1., 0.);`);
+if ((aPart.y == 2. && aPose.x < .5) || (aPart.y == 3. && aPose.x >= .5) || (aPart.y == 4. && mod(aPose.z, 2.) < .5) || (aPart.y == 5. && aPose.z < 1.5)) transformed = vec3(0., 1., 0.);
+transformed.y -= ${HIP}*(1. - cos(aPose.y*(1. - aPose.x)));
+if (aPart.y < 0.) transformed.y = max(transformed.y, 0.);`);
   };
   m.customProgramCacheKey = () => 'rr-distant-golfer';
   return m;

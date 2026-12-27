@@ -24,7 +24,7 @@ let droneKit = null;
 const SPIN = new THREE.Matrix4();
 function drone(low) {
   droneKit ??= { body: droneGeometry(low), rotor: rotorGeometry(low), basket: basketGeometry(low), toy: mat(0xffffff, { vertexColors: true }), wicker: mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide }),
-    blur: mat(0xffffff, { vertexColors: true, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }) };
+    blur: mat(0xffffff, { vertexColors: true, transparent: true, opacity: 0.6, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }) };
   const k = droneKit, g = new THREE.Group(), basket = new THREE.Mesh(k.basket, k.wicker), rotors = new THREE.InstancedMesh(k.rotor, k.blur, DRONE.ROTORS.length);
   g.name = 'drone'; basket.position.y = DRONE.BASKET_Y;
   g.add(new THREE.Mesh(k.body, k.toy), rotors, basket);
@@ -73,7 +73,7 @@ function inspector(shirt = 0x5b6470, seed = 'fhi-inspector') {
 const BEAM_H = 22;
 const beamMesh = () => {
   const g = new THREE.CylinderGeometry(0.5, 0.9, BEAM_H, 12, 1, true); g.translate(0, BEAM_H / 2, 0);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending }));
   m.renderOrder = 3; m.visible = false; m.frustumCulled = false;
   return m;
 };
@@ -82,9 +82,9 @@ const NUDGE = { SECS: 2, YAW: 15 * Math.PI / 180 };   // 1P only: the camera eas
 // ring with a faint amber floor inside it (one more mesh, a child of the ring, so it shows and hides with it).
 const PATCH_HEX = 0xffd23f;
 const ringMesh = () => {
-  const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: PATCH_HEX, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: PATCH_HEX, transparent: true, opacity: 0.7, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.05; m.renderOrder = 2; m.visible = false;
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.9, 48), new THREE.MeshBasicMaterial({ color: PATCH_HEX, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(0.9, 48), new THREE.MeshBasicMaterial({ color: PATCH_HEX, transparent: true, opacity: 0.12, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   floor.renderOrder = 1; m.add(floor);
   return m;
 };

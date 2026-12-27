@@ -60,11 +60,17 @@ function makeStars() {
   return { group, small, bright, band };
 }
 
-// The Earth limb: a big dark sphere under the range (so the horizon curves away) and a thin additive atmosphere shell.
+// The Earth limb: a big sphere of far country under the range (so the horizon curves away) and a thin additive atmosphere
+// shell. It is lit and fogged like the hills. Its rings of vertices lie about 340 m apart round the viewer: LAND is
+// their colours outward, from the grass at the ground's edge to the haze on the horizon.
+const LAND = [0x5f8f3a, 0x5f8f3a, 0x5c9478, 0x7fb0ae, 0x9fbfc4];
 function makeEarth() {
   const R = 5200;
   const g = new THREE.Group();
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 48), new THREE.MeshBasicMaterial({ color: 0x1b2a2a, fog: false }));
+  const land = new THREE.SphereGeometry(R, 96, 48), col = new Float32Array(land.attributes.position.count * 3), c = new THREE.Color();
+  for (let i = 0; i < col.length / 3; i++) c.setHex(LAND[Math.min(LAND.length - 1, i / 97 | 0)]).toArray(col, i * 3);
+  land.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const ball = new THREE.Mesh(land, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x0d2a17 }));
   const shell = new THREE.Mesh(new THREE.SphereGeometry(R + 90, 96, 48), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',

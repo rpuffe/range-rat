@@ -11,7 +11,6 @@
 // pause card, Settings, Controls, the day's beats and the report. On every card it also walks the focus graph
 // (pad.js navPick, the same code the game moves focus with) and fails if a control can't be reached from the
 // primary one, or can't get back to it.
-// From a worktree under .claude/ run it through a symlink (APP.md, "Controller menus").
 import { writeFileSync } from 'node:fs';
 import { startServer, startBrowser, openPage, cdp, http, sleep, INSTRUMENT, XBOX_UA } from './cdpkit.mjs';
 

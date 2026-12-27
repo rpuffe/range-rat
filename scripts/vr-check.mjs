@@ -2,7 +2,6 @@
 //   node scripts/vr-check.mjs [--preset muni3] [--shots <dir>] [--headful] [--quest] [--lefty]
 // --lefty saves the left hand as the tool hand first: the tool, the laser and the sticks all swap.
 // --quest sends a Quest browser's user agent, so Graphics Auto builds the console tier as it does on the headset.
-// From a worktree under .claude/, run it through a symlink (see APP.md, Range Rat²).
 //
 // FAKE_XR stands in for the browser's WebXR device: two eyes side by side on the page's own canvas, a head the script
 // turns, and two controllers with sticks. It answers only what three.js asks of a session, so a pass here says the

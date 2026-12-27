@@ -134,6 +134,9 @@ export function buildItem(id, { low = false } = {}) {
 let _boot = null;
 export function bootGeo() {
   if (_boot) return _boot;
-  const parts = [['s', 0, 0.06, 0.04, 0.062, 0.062, 0.15, 0xffffff], ['c', 0, 0.2, -0.03, 0.058, 0.064, 0.22, 0xffffff], ['b', 0, 0.012, 0.045, 0.12, 0.024, 0.3, 0x222222]];
-  return _boot = geometry(parts, true);
+  return _boot = batch([
+    { color: 0xffffff, y: 0.06, z: 0.045, g: new THREE.SphereGeometry(1, 12, 6).scale(0.064, 0.062, 0.145) },
+    { color: 0xffffff, y: 0.2, z: -0.03, g: new THREE.CylinderGeometry(0.058, 0.064, 0.22, 12) },
+    { color: 0x222222, y: 0.014, z: 0.043, g: new THREE.CylinderGeometry(1, 1, 0.028, 16).scale(0.078, 1, 0.162) },
+  ]);
 }
