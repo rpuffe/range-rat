@@ -706,7 +706,7 @@ function onMsg(m) {
     // The server came back from its save mid-shift: the day starts again, so the lobby says why I am in it.
     const restarted = midShift && m.s.phase === 'lobby';
     $('lobby-note').textContent = restarted ? 'The range restarted. Your cash is safe. Today starts over.' : '';
-    if (restarted) storyCard.clear();
+    if (restarted) { storyCard.clear(); sayer.clear(); }   // the lost shift's cards and memos go with it
     midShift = false;
     applySnapshot(m.s);
     if (joined) { joined = false; hinter.markSeen(ownedTips(m.s)); }
