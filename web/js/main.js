@@ -13,7 +13,7 @@ import { fairwayGeometry } from './landscape.js';
 import { KIT } from './returnkit.js';
 import { groundShade, shadeTexture } from './groundshade.js';
 import { createSky } from './sky.js';
-import { readPad, BTN, navTargets, navPick } from './pad.js';
+import { readPad, BTN, navTargets, navPick, aimTurn } from './pad.js';
 import { createVR } from './vr.js';
 import { walkTo, walkAt } from './walkers.js';   // steady walking between the server's ten snapshots a second
 import { btn as bind, pageStep, titleHint, storeHint, driveHint, storyKeys } from './bindings.js';                                 // fb2 input: the one button map (every hint is generated from it)
@@ -91,6 +91,7 @@ import { buildPerson, seatedWorker, animatePerson, personAddress, SWING_IMPACT, 
 import { createCrowd } from './crowd.js';
 import { createTerrain } from './terrain.js';
 import { wadeFactor, stepDrift, cartSpeedAt, MAP } from './map.js';
+import { SOUV } from './stadium.js';
 import { applyCurrent } from './creekdive.js';   // council round 10 #5: builder 3's creek rules (the server ducks you under)
 import { createViews } from './views/index.js';
 import { joinLine } from './joinline.js';   // loop 11 (C #5)
@@ -278,6 +279,8 @@ scene.getObjectByName('scenery')?.traverse(o => { if (!rightNet && o.isMesh && !
 // The Board (Ball Value, KPIs, quota, Balls Outstanding) and the ball silo: the bank, on the old stand's spot.
 const confetti = sharedConfetti(scene);
 const fun = createFun({ scene, camera, confetti, SFX, meId: () => me.id, crew: () => crew, low: () => perf.low, reduceMotion: () => SET.get().reduceMotion });
+let cineOn = false;
+const MATE_NEAR = 0.7;   // m: a crewmate closer than this would show the inside of their head
 const funSt = { x: 0, z: 0, foot: false, sprinting: false, driving: false, turbo: false, block: false, moving: false };   // fun.tick's frame state, reused
 const board = createBoard(scene, { low: perf.low, x: BANK.x, z: BANK.z + 1.2, onCross: d => { if (d === 'up') SFX.cash(1); }, minGap: perf.low ? 0.5 : 0 });   // the perf lane: Low redraws the Board at most 2 a second   // round 6 #3: the target ding
 // The pipe from the return to the silo (through the washer once it's bought), and the customers' basket.
@@ -1104,7 +1107,8 @@ const hudPop = createHudPop();
 let hudPopEl = null, hudPopOn = false, hudPopWash = false;
 function hudPopDraw() {
   const now = performance.now() / 1000, o = hudPop.opacity(now);
-  if (!hudPopEl) { hudPopEl = document.createElement('span'); hudPopEl.id = 'cash-pop'; hudPopEl.style.cssText = 'margin-left:0.5em;color:#ffd54a;font-weight:800;transition:none;pointer-events:none'; $('cash')?.after(hudPopEl); }
+  if (!hudPopEl) { hudPopEl = document.createElement('span'); hudPopEl.id = 'cash-pop'; $('cash')?.after(hudPopEl); }
+  if (!hudPopEl.textContent) hudPopEl.style.left = `calc(${$('cash').offsetLeft + $('cash').offsetWidth}px + 0.4em)`;   // beside the cash, measured once a pop
   hudPopEl.textContent = o > 0 ? `+${money(hudPop.value(now))}${hudPopWash ? ' + wash' : ''}` : '';
   hudPopEl.style.opacity = String(o);
   if (o > 0) requestAnimationFrame(hudPopDraw); else { hudPopOn = false; hudPopWash = false; }
@@ -1308,9 +1312,10 @@ document.addEventListener('click', e => {
 // ---------------------------------------------------------------- actions
 function nearestBall(reach = gp.reach, pointed = true) {
   let best = null, bd = reach;
+  const handsFull = Math.abs(crew.mods?.stadium?.hands?.[me.id] ?? 0) >= SOUV.HANDS;   // the server refuses a fourth souvenir, so never ask
   const at = pointed ? vr.point(reach) : null;   // ?vr: of the balls in reach, the one my hand points at
   for (const b of balls.values()) {
-    if (b.hidden || b.y > 0.4 || !!b.sunk !== !!me.diving) continue;
+    if (b.hidden || b.y > 0.4 || !!b.sunk !== !!me.diving || (handsFull && b.kind === 'souvenir')) continue;
     let d = Math.hypot(b.x - me.x, b.z - me.z);
     if (at && d < reach) d = Math.min(reach * 0.999, Math.hypot(b.x - at.x, b.z - at.z));
     if (d < bd) { bd = d; best = b; }
@@ -1426,7 +1431,7 @@ function act() {
   if (!canCollect(me.hand)) return;   // fb4-tools: only the ball-collection slot picks up
   // Playthrough 4 C1: Ball No. 1 rides outside the pocket, so a full one never blocks it (actpick.js).
   const pick = actPick({ near: nearestBall(), carrying: carrying(), pocket: gp.pocket, scoop: !!gp.scoop, holdingOne: me.one });
-  if (pick?.full) { toast('Full: take them to the ball return'); return; }
+  if (pick?.full) { if (!/^Full/.test($('prompt').textContent)) toast('Full: take them to the ball return'); return; }
   if (pick?.grab) grab(pick.grab);
 }
 
@@ -1613,7 +1618,7 @@ const ACTS = {
   haul: { can: () => playing() && !me.diving && dockOpen(me) && (crew.pond?.line ?? 0) > 0, say: b => `Hold ${b}  Haul up the bag (${crew.pond.line})`, press: () => r2?.haulBegin() },   // hold to haul the bag up
   tube: { can: () => playing() && !me.diving && crew.pond?.unlocked && hasTube(crew.up) && atTube(me) && (carrying() > 0 || !!me.treasure), say: b => `${b}  Feed the tube${crew.pond.tube ? ` (${crew.pond.tube} in flight)` : ''}`, press: () => link.act({ t: 'feed' }) },
   fieldret: { can: () => playing() && !me.diving && atFieldRet(me) && (carrying() > 0 || !!me.treasure), say: b => `${b}  Send them home`, press: () => link.act({ t: 'feed' }) },   // council round 10 §C (3 words)
-  deposit: { can: () => playing() && !me.diving && atStand(me) && (carrying() > 0 || me.one || !!me.treasure), say: b => (carrying() ? `${b}  Drop ${carrying()} in the bucket` : null), press: () => link.act({ t: 'deposit' }) },   // Ball No. 1 rides outside the pocket
+  deposit: { can: () => playing() && !me.diving && atStand(me) && (carrying() > 0 || me.one || !!me.treasure), say: b => (carrying() ? `${b}  Bank ${carrying()} ball${carrying() === 1 ? '' : 's'}` : null), press: () => link.act({ t: 'deposit' }) },   // Ball No. 1 rides outside the pocket
 };
 const canDo = id => !!ACTS[id].can();
 const pickUse = () => pickFirst(USE, canDo), pickInteract = () => pickFirst(INTERACT, canDo);
@@ -1715,15 +1720,18 @@ async function enter(how, preset) {
   const name = $('name').value.trim();
   const code = $('join-code').value.trim().toUpperCase();
   $('join-error').textContent = '';
+  if (how === 'join' && !code) return wrongCode('Type a crew code first.');
   try {
     seat = how === 'create' ? await NET.createCrew(name) : how === 'skip' ? await NET.skipCrew(name, preset) : await NET.joinCrew(code, name);
-  } catch (e) { if (/No crew/.test(e.message)) crewClosed(); else $('join-error').textContent = e.message; return; }
+  } catch (e) { if (/No crew/.test(e.message)) { if (code === NET.codeFromUrl() || code === NET.lastUsed().code) crewClosed(); else wrongCode('No crew with that code. Check it and try again.'); } else $('join-error').textContent = e.message; return; }
   if (seat.tips) { hinter.markSeen(seat.tips); delete seat.tips; }   // round 11: skip ahead (test): old things' tips are seen
   rejoining = null;   // a rejoin still trying for the old crew stops at its next step
   NET.rememberUsed(seat.code, name);
   go();
 }
 
+// A typed code nobody has is a typo far more often than a closed crew: keep it, to be fixed.
+function wrongCode(line) { $('join-error').textContent = line; $('join-code').focus(); }
 // Playthrough 5 A9: a stale code (an old link, a crew that closed) says so kindly and offers the way on.
 function crewClosed() {
   $('join-error').textContent = 'That crew has closed. Start a new one?';
@@ -1888,6 +1896,7 @@ $('leave').addEventListener('click', () => { link?.close(); link = null; try { s
 
 // ---------------------------------------------------------------- input
 // The static hint lines are written from bindings.js once (the CSS shows the pad or keyboard one).
+if (isXbox(navigator.userAgent)) document.body.classList.add('pad');
 $('title-kb').textContent = titleHint('key'); $('title-gp').textContent = titleHint('pad');
 $('storehint-kb').textContent = storeHint('key'); $('storehint-gp').textContent = storeHint('pad');
 const keys = new Set();
@@ -2184,7 +2193,7 @@ function pollPad(dt) {
   rtSpray = pb.rtSpray;
   if (pb.sprint) padSprint = true;
   if (pb.knife) toggleKnife();   // fb4 answers: R3, never at a crew bay (the right stick is the club there)
-  if (swing.enabled) swing.stepPad(pad, dt, performance.now());
+  if (swing.enabled) { swing.stepPad(pad, dt, performance.now()); if (swing.state.phase === 'idle' && !vr.presenting && !r2?.capturing()) me.yaw -= aimTurn(pad.rx, pad.ry) * dt * SET.get().look; }   // sideways aims, back starts the swing
   else if (!driving() && !r2?.capturing() && !views?.lockLook()) {
     me.yaw -= pad.rx * 2.6 * dt * SET.get().look;
     me.pitch = Math.max(PITCH_MIN, Math.min(1.2, me.pitch - pad.ry * 1.8 * dt * SET.get().look * (SET.get().invertY ? -1 : 1)));
@@ -2299,7 +2308,7 @@ function feedOften(key, one, many) { const line = nagLine(key, one, many); if (l
 const TODO_TEXT = {
   pick: (t, k) => `Pick up a ball · ${k.btn}`,
   bank: (t, k) => `Bank them at the return · ${k.ibtn}  ${t.n}/${t.of}`,
-  sign: (t, k) => me.wand ? `Spray the sign · hold ${k.btn}` : `Grab the pressure washer · ${k.hbtn}`,
+  sign: (t, k) => me.wand ? `Spray the sign · hold ${k.btn}` : `Grab the pressure washer · ${k.ibtn}`,
   buy: (t, k) => { const p = cheapest(); return crew.cash >= p ? `Buy something · ${k.shop}` : `Bank ${money(p)}, then shop · ${money(crew.cash)}`; },
 };
 // The cheapest thing in the shop right now (prices scale with the Rats online).
@@ -2878,6 +2887,7 @@ function frameBody(now) {
     if (k > 0 && !vr.presenting && !SET.get().reduceMotion) { camera.position.x += Math.sin(sceneT * 71) * k * 0.3; camera.position.y += Math.sin(sceneT * 93 + 1) * k * 0.4; camera.rotation.z += Math.sin(sceneT * 57) * k * 0.03; } }
 
   funSt.x = me.x; funSt.z = me.z; funSt.sprinting = sprinting; funSt.driving = drivingNow; funSt.turbo = drivingNow && (crewCarts()[myCartIdx()]?.boost ?? 0) > 0;
+  if (cineOn !== !!(r2?.revealing || r2?.cctvOn)) document.body.classList.toggle('cine-on', cineOn = !!(r2?.revealing || r2?.cctvOn));   // a reveal, a flyover or the security cameras: the job list steps aside
   funSt.foot = !drivingNow && !!playing() && me.down <= 0 && !me.diving && !wetPond(me) && !creekDiving(me); funSt.block = !!r2?.cctvOn || !!r2?.revealing || deckCam.on;
   fun.tick(dt, funSt);   // wave 3: the sprint's wider view, the hop's dip, the dash, the loafers' squeak, the coins
   if (scuba.group.visible) {
@@ -2990,6 +3000,7 @@ function frameBody(now) {
   window.rr?.shotCam?.(camera);   // ?debug only: overview shots place the camera here (nothing sets it in play)
   vr.place();
   const stage = views?.stage();   // Range Rat²: a view may show its own scene instead of the range (views/ratsq.js)
+  for (const o of others.values()) o.body.visible = !!stage || cineOn || deckCam.on || drivingNow || o.down > 0 || Math.hypot(o.g.position.x - me.x, o.g.position.z - me.z) > MATE_NEAR;
   if (!chestCheck.isOpen || vr.presenting) renderer.render(stage?.scene ?? scene, stage ? vr.stageCam(stage.camera) ?? stage.camera : camera);   // fb4 chest: the check's overlay covers the whole screen; skip the 3D frame under it
   doubleVision.tick(vr.presenting || chestCheck.isOpen || stage ? 0 : dblK, sceneT, !!SET.get().reduceMotion);   // seeing double: a shifted copy of the frame just drawn (concussview.js); never in a headset
 }

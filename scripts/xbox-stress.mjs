@@ -10,7 +10,7 @@
 //                                [--url http://localhost:8094] [--browser <exe>] [--headful] [--json out.json] [--keep]
 //                                [--profile] [--trail] [--leaks] [--calls] [--shot <path prefix>] [--eval <js>] [--knife]
 //   --knife    fb4-skin: the crew owns the karambit (fb4-knife2: tier 2; --knife 1 the standard knife), and after the scenario's setup this seat keeps its knife out (the hands slot;
-//              club4p's bot seats too, scripts/bots/pt11a-seats.mjs --hand hands), so the karambit's cost is in the numbers.
+//              club4p's bot seats too, scripts/bots/seats.mjs --hand hands), so the karambit's cost is in the numbers.
 //   --eval     an expression evaluated in the page at the end of each scenario; its JSON is printed.
 //   --shot     saves a JPEG of each scenario's last frame to <prefix>-<scenario>.jpg.
 //   --calls    the visible drawables, shadow casters and objects under each of the scene's top-level groups.
@@ -24,7 +24,7 @@
 //   cart-club  Club (club4) with the ATV / duck kit (up.amph 2): the same loop, plus a wade through the creek and a
 //              paddle across the pond. Square balls, the dusk boost and the pond's darkening all come along.
 //   club4p     A 4-player Club shift (club4): this seat walks the range picking up while 3 bot seats
-//              (scripts/bots/pt11a-seats.mjs) join over the real HTTP/SSE API and play.
+//              (scripts/bots/seats.mjs) join over the real HTTP/SSE API and play.
 //   endless    A busy endless day (endless.json): the seat walks laps of the range.
 //   washer     Club day 3 (club2 + a day): the backpack arrives, MOW-E is gunked up. With the backpack the seat takes the washer
 //              (Y), faces MOW-E at 3 m and sprays it the whole stretch (spray particles, gunk blobs), swinging the knife
@@ -299,7 +299,7 @@ const SCEN = {
   'cart-club': { preset: 'club4', tweak: s => ({ ...s, up: { ...s.up, amph: 2 }, cash: Math.max(s.cash, 50000) }),
     async setup(b) { if (!await board(b)) return 'could not board the cart'; await b.ev(`__drive(${JSON.stringify(ROUTES.amph)}), true`); } },
   club4p: { preset: 'club4', async setup(b) {
-    const bots = spawn(process.execPath, [join(ROOT, 'scripts', 'bots', 'pt11a-seats.mjs'), base, b.seat.code, '3', ...(flag('--knife') ? ['--hand', 'hands'] : [])], { stdio: 'ignore', env: { ...process.env, SEAT_NAMES: 'Bot B,Bot C,Bot D' } });
+    const bots = spawn(process.execPath, [join(ROOT, 'scripts', 'bots', 'seats.mjs'), base, b.seat.code, '3', ...(flag('--knife') ? ['--hand', 'hands'] : [])], { stdio: 'ignore', env: { ...process.env, SEAT_NAMES: 'Bot B,Bot C,Bot D' } });
     kids.push(bots); b.bots = bots;
     await b.waitFor('(rr.crew.players?.filter(p => p.online).length ?? 0) >= 4', 30);
     await b.ev('__walkLoop([[-10, -20], [10, -45], [25, -20], [0, -5]]), true');

@@ -118,6 +118,7 @@ export default {
       // A new shift or venue: start over silently (the morning's mud is not news).
       const pk = s ? `${s.day}|${s.venue}|${s.endless ? 1 : 0}|${s.phase}` : '';
       if (pk !== phaseKey) { phaseKey = pk; marked.clear(); where.clear(); quietUntil = t + DIRT.QUIET; }
+      if (!live && s?.phase === 'shift') { n = 0; upload(); hud(s, false); return; }   // a menu is up: what was dirty is still known
       if (!live) { n = 0; } else {
         src.fixtures = s.fixtures ?? null;
         const list = s.carts ?? (s.cart ? [s.cart] : []);
@@ -189,7 +190,7 @@ export default {
         for (let i = 0; i < n; i++) { const d = Math.hypot(slots[i].x - mx, slots[i].z - mz); if (d < bd) { bd = d; best = slots[i]; } }
         target = best;
       }
-      H.style(arrow, 'visibility', target ? 'visible' : 'hidden');
+      H.style(arrow, 'visibility', target ? '' : 'hidden');
       turnArrow();
     }
     function turnArrow() {

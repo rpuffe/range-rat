@@ -28,10 +28,13 @@ save to S3, so a crew can come back to their range.
 - **Each day:** a Corporate memo and quota, Last Call glow balls, Gary from
   Regional's inspection, lead balls, and a review at the bell. The shop is open
   any time (Tab / D-pad up) with one shared wallet.
+- **On the side:** daily jobs, the Rat Shack to furnish, Golf Ball Slots, a betting
+  board, a visiting saucer, and an opt-in drinking game.
 - **The ending:** the Balls Outstanding countdown runs out at the Orbital with
   the Last Bucket. After it the game goes on in **endless** mode.
 - **Play:** keyboard and mouse, or an Xbox controller (Edge, TV friendly), with
   first-time hints, CCTV, a map and procedural sound (no audio files).
+- **Headset:** add `?vr` to the URL, or open it in a Quest's browser.
 
 Next: the owner's measurements (console perf, a long clean run, a real 4-player
 night) and the post-1.0 ideas in [design/council-round5.md](design/council-round5.md).
@@ -140,7 +143,7 @@ There are zero npm dependencies. You need Node 20 or newer.
 node server/server.mjs                 # http://localhost:8080
 SHIFT_SECS=90 node server/server.mjs   # short days, for testing
 DEV_START_CASH=500 node server/server.mjs  # new crews start with cash, to try the shop
-./test.sh                              # or: node --test test/
+sh test.sh                             # or: node --test test/*.test.mjs
 ```
 
 Open a second browser tab to be a second player. Add `?debug` to the URL to
@@ -152,14 +155,17 @@ Target on the owner's Xbox (Edge, 4K TV): average frame at most 16.7 ms and
 **p95 at most 20 ms**, over a 7-minute shift with 4 players, 14 customers, 800
 balls and the Stadium crowd.
 
-**Graphics setting** (Settings > Graphics): Auto (Low on Xbox, High elsewhere;
-Auto also steps down by itself if p95 stays over 22 ms for 10 s, up to three
-times: render scale 0.85, shadows off, 6 customers, with a toast), High, or Low.
-Low: pixel ratio 1 and at most 1080 rows rendered (CSS-scaled up), a 1024 shadow
-map refreshed every 2nd frame with only the sun and fixtures casting, 8 full
-customers within 30 m, no scuba light shafts, half the silt and kelp, venue
-neon and stadium crowd animated at 20 Hz. Scenery density (`lowDetail`) is
-chosen at page load; the rest changes live.
+**Graphics setting** (Settings > Graphics): Auto, High or Low. The numbers live in
+`web/js/perf.js`.
+
+- **Auto** is High on a PC and the Xbox profile in Edge on an Xbox or a Quest's
+  browser. It steps down by itself if frames stay slow.
+- **Low** renders at most 1080 rows, turns shadows off, and draws 8 full customers
+  within 30 m.
+- **The Xbox profile** is Low plus the console's cuts: 720 rows with dynamic
+  resolution, 4 full customers within 20 m, and venue animation at 15 Hz.
+
+Scenery density, textures and some models are chosen at page load. The rest changes live.
 
 **Measuring.** Add `?perf` to the URL for the overlay (P toggles it): frame ms
 average, p50, p95 and worst over 5 s, draw calls, triangles, heap where the
@@ -175,11 +181,5 @@ curl -s -XPOST localhost:8080/api/dev/crew -H 'Content-Type: application/json' -
 
 Method: Stadium fixture, 4 clients, a full 7-minute shift, read p95 from the
 overlay at the end of each minute; once with Graphics High, once with Auto.
-
-| Device | Graphics | avg ms | p95 ms | worst ms | calls | tris |
-| --- | --- | --- | --- | --- | --- | --- |
-| Desktop Chrome (reference) | High | _todo_ | _todo_ | _todo_ | _todo_ | _todo_ |
-| Xbox, Edge, 4K TV | Auto (Low) | _todo_ | _todo_ | _todo_ | _todo_ | _todo_ |
-| Xbox, Edge, 4K TV | High | _todo_ | _todo_ | _todo_ | _todo_ | _todo_ |
 
 Before pushing, run `make preflight` (it needs Docker, yq and Trivy).
