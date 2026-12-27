@@ -4,8 +4,7 @@
 //   - a giant faceted golf ball on a giant tee, on a red-and-white striped mast: the landmark you look for;
 //   - a big double-sided sign on the mast (the caller's atlas row: "BALL RETURN · BANK HERE", "RETURN 2", ...);
 //   - a chunky funnel hopper (lathe, rolled rim) for the main return, and a rounded, bevelled cabinet for the field ones.
-// The old builds stay one switch away (`?classic`): main.js and ballreturn.js only add this kit when it's on.
-// No DOM here and no state: test/models.test.mjs builds it under node and counts its triangles.
+// No DOM here and no state: test/returnkit.test.mjs builds it under node and counts its triangles.
 import * as THREE from 'three';
 
 export const KIT = {

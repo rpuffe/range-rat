@@ -51,12 +51,16 @@ function zoningVan() {
 
 // Council round 12 #7a: the FHI inspector (a people.js figure in a grey suit, sunglasses, a clipboard) and his patch (a
 // chalk-white ring on the grass). Built once, hidden when he's not on site.
+// His sunglasses, in the head's own units: two lenses over the eyes, a bridge, and an arm back to each ear.
+export const SHADES = [-1, 1].flatMap(k => [
+  { w: 0.076, h: 0.05, d: 0.02, x: k * 0.045, y: 0.121, z: 0.107, ry: k * 0.22, color: 0x15181d },
+  { w: 0.03, h: 0.007, d: 0.004, x: k * 0.036, y: 0.134, z: 0.12, ry: k * 0.22, rz: 0.3, color: 0x6f7f92 },   // a glint
+  { w: 0.007, h: 0.012, d: 0.09, x: k * 0.096, y: 0.128, z: 0.058, ry: -k * 0.25, color: 0x15181d },
+]).concat({ w: 0.03, h: 0.012, d: 0.016, x: 0, y: 0.13, z: 0.114, color: 0x15181d });
 function inspector(shirt = 0x5b6470, seed = 'fhi-inspector') {
-  const p = buildPerson({ seed, shirt, pants: 0x3a4048, hat: false });
+  const p = buildPerson({ seed, pocket: true, shirt, pants: 0x3a4048, hat: false });
   p.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
-  const dark = new THREE.MeshBasicMaterial({ color: 0x111317 });
-  const glasses = box(0.2, 0.05, 0.03, dark, 0, 0.12, 0.11);
-  p.parts.head?.add(glasses);
+  p.parts.head.add(new THREE.Mesh(mergeParts(SHADES), new THREE.MeshLambertMaterial({ vertexColors: true })));
   const board = box(0.24, 0.32, 0.03, mat(0xa77b45), -0.12, 0.02, 0.2);
   board.add(box(0.2, 0.24, 0.005, mat(0xf4f1ea), 0, -0.01, 0.02));
   (p.parts.torso?.isObject3D ? p.parts.torso : p.root).add(board);   // held at the chest (armR is a { up, fo } pair, not a node)

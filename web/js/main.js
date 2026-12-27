@@ -67,10 +67,9 @@ import { CARE, CARE_LINES, careState, careStep, careMark, careReset, carePoints,
 import { createMower } from './mower.js';
 import { cartCage, cartHopper, cartReel, reelRail, collector, fryStock, hopperLoad, kitchenFront, pushPicker } from './pocketmuni.js';
 import { crewChassis } from './municart.js';
-import { dressCart } from './cartmodel.js';
+
 import { roofSensor, tickSensor } from './waymow.js';   // fb4-auto: the WayMow roof sensor
-import { dressGaryFigure, tickGaryFigure, regionalRoadster, perform } from './garyfig.js';
-import { loadRigs } from './rigmodel.js';
+import { regionalRoadster, perform } from './garyfig.js';
 import { SQUARE_HINT, createSquareHint } from './squarehint.js';
 import { createGaryMarks } from './garymarks.js';   // build what's missing #4: Gary's mats, named on the mats   // the models pilot, asset 1: the carts
 import { moweBoard, BOSS_LINES, BOSS, bossFighting, atPost as moweAtPost, canBlow as moweCanBlow, stampText as moweStampText, moweRow, mowedLine } from './mowe.js';   // council round 11 #1: the boss; round 13: the aimed whistle
@@ -264,9 +263,7 @@ bucket.position.set(0, 1.22, 0); stand.add(bucket);
 stand.position.set(SIM.STAND.x, 0, SIM.STAND.z);
 scene.add(stand);
 // Build what's missing #1 (design/models-pilot.md): the return reads "bank here" from across the range. The kit's funnel
-// takes the blue bucket's place (the bucket stays, hidden: props.js finds it for the mud lip). ?classic: the old look.
-const CLASSIC = new URLSearchParams(location.search).has('classic');
-if (!CLASSIC) { stand.add(createReturnHub()); bucket.visible = false; box.material.color.setHex(0xe84225); }   // FHI red, like the field returns (the mud tint starts from it)
+stand.add(createReturnHub()); bucket.visible = false; box.material.color.setHex(0xe84225);   // FHI red, like the field returns (the mud tint starts from it)
 
 // Scenery: nets, trees, hills, the parking lot and entrance, the clubhouse, props.
 const scenery = createScenery(scene, { lowDetail: perf.low });
@@ -285,7 +282,7 @@ const funSt = { x: 0, z: 0, foot: false, sprinting: false, driving: false, turbo
 const board = createBoard(scene, { low: perf.low, x: BANK.x, z: BANK.z + 1.2, onCross: d => { if (d === 'up') SFX.cash(1); }, minGap: perf.low ? 0.5 : 0 });   // the perf lane: Low redraws the Board at most 2 a second   // round 6 #3: the target ding
 // The pipe from the return to the silo (through the washer once it's bought), and the customers' basket.
 const ballReturn = createBallReturn(scene, { pool: detailFor(perf.profile).pipeBalls });
-const fieldReturns = createFieldReturns(scene, { classic: CLASSIC });   // council round 10 §C: the red boxes out in the field (+1 draw call)
+const fieldReturns = createFieldReturns(scene);   // council round 10 §C: the red boxes out in the field (+1 draw call)
 // Council round 10 §D: the drone dispatch zone, a thin ring on the ground while it lasts (1 draw call, hidden otherwise).
 const dispatchRing = (() => {
   const m = new THREE.Mesh(new THREE.RingGeometry(DISPATCH.R - 0.35, DISPATCH.R, 64).rotateX(-Math.PI / 2),
@@ -441,41 +438,6 @@ const drops = Array.from({ length: SPRAY_N }, () => ({ life: 0, p: new THREE.Vec
 let dropNext = 0;
 
 // ---------------------------------------------------------------- the cart
-// Both carts face -Z. Gary and the classic setting use a simple driver.
-function cartDriver(parent, simple) {
-  const driver = new THREE.Group();
-  driver.visible = false;
-  parent.add(driver);
-  if (!simple) return { driver };
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.55, 4, 10), lambert(0xffffff));
-  torso.position.set(0, 1.35, 0.2); driver.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10), lambert(0xf1c9a5));
-  head.position.set(0, 1.9, 0.2); driver.add(head);
-  return { driver, torso };
-}
-
-function regionalCart() {
-  const g = new THREE.Group();
-  const white = lambert(0xf2efe6), dark = lambert(0x2b2b30), green = lambert(0x2e7d4f);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 2.4), white);
-  body.position.y = 0.55; body.castShadow = true; g.add(body);
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.25, 0.7), green);
-  hood.position.set(0, 0.88, -0.85); g.add(hood);
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.18, 0.6), dark);
-  seat.position.set(0, 0.88, 0.25); g.add(seat);
-  const wheels = [];
-  for (const [x, z] of [[-0.72, -0.8], [0.72, -0.8], [-0.72, 0.85], [0.72, 0.85]]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.22, 14), dark);
-    w.rotation.z = Math.PI / 2; w.position.set(x, 0.3, z); w.castShadow = true; g.add(w); wheels.push(w);
-  }
-  // Whoever's driving.
-  const { driver, torso } = cartDriver(g, true);
-  const v = { g, body, hood, wheels, seat, driver, torso };
-  dressCart(v);
-  scene.add(g);
-  return v;
-}
-
 function buildCart() {
   const chassis = crewChassis();
   const { g, model } = chassis;
@@ -490,10 +452,10 @@ function buildCart() {
   fill.position.set(0, 0, -0.3); fill.scale.y = 0.001; tipper.add(fill);
   const loadTop = hopperLoad();
   loadTop.position.z = -0.3; loadTop.visible = false; tipper.add(loadTop);
-  const { driver, torso } = cartDriver(model, CLASSIC);
+  const driver = new THREE.Group(); driver.visible = false; model.add(driver);
   const sensor = roofSensor(); model.add(sensor.g);
   scene.add(g);
-  return { ...chassis, reels, fill, loadTop, tipper, tipK: 0, driver, torso, cage, reelWidth: 0, flash: 0, sensor };
+  return { ...chassis, reels, fill, loadTop, tipper, tipK: 0, driver, cage, reelWidth: 0, flash: 0, sensor };
 }
 function setReels(c, width) {
   if (c.reelWidth === width) return;
@@ -508,30 +470,12 @@ function setReels(c, width) {
 // Gary from Regional: a white cart flying a Dimples pennant.
 let garyView = null;
 const garyPose = { x: 60, z: 14, yaw: 0 };
-function classicGary() {
-  const v = regionalCart();
-  v.body.material = lambert(0xffffff);
-  v.driver.visible = true; v.torso.material.color.set(0x2b3a67);      // navy blazer
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.6), lambert(0xcccccc));
-  pole.position.set(0.6, 1.6, 1.0); v.g.add(pole);
-  const pennant = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.35), new THREE.MeshBasicMaterial({ color: 0x1d4d2f, side: THREE.DoubleSide }));
-  pennant.position.set(0.9, 2.2, 1.0); v.g.add(pennant);
-  const dimples = new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
-  dimples.position.set(0.9, 2.2, 1.005); v.g.add(dimples);
-  // Round 6 #5: a hat and a right arm, so he can salute a full huddle (v.salute: 1 → 0 over a second).
-  v.hat = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.22, 0.12, 12), lambert(0x1d4d2f));
-  v.hat.position.set(0, 2.08, 0.2); v.driver.add(v.hat);
-  v.arm = new THREE.Group(); v.arm.position.set(-0.3, 1.6, 0.2); v.driver.add(v.arm);
-  const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.42, 3, 8), lambert(0x2b3a67));
-  arm.position.y = -0.27; v.arm.add(arm);
-  return v;
-}
 function buildGary() {
-  const v = CLASSIC ? classicGary() : regionalRoadster();
-  if (!CLASSIC) scene.add(v.g);
+  const v = regionalRoadster();
+  scene.add(v.g);
   // Owner playtest 3 §6.1/6.3: his nameplate ("GARY · REGIONAL MANAGER" on his first visit day, "GARY" after) and his
   // speech bubble (while a Rat chats to him). World sprites: +2 draw calls, only while he's on site.
-  v.plate = textSprite({ w: 512, scale: 2.6, bg: 'rgba(20,16,32,0.7)', fg: '#ffffff' }); v.plate.sprite.position.y = CLASSIC ? 2.6 : 2.85; v.g.add(v.plate.sprite);
+  v.plate = textSprite({ w: 512, scale: 2.6, bg: 'rgba(20,16,32,0.7)', fg: '#ffffff' }); v.plate.sprite.position.y = 2.85; v.g.add(v.plate.sprite);
   v.bubble = textSprite({ w: 512, scale: 2.6, bg: '#fbf6e8', fg: '#2a2418', italic: true }); v.bubble.sprite.position.y = 3.15; v.bubble.sprite.visible = false; v.g.add(v.bubble.sprite);
   v.bubbleEnd = 0;   // seconds left of "Right, then."
   v.salute = 0;
@@ -709,7 +653,7 @@ function nameTag(text, color) {
 
 function workerLook(p) {
   const seed = [...p.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
-  return { seed, staff: true, shirt: parseInt(p.color.slice(1), 16), hat: lookHex(p.look?.hat) ?? undefined, vest: lookHex(p.look?.vest) ?? undefined, pocket: !CLASSIC, low: perf.low };
+  return { seed, staff: true, shirt: parseInt(p.color.slice(1), 16), hat: lookHex(p.look?.hat) ?? undefined, vest: lookHex(p.look?.vest) ?? undefined, pocket: true, low: perf.low };
 }
 
 function addMate(p) {
@@ -1240,8 +1184,7 @@ function applyCarts(list) {
     setReels(v, my.cartReel);
     const d = c.driver && crew.players.find(p => p.id === c.driver);
     v.driver.visible = !!d && !(vr.presenting && d.id === me.id);   // ?vr: I sit where my own driver's head is
-    if (d && CLASSIC) v.torso.material.color.set(d.color);
-    if (d && !CLASSIC) {
+    if (d) {
       const { hat, mattress, suit } = my.armour;
       const key = d.id + '|' + d.color + '|' + lookKeyOf(d) + '|' + (suit ? 3 : mattress ? 2 : hat ? 1 : 0);
       if (v.driverKey !== key) {
@@ -1499,7 +1442,6 @@ function openMend() { releaseMouse(); keys.clear(); garageCan = false; garageMac
 function openGarage() { garageMach = null; garageCan = false; releaseMouse(); keys.clear(); const c = garageCart(), j = garageJobs(c); garage.open({ cart: c.i, gas: j.gas, fix: j.fix }); }
 function openKitchen() { releaseMouse(); keys.clear(); kitchen.open({ menu: menuFor(crew.venue ?? 0) }); }
 // MOW-E, the Club's mower: it rakes a lane of balls into a tidy row and flattens Rats.
-if (CLASSIC) loadRigs(['gary']);
 const mowe = createMower({ scene, confetti, camera });
 const garyMarks = createGaryMarks(scene);   // build what's missing #4: a clipboard by every mat Gary will check (red: it fails)
 mowe.setTargets(id => id === me.id ? me : others.get(id)?.g.position ?? null);
@@ -2790,7 +2732,7 @@ function frameBody(now) {
   sky.setTime(skyKNow);
   shade.begin(sky.sunDir, sky.sun.castShadow);
   shade.cast(SIM.STAND.x, SIM.STAND.z, 0, 2.4, 1.6);
-  if (!CLASSIC) {
+  {
     shade.landmark(SIM.STAND.x, SIM.STAND.z, KIT.hub);
     for (const r of FIELD_RETURNS) if (r.tier <= (crew.up?.returns ?? 0)) shade.landmark(r.x, r.z, KIT.field);
   }
@@ -2937,25 +2879,18 @@ function frameBody(now) {
     garyPose.x += (garyView.to.x - garyPose.x) * kg; garyPose.z += (garyView.to.z - garyPose.z) * kg;
     let dy = garyView.to.yaw - garyPose.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); garyPose.yaw += dy * kg;
     garyView.g.position.set(garyPose.x, 0, garyPose.z); garyView.g.rotation.y = garyPose.yaw;
-    if (CLASSIC) dressGaryFigure(garyView);
     let kSalute = 0, kNotes = 0;
     if (garyView.salute > 0) {   // round 6 #5: the salute, ~1.2 s: the arm comes up to the brim and the hat lifts
       garyView.salute = Math.max(0, garyView.salute - dt / 1.2);
       const k = Math.sin(Math.PI * (1 - garyView.salute));
       kSalute = k;
-      if (CLASSIC) {
-        garyView.arm.rotation.z = -2.6 * k; garyView.arm.rotation.x = -0.5 * k;
-        garyView.hat.position.y = 2.08 + 0.18 * k; garyView.hat.rotation.x = -0.35 * k;
-      }
       if (garyView.salute <= 0 && garyView.to.phase !== 'drive') garyView.g.visible = false;
     } else if (garyView.notes > 0) {   // round 8 #2: stalled, the arm up in front of him (his clipboard), then down
       garyView.notes = Math.max(0, garyView.notes - dt);
       const k = Math.min(1, garyView.notes * 3, (GARY.STALL - garyView.notes) * 3);
       kNotes = k;
-      if (CLASSIC) { garyView.arm.rotation.x = -1.3*k; garyView.arm.rotation.z = -0.3*k; }
     }
-    if (CLASSIC) tickGaryFigure(garyView, dt, kSalute, Math.max(kNotes, garyView.to.inspecting ? 1 : 0));
-    else perform(garyView, dt, kSalute, kNotes, SET.get().reduceMotion);
+    perform(garyView, dt, kSalute, kNotes, SET.get().reduceMotion);
     // §6.3: his side of the chat, a three-word bit every 2 s, then "Right, then." for a second.
     const ch = garyView.to.chat;
     garyView.bubbleEnd = Math.max(0, garyView.bubbleEnd - dt);

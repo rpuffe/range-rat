@@ -191,13 +191,12 @@ export function createWasher(scene, opts = {}) {
     boardTex.needsUpdate = true;
   }
   drawBoard(0, 0);
-  if (opts.classic) boardMesh.position.z = 0.195;
 
-  // Build what's missing #2 (design/models-pilot.md): the shaped washer, unless opts.classic (?classic). The old body
+  // Build what's missing #2 (design/models-pilot.md): the shaped washer. The old body
   // parts stay in the group, hidden: props.js finds the drum and the knobs by their geometry, its decals sit on the
   // post's and the head's fronts (same sizes here), and the group keeps its child count.
   let needle;
-  if (!opts.classic) restyle();
+  restyle();
   function restyle() {
     for (const o of [base, post, boxTop, frame, window_, funnel, rim]) o.visible = false;
     const M4 = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
@@ -256,7 +255,7 @@ export function createWasher(scene, opts = {}) {
     new THREE.Vector3().lerpVectors(chuteStart, chuteEnd, 0.8).add(new THREE.Vector3(0, -0.02, 0)), chuteEnd]);
   const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.095, 8, false),
     new THREE.MeshLambertMaterial({ color: 0xcfeaf5, transparent: true, opacity: 0.28, depthWrite:false, side: THREE.DoubleSide }));
-  if (!opts.classic) fitPipe(tube,true);
+  fitPipe(tube,true);
   scene.add(tube);
   const chuteBalls = Array.from({length:CHUTE_POOL},()=>({t:0,delay:0,on:false,fall:0}));
   const clean = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06,10,8),lambert(0xffffff),CHUTE_POOL);

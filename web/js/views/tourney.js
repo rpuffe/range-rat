@@ -33,7 +33,7 @@ export default {
 
     // The members: navy blazers (and one Site 13 jacket), at the covered bays nearest the clubhouse.
     const members = [0, 1, 2].map(i => {
-      const p = buildPerson({ seed: 'member' + i, shirt: i === 2 ? SITE13 : NAVY, pants: 0xd8d2c0, hat: i === 1 ? 0xf4f1ea : false });
+      const p = buildPerson({ seed: 'member' + i, pocket: true, shirt: i === 2 ? SITE13 : NAVY, pants: 0xd8d2c0, hat: i === 1 ? 0xf4f1ea : false });
       p.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
       p.setClub(true, 'driver');
       const tee = teeOf(i);
