@@ -2,7 +2,7 @@
 //   1  ATV tyres: four fat knobbly tyres and a snorkel, so the cart wades the creek;
 //   2  Duck floats: + two yellow pontoons, a rubber duck on the roof, so it crosses the pond too.
 // An add-on group on each cart view (v.g), built lazily the first time the kit is owned; with no kit the cart is exactly the
-// old model (hero glTF or the ?classic primitives), untouched. Afloat (cartAfloat) the cart bobs and rings the water.
+// plain model, untouched. Afloat (cartAfloat) the cart bobs and rings the water.
 // The look is data and pure code here so test/cartamph.test.mjs can pin it; props.js owns the call.
 export const AMPH = {
   TYRE: { r: 0.4, w: 0.34, x: 0.86, z: 0.92, y: 0.4 },

@@ -27,7 +27,6 @@ import * as workwear from './workwear.js';
 import { skinnedKarambit, skinnedStdKnife } from './knifeskin.js';   // fb4-skin: the karambit in its photo skin; fb4-knife2: the standard knife
 import { bootGeo } from './washmodel.js';   // fb2-washables: the Rats' boots
 import { bootHex } from './washrules.js';
-import { createPuppet, rigReady, whenRigReady } from './rigmodel.js';   // design/assets-people.md: a rigged CC0 character driven by this pose code
 
 export const SWING_IMPACT = 0.55;   // swing k at which the club meets the ball
 export const SWING_SECS = 1.6;      // natural duration of one full swing
@@ -120,7 +119,7 @@ const cyl = (rt, rb, h, seg, x, y, z, col, hs = 1) => paint(new THREE.CylinderGe
 // Recs #8: the part-geometry cache, capped. A 10-minute cart run grew it ~17 geometries a minute as new customer looks
 // arrived. Each entry counts the live people built with it (buildPerson collects the keys it used; releasePerson gives
 // them back). Over GEO_CACHE.CAP entries, the least recently used ones that no live person holds are disposed. A key
-// taken outside a build (a club swap, a rigged Rat's hat) is pinned: never evicted. Nothing here runs per frame.
+// taken outside a build (a club swap) is pinned: never evicted. Nothing here runs per frame.
 export const GEO_CACHE = { CAP: 256 };
 const _cache = new Map();   // key -> { g, refs, pin }; Map order is the LRU order (oldest first)
 let _collect = null;        // the person being built: the entries it took
@@ -354,7 +353,7 @@ function headGeo(skin, hairStyle, hair, hatStyle, hat) {
   });
 }
 
-// The hat alone (the rigged people keep these procedural: the stars' hat cosmetics), in the head group's frame.
+// The hat alone (the stars' hat cosmetics), in the head group's frame.
 const hatGeo = (style, hat) => cached(`hat|${style}|${hat}`, () => {
   const parts = [];
   if (style === 'cap' || style === 'visor') {
@@ -387,30 +386,27 @@ const maskGeo = tier => cached('mask' + tier, () => merge([
   cyl(0.012, 0.012, 0.2, 6, 0.1, 0.2, 0.09, MASK_HEX[tier]),
 ]));
 // fb2-armour: the crew's mattress (the Mattresses upgrade): two ticking-striped slabs, one on the chest and one on the back, and
-// a band of grey duct tape round the lot. One merged mesh; the same geometry on every Rat. 'rig' is the rigged model's own units.
-const mattressGeo = (rig) => cached(rig ? 'mattressR' : 'mattress', () => {
-  const k = rig ? 1.9 : 1, W = 0.46 * k, H = 0.5 * k, T = 0.07 * k, Z = (rig ? 0.5 : 0.205), Y = (rig ? 0.05 : 0.22);
+// a band of grey duct tape round the lot. One merged mesh; the same geometry on every Rat.
+const mattressGeo = () => cached('mattress', () => {
+  const W = 0.46, H = 0.5, T = 0.07, Z = 0.205, Y = 0.22;
   const slab = z => [paint(new THREE.BoxGeometry(W, H, T).translate(0, Y, z), 0xeae6da), paint(new THREE.BoxGeometry(W * 0.2, H + 0.002, T + 0.004).translate(-W * 0.3, Y, z), 0x4a6fa5), paint(new THREE.BoxGeometry(W * 0.2, H + 0.002, T + 0.004).translate(W * 0.3, Y, z), 0x4a6fa5)];
-  return merge([...slab(Z), ...slab(-Z), paint(new THREE.BoxGeometry(W + 0.01, 0.05 * k, 2 * Z + T + 0.01).translate(0, Y + 0.05 * k, 0), 0x9a9da3)]);
+  return merge([...slab(Z), ...slab(-Z), paint(new THREE.BoxGeometry(W + 0.01, 0.05, 2 * Z + T + 0.01).translate(0, Y + 0.05, 0), 0x9a9da3)]);
 });
 // fb2-knight: the crew's suit of armour (the Suits of armour upgrade), which replaces the mattress look: a chest plate and back plate,
 // two pauldrons and a belt of tassets, merged into ONE torso mesh; and a helmet with a visor slit and a plume in the Rat's shirt colour,
 // ONE head mesh. Shared geometry (the helmet is cached per plume colour), the shared vertex-colour material, nothing per frame.
-// 'rig' is the rigged model's own units (the same sizing as the mattress).
 const STEEL = 0xaeb6c2, STEEL_D = 0x7d8794, GOLD = 0xd9b44a;
-const suitGeo = (rig, low) => cached((rig ? 'suitR' : 'suit') + (low ? 'L' : ''), () => {
-  // fb2 qa: on the rig the plates were 0.25 m wide on a 0.35 m torso (an apron, the vest showing either side); W widens
-  // the plates and spreads the pauldrons to the shoulders on the rig only (the classic fallback was already right)
-  const k = rig ? 1.9 : 1, Z = (rig ? 0.5 : 0.2), Y = (rig ? 0.05 : 0.22), S = low ? 6 : 8, W = rig ? 1.4 : 1;
-  const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w * k, h * k, d * k).translate(x * k, Y + y * k, z), c);
+const suitGeo = low => cached('suit' + (low ? 'L' : ''), () => {
+  const Z = 0.2, Y = 0.22, S = low ? 6 : 8;
+  const box = (w, h, d, x, y, z, c) => paint(new THREE.BoxGeometry(w, h, d).translate(x, Y + y, z), c);
   const parts = [
-    box(0.36 * W, 0.4, 0.06, 0, 0.02, Z, STEEL), box(0.36 * W, 0.4, 0.06, 0, 0.02, -Z, STEEL),   // chest and back plate
-    box(0.1, 0.04, 0.065, 0, 0.12, Z + 0.004 * k, GOLD),                                  // a gold crest across the chest
-    box(0.4 * W, 0.07, 0.4 * (Z / 0.2) * 0.9 / (rig ? k / 1.1 : 1), 0, -0.2, 0, STEEL_D),   // the belt (fb2 qa: on the rig its depth was scaled by k twice, 1.7 units on a 1.0 body)
+    box(0.36, 0.4, 0.06, 0, 0.02, Z, STEEL), box(0.36, 0.4, 0.06, 0, 0.02, -Z, STEEL),   // chest and back plate
+    box(0.1, 0.04, 0.065, 0, 0.12, Z + 0.004, GOLD),                                     // a gold crest across the chest
+    box(0.4, 0.07, 0.36, 0, -0.2, 0, STEEL_D),                                           // the belt
   ];
   for (const sx of [-1, 1]) {
-    parts.push(ell(0.085 * k * (rig ? 1.3 : 1), 1, 0.7, 1, sx * 0.23 * k * W, Y + 0.3 * k, 0, STEEL, S, 5));  // pauldrons
-    parts.push(box(0.12 * W, 0.13, 0.05, sx * 0.1 * W, -0.31, Z * 0.85, STEEL_D));               // tassets, front
+    parts.push(ell(0.085, 1, 0.7, 1, sx * 0.23, Y + 0.3, 0, STEEL, S, 5));   // pauldrons
+    parts.push(box(0.12, 0.13, 0.05, sx * 0.1, -0.31, Z * 0.85, STEEL_D));   // tassets, front
   }
   return merge(parts);
 });
@@ -423,9 +419,6 @@ const helmetGeo = (plume, low) => cached(`helmet|${plume}|${low ? 1 : 0}`, () =>
     paint(new THREE.BoxGeometry(0.05, 0.12, 0.2).translate(0, 0.37, -0.03), plume),              // the plume, in the Rat's colour
   ]);
 });
-// The Range Rat vest alone: the torso's orange band and its tape stripe, a shell round the rigged body.
-// In the rigged model's own units (4.82 tall), centred on its Torso bone: the safety vest as a shell round its waist and chest.
-const vestRigGeo = (vest) => cached(`vestR|${vest}`, () => lathe([[0.4, -0.62], [0.42, -0.3], [0.44, 0.05], [0.46, 0.3], [0.44, 0.46]], [-0.4, -0.22], (x, y) => (y > -0.4 && y < -0.22 ? VEST_TAPE : vest), 14));
 const vestGeo = (vest) => cached(`vest|${vest}`, () => lathe([[0.15, 0.0], [0.162, 0.1], [0.172, 0.28], [0.19, 0.42], [0.2, 0.445]], [0.2, 0.25], (x, y) => (y > 0.2 && y < 0.25 ? VEST_TAPE : vest), 12));
 
 const clubGeo = (kind) => cached(`club|${kind}`, () => {
@@ -572,8 +565,8 @@ function buildPersonNow(opts) {
   const capFace = headMesh.geometry;
   const plainFace = uniform ? pocketHead(skin, hairStyle === 'long' ? 'short' : hairStyle, hair, 'none', 0) : null;
   const hardHat = mk(uniform ? cached('workHat|' + low, () => workwear.hardHat(low)) : hardHatGeo(), head);
-  const mattress = mk(uniform ? cached('quilt|' + low, () => workwear.mattress(low)) : mattressGeo(false), torso);
-  const suitBody = mk(uniform ? cached('plate|' + shirt + low, () => workwear.breastplate(shirt, low)) : suitGeo(false, low), torso);
+  const mattress = mk(uniform ? cached('quilt|' + low, () => workwear.mattress(low)) : mattressGeo(), torso);
+  const suitBody = mk(uniform ? cached('plate|' + shirt + low, () => workwear.breastplate(shirt, low)) : suitGeo(low), torso);
   const helmet = mk(uniform ? cached('helm|' + shirt + low, () => workwear.greatHelm(shirt, low)) : helmetGeo(shirt, low), head);
   hardHat.visible = mattress.visible = suitBody.visible = helmet.visible = false;
   const mkArm = s => ({
@@ -619,21 +612,13 @@ function buildPersonNow(opts) {
       this.impact = kind === 'clang' || kind === 'suit' ? 'helmet' : kind === 'boing' || kind === 'mattress' ? 'mattress' : 'hardHat';
       this.impactTime = 0;
     },
-    // The Hard hats upgrade: a yellow hard hat on this Rat, on the rigged model and on the classic fallback alike.
+    // The Hard hats upgrade: a yellow hard hat on this Rat.
     setHardHat(on) {
       on = !!on;
       if (this.hard === on) return;
       this.hard = on;
       fitWorkwear(this);
-      hardHat.visible = on && !this.puppet && !this.suit;
-      if (this.puppet) {
-        if (!this.rigHard) {
-          const pup = this.puppet, K = 1 / pup.scale;
-          const m = pup.attach('Head', new THREE.Mesh(hardHatGeo(), sharedMat()));
-          m.scale.setScalar(1.12 * K); m.position.y = -0.03 * K; this.rigHard = m;
-        }
-        this.rigHard.visible = on && !this.suit;
-      }
+      hardHat.visible = on && !this.suit;
     },
     // fb3-vis: the dive gear row (personal): a mask up on the forehead, coloured by tier (0: none).
     setDive(tier) {
@@ -645,13 +630,7 @@ function buildPersonNow(opts) {
         if (!this.mask) { this.mask = new THREE.Mesh(geo, sharedMat()); head.add(this.mask); }
         else this.mask.geometry = geo;
       }
-      if (this.mask) this.mask.visible = tier > 0 && !this.puppet;
-      if (this.puppet && tier) {
-        const K = 1 / this.puppet.scale;
-        if (!this.rigMask) { this.rigMask = this.puppet.attach('Head', new THREE.Mesh(maskGeo(tier), sharedMat())); this.rigMask.scale.setScalar(1.12 * K); this.rigMask.position.y = -0.03 * K; }
-        this.rigMask.geometry = maskGeo(tier);
-      }
-      if (this.rigMask) this.rigMask.visible = tier > 0;
+      if (this.mask) this.mask.visible = tier > 0;
       fitWorkwear(this);
     },
     // fb2-armour: the Mattresses upgrade, taped front and back (the rig carries its own on the Torso bone).
@@ -660,15 +639,7 @@ function buildPersonNow(opts) {
       if (this.mat === on) return;
       this.mat = on;
       fitWorkwear(this);
-      mattress.visible = on && !this.puppet && !this.suit;
-      if (this.puppet) {
-        if (!this.rigMat) {
-          const pup = this.puppet;
-          const m = pup.attach('Torso', new THREE.Mesh(mattressGeo(true), sharedMat()));
-          this.rigMat = m;
-        }
-        this.rigMat.visible = on && !this.suit;
-      }
+      mattress.visible = on && !this.suit;
     },
     // fb2-knight: the Suits of armour upgrade. The suit replaces the mattress and the hard hat on the Rat (the helmet is the hat now).
     setSuit(on) {
@@ -676,21 +647,10 @@ function buildPersonNow(opts) {
       if (this.suit === on) return;
       this.suit = on;
       fitWorkwear(this);
-      suitBody.visible = on && !this.puppet;
-      helmet.visible = on && !this.puppet;
-      hardHat.visible = !!this.hard && !on && !this.puppet;
-      mattress.visible = !!this.mat && !on && !this.puppet;
-      if (this.puppet) {
-        if (!this.rigSuit) {
-          const pup = this.puppet, K = 1 / pup.scale;
-          this.rigSuit = pup.attach('Torso', new THREE.Mesh(suitGeo(true, !!opts.low), sharedMat()));
-          this.rigHelm = pup.attach('Head', new THREE.Mesh(helmetGeo(shirt, !!opts.low), sharedMat()));
-          this.rigHelm.scale.setScalar(1.15 * K); this.rigHelm.position.y = -0.03 * K;
-        }
-        this.rigSuit.visible = this.rigHelm.visible = on;
-        if (this.rigHard) this.rigHard.visible = !!this.hard && !on;
-        if (this.rigMat) this.rigMat.visible = !!this.mat && !on;
-      }
+      suitBody.visible = on;
+      helmet.visible = on;
+      hardHat.visible = !!this.hard && !on;
+      mattress.visible = !!this.mat && !on;
     },
     setCarry(kind) {
       this.carry = ['picker', 'bucket', 'tube', 'wand', 'clubbag', 'knife', 'karambit'].includes(kind) ? kind : 'none';
@@ -704,19 +664,10 @@ function buildPersonNow(opts) {
       if (this.bootLv === level && this.bootShow === show && this.bootShoes === shoes) return;
       this.bootLv = level; this.bootShow = show; this.bootShoes = shoes;
       bootMat.color.setHex(bootHex(level, shoes));
-      for (const b of bootsP) b.visible = show && !this.puppet;
-      if (this.puppet) this.rigBootsOn(show);
+      for (const b of bootsP) b.visible = show;
     },
     // fb3-vis: the Crew shoes row recolours the boots' clean colour (washrules.js SHOE_HEX).
     setShoes(tier) { tier = tier | 0; if (this.shoes === tier) return; this.shoes = tier; if (this.bootLv != null) this.setBoots(this.bootLv, this.bootShow || !opts.low, tier); },
-    rigBootsOn(show) {
-      const pup = this.puppet;
-      if (!this.rigBoots) {
-        const K = 1 / pup.scale;
-        this.rigBoots = ['L', 'R'].map(s => { const m = pup.attach('Foot.' + s, new THREE.Mesh(bootGeo(), bootMat)); m.scale.setScalar(K); m.position.y = -pup.ankle; return m; });
-      }
-      for (const m of this.rigBoots) m.visible = show;
-    },
     setPack(on) { on = !!on; if (pack.visible !== on) pack.visible = on; },   // fb2-washer: the backpack washer, on every Rat once the crew owns it
     swingKnife() { this.slash = 0; },   // fb2-washer: a knife swing (animatePerson advances it)
     setClub(on, kind) {
@@ -730,42 +681,8 @@ function buildPersonNow(opts) {
   p.bootMat = bootMat;   // recs #8: releasePerson disposes it
   root.userData.height = (pocket ? 1.86 : 1.75) * height + (hatStyle === 'straw' || hatStyle === 'bucket' ? 0.03 : 0);   // for name tags
   p.ball.set(SWG[p.clubKind].z * height, 0, 0);
-  // The rigged people (design/assets-people.md): only the ones that ask (opts.rig: a Rat, Gary), never customers or crowds.
-  if (!pocket && opts.rig && !RIG_OFF) {
-    p.rigSpec = { kind: opts.rig, shirt, pants, skin, hair, hatStyle, hatCol, staff, vest: opts.vest != null ? hexOf(opts.vest) : VEST };
-    if (rigReady(opts.rig)) swapRig(p); else whenRigReady(() => swapRig(p));
-  }
   animatePerson(p, 0, { mode: 'idle' });
   return p;
-}
-
-// ?classic, or ?models=off: no rigged people at all (the procedural ones, exactly as before)
-export const RIG_DISABLED = () => RIG_OFF;   // tests
-const RIG_OFF = typeof location !== 'undefined' && /[?&](classic|models=off)/.test(location.search);
-// Swap a person's procedural body for the rigged model (once it has loaded): the body hides; the hat, the vest and every
-// carried prop stay on the procedural groups, which still take the pose, and the puppet copies that pose onto the bones.
-function swapRig(p) {
-  if (p.puppet || !p.rigSpec) return;
-  const s = p.rigSpec, pup = createPuppet(s.kind, s);
-  if (!pup) return;
-  p.puppet = pup;
-  const { body, torso, chest, pelvis, legL, legR, armL, armR, headMesh } = p.parts;
-  for (const m of [chest, pelvis, legL.thigh, legL.shin, legR.thigh, legR.shin, armL.up, armL.fo, armR.up, armR.fo]) m.visible = false;
-  body.add(pup.holder);
-  headMesh.visible = false;   // the procedural head; the hat is parented to the model's Head bone (the procedural groups sit at their own height in a seated pose)
-  if (s.hatStyle !== 'none') {
-    const hat = pup.attach('Head', new THREE.Mesh(hatGeo(s.hatStyle, s.hatCol), sharedMat()));
-    const K = 1 / pup.scale;   // the hat geometry is in metres; the bone's frame is in the model's units
-    hat.scale.setScalar(1.1 * K); hat.position.y = -0.03 * K;   // the rigged head is a little bigger
-    p.hatLift = (k = 0) => { hat.position.y = (-0.03 + 0.1 * k) * K; hat.rotation.x = -0.35 * k; };
-  }
-  if (p.suit) p.setSuit(false), p.suit = false, p.setSuit(true);   // fb2-knight: asked for before the rig loaded
-  if (p.mat) p.setMattress(false), p.mat = false, p.setMattress(true);   // fb2-armour: asked for before the rig loaded
-  if (p.hard) p.setHardHat(false), p.hard = false, p.setHardHat(true);   // a hat asked for before the rig loaded
-  if (p.diveT) { const t = p.diveT; p.diveT = 0; p.setDive(t); }   // fb3-vis: a dive mask asked for before the rig loaded
-  if (p.bootShow) p.rigBootsOn(true);   // fb2-washables: boots asked for before the rig loaded
-  if (s.staff) { const v = pup.attach('Torso', new THREE.Mesh(vestRigGeo(s.vest), sharedMat())); v.scale.set(1.12, 1, 0.86); v.position.z = 0.05; p.parts.vest = v; }
-  if (p.anim.mode) applyPose(p, p.anim.cur);
 }
 
 // props' visibility depends on carry / club / mode; re-evaluate and re-pose now
@@ -1063,7 +980,6 @@ function applyPose(p, P) {
     _qb.setFromEuler(_eu.set(P.bsx, 0, P.bsz));            // bucket lives in body space: upright, plus its pendulum sway
     bucket.quaternion.copy(_qb).slerp(_qId, P.bg);
   }
-  if (p.puppet) p.puppet.apply(p, P);   // the rigged body copies this pose onto its bones
 }
 
 // ---------------------------------------------------------------- animate

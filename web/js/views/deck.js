@@ -143,7 +143,7 @@ export default {
       const seed = 'c' + ((look | 0) % 64);
       if (f.person && f.seed === seed) return;
       if (f.person) f.pivot.remove(f.person.root);
-      const p = buildPerson({ seed });
+      const p = buildPerson({ seed, pocket: true });
       p.root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
       p.root.position.y = -0.9; f.pivot.add(p.root); f.person = p; f.seed = seed;
     }

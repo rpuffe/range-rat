@@ -81,7 +81,7 @@ function zoningVan() {
 // Council round 12 #7a: the FHI inspector (a people.js figure in a grey suit, sunglasses, a clipboard) and his patch (a
 // chalk-white ring on the grass). Built once, hidden when he's not on site.
 function inspector(shirt = 0x5b6470, seed = 'fhi-inspector') {
-  const p = buildPerson({ seed, shirt, pants: 0x3a4048, hat: false });
+  const p = buildPerson({ seed, pocket: true, shirt, pants: 0x3a4048, hat: false });
   p.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
   const dark = new THREE.MeshBasicMaterial({ color: 0x111317 });
   const glasses = box(0.2, 0.05, 0.03, dark, 0, 0.12, 0.11);

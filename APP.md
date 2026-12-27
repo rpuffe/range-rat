@@ -67,7 +67,7 @@ Crew carts use `web/js/municart.js`. Keep ride animation on the visual model
 and wheels so the pickup reel, camera and tipping hinge follow the actual
 cart pose. The four targets share two draws and mud patches use one
 instanced mesh per cart. Gary shares the chassis in
-`web/js/garyfig.js`. The old imported cart is reserved for `?classic`.
+`web/js/garyfig.js`.
 
 Gary can trail a player during the warning. The server picks once per visit
 using an independent seeded draw in `server/garyspot.mjs`. The detour uses

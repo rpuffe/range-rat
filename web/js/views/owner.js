@@ -130,7 +130,7 @@ export default {
       regs = new THREE.Group(); regs.name = 'site13-regulars'; ctx.scene.add(regs);
       regs.position.set(POACH_BAY.x, 0, POACH_BAY.z);
       regs.userData.list = REG_SPOTS.map((o, i) => {
-        const p = buildPerson({ seed: 'site13-reg' + i, shirt: POACH_CARD.RED, pants: 0x2a2a30, hat: i === 1 ? POACH_CARD.RED : false });
+        const p = buildPerson({ seed: 'site13-reg' + i, pocket: true, shirt: POACH_CARD.RED, pants: 0x2a2a30, hat: i === 1 ? POACH_CARD.RED : false });
         p.root.traverse(m => { if (m.isMesh) m.castShadow = false; });
         p.setClub(true, 'driver');
         regs.add(p.root);
