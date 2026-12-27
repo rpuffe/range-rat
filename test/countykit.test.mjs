@@ -7,7 +7,7 @@ import { register } from 'node:module';
 const url = new URL('../web/lib/three.module.min.js', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(
   `export async function resolve(s, c, next) { return s === 'three' ? { url: ${JSON.stringify(url)}, shortCircuit: true } : next(s, c); }`));
-const { LAWN, GATE, POOL_ART, DRONE, crate, lawnGeometry, yardParts, droneGeometry, rotorGeometry, basketGeometry } = await import('../web/js/countykit.js');
+const { LAWN, POOL_ART, DRONE, crate, lawnGeometry, yardParts, droneGeometry, rotorGeometry, basketGeometry } = await import('../web/js/countykit.js');
 const { houseParts } = await import('../web/js/views/countyhouses.js');
 const { mergeParts } = await import('../web/js/boxmerge.js');
 const { MAP } = await import('../web/js/map.js');
@@ -43,7 +43,7 @@ test('every fence keeps its gate open, and nothing in the yards reaches the net'
   for (const low of [false, true]) {
     for (const [x, y, z] of points(mergeParts(yardParts(Y, low)))) {
       assert.ok(x < Y.NET_X, 'short of the net');
-      if (y > 0.3 && Y.FENCES.some(f => Math.abs(z - f) < 0.3)) assert.ok(Math.abs(x - mid) > GATE / 2 - 0.2, 'the gate is open at ' + x);
+      if (y > 0.3 && Y.FENCES.some(f => Math.abs(z - f) < 0.3)) assert.ok(Math.abs(x - mid) > 1.8, 'the gate is open at ' + x);
     }
     for (const [x] of points(mergeParts(houseParts(low)))) assert.ok(x >= Y.NET_X + HOUSE.PORCH_GAP - 0.01, 'a house clear of the net: ' + x);
   }

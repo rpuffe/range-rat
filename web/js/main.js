@@ -341,7 +341,7 @@ function paintFixtures(fx) {
 
 // The pond: a sunken bowl with a murky surface, a muddy bottom and a jetty on the near shore.
 // It opens with the Range Club; until then it isn't on the map (round2.js toggles it).
-// An unlit blue surface with a slow ripple sheen (one texture, no lights) on every setting; scuba.js keeps the colour on a
+// A blue surface with a slow ripple sheen on every setting, lit on High so the evening darkens it, unlit on Low; scuba.js keeps the colour on a
 // blue ramp (lookrules.js), so a murky pond is a darker blue, never brown or grass green.
 let pondSheen = null;
 if (typeof document !== 'undefined') {
@@ -351,7 +351,7 @@ if (typeof document !== 'undefined') {
   pondSheen = new THREE.CanvasTexture(c); pondSheen.wrapS = pondSheen.wrapT = THREE.RepeatWrapping; pondSheen.repeat.set(4, 4); pondSheen.colorSpace = THREE.SRGBColorSpace;
 }
 const pondWater = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48),
-  new THREE.MeshBasicMaterial({ color: lowPondColor(1), map: pondSheen, transparent: true, opacity: LOW_WATER.POND_OPACITY, side: THREE.DoubleSide }));
+  new THREE[perf.low ? 'MeshBasicMaterial' : 'MeshLambertMaterial']({ color: lowPondColor(1), map: pondSheen, transparent: true, opacity: LOW_WATER.POND_OPACITY, side: THREE.DoubleSide }));
 pondWater.rotation.x = -Math.PI / 2; pondWater.position.set(POND.x, 0.03, POND.z); scene.add(pondWater);
 const pondBed = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48), TEX.mat('stones', 0x3b3322, { world: 1.2, mode: 'top' }));
 pondBed.rotation.x = -Math.PI / 2; pondBed.position.set(POND.x, POND.BOTTOM - 0.06, POND.z); scene.add(pondBed);
