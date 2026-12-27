@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { duskLevel, duskBall, liftStep, DUSK_BALL, lowPondColor, lowCreekColor, isBlueish, signLight, SIGN_DUSK, lerpHex } from '../web/js/lookrules.js';
+import { duskLevel, duskBall, liftStep, DUSK_BALL, lowPondColor, waterLight, LOW_WATER, isBlueish, signLight, SIGN_DUSK, lerpHex } from '../web/js/lookrules.js';
 
 test('dusk level: zero at noon, ramps with the light, and the last 90 s keep full strength', () => {
   assert.equal(duskLevel(0.3, 300), 0);
@@ -25,9 +25,10 @@ test('lift is stepped so the material is not re-set every frame', () => {
   assert.equal(liftStep(0.36), liftStep(0.352));
 });
 
-test('Low water is blue at every clarity and every light', () => {
-  for (const c of [0, 0.25, 0.5, 1]) for (const d of [0, 0.5, 1]) assert.ok(isBlueish(lowPondColor(c, d)), `pond ${c}/${d}`);
-  for (const d of [0, 0.5, 1]) assert.ok(isBlueish(lowCreekColor(d)), `creek ${d}`);
+test('Low water is blue at every clarity, and dims with the evening', () => {
+  for (const c of [0, 0.25, 0.5, 1]) assert.ok(isBlueish(lowPondColor(c)), `pond ${c}`);
+  assert.equal(waterLight(0), 1); assert.equal(waterLight(0.4), 1); assert.equal(waterLight(1), LOW_WATER.DUSK);
+  for (let k = 0.4; k < 1; k += 0.05) assert.ok(waterLight(k + 0.05) <= waterLight(k));
   assert.ok((lowPondColor(0) & 255) > 0x50);               // murky is darker blue, not brown
   assert.notEqual(lowPondColor(0), lowPondColor(1));
 });

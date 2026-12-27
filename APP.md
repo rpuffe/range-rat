@@ -523,6 +523,13 @@ fairway lies 5 mm above it, and from a height the two flickered: about
 6,900 pixels a frame from 60 m up, 35 with the offset. Keep the offset
 when changing the ground material.
 
+Flat layers on the grass are ordered by their polygon offset, because a centimetre of height is not enough from the
+Lift: the rough (-2), the target greens (-4), the Ping Track (-5, -6), the County lawns (-6), the yard numbers (-7), the
+ground shadows (-8). Give a new layer its own step, and keep it under `SHADE_Y` (`groundshade.js`) or it hides shadows.
+
+The rules treat a bridge as flat ground at 0. `deckY` in `web/js/decks.js` says how high its boards are, and `main.js`
+lifts balls, Rats, carts and their shadows by that much when it draws them. Change it with the bridges in `terrain.js`.
+
 Other players and the hired help are drawn by `web/js/walkers.js`, one
 snapshot behind and at a steady pace between the server's ten snapshots
 a second. Easing toward the newest spot made them lunge and slow.
