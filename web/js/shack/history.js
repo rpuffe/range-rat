@@ -42,7 +42,6 @@ export const MILESTONES = Object.freeze([
   { id: 'fleet', shame: true, shape: 'tyre', c: 0x333333, title: 'Fleet Safety Award (Revoked)', test: f => f.runOver >= 10, line: f => `${num(f.runOver)} people driven over. At work.` },
   { id: 'premium', shame: true, shape: 'mud', c: 0x7a5a3a, title: 'Unwashed Ball Write-off', test: f => f.lostPremium >= 500, line: f => `${cash(f.lostPremium)} of clean-ball pay, left dirty.` },
 ]);
-export const MILESTONE_BY_ID = Object.freeze(Object.fromEntries(MILESTONES.map(m => [m.id, m])));
 const FACT_KEYS = ['day', 'venue', 'deposited', 'cash', 'knockdowns', 'runOver', 'lostPremium', 'lostFound', 'chests', 'commendations', 'stars'];
 export function cleanFacts(f) {
   const out = {};

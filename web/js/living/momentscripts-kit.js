@@ -8,8 +8,6 @@ export const ph = (u, a, b) => clamp01((u - a) / (b - a));         // 0 before a
 export const ease = (u, a, b) => smooth((u - a) / (b - a));
 export const lerp = (a, b, k) => a + (b - a) * k;
 export const inw = (u, a, b) => u >= a && u < b;
-export const flipOf = M => (M.seed & 1 ? -1 : 1);           // which way round this showing goes
-export const rnd = (M, n) => ((Math.imul(M.seed ^ (n * 2654435761), 0x45d9f3b) >>> 8) & 0xffff) / 65536;   // 0..1, fixed per showing and n
 export const toward = (F, x, z) => Math.atan2(F.cam.x - x, F.cam.z - z);   // a local reaction: face whoever is looking
 
 // Piecewise-linear: the value at time u of keyframes T (ascending seconds) and V. Both are module constants.
@@ -24,9 +22,6 @@ export function go(R, d, f = 1, cx = 0) {
   if (f < 0) { S.x = 2 * cx - S.x; S.yaw = -S.yaw; }
   return S;
 }
-// Mirror an x (and a yaw) about cx for the same showing the other way round.
-export const mx = (x, f, cx) => (f < 0 ? 2 * cx - x : x);
-export const myaw = (yaw, f) => (f < 0 ? -yaw : yaw);
 
 // Walk or run: the stride flips every 0.45 m (0.7 running) of distance d, and the body bobs. Reduce Motion: it glides.
 export function stride(a, x, z, yaw, d, run, F, size = 1) {

@@ -363,15 +363,3 @@ export function setAmbience(p) {
   } catch { /* ignore */ }
 }
 
-export function stopAmbience() {
-  try {
-    started = false;
-    if (!beds) { teardown(); return; }
-    // Fade out, then release the nodes.
-    const b = beds;
-    const o = out;
-    if (o && ctx) o.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
-    if (timer) { clearInterval(timer); timer = null; }
-    setTimeout(() => { if (beds === b && !started) teardown(); }, 600);
-  } catch { /* ignore */ }
-}

@@ -11,7 +11,7 @@
 //   - Low: about half the animals, a handful of bugs, perched birds at 10 Hz. Reduce Motion: no hops, flutters, lunges.
 // Only the geese and frogs read the local player (F.me, F.crew.players): they react, they never block anyone.
 import * as THREE from 'three';
-import { makePool, toyMat, trisOf } from './toykit.js';
+import { makePool, trisOf } from './toykit.js';
 import * as K from './wildkit.js';
 import * as R from './wildrules.js';
 

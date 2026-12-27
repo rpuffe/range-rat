@@ -229,9 +229,7 @@ export const TREASURE = [
   { id: 'scorecard', mesh: 'scorecard', name: 'The 1958 scorecard',               minVenue: 4, fee: 200, blurb: 'Hole 1: LOST BALL. Signed by the founder.' },
 ];
 export const TREASURE_BY_ID = Object.fromEntries(TREASURE.map(t => [t.id, t]));
-export const TREASURE_IDS = TREASURE.map(t => t.id);
 export const TREASURE_CHANCE = 0.5;     // each morning, at most one a shift
-export const PA_FIRST_TREASURE = 'An item has been recovered from the pond. Corporate will be keeping it in a glass case. Corporate keeps everything in a glass case.';
 
 // Drop junk ids that don't exist and duplicates (for loading a save).
 export const cleanLostFound = a => [...new Set(Array.isArray(a) ? a : [])].filter(id => Object.hasOwn(TREASURE_BY_ID, id));
@@ -268,9 +266,6 @@ export function treasureSpotFor(seed, id, pond = PD_POND) {
 export const finderFee = (id, bv) => Math.round((TREASURE_BY_ID[id]?.fee ?? 200) * bv);
 // "Lost & Found 4 / 12"
 export const lostFoundLine = lostFound => `Lost & Found ${cleanLostFound(lostFound).length} / ${TREASURE.length}`;
-// How far you can see the glint: 6 m, 8 m with the dive light.
-export const glintRange = tier => tier.glintR;
-export const canSeeGlint = (tier, dist) => dist <= tier.glintR;
 
 // ---- 4.6 Water clarity -----------------------------------------------------------------
 // Clear teal at clarity 1, murky brown-green at 0. Returns {surface, fog} as 0xRRGGBB ints plus

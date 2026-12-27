@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { tagSign } from './signs.js';
 import { lowPondColor } from './lookrules.js';
-import { POND_DEEP, bedAt, deepness, deepDist, TREASURE, TREASURE_BY_ID, waterLook, CREEK_DIVE } from './dive.js';
+import { POND_DEEP, bedAt, deepness, TREASURE, TREASURE_BY_ID, waterLook, CREEK_DIVE } from './dive.js';
 import { CAVE, WALL_ARC } from './cave.js';   // fb2-dive
 import { FOLLOW, boilBubble, bagAt, pickGlints, pickSparkles, caseSpin } from './scubafollow.js';   // round 6 #9
 

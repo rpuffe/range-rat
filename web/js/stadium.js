@@ -173,4 +173,3 @@ export const legendLine = (name, sec) => `${String(name ?? 'A RAT').toUpperCase(
 
 // 2e. Requests in an order you can't learn: REQ.ORDER rotated per shift by hash32(day, venueDay, 'r') (no RNG draw).
 export const reqRot = (day, vday) => hash32(day | 0, vday | 0, 'r') % REQ.ORDER.length;
-export const reqSectionAt = (k, rot = 0) => reqSection((k | 0) + (rot | 0));

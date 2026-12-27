@@ -151,7 +151,6 @@ for (const b of MAP.BRIDGES) {
   b.branch = p.branch; b.seg = p.seg; b.ux = g.dx; b.uz = g.dz;
   b.yaw = Math.atan2(-g.dx, -g.dz);   // local +X -> (cos yaw, -sin yaw) = (-dz, dx), perpendicular to flow
 }
-export const bridgeYaw = id => MAP.BRIDGES.find(b => b.id === id)?.yaw ?? 0;
 
 // Which bridge deck (or stepping-stone strip) is this point on? Returns the bridge or null.
 export function onBridge(x, z, pad = 0) {

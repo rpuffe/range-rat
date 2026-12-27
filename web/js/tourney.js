@@ -138,9 +138,6 @@ export function dropShot(spot, j = 0) {
   return { x: spot.x - ux * back, y: Y, z: spot.z - uz * back, vx: ux * VH, vy: VY, vz: uz * VH };
 }
 
-// A return near (x, z)? returns: [{ x, z }] (the main return and any field returns).
-export const atReturn = (x, z, returns) => (returns ?? []).some(r => Math.hypot(x - r.x, z - r.z) <= TOURNEY.BANK_R);
-
 // ---- what you see and read ---------------------------------------------------------------------------------------
 const clockOf = t => { const s = Math.max(0, Math.ceil(t ?? 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 // The Board (builder 4's board.js / bvtext.js kpiNoteOf reads mods.tourney): "MEMBERS' TOURNAMENT · ●●○ · 0:22". One

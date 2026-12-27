@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 import { MINI, PAL } from './layout.js';
 import { createPool } from './pool.js';
-import { M, batch, rbox, box, cyl, ball, tube, torus, disc, prism } from './kit.js';
+import { M, batch, rbox, box, cyl, tube, torus, disc, prism } from './kit.js';
 
 const H = Math.PI / 2, PI = Math.PI;
 const steel = 0xd2d8dc, wood = 0xe2bd85, ink = 0x23201e, cream = 0xf3e3bf;

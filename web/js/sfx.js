@@ -69,13 +69,6 @@ export function setUnderwater(on) {
   try { if (sfxLP) sfxLP.frequency.setTargetAtTime(muffled ? MUFFLE_HZ : 20000, ctx.currentTime, 0.15); } catch { /* ignore */ }
 }
 
-export function setMuted(m) {
-  muted = !!m;
-  try {
-    if (out) out.gain.setTargetAtTime(muted ? 0 : MASTER_LEVEL * vMaster, ctx.currentTime, 0.01);
-  } catch { /* ignore */ }
-}
-
 // Settings volumes, 0..1: master scales everything (ambience and the PA chime too), sfx only the effects.
 export function setVolumes({ master: m = vMaster, sfx = vSfx } = {}) {
   vMaster = Math.min(1, Math.max(0, +m || 0)); vSfx = Math.min(1, Math.max(0, +sfx || 0));
@@ -759,14 +752,6 @@ export function whistle() {
   tone(c, { freq: 1760, endFreq: 2350, t: 0.2, dur: 0.3, vol: 0.12 });
 }
 // ---- council round 13 (builder 1) ----
-// The shed door slams on a lost fight: a low thud, a sheet-metal clang and a short rattle.
-export function slam() {
-  const c = live();
-  if (!c) return;
-  tone(c, { freq: 90, endFreq: 45, dur: 0.35, vol: 0.3, attack: 0.002 });
-  burst(c, { dur: 0.25, vol: 0.22, type: 'bandpass', f: 1400, fEnd: 700, q: 4, attack: 0.001 });
-  [0.12, 0.2, 0.27].forEach((t, i) => burst(c, { t, dur: 0.05, vol: 0.08 - i * 0.02, type: 'bandpass', f: 2200, q: 6 }));
-}
 // fb-mowe: the laser fires (a rising zap and a crackle) and a shot clonks off the vent (a metal ring, a low thud).
 export function zap() {
   const c = live();

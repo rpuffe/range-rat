@@ -15,8 +15,6 @@ import { softBox, mergeKit } from './returnkit.js';   // build what's missing #2
 export const WASHER_POS = { x: WASHER.x, z: WASHER.z };
 // fb4-robot: each handle's spin (its arm's rotation.x), so Gerald's crank arm turns in step with it (views/robot.js).
 export const CRANK_ANG = { L: 0, R: 0 };
-// Where a Rat stands to crank: about 0.9 m out from each side of the box.
-export const HANDLES = { L: { x: WASHER_POS.x - 1.4, z: WASHER_POS.z }, R: { x: WASHER_POS.x + 1.4, z: WASHER_POS.z } };
 
 // Washed balls leave by the back (world +z, the bank side) and run into the silo's side, low down.
 const SILO_IN = (() => { const dx = SILO.x - WASHER.x, dz = SILO.z - (WASHER.z + 0.45), d = Math.hypot(dx, dz);

@@ -52,7 +52,6 @@ export const TOYS = {
   [CABIN.FLAG]:   spot(61.4, 0.75),    // beside the south wall (on the side deck, once there is one)
 };
 export const TOY_R = 1.9;
-export const atToy = (p, kind) => !!p && !!TOYS[kind] && Math.hypot(p.x - TOYS[kind].x, p.z - TOYS[kind].z) <= TOY_R;
 // Which owned toy a Rat stands at (nearest wins), or 0.
 export function toyAt(p, tier) {
   let best = 0, bd = TOY_R;

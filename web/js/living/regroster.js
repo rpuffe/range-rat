@@ -26,7 +26,6 @@ export const REGULARS = [
     pts: [[-18, 14], [-30, 7], [-8.8, 13.6], [56.8, 8]],
     blurb: 'Selfie stick out in front of anything the crew just bought.' },
 ];
-export const BY_ID = Object.fromEntries(REGULARS.map(r => [r.id, r]));
 
 // Who is in on this day (1, 2, ...): zero, one or two regulars.
 export const regularsOn = day => REGULARS.filter(r => (((day | 0) % EVERY) + EVERY) % EVERY === r.phase);

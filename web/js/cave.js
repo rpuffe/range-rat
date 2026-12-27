@@ -7,7 +7,6 @@
 import { PD_POND, POND_DEEP } from './dive.js';
 
 const TAU = Math.PI * 2;
-const clamp01 = x => Math.max(0, Math.min(1, x));
 
 export const CAVE = {
   FLOOR: POND_DEEP.SHELF,              // the cave floor is the pond shelf: the tunnel runs on from the pond bed
@@ -46,9 +45,6 @@ export function inTunnel(x, z) {
 export const inCave = (x, z) => inChamber(x, z) || inTunnel(x, z);
 // ...and outside the pond circle: the part where the pond rules (inPond) no longer say you are wet.
 export const inCaveOnly = (x, z) => inCave(x, z) && Math.hypot(x - PD_POND.x, z - PD_POND.z) >= PD_POND.r;
-
-// A diver is "wet" in the cave only if they came in underwater: a Rat on the grass above is just standing on the grass.
-export const caveWet = (p, inPondNow) => inPondNow || (!!p.diving && inCaveOnly(p.x, p.z));
 
 // The roof over (x, z): the tunnel's, rising into a dome over the chamber. (Rock overhead; the pond has the surface instead.)
 export function ceilingAt(x, z) {

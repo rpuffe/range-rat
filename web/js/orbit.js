@@ -89,10 +89,7 @@ export function vacTarget(ids, lx, lz, yaw, opt) {
 // The pull clock. acc < 0: not holding. A press arms it to one pull now; held, it runs; a piece is taken when it
 // reaches EVERY. When nothing is in the cone (or the bag is full) the caller keeps it at EVERY with `idle`, so the next
 // piece to drift in is taken at once but nothing banks up. -> the new acc.
-export const vacArm = acc => (acc < 0 ? VAC.EVERY : acc);
 export const vacIdle = acc => Math.min(acc, VAC.EVERY);
-// How long to suck `n` pieces that sit in the cone, from the press: (n - 1) x EVERY. Pure, for the tuning notes and tests.
-export const vacSecs = n => Math.max(0, (n - 1) * VAC.EVERY);
 
 // A shot that goes up: straight up from where it was launched, nothing sideways.
 export const orbitShot = shot => ({ ...shot, vx: 0, vz: 0, vy: ORBIT.VY, curve: 0, orbit: true });

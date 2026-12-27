@@ -38,9 +38,7 @@ import { BOOTS, bootsPrompt } from './washrules.js';
 import { createBayLine } from './bayline.js';                                          // round 11 (owner): Build more bays
 import { createBayKit, crewBay, numberGeometry } from './baykit.js';
 import { fixtureBuilt, LINE_Z } from './bays.js';
-import { SIM, MATS, LINE, advanceBall, atStand, clampToField, SHOP, nextPrice, shopShows, tierLock, shopDay, shopVday as SHOP_VDAY, priceScale, perks,
-  CART, BAYS, atBay, underReels, stepCart, cartBurst, gearPerks, WASH, money, SPRINT, sprintSecs, FIXTURES, FIXTURE_BY_ID, POND, inPond, onDock, FRIES, atShed, KIND_NAMES, KIND_BLURB, debutFloat, lobbyTagline,
-  VENUE_RULES, GARY, BANK, BUCKETS } from './sim.js';
+import { SIM, LINE, advanceBall, atStand, clampToField, SHOP, nextPrice, shopShows, tierLock, shopDay, shopVday as SHOP_VDAY, priceScale, perks, CART, BAYS, atBay, underReels, stepCart, cartBurst, gearPerks, WASH, money, SPRINT, sprintSecs, FIXTURES, FIXTURE_BY_ID, POND, inPond, onDock, FRIES, atShed, debutFloat, lobbyTagline, VENUE_RULES, GARY, BANK, BUCKETS } from './sim.js';
 import { createBallReturn, createFieldReturns, createReturnHub } from './ballreturn.js';   // owner layout: the pipe from the return to the bank, the basket
 import { atFieldReturn, FIELD_RETURNS, FIELD_RETURN, FILL_POINT } from './layout.js';   // council round 10 §C: the field ball returns
 import { detailFor } from './detail.js';
@@ -82,11 +80,11 @@ import { garyCountdown, oneBeam, oneBeamScale, ONE_BEAM, huddleLine, HUDDLE_CALL
 import { carryMul } from './giantrules.js';   // fb4-finale: a giant ball is heavy   // round 6 #5: the Board's GARY 3 · 2 · 1; council round 12 #3a: Ball No. 1's beam
 import { createScuba } from './scuba.js';
 import { createCave } from './cavebuild.js';   // fb2-dive: Gary's Grotto
-import { CAVE, WALL_ARC, inCaveOnly, floorEye, topEye, buoyStep, canOpenChest } from './cave.js';
+import { WALL_ARC, inCaveOnly, floorEye, topEye, buoyStep, canOpenChest } from './cave.js';
 import { TUBE, diveTiers, eyeY, bedAt, TREASURE_BY_ID, atTube, hasTube, CREEK_DIVE, waterLook } from './dive.js';
 let r2 = null;           // round-2 features, set up at the end of this file
 let views = null;        // round-4 venue views (views/index.js), set up at the end of this file
-import { buildPerson, seatedWorker, animatePerson, personAddress, SWING_IMPACT, SWING_SECS, releasePerson, geoCacheStats } from './people.js';
+import { buildPerson, seatedWorker, animatePerson, SWING_IMPACT, SWING_SECS, releasePerson, geoCacheStats } from './people.js';
 import { createCrowd } from './crowd.js';
 import { createTerrain } from './terrain.js';
 import { wadeFactor, stepDrift, cartSpeedAt, MAP } from './map.js';
@@ -118,7 +116,7 @@ import { promptGate, PROMPT_BOX, boxesMeet, promptBand } from './promptgate.js';
 import { createCentreWatch } from './centrewatch.js';          // council round 13 #2e: ?debug counts real on-screen overlaps
 import { createFightMute, fightMuted, plateFade, worldTextHidden, garyBubbleShown } from './centrehooks.js';   // council round 13 #2b/#2c
 import { SPAWN_PITCH } from './spawnlook.js';                  // council round 13 #6: the spawn pitch ease
-import { createPayMerge, mergedLine } from './payfloat.js';    // council round 13 #2b: merged pops, at most 2
+import './payfloat.js';    // council round 13 #2b: merged pops, at most 2
 import { DECKCAM, CUT_LABEL, cutPlan, skips, cutAt } from './deckcam.js';   // council round 10 #4: the Deck Cam
 import { keySkips, padSkips } from './flyover.js';   // fb4 story: the arrival flyover's skip rules
 import { DRAGON_LINE } from './dragonrules.js';   // fb4 dragon: the daily fly-by's one side line

@@ -77,8 +77,6 @@ export function harvestTarget(c, balls, { world, t = 0, skip = new Map() } = {})
   return best;
 }
 
-// Someone on foot near the nose: wait for them.
-export const blockedBy = (c, people) => people.some(o => Math.hypot(o.x - c.x, o.z - c.z) < AUTO.STOP_R);
 // fb4-auto (WayMow): who it is waiting for (the first one in range), or null.
 export const waitingFor = (c, people) => people.find(o => Math.hypot(o.x - c.x, o.z - c.z) < AUTO.STOP_R) ?? null;
 // fb4-polish (owner): the WayMow feed line names players only. A cart still stops for hired help, but says no name.

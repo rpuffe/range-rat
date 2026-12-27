@@ -12,7 +12,7 @@
 // actor and at most one prop (at most two regulars a day, so 4 more draws). Worst moment: 6 draws; nothing in, 0.
 import * as THREE from 'three';
 import { PAL, sculpt, makePool, trisOf, toyMat } from './toykit.js';
-import { makeActor, LOOKS } from './toyfolk.js';
+import { makeActor } from './toyfolk.js';
 import { hash, route, along } from './clock.js';
 import { custBit, posture, LAST_SECS } from './custbits.js';
 import { REGULARS, regularsOn, regularAt, larryFold, FOLD_DUR, SELFIE, selfieFor } from './regroster.js';
@@ -44,7 +44,7 @@ const stickGeo = low => sculpt(low).cyl(0.012, 0.012, 0.85, PAL.ink, 0.27, 1.21,
 // ---- one regular -----------------------------------------------------------------------------------------------------
 const L = (pts) => route(pts);
 const R_DEB = L(REGULARS[2].pts), R_TWIN = L(REGULARS[4].pts), R_HANK = L(REGULARS[3].pts);
-const _a = {}, _b = {};
+const _a = {};
 // A point d metres along a polyline, walking there and back; yaw flips on the way back.
 function pingpong(R, d, o) {
   const m = d % (2 * R.len);

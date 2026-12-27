@@ -1,9 +1,7 @@
 // The County (venue 4): customers slice into the Yards, Zoning Compliance counts the strays, drones fetch them.
 // Council round 4, section 3.3. Pure rules live in web/js/county.js; the look is web/js/views/county.js.
 import { SIM, KIND_W, WASH, QUOTA_KPI } from '../../web/js/sim.js';
-import { SLICE, ZONING, DRONES, DISPATCH, isStray, strayCount, zoning, droneCount, droneTarget, droneStep, newZone, zoneLive,
-  HAZ, VAN, hazChance, inHazZone, hazardCount, zoningWith, vanTow, vanPick, hazDealDue, hazPair, zoningLabel,
-  INSPECT, INSPECT_MEMO, inspectSecs, inspectDue, inPatch, inspectPatch, secondPatch, zoningInspected, inspectWhere, CHAIN, sweepStep } from '../../web/js/county.js';
+import { SLICE, ZONING, DRONES, DISPATCH, isStray, strayCount, droneCount, droneTarget, droneStep, newZone, zoneLive, HAZ, VAN, hazChance, inHazZone, hazardCount, zoningWith, vanTow, vanPick, hazDealDue, hazPair, zoningLabel, INSPECT, INSPECT_MEMO, inspectSecs, inspectDue, inPatch, inspectPatch, secondPatch, zoningInspected, inspectWhere, CHAIN, sweepStep } from '../../web/js/county.js';
 import { RALLY_LINES } from '../../web/js/rally.js';
 import { nearestReturn } from '../../web/js/layout.js';
 import { cachedAreas, spreadPick } from '../../web/js/spread.js';   // fb4-auto: drones go where the balls are, one patch each

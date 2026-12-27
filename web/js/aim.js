@@ -47,9 +47,6 @@ export function predictRest(launch, world = { venue: 2 }) {
 // Which bowl the ring sits in (the crew lip counts: that's where a TARGET scores), or null.
 export const ringBowl = (rest, bowls = MAP.BOWLS) => (rest ? inBowl(rest.x, rest.z, bowls, TARGET.LIP) : null);
 
-// The bay you stand at, or null.
-export const bayAt = (x, z) => BAYS.find(b => Math.hypot(x - b.x, z - b.z) < 1.4) ?? null;
-
 export function createAimer({ predict = predictRest, now = () => Date.now(), hz = AIM.HZ } = {}) {
   let last = null, at = -Infinity, rest = null;
   return {

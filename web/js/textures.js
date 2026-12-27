@@ -25,8 +25,6 @@ let scale = 1, bumpOn = false;   // configure(): Low halves every texture; High 
 const OFF = /[?&]notex/.test(globalThis.location?.search ?? '');
 const stats = { work: 0, slices: 0, ms: 0, bytes: totalBytes(), count: TEX_SPECS.length, done: false, t0: 0 };
 export const ready = new Promise(r => { resolveReady = r; });
-export const isReady = () => stats.done;
-export const texStats = () => ({ ...stats });
 
 // The quality tier, once, before the first texture or material is asked for (main.js, from perf.js's profile).
 // Low (Xbox Edge through Auto): half-size textures, no bump maps, so its shaders are the ones it had before.

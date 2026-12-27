@@ -82,9 +82,6 @@ export function btn(id, dev) {
   return dev === 'pad' ? PAD[a.pad] : a.key ?? '';
 }
 
-// 'pad' or 'key' from a body class list (main.js keeps `pad` on the body while the pad was the last device).
-export const deviceOf = padOn => (padOn ? 'pad' : 'key');
-
 // Static HTML: both spellings, CSS (.pad .kb / body:not(.pad) .gp) shows the one in use.
 export const hintHtml = id => `<span class="kb">${esc(btn(id, 'key'))}</span><span class="gp">${esc(PAD[BY_ID.get(id).pad])}</span>`;
 // Both spellings of any text built per device (ruleLine, shopFoot, ...), for static HTML.
@@ -99,9 +96,7 @@ export const titleHint = dev => dev === 'pad'
 export const ruleLine = dev => `${btn('interact', dev)} works things · ${btn('use', dev)} uses your hand · ${btn('hand', dev)} swaps it · hold = keep doing it · ${dev === 'pad' ? PAD.B : btn('pause', 'key')} backs out`;
 // The other static helps: the Controls screen's and the shop's footers, the recap card, the Deck Cam (one place each).
 export const controlsFoot = dev => (dev === 'pad' ? `${PAD.PAGE} turn the page · ${PAD.B} back` : 'Q / E or ← → turn the page · Esc back');
-export const shopFoot = dev => (dev === 'pad' ? `${PAD.A} buy · ${PAD.B} close · ${PAD.PAGE} page` : 'Enter buy · Esc close · Q / E page · arrows move');
 export const closeKeys = dev => (dev === 'pad' ? `${PAD.A} or ${PAD.B}` : 'Esc');
-export const skipKey = dev => (dev === 'pad' ? PAD.B : 'any key');
 export const storyKeys = dev => (dev === 'pad' ? { next: PAD.A, skip: PAD.B } : { next: 'Space', skip: 'Esc' });
 export const driveHint = dev => (dev === 'pad' ? `${PAD.RT}/${PAD.LT} drive · stick steer` : 'W/S drive · A/D steer');
 // fb4 controls: the day's beats, the CCTV's help line (scripts/buttonlint.mjs keeps every button name in this file).

@@ -27,7 +27,7 @@ import { BOARD_YAW } from './signs.js';
 import { buildCabinet, CABINET } from './signkit.js';
 import { BELL, crossing, gaugeRed, gaugePass, stampFor } from './closingbell.js';
 import { sharedConfetti, confettiCount } from './confetti.js';
-import { cleanFrac, targetFrac, pct, barWord, whyLine, pipsOf, PIP_HEX, fedText, friesLabel, shouldFlip } from './bvtext.js';   // owner playtest 3 §1: Ball Value in one look
+import { cleanFrac, targetFrac, pct, barWord, whyLine, pipsOf, PIP_HEX, friesLabel, shouldFlip } from './bvtext.js';   // owner playtest 3 §1: Ball Value in one look
 import { FRIES } from './sim.js';   // council round 10 #2: FRIES 14/20
 
 const W = 1024, H = 512;

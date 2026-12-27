@@ -1,15 +1,13 @@
 // The player's golf swing for Range Rat: mouse drag-and-flick, or the right stick.
 // Adapted from the golf game (mouse drag/flick) and pad.js (stick swing).
 //
-// The pure parts (strikeToLaunch, CURVE_ACCEL, applyCurve) touch no DOM and no
-// THREE, so the server can import them. createSwing() only touches the DOM when
+// The pure part (strikeToLaunch) touches no DOM and no THREE, so the server can import them. createSwing() only touches the DOM when
 // it is called / rendered, never at import time.
 import { newStickSwing, stepStickSwing, BTN } from './pad.js';
 
 export const SWING_PX = 220;        // pixels of backswing for 100% power
 export const OVER_MAX = 1.15;       // overswing ceiling
 export const MAX_YAW_BEND = 0.18;   // rad of yaw at full drift
-export const CURVE_ACCEL = 6;       // sideways m/s^2 per unit of ball.curve (curve = drift, -1..1)
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -18,27 +16,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // a fully slack one keeps 60%. Yaw bends by -drift * 0.18 rad (this game's
 // forward is (-sin yaw, -cos yaw), so a smaller yaw turns right: a slice,
 // drift > 0, starts right and a hook starts left). Pitch passes through.
-// Send `curve: strike.drift` along with it and run applyCurve each tick.
+// Send `curve: strike.drift` along with it: advanceBall (sim.js) bends the flight.
 export function strikeToLaunch(strike, yaw, pitch) {
   const power = clamp(strike?.power ?? 0, 0, OVER_MAX);
   const tempo = clamp(strike?.tempo ?? 1, 0, 1);
   const drift = clamp(strike?.drift ?? 0, -1, 1);
   return { power: power * (0.6 + 0.4 * tempo), yaw: yaw - drift * MAX_YAW_BEND, pitch };
-}
-
-// Sideways acceleration while airborne, perpendicular to the horizontal
-// velocity: +curve bends right of travel (slice), -curve left (hook).
-// ball: {x, y, z, vx, vy, vz, curve, rest?}. Mutates vx/vz. Call before integrating position.
-export function applyCurve(ball, dt) {
-  const c = ball.curve;
-  if (!c || ball.rest || !(ball.y > 0.12)) return;
-  const h = Math.hypot(ball.vx, ball.vz);
-  if (h < 1) return;
-  // right of travel with forward f=(fx,fz) is (-fz, fx)
-  const a = CURVE_ACCEL * c * dt / h;
-  const vx = ball.vx, vz = ball.vz;
-  ball.vx = vx - vz * a;
-  ball.vz = vz + vx * a;
 }
 
 // Tempo from the top to the strike, as in golf: a quick smooth flick is pure.
