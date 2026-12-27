@@ -24,6 +24,14 @@ const EYE = 1.6;
 const at = (x, z, y = EYE) => ({ x, y, z });
 const flip = n => ({ x: -n.x, y: -n.y, z: -n.z });
 
+// ---- the promotion reveal's cameras (round2.js) -------------------------------------------------------------------
+// Where it looks from and at, by the venue it opens. From the Stadium on it stands further west: the jumbotron's west leg
+// would cross the middle of the frame.
+const REVEAL_EAST = { pos: { x: 20, y: 6, z: 22 }, look: { x: 18, y: 2.5, z: 8 } }, REVEAL_WEST = { pos: { x: 15, y: 6, z: 22 }, look: { x: 15, y: 2.5, z: 8 } };
+export const revealCam = venue => (venue < 3 ? REVEAL_EAST : REVEAL_WEST);
+// The Stadium's second shot, square on to the Board: east of the Upper Deck's corner post, between the jumbotron's legs.
+export const BOARD_CAM = { pos: { x: 22, y: 5.5, z: 2.5 }, look: { x: 26, y: 5.2, z: 7.2 } };
+
 // ---- the places players stand ----------------------------------------------------------------------------------
 export const VIEWERS = {
   spawn: at(SIM.SPAWN.x, SIM.SPAWN.z),             // where a Rat drops in (main.js `me`)
@@ -33,7 +41,7 @@ export const VIEWERS = {
   walkway: at(-3, 4),                             // just inside the gate
   path: at(12, 5.5),                              // the customers' path along the yard (scenery.js ENTRANCE.path)
   lotPath: at(-3, 28),                            // outside: the path from the lot to the gate
-  reveal: { x: 20, y: 6, z: 22 },                 // the promotion reveal camera (round2.js REVEAL_POS)
+  reveal: revealCam(3).pos,                       // the promotion reveal camera
   fieldBack: at(BANK.x, -40),                     // out on the range, turned round to the yard
   fieldMid: at(0, -20),
   kerbLeft: at(MAP.FIELD.xMin, -30),
@@ -64,7 +72,8 @@ export const SIGNS = [
   // Turned 35° toward the gate (playtest: it was edge-on to anyone walking the path from the lot); it
   // now also reads far better from the middle of the mat line.
   // Owner layout: the Board stays at the bank (BANK, the old stand spot) and reads from the ball return in front.
-  { id: 'board.front', file: 'board.js', pos: { x: BANK.x, y: 5, z: BANK.z + 1.26 }, normal: facing(BOARD_YAW), viewers: ['reveal'] },
+  { id: 'board.front', file: 'board.js', pos: { x: BANK.x, y: 5, z: BANK.z + 1.26 }, normal: facing(BOARD_YAW),
+    viewers: [revealCam(1).pos] },   // from the Stadium on the reveal sees it at a slant
   { id: 'board.back', file: 'board.js', pos: { x: BANK.x, y: 5, z: BANK.z + 1.14 }, normal: facing(BOARD_YAW + Math.PI),
     viewers: ['spawn', 'standFront', 'fieldBack', 'path', 'teeCentre'] },
   // The ball washer, on the pipe between the return and the bank (owner layout): BALL WASHER angled toward the

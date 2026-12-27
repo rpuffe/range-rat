@@ -48,7 +48,7 @@ const spot = (x, z) => ({ x, z, yaw: +Math.atan2(CORNER.ARCH.x - x, CORNER.ARCH.
 export const TOYS = {
   [CABIN.HATS]:   spot(59.6, 7.1),     // on the porch, north end
   [CABIN.RADIO]:  spot(59.95, 4.5),    // on its crate, under the window
-  [CABIN.MASCOT]: spot(58.6, 1.8),     // by the door, beside the porch steps
+  [CABIN.MASCOT]: spot(58.5, 0.8),     // south of the porch steps, out of the view from the door
   [CABIN.FLAG]:   spot(61.4, 0.75),    // beside the south wall (on the side deck, once there is one)
 };
 export const TOY_R = 1.9;

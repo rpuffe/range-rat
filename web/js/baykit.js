@@ -2,6 +2,7 @@
 // alone. The surround, tray, bag and balls are visual only.
 import * as THREE from 'three';
 import { mergeParts } from './boxmerge.js';
+import { poly } from './toyparts.js';
 import { LINE_Z, TEE_Z, builtUpper } from './bays.js';
 import { LINE } from './sim.js';
 import { UPPER, bucketFor } from './customers.js';
@@ -78,6 +79,22 @@ function station(upper) {
     for (const s of [-1,1]) parts.push(oval(gold,signX+s*0.218,signY,signZ+0.06,0.021,0.021,0.013));
   }
   return mergeParts(parts);
+}
+
+// A crew bay, one mesh (main.js stands one on each of sim.js BAYS): the stations' rubber frame round the crew's orange
+// turf, a tee where the ball leaves (swingLaunch, 0.4 m up the mat), and a striped pole with a pennant.
+export function crewBay(low = false) {
+  const n = low ? 6 : 10, X = -1.02, Z = 1.02, band = 0.34;
+  const p = [box(ink,0,0.021,0,2.2,0.03,2.2),box(0xe8842c,0,0.036,0,1.8,0.03,1.8),
+    box(0xf2a04a,-0.55,0.056,0,0.09,0.012,1.6),box(ivory,0.62,0.056,0,0.05,0.012,1.6),
+    round(gold,0,0.056,-0.4,0.06,0.02,8),round(ivory,0,0.075,-0.4,0.024,0.045,6),
+    round(green,X,0.09,Z,0.13,0.14,n),oval(gold,X,5*band+0.12,Z,0.085,0.085,0.085)];
+  for (const s of [-1,1]) p.push(box(mint,0,0.043,s*1.0,2.16,0.026,0.13),box(mint,s*1.0,0.043,0,0.13,0.026,1.87),
+    box(gold,0,0.061,s*1.0,1.7,0.014,0.03));
+  for (let i=0;i<5;i++) p.push({color:i%2 ? ivory : 0xe04e37,x:X,y:0.08+(i+0.5)*band,z:Z,g:new THREE.CylinderGeometry(0.05,0.05,band,n,1,true)});
+  const at = [[0,-0.24],[0.72,0],[0,0.24]].map(([x,y])=>[X+0.05+x,1.5+y,Z]);
+  p.push(poly(orange,...at),poly(orange,...at.toReversed()));
+  return mergeParts(p);
 }
 
 const golfBags = [];

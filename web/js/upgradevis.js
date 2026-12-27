@@ -28,7 +28,7 @@ import { ROBOT_DOCK } from './robotrules.js';   // fb4-robot
 export const SPOTS = Object.freeze({
   GUTTER_SIGN: { x: MAP.BOWLS[0].x + 5.5, z: MAP.BOWLS[0].z + 6.5 },          // in front of Bowl A, facing the bays
   PUMP: { x: TUBE.BOX.x - 0.1, z: TUBE.BOX.z - 1.5 },                          // the pond pump, beside the tube's box on the dock
-  AD_BOARD: { x: 10.6, z: 11.2 },                                              // the A-board beside the road sign (sim.js FIXTURES sign: x 14)
+  AD_BOARD: { x: 10.9, z: 11.2 },                                              // the A-board beside the road sign (sim.js FIXTURES sign: x 14)
   MAST: { x: -30, z: 24 },                                                     // the radio mast, behind the lot
   BLIMP: { x: 30, y: 30, z: -115 },                                            // over the far field, side on to the bays
   CHARGERS: [{ x: GARAGE.SHED.x - GARAGE.SHED.w / 2 + 0.85, z: GARAGE.SHED.z - GARAGE.SHED.d / 2 - 0.4 },
