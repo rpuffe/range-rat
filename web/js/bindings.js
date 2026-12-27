@@ -25,7 +25,7 @@ export const ACTIONS = [
   // on foot
   { id: 'move', ctx: ['foot', 'swim'], pad: 'LS', key: 'WASD', label: 'Move' },
   { id: 'look', ctx: ['foot', 'swim'], pad: 'RS', key: 'Mouse', label: 'Look' },
-  { id: 'sprint', ctx: ['foot'], pad: 'L3', key: 'Shift', label: 'Sprint (hold)' },
+  { id: 'sprint', ctx: ['foot', 'cart'], pad: 'L3', key: 'Shift', label: 'Sprint (hold)' },
   { id: 'jump', ctx: ['foot'], pad: 'A', key: 'Space', label: 'Jump' },
   // fb4 controls: Ⓧ / E works every fixed thing (tap: do it or open it; hold: keep doing it); RT / click uses your hand.
   { id: 'use', ctx: ['foot'], pad: 'RT', key: 'Click', label: 'Hand: pick up, spray, knife' },
@@ -63,7 +63,7 @@ export const ACTIONS = [
   // the machine shop's minigames (fb4 games: garage.js, design/fb4-games.md). Both sticks pump and spin; a mouse drags.
   { id: 'gpump', ctx: ['garage'], pad: 'LS', key: 'W / S', label: 'Pump the handle' },
   { id: 'gspin', ctx: ['garage'], pad: 'RS', key: 'WASD', label: 'Spin a bolt round' },
-  { id: 'gjack', ctx: ['garage'], pad: 'LT', key: 'A / D', label: 'Jack: LT, RT in turn' },
+  { id: 'gjack', ctx: ['garage'], pad: 'LT', key: 'A / D', label: 'Jack: left, right in turn' },
   { id: 'gknock', ctx: ['garage'], pad: 'A', key: 'Space', label: 'Knock a dent, choose' },
   { id: 'gspot', ctx: ['garage'], pad: 'PAGE', key: 'Tab', label: 'Next damage spot' },
   { id: 'gleave', ctx: ['garage'], pad: 'B', key: 'Esc', label: 'Leave the shop' },
@@ -109,7 +109,7 @@ export const beatKeys = dev => (dev === 'pad' ? `${PAD.A} next · ${PAD.B} to th
 export const cctvHelp = dev => (dev === 'pad' ? `${PAD.LB}/${PAD.RB} feed · R-stick pan · ${PAD.LT}/${PAD.RT} zoom · ${PAD.A} flag · ${PAD.B} leave`
   : `Q/E feed · WASD pan · wheel zoom · click flag · ${btn('cctv', 'key')} or ${btn('pause', 'key')} leave`);
 export const storeHint = dev => dev === 'pad'
-  ? `${btn('shop', 'pad')} store · ${PAD.L3} sprint` : `${btn('shop', 'key')} store · ${btn('sprint', 'key')} sprint`;
+  ? `${btn('shop', 'pad')} shop · ${PAD.L3} sprint` : `${btn('shop', 'key')} shop · ${btn('sprint', 'key')} sprint`;
 
 // What each physical pad control does in a context: { RT: 'Use: pick up, spray', ... } (the diagram's labels).
 export function padMap(ctx) {

@@ -57,7 +57,7 @@ export default {
       if (!host || !lines.length || host.querySelector('[data-jobs]') || host.textContent.includes(lines[0])) return;
       const el = doc.createElement('div'); el.dataset.jobs = '1';
       el.innerHTML = lines.map(l => `<p class="note">${esc(l)}</p>`).join('');
-      host.prepend(el);
+      host.insertBefore(el, host.querySelector('.promo'));   // where the card's own redraw prints them
     }
 
     return {
